@@ -2210,3 +2210,9 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Not verified, so not added:** the original ROG Ally, Legion Go and MSI Claw. Their ids are in neither SDL list, and the upstream rule forbids guessing them; confirm them from a source or a device before adding. Steam Input's virtual pad (`0x28de:0x11ff`) stays external: it can stand for any controller.
 - **Checked:** `:shared:desktopTest` 206/206 (3 new). **Not checked:** the seat picker on a real Deck.
 
+### 2026-11-28: owner decisions for the rest of Phase 6; step 7, the quit combo
+
+- **Owner decisions** (asked together): step 7 is a **quit combo only** (no keep-running or Resume: under Wayland and Game Mode IceBreaker can't reliably bring its window back or draw over the game); the history rewrite uses a **careful list written by Claude** (context-aware patterns proven not to touch current files); the Flathub release is **1.1.0 with the Phase 6 work**; the **upstream 3.1.1 merge lands before** the Flathub submission. So the order is: step 7, step 8 (3.1.1), the rewrite, then 1.1.0.
+- **Step 7:** `QuitCombo` in the desktop gamepad dispatcher, ahead of the game input gate (SDL already delivers background events): Select and Start held together on one pad for 2 s while a game runs stops the supervised emulator through `HostGameProcess.stop`, once per hold; the session then ends the normal way, save sync included. README: one line under Install.
+- **Checked:** `:shared:desktopTest` 210/210 (4 new combo tests with a fake clock). **Not checked:** the combo with a real emulator, including under Game Mode (Steam may claim the combo for its own overlay).
+

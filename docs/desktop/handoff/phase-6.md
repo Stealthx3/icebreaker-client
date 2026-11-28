@@ -2,7 +2,7 @@
 
 Rewritten (not appended) at the end of every work unit, so a fresh session can start from it alone. History and reasoning live in `DEVLOG.md` (Phase 6 section). Phase 5's summary: `phase-5.md`.
 
-**Updated:** 2026-11-28. Steps 1–6 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. **Step 3 done** (DEVLOG 2026-11-28): missing RetroArch cores download from the libretro buildbot on launch. Still to check on real emulators: a multi-disc launch, the Eden install, a core download. **Step 4 done:** session screenshots from desktop emulators queue for RomM upload. **Live checks owed:** the DuckStation Flatpak memory-card folder (`config/duckstation` vs our `data/duckstation`, DEVLOG 2026-11-28). **Step 5 done:** live hardware readings and status-only Connections from sysfs. **Step 6 done:** the Deck and ROG Ally X pads count as built in (SDL-listed ids); Legion Go, original Ally and MSI Claw wait for verified ids. Next: step 7 (keep running, Resume, Home combo).
+**Updated:** 2026-11-28. Steps 1–7 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. **Step 3 done** (DEVLOG 2026-11-28): missing RetroArch cores download from the libretro buildbot on launch. Still to check on real emulators: a multi-disc launch, the Eden install, a core download. **Step 4 done:** session screenshots from desktop emulators queue for RomM upload. **Live checks owed:** the DuckStation Flatpak memory-card folder (`config/duckstation` vs our `data/duckstation`, DEVLOG 2026-11-28). **Step 5 done:** live hardware readings and status-only Connections from sysfs. **Step 6 done:** the Deck and ROG Ally X pads count as built in (SDL-listed ids); Legion Go, original Ally and MSI Claw wait for verified ids. **Step 7 done:** quit combo (Select+Start, 2 s). **Owner decisions 2026-11-28:** step 7 quit combo only; history rewrite with a careful Claude-written list; Flathub gets 1.1.0 with Phase 6; upstream 3.1.1 merged before the submission. Next: step 8 (3.1.1 merge), then the rewrite, then 1.1.0, then tell the owner it's ready for Flathub.
 
 ## State
 
@@ -29,7 +29,7 @@ Owner decisions: new ID, repo renamed to `Stealthx3/icebreaker-client`, name sta
 4. **Screenshot upload (5e).** Watch each emulator's screenshot folder during the session; hand off to upstream's upload queue.
 5. **Live hardware readings (5f)** and the Connections page as status only.
 6. **Handheld seat picker (5g).** SDL3 built-in pad detection (Deck, Legion Go, ROG Ally, MSI Claw).
-7. **Keep running, Resume and the Home combo (5h).**
+7. **Quit combo (5h, narrowed by the owner 2026-11-28).** Select+Start held 2 s closes the emulator; no keep-running or Resume.
 8. **Upstream 3.1.1 merge.** Triage first, like v2.31 (`scripts/desktop/merge/`).
 
 ## Owner items
