@@ -28,7 +28,17 @@ actual val PlatformInputDevice.controllerNumber: Int get() = deviceControllerNum
 
 actual val PlatformInputDevice.isVirtual: Boolean get() = false
 
-actual val PlatformInputDevice.isExternal: Boolean get() = true
+actual val PlatformInputDevice.isExternal: Boolean get() = !BuiltInPads.isBuiltIn(deviceVendorId, deviceProductId)
+
+/**
+ * Handheld pads built into the device, by USB vendor and product id, as SDL lists them in
+ * `src/joystick/controller_list.h`: the Steam Deck and the ROG Ally X.
+ */
+object BuiltInPads {
+    private val IDS = setOf(0x28de to 0x1205, 0x0b05 to 0x1b4c)
+
+    fun isBuiltIn(vendorId: Int, productId: Int): Boolean = (vendorId to productId) in IDS
+}
 
 actual val PlatformInputDevice.isEnabled: Boolean get() = true
 

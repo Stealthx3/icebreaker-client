@@ -2203,3 +2203,10 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Connections page as status only:** the shared page already shows only Wi-Fi on, Wi-Fi connected and Bluetooth on when the radios can't be switched (`canToggle` false on desktop). `LinuxRadios` fills that from `rfkill` (on or off per radio) and a wireless interface in `/sys/class/net` with `operstate` `up`. No D-Bus, so no network names, scans or paired devices, and no `--system-talk-name` grants for Flathub to question.
 - **Checked:** `:shared:desktopTest` 203/203 plus the battery-scope case (fake sysfs trees for a Deck-like machine, a bare desktop, radios on and off, a wired desktop); this host's real sources were looked at by hand (k10temp, nct6798, rfkill wlan and bluetooth, a wireless interface). **Not checked on screen:** the Performance and Connections pages in the running app.
 
+### 2026-11-28: step 6, built-in handheld pads in the seat picker
+
+- **How upstream decides:** `ControllerDetector.isBuiltInPad` (shared; used by the seat picker and the controller art) counts a pad as built in when it is not external (Android Q+), comes from a handheld vendor, or is named after the device. On desktop every SDL pad reported `isExternal = true`, so no pad ever counted as built in.
+- **Action:** desktop `PlatformInputDevice.isExternal` is false for the pads SDL itself lists as built in (`src/joystick/controller_list.h`, release-3.2.x and main): Steam Deck `0x28de:0x1205` ("Valve Steam Deck Builtin Controller") and ROG Ally X `0x0b05:0x1b4c` ("ASUS ROG Ally X built-in controller"). The desktop build reports SDK 35, so upstream's rule then treats them as built in.
+- **Not verified, so not added:** the original ROG Ally, Legion Go and MSI Claw. Their ids are in neither SDL list, and the upstream rule forbids guessing them; confirm them from a source or a device before adding. Steam Input's virtual pad (`0x28de:0x11ff`) stays external: it can stand for any controller.
+- **Checked:** `:shared:desktopTest` 206/206 (3 new). **Not checked:** the seat picker on a real Deck.
+
