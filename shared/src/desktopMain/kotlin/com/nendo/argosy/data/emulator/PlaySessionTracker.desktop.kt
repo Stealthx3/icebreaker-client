@@ -74,7 +74,8 @@ actual class PlaySessionTracker @Inject constructor(
     private val sessionSaveFinalizer: SessionSaveFinalizer,
     private val syncStatesOnSessionEndUseCase: dagger.Lazy<SyncStatesOnSessionEndUseCase>,
     private val notificationManager: NotificationManager,
-    private val gameArtDao: GameArtDao
+    private val gameArtDao: GameArtDao,
+    private val sessionScreenshots: DesktopSessionScreenshots
 ) {
     actual companion object {
         private const val TAG = "PlaySessionTracker"
@@ -233,6 +234,7 @@ actual class PlaySessionTracker @Inject constructor(
                 Logger.error(TAG, "[SaveSync] SESSION gameId=${session.gameId} | Recording the play session failed", e)
             }
             reconcileAchievementsInBackground(session.gameId)
+            queueScreenshotsInBackground(session.gameId, session.emulatorPackage, session.startTime, endTime)
 
             val effectiveSkipSaveSync = skipSaveSync || session.isNetplayGuest || session.variantFileId != null
             val outcome = try {
@@ -330,6 +332,18 @@ actual class PlaySessionTracker @Inject constructor(
         if (game.rommId == null || game.status != null) return
         romMRepository.get().updateUserStatus(session.gameId, "incomplete")
         gameUpdateBus.emit(GameUpdateBus.GameUpdate(gameId = session.gameId, status = "incomplete"))
+    }
+
+    private fun queueScreenshotsInBackground(gameId: Long, emulatorPackage: String, start: Instant, end: Instant) {
+        scope.launch {
+            try {
+                sessionScreenshots.queue(gameId, emulatorPackage, start, end)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.warn(TAG, "[Screenshots] Session screenshot scan failed for gameId=$gameId", e)
+            }
+        }
     }
 
     private fun reconcileAchievementsInBackground(gameId: Long) {

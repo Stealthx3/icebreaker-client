@@ -13,6 +13,10 @@
       ],
       "appImagePrefixes": [
         "RetroArch"
+      ],
+      "screenshotDirs": [
+        "~/.var/app/org.libretro.RetroArch/config/retroarch/screenshots",
+        "~/.config/retroarch/screenshots"
       ]
     },
     {
@@ -36,7 +40,12 @@
           "{rom}"
         ]
       },
-      "m3u": true
+      "m3u": true,
+      "screenshotDirs": [
+        "~/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/ScreenShots",
+        "~/.local/share/dolphin-emu/ScreenShots",
+        "~/.dolphin-emu/ScreenShots"
+      ]
     },
     {
       "id": "cemu",
@@ -58,7 +67,11 @@
           "{rom}"
         ]
       },
-      "appImageRepo": "cemu-project/Cemu"
+      "appImageRepo": "cemu-project/Cemu",
+      "screenshotDirs": [
+        "~/.var/app/info.cemu.Cemu/data/Cemu/screenshots",
+        "~/.local/share/Cemu/screenshots"
+      ]
     },
     {
       "id": "azahar",
@@ -78,7 +91,11 @@
         "args": [
           "{rom}"
         ]
-      }
+      },
+      "screenshotDirs": [
+        "~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/screenshots",
+        "~/.local/share/azahar-emu/screenshots"
+      ]
     },
     {
       "id": "ryujinx",
@@ -101,7 +118,10 @@
         "args": [
           "{rom}"
         ]
-      }
+      },
+      "screenshotDirs": [
+        "~/.config/Ryujinx/screenshots"
+      ]
     },
     {
       "id": "eden",
@@ -121,7 +141,11 @@
           "-g",
           "{rom}"
         ]
-      }
+      },
+      "screenshotDirs": [
+        "~/.var/app/dev.eden_emu.eden/data/eden/screenshots",
+        "~/.local/share/eden/screenshots"
+      ]
     },
     {
       "id": "melonds",
@@ -163,7 +187,11 @@
           "{rom}"
         ]
       },
-      "m3u": true
+      "m3u": true,
+      "screenshotDirs": [
+        "~/.var/app/org.duckstation.DuckStation/config/duckstation/screenshots",
+        "~/.local/share/duckstation/screenshots"
+      ]
     },
     {
       "id": "pcsx2",
@@ -185,7 +213,11 @@
           "--",
           "{rom}"
         ]
-      }
+      },
+      "screenshotDirs": [
+        "~/.var/app/net.pcsx2.PCSX2/config/PCSX2/snaps",
+        "~/.config/PCSX2/snaps"
+      ]
     },
     {
       "id": "ppsspp",
@@ -207,7 +239,11 @@
           "{rom}"
         ]
       },
-      "appImageRepo": "hrydgard/ppsspp"
+      "appImageRepo": "hrydgard/ppsspp",
+      "screenshotDirs": [
+        "~/.var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SCREENSHOT",
+        "~/.config/ppsspp/PSP/SCREENSHOT"
+      ]
     },
     {
       "id": "vita3k",
@@ -302,7 +338,11 @@
       "appImagePrefixes": [
         "rpcs3"
       ],
-      "appImageRepo": "RPCS3/rpcs3-binaries-linux"
+      "appImageRepo": "RPCS3/rpcs3-binaries-linux",
+      "screenshotDirs": [
+        "~/.var/app/net.rpcs3.RPCS3/config/rpcs3/screenshots",
+        "~/.config/rpcs3/screenshots"
+      ]
     },
     {
       "id": "mupen64plus_fz",
@@ -343,7 +383,10 @@
           "{rom}"
         ]
       },
-      "appImageRepo": "mgba-emu/mgba"
+      "appImageRepo": "mgba-emu/mgba",
+      "screenshotDirs": [
+        "{game_dir}"
+      ]
     },
     {
       "id": "super_zsnes",
@@ -843,30 +886,6 @@
       "flatpakIds": [
         "io.github.dosbox-staging"
       ]
-    },
-    {
-      "id": "linux_xemu",
-      "name": "xemu",
-      "flathub": "app.xemu.xemu",
-      "flatpakIds": [
-        "app.xemu.xemu"
-      ],
-      "binaries": [
-        "xemu"
-      ],
-      "appImagePrefixes": [
-        "xemu"
-      ],
-      "appImageRepo": "xemu-project/xemu",
-      "platforms": [
-        "xbox"
-      ],
-      "launch": {
-        "args": [
-          "-dvd_path",
-          "{rom}"
-        ]
-      }
     },
     {
       "id": "linux_pico8",

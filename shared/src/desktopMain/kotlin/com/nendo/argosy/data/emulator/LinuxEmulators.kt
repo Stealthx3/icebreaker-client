@@ -15,7 +15,8 @@ data class LinuxEmulator(
     val flathubId: String? = null,
     val appImageRepo: String? = null,
     val platforms: Set<String> = emptySet(),
-    val m3u: Boolean = false
+    val m3u: Boolean = false,
+    val screenshotDirs: List<String> = emptyList()
 )
 
 data class LinuxLaunchArgs(val args: List<String>, val onlyTargetsContaining: String? = null)
