@@ -95,7 +95,12 @@ actual class GameLauncher @Inject constructor(
             is LaunchConfig.RetroArch -> {
                 val coreName = resolveCoreName(game) ?: return LaunchResult.NoCore(game.platformSlug)
                 val corePath = findRetroArchCore(install, coreName)
-                    ?: return LaunchResult.NoCore(game.platformSlug, "${coreName}_libretro.so is not installed in RetroArch")
+                    ?: installRetroArchCore(install, coreName).getOrElse { error ->
+                        return LaunchResult.NoCore(
+                            game.platformSlug,
+                            "${coreName}_libretro.so is not installed in RetroArch, and downloading it failed: ${error.message}"
+                        )
+                    }
                 LinuxLaunch.retroArch(install, corePath, romFile.absolutePath)
             }
             else -> LinuxLaunch.standalone(emulator.id, install, romFile.absolutePath)
@@ -163,6 +168,15 @@ actual class GameLauncher @Inject constructor(
             candidates
         )
         return found?.takeIf { it.isNotBlank() }
+    }
+
+    private fun installRetroArchCore(install: LinuxInstall, coreName: String): Result<String> {
+        val dir = File(LinuxLaunch.retroArchCoreInstallDir(install, System.getProperty("user.home")))
+        Logger.info(TAG, "[Launch] ${coreName}_libretro.so is missing; downloading it from the libretro buildbot")
+        return RetroArchCoreInstaller.install(coreName, dir)
+            .map { it.absolutePath }
+            .onSuccess { Logger.info(TAG, "[Launch] installed ${coreName}_libretro.so for RetroArch") }
+            .onFailure { Logger.warn(TAG, "[Launch] ${coreName}_libretro.so download failed: ${it.message}") }
     }
 
     private suspend fun resolveCoreName(game: GameEntity): String? {

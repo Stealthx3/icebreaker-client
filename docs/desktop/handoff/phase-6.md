@@ -2,7 +2,7 @@
 
 Rewritten (not appended) at the end of every work unit, so a fresh session can start from it alone. History and reasoning live in `DEVLOG.md` (Phase 6 section). Phase 5's summary: `phase-5.md`.
 
-**Updated:** 2026-11-28. Steps 1–1 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. Next: finish step 2 (a real check of the multi-disc and Eden paths when an emulator is available), then step 3 (RetroArch core installs).
+**Updated:** 2026-11-28. Steps 1–3 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. **Step 3 done** (DEVLOG 2026-11-28): missing RetroArch cores download from the libretro buildbot on launch. Still to check on real emulators: a multi-disc launch, the Eden install, a core download. Next: step 4 (screenshot upload).
 
 ## State
 
