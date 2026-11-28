@@ -2,11 +2,11 @@
 
 Rewritten (not appended) at the end of every work unit, so a fresh session can start from it alone. History and reasoning live in `DEVLOG.md` (Phase 6 section). Phase 5's summary: `phase-5.md`.
 
-**Updated:** 2026-11-28. No steps done yet. **Phase gate:** Phase 5 closed on 2026-11-28; Phase 6 starts only on the owner's go-ahead. The plan below is a proposal for the owner to confirm or change at the gate.
+**Updated:** 2026-11-28. Steps 1–1 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. Next: finish step 2 (a real check of the multi-disc and Eden paths when an emulator is available), then step 3 (RetroArch core installs).
 
 ## State
 
-- **Pacer:** `phase-gate`. It never resumes from there; wait for the owner. Usage limits are suspended for this project (owner, 2026-11-28).
+- **Pacer:** `working`. Usage limits are suspended for this project (owner, 2026-11-28).
 - **Git:** remote `git@github.com:Stealthx3/icebreaker-client.git` (renamed 2026-11-28). Tags `icebreaker-v1.0.1` (at `cd3ee5457`), `icebreaker-v1.0.0`, `icebreaker-v0.5.0`. No history rewrite.
 - **Other sessions' uncommitted files:** `docs/desktop/flathub-plan.md`, `docs/desktop/upstream-2.31-triage.md`, `scripts/desktop/vmlab/lab.sh`, `gm-define.sh`, `qemu-venus.sh`. Leave them alone.
 - **Lab VMs** are shut down (owner pause, 2026-11-27). Start only what a step needs; the IceFin guests are shared.

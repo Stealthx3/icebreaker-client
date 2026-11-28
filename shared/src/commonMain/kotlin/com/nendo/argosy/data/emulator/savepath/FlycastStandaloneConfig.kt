@@ -26,10 +26,27 @@ data class FlycastStandaloneConfig(val perGameVmu: Boolean, val vmuDir: String?)
 
         fun read(dataDir: String, fal: FileAccessLayer): FlycastStandaloneConfig {
             val dir = dataDir.trimEnd('/')
-            val configPath = "${File(dir).parent}/$CONFIG_NAME"
-            val text = fal.getInputStream(configPath)?.use { it.bufferedReader().readText() }.orEmpty()
+            val text = configPaths(dir).firstNotNullOfOrNull { path ->
+                fal.getInputStream(path)?.use { it.bufferedReader().readText() }
+            }.orEmpty()
             return parse(text, dir)
         }
+
+        /**
+         * Where `emu.cfg` can sit for the data folder [dataDir]: beside it, as on Android, or in
+         * the matching XDG config folder that Flycast uses on Linux.
+         */
+        fun configPaths(dataDir: String): List<String> = buildList {
+            add("${File(dataDir).parent}/$CONFIG_NAME")
+            LINUX_DATA_TO_CONFIG.forEach { (data, config) ->
+                if (dataDir.endsWith(data)) add("${dataDir.removeSuffix(data)}$config/$CONFIG_NAME")
+            }
+        }
+
+        private val LINUX_DATA_TO_CONFIG = listOf(
+            "/.local/share/flycast" to "/.config/flycast",
+            "/data/flycast" to "/config/flycast",
+        )
 
         /**
          * The settings in [text], an `emu.cfg`, read the way Flycast's IniFile reads them: an

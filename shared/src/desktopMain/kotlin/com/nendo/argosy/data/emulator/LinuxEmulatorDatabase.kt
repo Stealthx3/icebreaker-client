@@ -51,6 +51,7 @@ object LinuxEmulatorDatabase {
                 flathubId = entry.optString("flathub").takeIf { it.isNotEmpty() },
                 appImageRepo = entry.optString("appImageRepo").takeIf { it.contains('/') },
                 platforms = entry.strings("platforms").toSet(),
+                m3u = entry.optBoolean("m3u", false),
                 launch = entry.optJSONObject("launch")?.let { launch ->
                     LinuxLaunchArgs(
                         args = launch.strings("args"),

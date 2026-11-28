@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "emulators": [
     {
       "id": "retroarch",
@@ -35,7 +35,8 @@
           "-e",
           "{rom}"
         ]
-      }
+      },
+      "m3u": true
     },
     {
       "id": "cemu",
@@ -161,7 +162,8 @@
           "--",
           "{rom}"
         ]
-      }
+      },
+      "m3u": true
     },
     {
       "id": "pcsx2",
@@ -479,7 +481,8 @@
         "args": [
           "{rom}"
         ]
-      }
+      },
+      "m3u": true
     },
     {
       "id": "linux_mesen",
@@ -840,6 +843,46 @@
       "flatpakIds": [
         "io.github.dosbox-staging"
       ]
+    },
+    {
+      "id": "linux_xemu",
+      "name": "xemu",
+      "flathub": "app.xemu.xemu",
+      "flatpakIds": [
+        "app.xemu.xemu"
+      ],
+      "binaries": [
+        "xemu"
+      ],
+      "appImagePrefixes": [
+        "xemu"
+      ],
+      "appImageRepo": "xemu-project/xemu",
+      "platforms": [
+        "xbox"
+      ],
+      "launch": {
+        "args": [
+          "-dvd_path",
+          "{rom}"
+        ]
+      }
+    },
+    {
+      "id": "linux_pico8",
+      "name": "PICO-8",
+      "binaries": [
+        "pico8"
+      ],
+      "platforms": [
+        "pico8"
+      ],
+      "launch": {
+        "args": [
+          "-run",
+          "{rom}"
+        ]
+      }
     }
   ]
 }

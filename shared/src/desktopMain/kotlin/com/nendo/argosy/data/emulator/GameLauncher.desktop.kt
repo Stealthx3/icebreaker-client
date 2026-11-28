@@ -24,8 +24,9 @@ private const val TAG = "GameLauncher"
 /**
  * Launches a single-file game on a host emulator found by [EmulatorDetector]. The emulator comes
  * from [EmulatorResolver.getEmulatorPackageForGame], so the launcher and every screen that names
- * the game's emulator agree. Variants, multi-disc games, Steam, GameNative and Android apps are
- * not launched on desktop yet.
+ * the game's emulator agree. A multi-disc game launches its playlist when the emulator takes one
+ * ([LinuxEmulator.m3u], or a RetroArch core on an m3u platform) and otherwise one chosen disc.
+ * Variants, Steam, GameNative and Android apps are not launched on desktop yet.
  */
 @Singleton
 actual class GameLauncher @Inject constructor(
@@ -36,13 +37,14 @@ actual class GameLauncher @Inject constructor(
     private val overlayWriter: GameUserOverlayWriter,
     private val accountSwitchMarkerStore: AccountSwitchMarkerStore,
     private val baseRomFileResolver: BaseRomFileResolver,
-    private val volumeHealth: StorageVolumeHealth
+    private val volumeHealth: StorageVolumeHealth,
+    private val m3uManager: M3uManager
 ) {
     actual suspend fun launch(gameId: Long, discId: Long?, forResume: Boolean, selectedDiscPath: String?, variantFileId: Long?, skipVariantPrompt: Boolean, allowVariantPrompt: Boolean, prefetchedGame: GameEntity?): LaunchResult = withContext(Dispatchers.IO) {
-        launchInternal(gameId, forResume, prefetchedGame)
+        launchInternal(gameId, forResume, selectedDiscPath, prefetchedGame)
     }
 
-    private suspend fun launchInternal(gameId: Long, forResume: Boolean, prefetchedGame: GameEntity?): LaunchResult {
+    private suspend fun launchInternal(gameId: Long, forResume: Boolean, selectedDiscPath: String?, prefetchedGame: GameEntity?): LaunchResult {
         if (accountSwitchMarkerStore.isSwitching()) {
             Logger.warn(TAG, "launch() refused: an account switch is in progress")
             return LaunchResult.Error("Finishing the account switch - try again in a moment")
@@ -55,7 +57,6 @@ actual class GameLauncher @Inject constructor(
             game.source == GameSource.STEAM -> return LaunchResult.Error("Steam games cannot be launched on desktop yet")
             game.source == GameSource.GAMENATIVE -> return LaunchResult.Error("GameNative games cannot be launched on desktop")
             game.source == GameSource.ANDROID_APP || game.platformSlug == "android" -> return launchHostApp(game)
-            game.isMultiDisc -> return LaunchResult.Error("Multi-disc games cannot be launched on desktop yet")
         }
 
         val romPath = game.localPath ?: return LaunchResult.NoRomFile(null)
@@ -85,6 +86,11 @@ actual class GameLauncher @Inject constructor(
             return LaunchResult.NoEmulator(game.platformSlug)
         }
 
+        romFile = when (val choice = discChoice(game, romFile, emulator, selectedDiscPath)) {
+            is DiscChoice.Launch -> choice.file
+            is DiscChoice.Stop -> return choice.result
+        }
+
         val command = when (emulator.launchConfig) {
             is LaunchConfig.RetroArch -> {
                 val coreName = resolveCoreName(game) ?: return LaunchResult.NoCore(game.platformSlug)
@@ -102,6 +108,36 @@ actual class GameLauncher @Inject constructor(
         }
         Logger.info(TAG, "[Launch] ${romFile.name} via ${emulator.displayName} | gameId=$gameId | platform=${game.platformSlug} | ${install.kind} ${install.target}")
         return LaunchResult.Success(LinuxLaunch.intent(emulator.packageName, command))
+    }
+
+    private suspend fun discChoice(game: GameEntity, romFile: File, emulator: EmulatorDef, selectedDiscPath: String?): DiscChoice {
+        val isPlaylist = romFile.extension.equals("m3u", ignoreCase = true)
+        if (!game.isMultiDisc && !isPlaylist) return DiscChoice.Launch(romFile)
+        val playlist = when (val result = m3uManager.ensureM3u(game)) {
+            is M3uResult.Valid -> result.m3uFile
+            is M3uResult.Generated -> result.m3uFile
+            is M3uResult.SingleDisc -> return DiscChoice.Launch(result.discFile)
+            is M3uResult.NotApplicable, is M3uResult.Error -> romFile.takeIf { isPlaylist } ?: return DiscChoice.Launch(romFile)
+        }
+        if (acceptsPlaylist(emulator, game.platformSlug)) return DiscChoice.Launch(playlist)
+        selectedDiscPath?.let { return DiscChoice.Launch(File(it)) }
+        val discs = M3uManager.parseAllDiscs(playlist).filter { it.exists() }
+        return when (discs.size) {
+            0 -> DiscChoice.Stop(LaunchResult.NoRomFile(playlist.absolutePath))
+            1 -> DiscChoice.Launch(discs.single())
+            else -> DiscChoice.Stop(
+                LaunchResult.SelectDisc(game.id, discs.mapIndexed { index, file -> DiscOption(file.name, file.absolutePath, index + 1) })
+            ).also { Logger.info(TAG, "${emulator.displayName} takes one disc; asking which of ${discs.size} | gameId=${game.id}") }
+        }
+    }
+
+    private fun acceptsPlaylist(emulator: EmulatorDef, platformSlug: String): Boolean =
+        if (emulator.launchConfig is LaunchConfig.RetroArch) M3uManager.supportsM3u(platformSlug)
+        else LinuxEmulators.byId(emulator.id)?.m3u == true
+
+    private sealed interface DiscChoice {
+        data class Launch(val file: File) : DiscChoice
+        data class Stop(val result: LaunchResult) : DiscChoice
     }
 
     private suspend fun launchHostApp(game: GameEntity): LaunchResult {
