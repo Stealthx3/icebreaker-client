@@ -6,6 +6,8 @@ Rewritten (not appended) at the end of every work unit, so a fresh session can s
 
 ## State
 
+- **PR rule (owner via the coordinating session, 2026-11-29):** after opening any PR, message the coordinating IceSuite session with the repo, PR number, one line on what it does and how it was tested. It reviews and merges; don't build on a PR until it says continue. Stable/Flathub publishing, tags, releases, app IDs, licenses, history rewrites and renames are still held for the owner (SITTING-QUEUE).
+
 - **Pacer:** `working`. **Branches:** `feat/phase-6-steps-2-7` (pushed, PR pending), `feat/phase-6-step-8` (local + pushed; triage, DEVLOG, handoff). Local `main` still holds the 7 commits; leave it, don't push it. Usage limits are suspended for this project (owner, 2026-11-28).
 - **Git:** remote `git@github.com:Stealthx3/icebreaker-client.git` (renamed 2026-11-28). Tags `icebreaker-v1.0.1` (at `cd3ee5457`), `icebreaker-v1.0.0`, `icebreaker-v0.5.0`. No history rewrite.
 - **Other sessions' uncommitted files:** `docs/desktop/flathub-plan.md`, `docs/desktop/upstream-2.31-triage.md`, `scripts/desktop/vmlab/lab.sh`, `gm-define.sh`, `qemu-venus.sh`. Leave them alone.
