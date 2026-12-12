@@ -304,7 +304,7 @@ Recommend **v3.5.0, in one merge**. Against v3.1.1, v3.5.0 has 255 more conflict
 
 ## Owner decisions needed
 
-0. **Target:** merge v3.5.0 in one step, or v3.1.1 now and v3.5.0 later. *Recommend v3.5.0 in one merge (see "Target: v3.1.1 or v3.5.0").* The numbering below keeps its earlier order; decisions 8 to 12 are new.
+0. **Target: answered 2026-12-12 (owner): v3.5.0 in one merge.** The numbering below keeps its earlier order; decisions 8 to 12 are new.
 1. **Per-controller layouts:** take upstream's profiles for layout and swaps, keep our remaps beneath them, key both by `vendor:product:GUID`. *Recommend yes.*
 2. **Music on desktop:** enable it in this merge through libmpv (with MPRIS later), or merge it hidden and enable it in its own step. *Recommend hidden now, own step next: it needs playback API work and a desktop walk.*
 3. **RomM streaming:** keep hidden, or open the stream in the browser through the portal. *Recommend hidden for 1.1.0; revisit if testers ask.*
