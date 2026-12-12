@@ -7,18 +7,15 @@ actual object EdenInstall {
     const val FLATPAK_ID = "dev.eden_emu.eden"
 
     actual fun dataRoot(context: PlatformContext): String? {
-        val home = System.getProperty("user.home")
-        val found = HostShell.runScript(DETECT, emptyList()).orEmpty().lines()
-        return when {
-            "flatpak" in found -> "$home/.var/app/$FLATPAK_ID/data/eden"
-            "native" in found -> "$home/.local/share/eden"
-            else -> null
-        }
+        val eden = LinuxEmulators.byId("eden") ?: return null
+        val output = HostShell.runScript(LinuxEmulators.INVENTORY_SCRIPT, eden.binaries) ?: return null
+        val (home, inventory) = LinuxEmulators.parseInventory(output)
+        return rootFor(LinuxEmulators.findInstall(eden, inventory, "$home/Applications"), home)
     }
 
-    private val DETECT = """
-        flatpak info $FLATPAK_ID >/dev/null 2>&1 && echo flatpak
-        command -v eden >/dev/null 2>&1 && echo native
-        true
-    """.trimIndent()
+    fun rootFor(install: LinuxInstall?, home: String): String? = when (install?.kind) {
+        LinuxInstallKind.FLATPAK -> "$home/.var/app/$FLATPAK_ID/data/eden"
+        LinuxInstallKind.APPIMAGE, LinuxInstallKind.NATIVE -> "$home/.local/share/eden"
+        null -> null
+    }
 }

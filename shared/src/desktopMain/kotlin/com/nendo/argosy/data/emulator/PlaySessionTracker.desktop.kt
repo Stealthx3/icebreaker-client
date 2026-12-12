@@ -467,6 +467,7 @@ actual class PlaySessionTracker @Inject constructor(
         if (!saveRecoveryGate.tryClaimSessionEnd()) return
         _activeSession.value = null
         Logger.debug(TAG, "[SaveSync] SESSION gameId=${session.gameId} | Cancelled (no save backup)")
+        queueScreenshotsInBackground(session.gameId, session.emulatorPackage, session.startTime, Instant.now())
         scope.launch {
             try {
                 releaseSession(keepRecord = false)

@@ -22,11 +22,9 @@ import kotlinx.coroutines.withContext
 private const val TAG = "GameLauncher"
 
 /**
- * Launches a single-file game on a host emulator found by [EmulatorDetector]. The emulator comes
- * from [EmulatorResolver.getEmulatorPackageForGame], so the launcher and every screen that names
- * the game's emulator agree. A multi-disc game launches its playlist when the emulator takes one
- * ([LinuxEmulator.m3u], or a RetroArch core on an m3u platform) and otherwise one chosen disc.
- * Variants, Steam, GameNative and Android apps are not launched on desktop yet.
+ * Launches a game on the host emulator [EmulatorResolver.getEmulatorPackageForGame] names, found by
+ * [EmulatorDetector]. A multi-disc game launches its playlist when the emulator takes one, else one
+ * chosen disc ([DiscDecision]). Variants, Steam and GameNative games are not launched on desktop.
  */
 @Singleton
 actual class GameLauncher @Inject constructor(
@@ -96,10 +94,8 @@ actual class GameLauncher @Inject constructor(
                 val coreName = resolveCoreName(game) ?: return LaunchResult.NoCore(game.platformSlug)
                 val corePath = findRetroArchCore(install, coreName)
                     ?: installRetroArchCore(install, coreName).getOrElse { error ->
-                        return LaunchResult.NoCore(
-                            game.platformSlug,
-                            "${coreName}_libretro.so is not installed in RetroArch, and downloading it failed: ${error.message}"
-                        )
+                        Logger.warn(TAG, "launch() failed: ${coreName}_libretro.so missing and its download failed", error)
+                        return LaunchResult.NoCore(game.platformSlug)
                     }
                 LinuxLaunch.retroArch(install, corePath, romFile.absolutePath)
             }
@@ -124,25 +120,17 @@ actual class GameLauncher @Inject constructor(
             is M3uResult.SingleDisc -> return DiscChoice.Launch(result.discFile)
             is M3uResult.NotApplicable, is M3uResult.Error -> romFile.takeIf { isPlaylist } ?: return DiscChoice.Launch(romFile)
         }
-        if (acceptsPlaylist(emulator, game.platformSlug)) return DiscChoice.Launch(playlist)
-        selectedDiscPath?.let { return DiscChoice.Launch(File(it)) }
-        val discs = M3uManager.parseAllDiscs(playlist).filter { it.exists() }
-        return when (discs.size) {
-            0 -> DiscChoice.Stop(LaunchResult.NoRomFile(playlist.absolutePath))
-            1 -> DiscChoice.Launch(discs.single())
-            else -> DiscChoice.Stop(
-                LaunchResult.SelectDisc(game.id, discs.mapIndexed { index, file -> DiscOption(file.name, file.absolutePath, index + 1) })
-            ).also { Logger.info(TAG, "${emulator.displayName} takes one disc; asking which of ${discs.size} | gameId=${game.id}") }
+        val accepts = DiscDecision.acceptsPlaylist(
+            isRetroArch = emulator.launchConfig is LaunchConfig.RetroArch,
+            platformSupportsM3u = M3uManager.supportsM3u(game.platformSlug),
+            emulatorTakesM3u = LinuxEmulators.byId(emulator.id)?.m3u == true
+        )
+        val discs = if (accepts || selectedDiscPath != null) emptyList() else M3uManager.parseAllDiscs(playlist).filter { it.exists() }
+        return DiscDecision.choose(game.id, playlist, accepts, selectedDiscPath, discs).also {
+            if (it is DiscChoice.Stop && it.result is LaunchResult.SelectDisc) {
+                Logger.info(TAG, "${emulator.displayName} takes one disc; asking which of ${discs.size} | gameId=${game.id}")
+            }
         }
-    }
-
-    private fun acceptsPlaylist(emulator: EmulatorDef, platformSlug: String): Boolean =
-        if (emulator.launchConfig is LaunchConfig.RetroArch) M3uManager.supportsM3u(platformSlug)
-        else LinuxEmulators.byId(emulator.id)?.m3u == true
-
-    private sealed interface DiscChoice {
-        data class Launch(val file: File) : DiscChoice
-        data class Stop(val result: LaunchResult) : DiscChoice
     }
 
     private suspend fun launchHostApp(game: GameEntity): LaunchResult {
