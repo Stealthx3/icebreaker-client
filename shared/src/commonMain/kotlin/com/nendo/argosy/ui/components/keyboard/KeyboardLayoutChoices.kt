@@ -25,7 +25,6 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import android.view.inputmethod.InputMethodManager
 import java.util.Locale
 import com.nendo.argosy.platform.toggleSoftInput
 import com.nendo.argosy.platform.isAcceptingText
