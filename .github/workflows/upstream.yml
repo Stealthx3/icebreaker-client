@@ -1,0 +1,21 @@
+# IceBreaker: keep the `upstream` branch at rommapp/argosy-launcher's newest stable release
+# (icesuite-forkkit mirror, fast-forward only) and test-merge it into `main` daily (canary, pushes
+# nothing). Adoption stays manual with scripts/desktop/merge/* ("adopt": "none" in .icesuite.json).
+name: upstream
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    if: github.repository == 'Stealthx3/icebreaker-client'
+    uses: Stealthx3/icesuite-forkkit/.github/workflows/fork-mirror.yml@v1.0.0
+    permissions: { contents: write, issues: write }
+    with: { app-id: "${{ vars.FORKKIT_APP_ID }}" }
+    secrets: { app-private-key: "${{ secrets.FORKKIT_APP_KEY }}" }
+  canary:
+    needs: mirror
+    uses: Stealthx3/icesuite-forkkit/.github/workflows/fork-canary.yml@v1.0.0
+    permissions: { contents: read }
