@@ -1,15 +1,73 @@
 package com.nendo.argosy.ui.screens.stream
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Bundle
-import android.os.SystemClock
-import android.view.KeyEvent
-import android.view.MotionEvent
+import com.nendo.argosy.platform.PlatformManifest as Manifest
+import com.nendo.argosy.platform.SuppressLint
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.platform.PlatformIntentType as Intent
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.data
+import com.nendo.argosy.platform.flags
+import com.nendo.argosy.platform.putExtra
+import com.nendo.argosy.platform.component
+import com.nendo.argosy.platform.`package`
+import com.nendo.argosy.platform.getStringExtra
+import com.nendo.argosy.platform.className
+import com.nendo.argosy.platform.PlatformIntent
+import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
+import com.nendo.argosy.platform.PlatformUri as Uri
+import com.nendo.argosy.platform.authority
+import com.nendo.argosy.platform.encodedPath
+import com.nendo.argosy.platform.getQueryParameter
+import com.nendo.argosy.platform.host
+import com.nendo.argosy.platform.lastPathSegment
+import com.nendo.argosy.platform.path
+import com.nendo.argosy.platform.pathSegments
+import com.nendo.argosy.platform.queryParameterNames
+import com.nendo.argosy.platform.scheme
+import com.nendo.argosy.platform.PlatformUris
+import com.nendo.argosy.platform.PlatformBundle as Bundle
+import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
+import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
+import com.nendo.argosy.platform.name
+import com.nendo.argosy.platform.device
+import com.nendo.argosy.platform.deviceId
+import com.nendo.argosy.platform.downTime
+import com.nendo.argosy.platform.eventTime
+import com.nendo.argosy.platform.isFromSource
+import com.nendo.argosy.platform.keyCode
+import com.nendo.argosy.platform.metaState
+import com.nendo.argosy.platform.repeatCount
+import com.nendo.argosy.platform.scanCode
+import com.nendo.argosy.platform.source
+import com.nendo.argosy.core.input.AndroidKeyCodes
+import com.nendo.argosy.platform.PlatformMotionEvent as MotionEvent
+import com.nendo.argosy.platform.actionMasked
+import com.nendo.argosy.platform.getAxisValue
+import com.nendo.argosy.core.input.AndroidMotionAxes
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -22,7 +80,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
+import com.nendo.argosy.platform.PlatformActivityResultContracts as ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,11 +88,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
+import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
+import com.nendo.argosy.platform.displayId
 import androidx.lifecycle.lifecycleScope
 import com.nendo.argosy.DualScreenManager
 import com.nendo.argosy.DualScreenManagerHolder
-import com.nendo.argosy.shared.R
+import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.streaming.StreamEndReason
 import com.nendo.argosy.data.streaming.StreamPhase
@@ -214,7 +273,7 @@ class StreamPlayerActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun buildWebView(): WebView = WebView(this).apply {
         WebView.setWebContentsDebuggingEnabled(com.nendo.argosy.config.AppBuildConfig.DEBUG)
-        setBackgroundColor(android.graphics.Color.BLACK)
+        setBackgroundColor(com.nendo.argosy.platform.PlatformColor.BLACK)
         isFocusable = true
         isFocusableInTouchMode = true
         settings.javaScriptEnabled = true
@@ -226,7 +285,7 @@ class StreamPlayerActivity : ComponentActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                if (url == null || originOf(Uri.parse(url)) != roomOrigin) return
+                if (url == null || originOf(PlatformUris.parse(url)) != roomOrigin) return
                 view.evaluateJavascript(StreamGamepadBridge.INSTALL_SCRIPT, null)
                 view.evaluateJavascript(StreamPageScripts.HIDE_CHROME, null)
                 padInstalled = true
@@ -299,7 +358,7 @@ class StreamPlayerActivity : ComponentActivity() {
         }
         if (newRoom && room != null) {
             loadedRoom = room
-            roomOrigin = originOf(Uri.parse(room))
+            roomOrigin = originOf(PlatformUris.parse(room))
             padInstalled = false
             webView.loadUrl(room)
             awaitFirstFrame()
@@ -462,15 +521,15 @@ class StreamPlayerActivity : ComponentActivity() {
     private fun handleKey(event: KeyEvent): Boolean {
         if (HomeKeys.isHome(event) || event.keyCode in SYSTEM_KEYS) return super.dispatchKeyEvent(event)
         if (quickPanelOverlay.isOpen.value) return true
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && !uiState.value.capturesInput) return onBackKey(event)
+        if (event.keyCode == AndroidKeyCodes.KEYCODE_BACK && !uiState.value.capturesInput) return onBackKey(event)
         if (uiState.value.capturesInput) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event.action == AndroidKeyCodes.ACTION_DOWN && event.repeatCount == 0) {
                 controllerProfiles.forDevice(event.deviceId).gamepadEventFor(event.keyCode)?.let(::routeOverlay)
             }
             return true
         }
-        val pressed = event.action == KeyEvent.ACTION_DOWN
-        if ((pressed || event.action == KeyEvent.ACTION_UP) && pad.onKey(event.keyCode, pressed)) {
+        val pressed = event.action == AndroidKeyCodes.ACTION_DOWN
+        if ((pressed || event.action == AndroidKeyCodes.ACTION_UP) && pad.onKey(event.keyCode, pressed)) {
             pushPad()
             return true
         }
@@ -483,7 +542,7 @@ class StreamPlayerActivity : ComponentActivity() {
         if (uiState.value.capturesInput) return false
         val fromPad = event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
             event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)
-        if (fromPad && event.action == MotionEvent.ACTION_MOVE) {
+        if (fromPad && event.action == AndroidMotionAxes.ACTION_MOVE) {
             pad.onMotion { axis -> event.getAxisValue(axis) }
             pushPad()
             return true
@@ -498,7 +557,7 @@ class StreamPlayerActivity : ComponentActivity() {
 
     private fun onBackKey(event: KeyEvent): Boolean {
         when (event.action) {
-            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+            AndroidKeyCodes.ACTION_DOWN -> if (event.repeatCount == 0) {
                 backHoldJob?.cancel()
                 backHoldFired = false
                 backHoldJob = lifecycleScope.launch {
@@ -507,7 +566,7 @@ class StreamPlayerActivity : ComponentActivity() {
                     onBackHeld()
                 }
             }
-            KeyEvent.ACTION_UP -> {
+            AndroidKeyCodes.ACTION_UP -> {
                 val job = backHoldJob ?: return true
                 job.cancel()
                 backHoldJob = null
@@ -519,8 +578,8 @@ class StreamPlayerActivity : ComponentActivity() {
 
     private fun onBackHeld() {
         if (uiState.value.capturesInput) return
-        val displayId = (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) display else null)
-            ?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+        val displayId = (if (com.nendo.argosy.platform.PlatformBuild.VERSION.SDK_INT >= com.nendo.argosy.platform.PlatformBuild.VERSION_CODES.R) display else null)
+            ?.displayId ?: com.nendo.argosy.platform.DEFAULT_DISPLAY
         if (!quickPanelOverlay.show(displayId, resultOwner = this)) openControls()
     }
 
@@ -615,11 +674,11 @@ class StreamPlayerActivity : ComponentActivity() {
         private const val NOTICE_MS = 2_500L
         private const val PROBE_DRAWING = "true"
         private val SYSTEM_KEYS = setOf(
-            KeyEvent.KEYCODE_VOLUME_UP,
-            KeyEvent.KEYCODE_VOLUME_DOWN,
-            KeyEvent.KEYCODE_VOLUME_MUTE,
-            KeyEvent.KEYCODE_POWER,
-            KeyEvent.KEYCODE_APP_SWITCH
+            AndroidKeyCodes.KEYCODE_VOLUME_UP,
+            AndroidKeyCodes.KEYCODE_VOLUME_DOWN,
+            AndroidKeyCodes.KEYCODE_VOLUME_MUTE,
+            AndroidKeyCodes.KEYCODE_POWER,
+            AndroidKeyCodes.KEYCODE_APP_SWITCH
         )
         private val CLOSING_REASONS = setOf(
             StreamEndReason.SAVED_AND_EXITED,
@@ -634,7 +693,7 @@ class StreamPlayerActivity : ComponentActivity() {
         fun start(context: Context, options: Bundle?) {
             context.startActivity(
                 Intent(context, StreamPlayerActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    PlatformIntent.FLAG_ACTIVITY_NEW_TASK or PlatformIntent.FLAG_ACTIVITY_SINGLE_TOP
                 ),
                 options
             )

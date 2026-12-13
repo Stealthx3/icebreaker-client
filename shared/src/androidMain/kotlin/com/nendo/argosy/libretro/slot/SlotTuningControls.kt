@@ -1,6 +1,6 @@
 package com.nendo.argosy.libretro.slot
 
-import android.os.Bundle
+import com.nendo.argosy.platform.PlatformBundle as Bundle
 import androidx.core.os.bundleOf
 import com.nendo.argosy.data.model.ProfileTier
 import com.nendo.argosy.hardware.ClockLimits

@@ -1,14 +1,53 @@
 package com.nendo.argosy.hardware
 
 import android.accessibilityservice.AccessibilityService
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.os.Build
+import com.nendo.argosy.platform.PlatformActivityNotFoundException as ActivityNotFoundException
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.platform.PlatformIntentType as Intent
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.data
+import com.nendo.argosy.platform.flags
+import com.nendo.argosy.platform.putExtra
+import com.nendo.argosy.platform.component
+import com.nendo.argosy.platform.`package`
+import com.nendo.argosy.platform.getStringExtra
+import com.nendo.argosy.platform.className
+import com.nendo.argosy.platform.PlatformIntent
+import com.nendo.argosy.platform.PlatformConnectivityManager as ConnectivityManager
+import com.nendo.argosy.platform.activeNetwork
+import com.nendo.argosy.platform.getNetworkCapabilities
+import com.nendo.argosy.platform.registerDefaultNetworkCallback
+import com.nendo.argosy.platform.unregisterNetworkCallback
+import com.nendo.argosy.platform.hasCapability
+import com.nendo.argosy.platform.PlatformNetworkCapabilities as NetworkCapabilities
+import com.nendo.argosy.platform.NET_CAPABILITY_INTERNET
+import com.nendo.argosy.platform.PlatformBuild as Build
 import androidx.annotation.StringRes
-import com.nendo.argosy.shared.R
+import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.core.notification.NotificationType
@@ -23,7 +62,7 @@ import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.RootScriptRunner
 import com.nendo.argosy.util.RootShell
 import com.nendo.argosy.util.SafeCoroutineScope
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.nendo.argosy.di.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +167,7 @@ class PowerActions @Inject constructor(
     fun openAccessibilitySettings() {
         val intent = permissionRegistry.accessibilityScreen() ?: return
         try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(intent.addFlags(PlatformIntent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
             Logger.warn(TAG, "Accessibility settings did not open", e)
         }
@@ -156,7 +195,7 @@ class PowerActions @Inject constructor(
     private fun hasNetwork(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return caps.hasCapability(NET_CAPABILITY_INTERNET)
     }
 
     private suspend fun globalAction(action: Int): Boolean = withContext(Dispatchers.Main) {

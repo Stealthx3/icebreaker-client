@@ -1,9 +1,34 @@
 package com.nendo.argosy.data.setup
 
-import android.content.Context
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
 import android.hardware.display.DisplayManager
-import android.os.Handler
-import android.os.Looper
+import com.nendo.argosy.platform.PlatformHandler as Handler
+import com.nendo.argosy.platform.PlatformLooper as Looper
+import com.nendo.argosy.platform.PlatformLoopers
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -25,7 +50,7 @@ import com.nendo.argosy.util.DisplayAffinityHelper
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SafeCoroutineScope
 import com.nendo.argosy.util.SecondaryHomeComponent
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.nendo.argosy.di.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +116,7 @@ class SetupStateRepository @Inject constructor(
 
     fun start() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
-        displayAffinityHelper.registerDisplayListener(displayObserver, Handler(Looper.getMainLooper()))
+        displayAffinityHelper.registerDisplayListener(displayObserver, Handler(PlatformLoopers.getMainLooper()))
     }
 
     fun refresh() {

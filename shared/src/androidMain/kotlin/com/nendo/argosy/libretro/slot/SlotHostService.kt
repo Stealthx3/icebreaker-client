@@ -1,11 +1,23 @@
 package com.nendo.argosy.libretro.slot
 
 import android.app.Service
-import android.content.Intent
-import android.os.Bundle
-import android.os.Handler
+import com.nendo.argosy.platform.PlatformIntentType as Intent
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.data
+import com.nendo.argosy.platform.flags
+import com.nendo.argosy.platform.putExtra
+import com.nendo.argosy.platform.component
+import com.nendo.argosy.platform.`package`
+import com.nendo.argosy.platform.getStringExtra
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.className
+import com.nendo.argosy.platform.PlatformIntent
+import com.nendo.argosy.platform.PlatformBundle as Bundle
+import com.nendo.argosy.platform.PlatformHandler as Handler
 import android.os.IBinder
-import android.os.Looper
+import com.nendo.argosy.platform.PlatformLooper as Looper
+import com.nendo.argosy.platform.PlatformLoopers
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
@@ -57,7 +69,7 @@ class SlotHostService : Service() {
     private val documentRemote by lazy { RomMDocumentRemote(gameRepository, romMRepository) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val messenger = Messenger(Handler(Looper.getMainLooper()) { message -> receive(message) })
+    private val messenger = Messenger(Handler(PlatformLoopers.getMainLooper()) { message -> receive(message) })
     private var tuningState = Bundle()
 
     override fun onCreate() {

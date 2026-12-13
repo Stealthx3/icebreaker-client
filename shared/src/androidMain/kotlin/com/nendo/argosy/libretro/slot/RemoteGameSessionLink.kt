@@ -1,13 +1,47 @@
 package com.nendo.argosy.libretro.slot
 
 import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.platform.PlatformIntentType as Intent
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.data
+import com.nendo.argosy.platform.flags
+import com.nendo.argosy.platform.putExtra
+import com.nendo.argosy.platform.component
+import com.nendo.argosy.platform.`package`
+import com.nendo.argosy.platform.getStringExtra
+import com.nendo.argosy.platform.className
+import com.nendo.argosy.platform.PlatformIntent
 import android.content.ServiceConnection
-import android.os.Bundle
-import android.os.Handler
+import com.nendo.argosy.platform.PlatformBundle as Bundle
+import com.nendo.argosy.platform.PlatformHandler as Handler
 import android.os.IBinder
-import android.os.Looper
+import com.nendo.argosy.platform.PlatformLooper as Looper
+import com.nendo.argosy.platform.PlatformLoopers
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
@@ -40,7 +74,7 @@ class RemoteGameSessionLink(
     private val onNotice: (ResolvedNotice) -> Unit
 ) : GameSessionLink {
 
-    private val handler = Handler(Looper.getMainLooper()) { message -> receive(message) }
+    private val handler = Handler(PlatformLoopers.getMainLooper()) { message -> receive(message) }
     private val replyTo = Messenger(handler)
     private val pending = ArrayDeque<Message>()
     private val awaitingReplies = ConcurrentHashMap<Int, CompletableDeferred<Bundle>>()
@@ -200,7 +234,7 @@ class RemoteGameSessionLink(
             this.data = data
             this.replyTo = this@RemoteGameSessionLink.replyTo
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) enqueue(message) else handler.post { enqueue(message) }
+        if (Looper.myLooper() == PlatformLoopers.getMainLooper()) enqueue(message) else handler.post { enqueue(message) }
     }
 
     private fun enqueue(message: Message) {
