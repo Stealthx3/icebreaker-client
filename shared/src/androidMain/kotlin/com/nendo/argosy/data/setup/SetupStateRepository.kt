@@ -68,7 +68,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SetupStateRepository @Inject constructor(
+actual class SetupStateRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val syncPreferences: SyncPreferencesRepository,
     private val storagePreferences: StoragePreferencesRepository,
@@ -91,7 +91,7 @@ class SetupStateRepository @Inject constructor(
         }
     }
 
-    val facts: Flow<SetupFacts> = combine(
+    actual val facts: Flow<SetupFacts> = combine(
         syncPreferences.preferences,
         storagePreferences.preferences,
         appPreferences.preferences,
@@ -106,7 +106,7 @@ class SetupStateRepository @Inject constructor(
 
     val state: Flow<SetupState> = facts.map { SetupRouter.derive(it) }.distinctUntilChanged()
 
-    val needsSetup: Flow<Boolean> = facts.map { SetupRouter.needsSetup(it) }.distinctUntilChanged()
+    actual val needsSetup: Flow<Boolean> = facts.map { SetupRouter.needsSetup(it) }.distinctUntilChanged()
 
     private val displayObserver = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = refresh()
@@ -119,25 +119,25 @@ class SetupStateRepository @Inject constructor(
         displayAffinityHelper.registerDisplayListener(displayObserver, Handler(PlatformLoopers.getMainLooper()))
     }
 
-    fun refresh() {
+    actual fun refresh() {
         scope.launch { _access.value = readAccess() }
     }
 
-    suspend fun confirmLibrarySource() = syncPreferences.confirmRommLibrary()
+    actual suspend fun confirmLibrarySource() = syncPreferences.confirmRommLibrary()
 
-    suspend fun confirmLocalLibrary() = syncPreferences.confirmLocalLibrary()
+    actual suspend fun confirmLocalLibrary() = syncPreferences.confirmLocalLibrary()
 
-    suspend fun confirmRomFolder(path: String) = storagePreferences.confirmRomStoragePath(path)
+    actual suspend fun confirmRomFolder(path: String) = storagePreferences.confirmRomStoragePath(path)
 
-    suspend fun declineDefaultHome() = appPreferences.declineDefaultHome()
+    actual suspend fun declineDefaultHome() = appPreferences.declineDefaultHome()
 
-    suspend fun declineUsageAccess() = appPreferences.declineUsageAccess()
+    actual suspend fun declineUsageAccess() = appPreferences.declineUsageAccess()
 
-    suspend fun markPagesSeen(tokens: Set<String>) = appPreferences.markSetupPagesSeen(tokens)
+    actual suspend fun markPagesSeen(tokens: Set<String>) = appPreferences.markSetupPagesSeen(tokens)
 
-    suspend fun finishFlow() = appPreferences.finishSetupFlow()
+    actual suspend fun finishFlow() = appPreferences.finishSetupFlow()
 
-    suspend fun seedNewInstallHomeLayout() {
+    actual suspend fun seedNewInstallHomeLayout() {
         migration.await()
         homeLayoutSeed.run()
     }
@@ -146,7 +146,7 @@ class SetupStateRepository @Inject constructor(
      * Records the save sync answer. An answer of on goes through [SaveSyncGate] first and is not
      * recorded, returning false, while the person leaves a sync-required permission missing.
      */
-    suspend fun answerSaveSync(enabled: Boolean): Boolean {
+    actual suspend fun answerSaveSync(enabled: Boolean): Boolean {
         if (enabled && !saveSyncGate.clearToEnable()) return false
         syncPreferences.answerSaveSync(enabled)
         return true

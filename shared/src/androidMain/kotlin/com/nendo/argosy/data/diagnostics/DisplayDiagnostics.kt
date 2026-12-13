@@ -43,13 +43,13 @@ import javax.inject.Singleton
  * not read here; the caller attaches them from the dual-screen manager.
  */
 @Singleton
-class DisplayDiagnostics @Inject constructor(
+actual class DisplayDiagnostics @Inject constructor(
     @ApplicationContext private val context: Context,
     private val screenCatalog: ScreenCatalog
 ) {
     private val displayManager = context.getSystemService(DISPLAY_SERVICE) as DisplayManager
 
-    suspend fun read(): List<DisplaySnapshot> = withContext(Dispatchers.IO) {
+    actual suspend fun read(): List<DisplaySnapshot> = withContext(Dispatchers.IO) {
         val screens = screenCatalog.attachedScreens().associateBy { it.displayId }
         displayManager.displays
             .sortedBy { it.displayId }

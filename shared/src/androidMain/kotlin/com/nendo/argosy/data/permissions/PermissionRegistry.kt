@@ -73,23 +73,13 @@ import com.nendo.argosy.di.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-sealed interface PermissionGrant {
-    data class Screen(val intent: Intent) : PermissionGrant
-    data object StorageRequest : PermissionGrant
-    data object NotificationRequest : PermissionGrant
-    data object ScreenCaptureRequest : PermissionGrant
-    data object RootGrant : PermissionGrant
-    data object PrivilegedEnable : PermissionGrant
-    data object None : PermissionGrant
-}
-
 /**
  * The live state of every [ArgosyPermission] and the action that grants it. Reads package
  * manager and system settings, and the first read may probe a root shell: call it off the main
  * thread.
  */
 @Singleton
-class PermissionRegistry @Inject constructor(
+actual class PermissionRegistry @Inject constructor(
     @ApplicationContext private val context: Context,
     private val permissionHelper: PermissionHelper,
     private val screenCaptureManager: ScreenCaptureManager,
@@ -101,12 +91,12 @@ class PermissionRegistry @Inject constructor(
 ) {
     private val packageUri: Uri get() = PlatformUris.parse("package:${context.packageName}")
 
-    fun snapshot(lockScreenArt: Boolean = true): PermissionSnapshot = PermissionSnapshot(
+    actual fun snapshot(lockScreenArt: Boolean = true): PermissionSnapshot = PermissionSnapshot(
         availability = ArgosyPermission.entries.associateWith(::availabilityOf),
         relevant = ArgosyPermission.entries.filter { isRelevant(it, lockScreenArt) }.toSet()
     )
 
-    fun availabilityOf(permission: ArgosyPermission): PermissionAvailability = when (permission) {
+    actual fun availabilityOf(permission: ArgosyPermission): PermissionAvailability = when (permission) {
         ArgosyPermission.ALL_FILES_ACCESS ->
             PermissionAvailability.of(StorageAccess.isGranted(context), grantable = true)
         ArgosyPermission.USAGE_ACCESS -> PermissionAvailability.of(
@@ -152,7 +142,7 @@ class PermissionRegistry @Inject constructor(
      * What acting on [permission] does in its [availability]: a missing permission opens the way
      * to grant it, a granted one opens the Android screen where it can be turned off.
      */
-    fun grantFor(permission: ArgosyPermission, availability: PermissionAvailability): PermissionGrant {
+    actual fun grantFor(permission: ArgosyPermission, availability: PermissionAvailability): PermissionGrant {
         val granted = availability == PermissionAvailability.GRANTED
         return when (permission) {
             ArgosyPermission.ALL_FILES_ACCESS -> PermissionGrant.StorageRequest
@@ -181,7 +171,7 @@ class PermissionRegistry @Inject constructor(
      * access, all files access, notifications on Android 13 and newer, and the accessibility
      * service. Blocks on the shell.
      */
-    fun grantOnRoot(permission: ArgosyPermission) {
+    actual fun grantOnRoot(permission: ArgosyPermission) {
         when (permission) {
             ArgosyPermission.USAGE_ACCESS -> keepAlivePolicy.get().grantUsageAccessOnRoot()
             ArgosyPermission.ALL_FILES_ACCESS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -195,13 +185,13 @@ class PermissionRegistry @Inject constructor(
         }
     }
 
-    fun hasRootRoute(): Boolean = RootShell.isAvailable
+    actual fun hasRootRoute(): Boolean = RootShell.isAvailable
 
     /**
      * Whether Android holds the accessibility service behind "Allow restricted settings", which
      * it does from Android 13 for an install made from a local or downloaded file.
      */
-    fun restrictedSettingsApply(): Boolean {
+    actual fun restrictedSettingsApply(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val source = runCatching {
             context.packageManager.getInstallSourceInfo(context.packageName).packageSource
@@ -210,9 +200,9 @@ class PermissionRegistry @Inject constructor(
             source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
     }
 
-    fun accessibilityScreen(): Intent? = resolving(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    actual fun accessibilityScreen(): Intent? = resolving(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 
-    fun appInfoScreen(): Intent? = resolving(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+    actual fun appInfoScreen(): Intent? = resolving(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
 
     private fun runRootCommand(command: String) {
         if (!RootShell.isAvailable) return

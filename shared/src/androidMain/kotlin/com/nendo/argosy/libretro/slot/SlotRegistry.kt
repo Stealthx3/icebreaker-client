@@ -15,23 +15,12 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class LiveSlot(
-    val slotIndex: Int,
-    val pid: Int,
-    val taskId: Int,
-    val gameId: Long,
-    val variantFileId: Long?,
-    val platformSlug: String?,
-    val startedAtMillis: Long,
-    val hardcore: Boolean
-)
-
 /**
  * The game slots holding a built-in game right now, as their processes registered them with
  * [SlotHostService]. Lives in Argosy's main process; slot processes never read it.
  */
 @Singleton
-class SlotRegistry @Inject constructor() {
+actual class SlotRegistry @Inject constructor() {
 
     private val _slots = MutableStateFlow<Map<Int, LiveSlot>>(emptyMap())
     val slots: StateFlow<Map<Int, LiveSlot>> = _slots.asStateFlow()
@@ -43,7 +32,7 @@ class SlotRegistry @Inject constructor() {
     /**
      * Slots whose process died while still registered, without saying it was closing.
      */
-    val died: SharedFlow<LiveSlot> = _died.asSharedFlow()
+    actual val died: SharedFlow<LiveSlot> = _died.asSharedFlow()
 
     fun reportDied(slot: LiveSlot) {
         _died.tryEmit(slot)
@@ -71,7 +60,7 @@ class SlotRegistry @Inject constructor() {
      * The lowest slot no game holds, when the open games leave room for a [platformSlug] game;
      * null when they do not.
      */
-    fun freeSlotFor(platformSlug: String?): Int? {
+    actual fun freeSlotFor(platformSlug: String?): Int? {
         if (usedUnits() + GameSlots.weightOf(platformSlug) > GameSlots.CAPACITY_UNITS) return null
         return (1..GameSlots.activities.size).firstOrNull { it !in _slots.value }
     }

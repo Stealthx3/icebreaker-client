@@ -36,7 +36,7 @@ import javax.inject.Singleton
  * one notice on return and the change sheet before the next launch.
  */
 @Singleton
-class PermissionWatch @Inject constructor(
+actual class PermissionWatch @Inject constructor(
     private val registry: PermissionRegistry,
     private val appPreferences: AppPreferencesRepository,
     private val syncPreferences: SyncPreferencesRepository,
@@ -61,11 +61,11 @@ class PermissionWatch @Inject constructor(
      * Takes [permission]'s state at the next review as acknowledged, for a change the person makes
      * from Argosy's own permissions page.
      */
-    fun expectChange(permission: ArgosyPermission) {
+    actual fun expectChange(permission: ArgosyPermission) {
         expected.update { it + permission }
     }
 
-    suspend fun clearForLaunch(): Boolean {
+    actual suspend fun clearForLaunch(): Boolean {
         val review = guarded("launch review") {
             reviewLock.withLock { review().also { appPreferences.setPermissionRecord(it.record) } }
         } ?: return true

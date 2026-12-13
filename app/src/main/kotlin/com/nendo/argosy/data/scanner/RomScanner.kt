@@ -68,6 +68,10 @@ class RomScanner @Inject constructor(
     override val isScanning: kotlinx.coroutines.flow.Flow<Boolean>
         get() = progress.map { it.isScanning }
 
+    override suspend fun scanFolder(path: String, adoptRomMMatches: Boolean) {
+        scanDirectory(path, adoptRomMMatches)
+    }
+
     private val scanLock = Mutex()
 
     suspend fun initializePlatforms() {

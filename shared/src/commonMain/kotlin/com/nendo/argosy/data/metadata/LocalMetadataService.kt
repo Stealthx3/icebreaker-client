@@ -3,7 +3,6 @@ package com.nendo.argosy.data.metadata
 import com.nendo.argosy.data.model.LocalMetadataState
 import com.nendo.argosy.data.platform.PlatformFolderResolver
 import com.nendo.argosy.data.repository.LocalBiosImporter
-import com.nendo.argosy.data.scanner.RomScanner
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SafeCoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -37,7 +36,7 @@ class LocalMetadataService internal constructor(
     private val settings: suspend () -> MetadataProviderSettings
 ) {
     @Inject constructor(
-        romScanner: RomScanner,
+        romScanActivity: com.nendo.argosy.data.scanner.RomScanActivity,
         folderResolver: PlatformFolderResolver,
         fileAudit: LocalFileAudit,
         store: LocalMetadataStore,
@@ -47,7 +46,7 @@ class LocalMetadataService internal constructor(
     ) : this(
         SafeCoroutineScope(Dispatchers.IO, TAG),
         { path, adopt ->
-            romScanner.scanDirectory(path, adopt)
+            romScanActivity.scanFolder(path, adopt)
             localBiosImporter.importFrom(File(path))
         },
         { folderResolver.storageBase()?.absolutePath },

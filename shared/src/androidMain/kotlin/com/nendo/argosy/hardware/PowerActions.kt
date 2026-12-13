@@ -73,29 +73,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * How the Power page reaches the device: a root shell, Argosy's accessibility service, or
- * neither. A root shell wins when both are present.
- */
-enum class PowerRoute {
-    ROOT,
-    ACCESSIBILITY,
-    NONE;
-
-    companion object {
-        fun select(rootAvailable: Boolean, accessibilityBound: Boolean): PowerRoute = when {
-            rootAvailable -> ROOT
-            accessibilityBound -> ACCESSIBILITY
-            else -> NONE
-        }
-
-        fun sleepAvailable(route: PowerRoute, sdkInt: Int): Boolean = when (route) {
-            ROOT -> true
-            ACCESSIBILITY -> sdkInt >= Build.VERSION_CODES.P
-            NONE -> false
-        }
-    }
-}
 
 /**
  * Sleep, restart and power off for the quick panel's Power page. Restart and power off push the
@@ -103,7 +80,7 @@ enum class PowerRoute {
  * posts its own failure notice and runs in this holder's scope, outliving the panel that asked.
  */
 @Singleton
-class PowerActions @Inject constructor(
+actual class PowerActions @Inject constructor(
     @ApplicationContext private val context: Context,
     private val runningGames: RunningGames,
     private val gameRepository: GameRepository,
@@ -114,24 +91,24 @@ class PowerActions @Inject constructor(
 ) {
     private val scope = SafeCoroutineScope(Dispatchers.IO, TAG)
 
-    val running: StateFlow<RunningGamesSnapshot> get() = runningGames.state
+    actual val running: StateFlow<RunningGamesSnapshot> get() = runningGames.state
 
-    suspend fun watchRunning() = runningGames.watch()
+    actual suspend fun watchRunning() = runningGames.watch()
 
-    suspend fun currentRoute(): PowerRoute = withContext(Dispatchers.IO) {
+    actual suspend fun currentRoute(): PowerRoute = withContext(Dispatchers.IO) {
         PowerRoute.select(
             rootAvailable = RootShell.isAvailable,
             accessibilityBound = FocusAccessibilityService.instance != null
         )
     }
 
-    suspend fun gameTitle(gameId: Long): String? = withContext(Dispatchers.IO) { gameRepository.getById(gameId)?.title }
+    actual suspend fun gameTitle(gameId: Long): String? = withContext(Dispatchers.IO) { gameRepository.getById(gameId)?.title }
 
-    suspend fun appLabel(packageName: String): String? = withContext(Dispatchers.IO) {
+    actual suspend fun appLabel(packageName: String): String? = withContext(Dispatchers.IO) {
         appsRepository.getAppLabel(packageName) ?: EmulatorRegistry.getByPackage(packageName)?.displayName
     }
 
-    fun sleep(route: PowerRoute): Deferred<Boolean> = scope.async {
+    actual fun sleep(route: PowerRoute): Deferred<Boolean> = scope.async {
         val slept = when (route) {
             PowerRoute.ROOT -> RootShell.run(context, LidSleepGuard.SLEEP_SCRIPT)?.succeeded == true
             PowerRoute.ACCESSIBILITY -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
@@ -142,11 +119,11 @@ class PowerActions @Inject constructor(
         slept
     }
 
-    fun restart(): Deferred<Boolean> = scope.async {
+    actual fun restart(): Deferred<Boolean> = scope.async {
         runAfterSavePush(R.string.ui_quick_settings_power_failed_restart) { RootScriptRunner.reboot() }
     }
 
-    fun powerOff(): Deferred<Boolean> = scope.async {
+    actual fun powerOff(): Deferred<Boolean> = scope.async {
         runAfterSavePush(R.string.ui_quick_settings_power_failed_off) { RootScriptRunner.shutdown() }
     }
 
@@ -154,7 +131,7 @@ class PowerActions @Inject constructor(
      * Saves and closes every built-in game, then opens the system power menu through the
      * accessibility service.
      */
-    fun openSystemPowerMenu(): Deferred<Boolean> = scope.async {
+    actual fun openSystemPowerMenu(): Deferred<Boolean> = scope.async {
         val builtIn = runningGames.refresh()
             .filter { it.packageName == EmulatorRegistry.BUILTIN_PACKAGE }
             .map { it.taskId }
@@ -164,7 +141,7 @@ class PowerActions @Inject constructor(
         opened
     }
 
-    fun openAccessibilitySettings() {
+    actual fun openAccessibilitySettings() {
         val intent = permissionRegistry.accessibilityScreen() ?: return
         try {
             context.startActivity(intent.addFlags(PlatformIntent.FLAG_ACTIVITY_NEW_TASK))

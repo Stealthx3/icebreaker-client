@@ -65,7 +65,7 @@ private const val EVENT_BUFFER = 8
  * its own.
  */
 @Singleton
-class BatteryMonitor @Inject constructor(
+actual class BatteryMonitor @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val _sample = MutableStateFlow<BatterySample?>(null)
@@ -75,12 +75,12 @@ class BatteryMonitor @Inject constructor(
         extraBufferCapacity = EVENT_BUFFER,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
-    val events: SharedFlow<BatteryStep> = _events.asSharedFlow()
+    actual val events: SharedFlow<BatteryStep> = _events.asSharedFlow()
 
     private var step: BatteryStep? = null
     private var receiver: BroadcastReceiver? = null
 
-    fun start() {
+    actual fun start() {
         if (receiver != null) return
         val batteryReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -91,20 +91,20 @@ class BatteryMonitor @Inject constructor(
         context.registerReceiver(batteryReceiver, IntentFilter(PlatformIntent.ACTION_BATTERY_CHANGED))
     }
 
-    fun stop() {
+    actual fun stop() {
         receiver?.let { registered -> runCatching { context.unregisterReceiver(registered) } }
         receiver = null
         step = null
     }
 
-    fun chargeTimeRemaining(): Duration? {
+    actual fun chargeTimeRemaining(): Duration? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         val batteryManager = context.getSystemService(BatteryManager::class.java) ?: return null
         val remainingMs = batteryManager.computeChargeTimeRemaining()
         return if (remainingMs > 0) Duration.ofMillis(remainingMs) else null
     }
 
-    fun dischargeTimeRemaining(): Duration? {
+    actual fun dischargeTimeRemaining(): Duration? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         val powerManager = context.getSystemService(PowerManager::class.java) ?: return null
         return runCatching { powerManager.batteryDischargePrediction }.getOrNull()
