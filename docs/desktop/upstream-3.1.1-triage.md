@@ -304,6 +304,8 @@ Recommend **v3.5.0, in one merge**. Against v3.1.1, v3.5.0 has 255 more conflict
 
 ## Owner decisions needed
 
+**Answered 2026-12-12 (owner): Decision 0 is v3.5.0 in one merge; decisions 1–12 accepted as recommended below.**
+
 0. **Target: answered 2026-12-12 (owner): v3.5.0 in one merge.** The numbering below keeps its earlier order; decisions 8 to 12 are new.
 1. **Per-controller layouts:** take upstream's profiles for layout and swaps, keep our remaps beneath them, key both by `vendor:product:GUID`. *Recommend yes.*
 2. **Music on desktop:** enable it in this merge through libmpv (with MPRIS later), or merge it hidden and enable it in its own step. *Recommend hidden now, own step next: it needs playback API work and a desktop walk.*
