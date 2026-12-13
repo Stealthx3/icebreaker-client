@@ -1,6 +1,3 @@
-# IceBreaker: keep the `upstream` branch at rommapp/argosy-launcher's newest stable release
-# (icesuite-forkkit mirror, fast-forward only) and test-merge it into `main` daily (canary, pushes
-# nothing). Adoption stays manual with scripts/desktop/merge/* ("adopt": "none" in .icesuite.json).
 name: upstream
 
 on:
