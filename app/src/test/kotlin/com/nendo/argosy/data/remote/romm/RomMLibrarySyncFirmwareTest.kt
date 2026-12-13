@@ -72,7 +72,7 @@ class RomMLibrarySyncFirmwareTest {
             apiClient = apiClient,
             connectionManager = connectionManager,
             userPreferencesRepository = preferencesRepository,
-            database = mockk(relaxed = true),
+            database = inlineTransactionDatabase(),
             gameDao = gameDao,
             homeTileDao = mockk(relaxed = true),
             gameDiscDao = gameDiscDao,
@@ -81,8 +81,6 @@ class RomMLibrarySyncFirmwareTest {
             saveCacheDao = mockk(relaxed = true),
             localRomFiles = LocalRomFiles(gameFileDao, gameDiscDao),
             platformDao = platformDao,
-            emulatorConfigDao = mockk(relaxed = true),
-            platformLibretroSettingsDao = mockk(relaxed = true),
             playSessionDao = mockk(relaxed = true),
             firmwareDao = mockk(relaxed = true),
             controllerMappingDao = mockk(relaxed = true),
@@ -107,7 +105,8 @@ class RomMLibrarySyncFirmwareTest {
             siblingGroupRepository = mockk(relaxed = true),
             variantFileCleanup = mockk(relaxed = true),
             gameArtDao = mockk(relaxed = true),
-            gameScreenshotDao = mockk(relaxed = true)
+            gameScreenshotDao = mockk(relaxed = true),
+            steamLibrarySync = mockk(relaxed = true)
         )
     }
 

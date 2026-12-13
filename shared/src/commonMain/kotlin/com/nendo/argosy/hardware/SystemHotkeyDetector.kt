@@ -14,6 +14,7 @@ import com.nendo.argosy.platform.repeatCount
 import com.nendo.argosy.platform.scanCode
 import com.nendo.argosy.platform.source
 import com.nendo.argosy.core.input.AndroidKeyCodes
+import com.nendo.argosy.core.input.HomeKeys
 
 enum class SystemHotkeyAction { HOME, BACK }
 
@@ -74,27 +75,25 @@ object SystemHotkeyCombos {
     fun isValid(combo: List<Int>): Boolean =
         combo.size in MIN_KEYS..MAX_KEYS && combo.distinct().size == combo.size && combo.all(::isRecordable)
 
-    private val RESERVED = setOf(
-        AndroidKeyCodes.KEYCODE_UNKNOWN,
-        AndroidKeyCodes.KEYCODE_HOME,
-        AndroidKeyCodes.KEYCODE_BACK,
-        AndroidKeyCodes.KEYCODE_BUTTON_MODE
-    )
+    private val RESERVED = HomeKeys.RESERVED + setOf(AndroidKeyCodes.KEYCODE_UNKNOWN, AndroidKeyCodes.KEYCODE_BACK)
 }
 
 /**
  * Global Home, Back and quick panel from controller combos while another app is in front; true
  * marks a consumed event. While [quickPanelAvailable], the Back combo fires Back on release and
- * opens the quick panel once held for [BACK_COMBO_HOLD_MS].
+ * opens the quick panel once held for [BACK_COMBO_HOLD_MS]. A guide tap goes Home and a guide
+ * held for [GUIDE_HOLD_MS] calls [openRunning]. [config] receives the input device id of the
+ * pressed key, and a chord keeps the config of the key that started it.
  */
 class SystemHotkeyDetector(
-    private val config: () -> SystemHotkeyConfig,
+    private val config: (Int) -> SystemHotkeyConfig,
     private val foreignAppInFront: () -> Boolean,
     private val scheduleHold: (Runnable, Long) -> Unit,
     private val cancelHold: (Runnable) -> Unit,
     private val perform: (SystemHotkeyAction) -> Unit,
     private val quickPanelAvailable: () -> Boolean = { false },
-    private val openQuickPanel: () -> Unit = {}
+    private val openQuickPanel: () -> Unit = {},
+    private val openRunning: () -> Unit = {}
 ) {
     private val held = mutableSetOf<Int>()
     private val consumedUps = mutableSetOf<Int>()
@@ -119,13 +118,13 @@ class SystemHotkeyDetector(
 
     private val guideHold = Runnable {
         guideHoldFired = true
-        perform(SystemHotkeyAction.BACK)
+        openRunning()
     }
 
-    fun onKeyDown(keyCode: Int, isRepeat: Boolean): Boolean {
+    fun onKeyDown(keyCode: Int, isRepeat: Boolean, deviceId: Int): Boolean {
         if (isRepeat) return keyCode in consumedUps
-        if (!(chord ?: config()).tracks(keyCode)) return false
-        if (held.isEmpty()) chord = config().takeIf { it.enabled && foreignAppInFront() }
+        if (!(chord ?: config(deviceId)).tracks(keyCode)) return false
+        if (held.isEmpty()) chord = config(deviceId).takeIf { it.enabled && foreignAppInFront() }
         held += keyCode
         val active = chord ?: return false
         return when {

@@ -34,6 +34,11 @@ sealed interface GamepadEvent {
     data object LongSelect : GamepadEvent
 }
 
+const val LONG_PRESS_THRESHOLD_MS = 500L
+
+fun ControllerProfile.gamepadEventFor(keyCode: Int): GamepadEvent? =
+    mapKeycodeToGamepadEvent(keyCode, swapAB, swapXY, swapStartSelect)
+
 fun mapKeycodeToGamepadEvent(
     keyCode: Int,
     swapAB: Boolean = false,

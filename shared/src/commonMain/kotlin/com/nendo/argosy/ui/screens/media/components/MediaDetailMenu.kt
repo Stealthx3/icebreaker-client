@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
 import com.nendo.argosy.platform.getLaunchIntentForPackage
@@ -72,6 +71,7 @@ import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
 import com.nendo.argosy.ui.screens.media.MediaDetailRow
@@ -102,10 +102,11 @@ fun MediaDetailMenu(
 ) {
     val listState = rememberLazyListState()
     val isSectionFocused = uiState.section == MediaDetailSection.MENU
+    val reduced = reducedMotion()
 
     LaunchedEffect(uiState.rows, uiState.rowIndex) {
         if (uiState.rowIndex in uiState.rows.indices) {
-            listState.animateScrollToItemCentered(uiState.rowIndex)
+            listState.animateScrollToItemCentered(uiState.rowIndex, reduced)
         }
     }
 
@@ -216,8 +217,8 @@ private fun MediaMenuRow(
 ) {
     val theme = LocalArgosyTheme.current
     val contentColor = when {
-        focused -> lerp(theme.focusAccent, Color.White, 0.45f)
-        selected -> theme.textPrimary
+        focused -> theme.focusLabel
+        selected -> theme.accentInk
         else -> theme.textDim
     }
 

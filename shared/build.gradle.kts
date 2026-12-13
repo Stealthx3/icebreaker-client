@@ -489,7 +489,6 @@ kotlin {
             implementation(libs.androidx.navigation.compose)
             implementation(libs.androidx.tv.foundation)
             implementation(libs.androidx.tv.material)
-            implementation(libs.bundles.camerax)
             implementation(libs.androidx.palette)
         }
         getByName("desktopMain").dependencies {

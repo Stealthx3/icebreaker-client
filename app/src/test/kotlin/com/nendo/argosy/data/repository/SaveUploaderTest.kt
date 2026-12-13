@@ -54,6 +54,7 @@ class SaveUploaderTest {
     private val romMApi = mockk<RomMApi>(relaxed = true)
     private val platformHandler = mockk<PlatformSaveHandler>(relaxed = true)
     private val apiClient = mockk<SaveSyncApiClient>(relaxed = true)
+    private val ownershipTracker = mockk<com.nendo.argosy.data.sync.SaveOwnershipTracker>(relaxed = true)
 
     private lateinit var uploader: SaveUploader
 
@@ -90,6 +91,7 @@ class SaveUploaderTest {
         coEvery { apiClient.checkSavesForGame(any(), any()) } returns emptyList()
 
         coEvery { gameDao.getById(gameId) } returns game
+        coEvery { ownershipTracker.otherGameAt(any(), any(), any()) } returns null
         coEvery { emulatorResolver.getEmulatorPackageForGame(any(), any(), any()) } returns null
 
         every { fal.exists(any()) } answers { File(firstArg<String>()).exists() }
@@ -121,7 +123,8 @@ class SaveUploaderTest {
             conflictDetector = conflictDetector,
             saveCacheManager = dagger.Lazy { saveCacheManager },
             syncPreferencesRepository = mockk(relaxed = true),
-            emulatorSaveConfigRepository = mockk(relaxed = true)
+            emulatorSaveConfigRepository = mockk(relaxed = true),
+            saveOwnershipTracker = ownershipTracker
         )
     }
 
@@ -156,6 +159,99 @@ class SaveUploaderTest {
         assertEquals(true, (result as SaveSyncResult.Success).noOp)
         coVerify(exactly = 0) { romMApi.uploadSave(any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
         coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    @Test
+    fun `a retroarch core without save sync uploads nothing even from an earlier core's cached path`() = runTest {
+        coEvery { apiClient.resolveCoreForGame(any<GameEntity>(), "retroarch_64") } returns "mesen2"
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, "retroarch_64", SaveSyncApiClient.AUTOSAVE_SLOT_NAME, any())
+        } returns SaveSyncEntity(
+            id = 12L, gameId = gameId, rommId = rommId, emulatorId = "retroarch_64", channelName = null,
+            rommSaveId = 556L, localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+
+        val result = uploader.uploadSave(gameId, "retroarch_64", channelName = null)
+
+        assertTrue("expected NoSaveFound but got $result", result is SaveSyncResult.NoSaveFound)
+        coVerify(exactly = 0) { romMApi.uploadSave(any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    @Test
+    fun `a game that launches with an ad-hoc app is not configured and never uploads`() = runTest {
+        coEvery { apiClient.resolveEmulatorForGame(any()) } returns null
+        coEvery { apiClient.launchesAdHoc(any()) } returns true
+
+        val result = uploader.uploadSave(gameId, "default", channelName = null)
+
+        assertTrue("expected NotConfigured but got $result", result is SaveSyncResult.NotConfigured)
+        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    @Test
+    fun `a save another game last wrote at the shared path is never uploaded for this game`() = runTest {
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.AUTOSAVE_SLOT_NAME, any())
+        } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId,
+            localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD
+        )
+        coEvery { ownershipTracker.otherGameAt(preparedFile.absolutePath, emulatorId, gameId) } returns 8L
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        assertTrue("expected NoSaveFound but got $result", result is SaveSyncResult.NoSaveFound)
+        coVerify(exactly = 0) { romMApi.uploadSave(any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    @Test
+    fun `a game with no emulator that is not ad-hoc still reports an error`() = runTest {
+        coEvery { apiClient.resolveEmulatorForGame(any()) } returns null
+        coEvery { apiClient.launchesAdHoc(any()) } returns false
+
+        val result = uploader.uploadSave(gameId, "default", channelName = null)
+
+        assertTrue("expected Error but got $result", result is SaveSyncResult.Error)
+    }
+
+    @Test
+    fun `a save whose clock ticked but whose save data did not is skipped by identity`() = runTest {
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.AUTOSAVE_SLOT_NAME, any())
+        } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, rommSaveId = 555L,
+            localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_SYNCED,
+            localContentHash = "ram-and-old-clock", localIdentityHash = "ram"
+        )
+        every { saveArchiver.calculateContentHash(any()) } returns "ram-and-new-clock"
+        coEvery { saveCacheManager.calculateLocalSaveIdentity(any(), gameId, any()) } returns "ram"
+        coEvery { saveCacheDao.getByGameAndHash(any(), any(), any()) } returns null
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        assertEquals(true, (result as SaveSyncResult.Success).noOp)
+        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+        coVerify(exactly = 0) { romMApi.uploadSave(any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    @Test
+    fun `a save whose data changed is not skipped when only an old identity is recorded`() = runTest {
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.AUTOSAVE_SLOT_NAME, any())
+        } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, rommSaveId = 555L,
+            localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_SYNCED,
+            localContentHash = "ram-and-old-clock", localIdentityHash = "ram"
+        )
+        every { saveArchiver.calculateContentHash(any()) } returns "played-and-new-clock"
+        coEvery { saveCacheManager.calculateLocalSaveIdentity(any(), gameId, any()) } returns "played"
+        coEvery { saveCacheDao.getByGameAndHash(any(), any(), any()) } returns null
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        assertTrue("expected an upload attempt, got noOp", result !is SaveSyncResult.Success || !result.noOp)
     }
 
     @Test

@@ -34,8 +34,8 @@ android {
         applicationId = "com.nendo.argosy"
         minSdk = 26
         targetSdk = 35
-        versionCode = 375
-        versionName = "2.31.0"
+        versionCode = 394
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -53,6 +53,7 @@ android {
         buildConfigField("String", "UCDATA_PATH", "\"$ucdataPath\"")
         buildConfigField("String", "DISCORD_APP_ID", "\"${envString("DISCORD_APP_ID")}\"")
         buildConfigField("Boolean", "DISCORD_SDK_ENABLED", envString("DISCORD_SDK_ENABLED", "false"))
+        buildConfigField("Boolean", "SELF_UPDATE", (!project.hasProperty("fdroid")).toString())
         buildConfigField("String", "SOCIAL_API_URL", "\"https://api.argosy.dev/\"")
         // QuayPass server signing pubkey(s): comma-separated base64 Ed25519
         // public keys. Multiple values supported for zero-downtime rotation.
@@ -89,10 +90,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                project.hasProperty("fdroid") -> null
+                keystorePropertiesFile.exists() -> signingConfigs.getByName("release")
+                else -> signingConfigs.getByName("debug")
             }
         }
         debug {
@@ -289,10 +290,11 @@ dependencies {
     // Image loading
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
+    implementation(libs.coil.gif)
+    implementation(libs.coil.video)
 
-    // QR code generation + scanning
+    // QR code generation
     implementation("com.google.zxing:core:3.5.4")
-    implementation(libs.bundles.camerax)
 
     // Discord Social SDK (optional AAR -- place in app/libs/)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
@@ -330,6 +332,7 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     // The zstd aar ships Android natives only; unit tests need the JVM jar.
     testImplementation(libs.zstd.jni)
     testImplementation(libs.mockk)

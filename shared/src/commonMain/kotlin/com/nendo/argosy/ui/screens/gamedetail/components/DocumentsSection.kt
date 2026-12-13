@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import com.nendo.argosy.res.stringResource
@@ -52,7 +51,7 @@ fun DocumentsSection(
         Text(
             text = stringResource(R.string.gamedetail_section_documents_heading),
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
+            color = LocalArgosyTheme.current.accentInk
         )
         Spacer(modifier = Modifier.height(Dimens.spacingSm))
         documents.forEachIndexed { index, document ->
@@ -74,7 +73,7 @@ private fun DocumentRow(
     val theme = LocalArgosyTheme.current
     val background = if (isFocused) theme.focusAccent.copy(alpha = 0.15f) else Color.Transparent
     val content = if (isFocused) {
-        lerp(theme.focusAccent, Color.White, 0.45f)
+        theme.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }

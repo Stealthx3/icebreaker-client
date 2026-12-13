@@ -354,7 +354,7 @@ fun InputMappingModal(
 
     val keyListener: (KeyEvent) -> Boolean = { event ->
         val isBackKey = event.keyCode == AndroidKeyCodes.KEYCODE_BACK ||
-            gamepadInputHandler?.mapKeyToEvent(event.keyCode) == GamepadEvent.Back
+            gamepadInputHandler?.mapKeyToEvent(event.keyCode, event.deviceId) == GamepadEvent.Back
         if (suppressBackUntilRelease && isBackKey) {
             if (event.action == AndroidKeyCodes.ACTION_UP) suppressBackUntilRelease = false
             true
@@ -363,7 +363,7 @@ fun InputMappingModal(
                 is InputMappingState.ControllerList,
                 is InputMappingState.PlatformMapping -> {
                     if (event.action == AndroidKeyCodes.ACTION_DOWN) {
-                        gamepadInputHandler?.mapKeyToEvent(event.keyCode)?.let(navigate)
+                        gamepadInputHandler?.mapKeyToEvent(event.keyCode, event.deviceId)?.let(navigate)
                     }
                 }
                 is InputMappingState.Recording -> {
@@ -558,7 +558,7 @@ private fun ControllerRow(
     }
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val contentColor = if (isFocused) {
-        lerp(theme.focusAccent, Color.White, 0.45f)
+        theme.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -702,7 +702,7 @@ private fun ButtonMappingRow(
     }
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     val contentColor = if (isFocused) {
-        lerp(theme.focusAccent, Color.White, 0.45f)
+        theme.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -801,7 +801,7 @@ private fun RecordingOverlay(
                     contentDescription = null,
                     modifier = Modifier.size(64.dp),
                     tint = if (isCancelling) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary
+                        else LocalArgosyTheme.current.accentInk
                 )
                 Text(
                     text = if (isCancelling) {

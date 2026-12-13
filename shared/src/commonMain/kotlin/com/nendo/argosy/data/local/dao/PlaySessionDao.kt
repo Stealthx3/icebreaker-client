@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
+import com.nendo.argosy.data.local.entity.LOCAL_GAME_IDS_SQL
 import com.nendo.argosy.data.local.entity.PlaySessionEntity
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -104,6 +105,14 @@ interface PlaySessionDao {
 
     @Query("""
         SELECT * FROM play_sessions
+        WHERE gameId = :gameId AND ownerUserId IS :ownerUserId AND startTime < :before
+        ORDER BY endTime DESC
+        LIMIT 1
+    """)
+    suspend fun getLatestForGameAndOwnerBefore(gameId: Long, ownerUserId: Long?, before: Instant): PlaySessionEntity?
+
+    @Query("""
+        SELECT * FROM play_sessions
         WHERE ownerUserId IS :ownerUserId AND startTime >= :start AND startTime < :end
           AND (igdbId IS NULL OR igdbId NOT IN (:hiddenIgdbIds))
         ORDER BY startTime ASC
@@ -170,7 +179,24 @@ interface PlaySessionDao {
     """)
     suspend fun existsForOwnerByGameAndStart(ownerUserId: Long?, gameId: Long, startTime: Instant): Boolean
 
-    @Query("DELETE FROM play_sessions WHERE ownerUserId = :ownerUserId")
+    @Query("""
+        SELECT gameId, SUM((activePlayMs + 30000) / 60000) AS minutes FROM play_sessions
+        WHERE ownerUserId = :ownerUserId AND foldedIntoTotal = 0 AND deviceId != :localDeviceId
+          AND rommSessionId IS NOT NULL
+          AND EXISTS (SELECT 1 FROM games WHERE games.id = play_sessions.gameId)
+        GROUP BY gameId
+    """)
+    suspend fun getUnfoldedRemoteMinutes(ownerUserId: Long, localDeviceId: String): List<GameMinutes>
+
+    @Query("""
+        UPDATE play_sessions SET foldedIntoTotal = 1
+        WHERE ownerUserId = :ownerUserId AND foldedIntoTotal = 0 AND deviceId != :localDeviceId
+          AND rommSessionId IS NOT NULL
+          AND EXISTS (SELECT 1 FROM games WHERE games.id = play_sessions.gameId)
+    """)
+    suspend fun markRemoteFolded(ownerUserId: Long, localDeviceId: String): Int
+
+    @Query("DELETE FROM play_sessions WHERE ownerUserId = :ownerUserId AND gameId NOT IN ($LOCAL_GAME_IDS_SQL)")
     suspend fun deleteByOwner(ownerUserId: Long)
 
     @Query("SELECT COUNT(*) FROM play_sessions WHERE ownerUserId IS NULL")
@@ -244,6 +270,18 @@ interface PlaySessionDao {
     suspend fun getSessionsForGameAndOwner(gameId: Long, ownerUserId: Long?): List<PlaySessionEntity>
 
     @Query("""
+        SELECT * FROM play_sessions
+        WHERE gameId = :gameId AND ownerUserId IS :ownerUserId AND startTime >= :start AND startTime < :end
+        ORDER BY startTime ASC
+    """)
+    suspend fun getSessionsForGameAndOwnerInRange(
+        gameId: Long,
+        ownerUserId: Long?,
+        start: Instant,
+        end: Instant
+    ): List<PlaySessionEntity>
+
+    @Query("""
         SELECT platformSlug, SUM(activePlayMs) AS activeMs, COUNT(*) AS sessionCount,
                MAX(startTime) AS lastPlayed
         FROM play_sessions
@@ -291,6 +329,26 @@ interface PlaySessionDao {
     suspend fun getActiveMsPerGame(
         ownerUserId: Long?,
         since: Instant,
+        minActiveMs: Long,
+        limit: Int,
+        hiddenIgdbIds: List<Long>
+    ): List<GamePlayTotal>
+
+    @Query("""
+        SELECT gameId, MAX(gameTitle) AS gameTitle, MAX(platformSlug) AS platformSlug, MAX(igdbId) AS igdbId,
+               SUM(activePlayMs) AS activeMs, COUNT(*) AS sessionCount, MAX(startTime) AS lastPlayed
+        FROM play_sessions
+        WHERE ownerUserId IS :ownerUserId AND startTime >= :start AND startTime < :end
+          AND (igdbId IS NULL OR igdbId NOT IN (:hiddenIgdbIds))
+        GROUP BY gameId
+        HAVING activeMs >= :minActiveMs
+        ORDER BY activeMs DESC
+        LIMIT :limit
+    """)
+    suspend fun getActiveMsPerGameInRange(
+        ownerUserId: Long?,
+        start: Instant,
+        end: Instant,
         minActiveMs: Long,
         limit: Int,
         hiddenIgdbIds: List<Long>
@@ -349,6 +407,11 @@ data class GamePlayTotal(
     val activeMs: Long,
     val sessionCount: Int,
     val lastPlayed: Instant
+)
+
+data class GameMinutes(
+    val gameId: Long,
+    val minutes: Int
 )
 
 data class GameFirstPlayed(

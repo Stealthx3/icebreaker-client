@@ -157,6 +157,42 @@ because a wrong region prefix still leaves the disc identifiable.
 Nothing fabricates an entry name. If a game has no folder on the card yet, a
 restore lands in the card and the archive's own entry names create it.
 
+#### Which card, for the folder archives a server without Sigil units holds
+
+For the standalone PCSX2 family (`pcsx2`, `nethersx2`, `aethersx2`,
+`armsx2_refresh`, `armsx2`), upload discovery and every restore target resolve
+the same cards through `Pcsx2LegacyCards`:
+
+- Cards folder. A save path the user set for the emulator is the cards folder as
+  given. Otherwise `EmulatorSaveRoots.rootFor` finds the data folder: the
+  packaged path is placed on every storage volume, and the data folder whose
+  `PCSX2-Android.ini` (in `inis/` or at its top) is newest wins over the
+  evaluated default. The cards folder is that ini's `[Folders] MemoryCards`,
+  relative to the data folder unless absolute, `memcards` when unset.
+- Card, in order: the per-game or per-emulator selected card when it is on disk;
+  the ini's `[MemoryCards] Slot1_Filename` (ignored when `Slot1_Enable` is
+  false); the one card in the cards folder, or the most recently written of
+  several. An absent slot 1 card whose name does not end `.ps2` is created as a
+  formatted folder card under that name.
+- No card: slot 1 is a file card, slot 1 names a missing `.ps2` file card, or the
+  cards folder holds no card. Nothing is written and the save resolves to no
+  target. No card named `Shared.ps2` or any other is invented.
+- Discovery searches the selected card, then slot 1's card, then the cards
+  folder. A save path stored on a sync row that lies outside those cards is
+  dropped and re-resolved; the card it pointed at stays on disk.
+
+Sigil routing roots at the same `EmulatorSaveRoots.rootFor`, so on a server with
+Sigil units the `pcsx2_standalone` root is the same live data folder: the user's
+save path when set, else the volume whose `PCSX2-Android.ini` is newest, else
+the evaluated default. The volume search applies to the `pcsx2_standalone`
+layout only; every other Sigil layout roots at its packaged and evaluated
+folders. Sigil state is keyed by root, so a root on a different volume starts
+with no anchor, and the folder it replaced stays on disk untouched.
+
+The memory card picker, the launch-time card gate and the per-game save path
+row read `PlatformSaveHandlerRegistry.ps2CardBaseForEmulator`, which resolves
+through `Pcsx2LegacyCards`, so they list and show the cards folder sync uses.
+
 Because the save unit is the card, an upload is rooted at the card's own name,
 which identifies nothing - the game's folder is one level below it. Archives
 written before the save unit became the card are rooted at that folder
@@ -214,8 +250,12 @@ the PARAM.SFO test that keeps installed game data out of the bundle.
 
 `save_id` is `FOLDER_SPLIT`, the ticket's category and code, `00010000/524d4745`. The base is
 the NAND's category directory `Wii/title/00010000`: under the standalone app's files for
-`dolphin_wii`, and `<builtin saves>/User/Wii/title/00010000` for the built-in Dolphin core
-(`argosy_wii`). The folder is the low id under it, `<base>/524d4745`, with the same id rules
+`dolphin_wii`, `<builtin saves>/User/Wii/title/00010000` for the built-in Dolphin core
+(`argosy_wii`), and `<RetroArch saves>/dolphin-emu/User/Wii/title/00010000` for RetroArch's
+Dolphin core (`retroarch_wii`, `retroarch_64_wii`; `saves/User/...` when RetroArch does not sort
+saves by core). The libretro core puts its User folder at `<save directory>/User` (libretro/dolphin
+`Source/Core/DolphinLibretro/Boot.cpp`); the RetroArch entries have not been checked against a
+device yet. The folder is the low id under it, `<base>/524d4745`, with the same id rules
 as Wii U below: split, flat and bare low ids address one folder, and another `0001xxxx`
 category resolves beside the base. Uploads and restores go through Sigil
 (`dolphin_standalone` and the libretro `dolphin` layout); pre-launch discovery and active-cache
@@ -283,6 +323,24 @@ output, `TitleDbRepository` to lookup results and cached candidates, and
 out of a restore zip. `isValidCachedSavePath` rejects a cached path whose last
 segment is a patch or add-on content id, and discovery rewrites a stored row
 still holding one.
+
+Peanuts Native (`dev.nxnative.android.peanuts`, Sigil layout `peanuts`) keeps
+no profile tree. Its root is `Android/data/<package>/files`, anchored on `saves`,
+and Sigil maps two areas into the same unit paths as Eden, so a unit restores
+into either emulator without conversion:
+
+```
+saves/<titleId>/           ->  <titleId>/            account save, first user
+saves/<titleId>_device/    ->  device/<titleId>/     device save
+```
+
+Other users' folders (`saves/<titleId>_user_<uid>/`) and the `.work` / `.new`
+siblings Peanuts writes during a save transaction are never collected. A save
+folder picked per game inside Peanuts is outside the root and is not synced. A
+running game commits its `.work` copy over a restore, so the layout restores
+only while Peanuts is closed (`CLOSED_EMULATOR_LAYOUTS`). The `saves` anchor
+marks a path as a protected save root only inside the Peanuts package folder;
+RetroArch and other emulators use a `saves` folder of their own.
 
 ### PS3 (`Ps3FolderHandler`)
 
@@ -424,6 +482,32 @@ when it is set, else Flycast's `data` folder. `emu.cfg` sits beside `data`. With
 `FlycastStandaloneConfig` reads both settings. `DreamcastSaveHandler.standalone`
 names the file when Sigil doesn't route the save.
 
+### GBA (Sigil `mgba_standalone` and the libretro rows)
+
+Named for the ROM, like the file-based default, but Sigil carries the save:
+PokeDaisy routes as `mgba_standalone`, and the libretro cores `mgba`, `vbam`,
+`gpsp` and `vba_next` route under their own rows.
+
+```
+PokeDaisy               Android/data/com.pokedaisy.app/files/saves/<rom name>.sav
+built-in mGBA core      <save dir>/<rom name>.srm
+```
+
+PokeDaisy writes standalone mGBA's `.sav`. On a clock cart that is the chip's
+bytes, then a 16-byte clock footer, even past a 128 KiB flash chip, where mGBA's
+libretro core has no room for one. That footer is not standard RTC handling: the
+libretro side keeps the clock inside its save RAM or not at all, and never in a
+`.rtc`. Uploaded raw, a PokeDaisy save is 16 bytes longer than the built-in
+core's save RAM, and libretrodroid refuses it as a size mismatch (#663). Sigil
+splits the footer into the unit's `clock.rtc` on collect and writes it back on a
+restore to PokeDaisy, so the server holds the chip at its own size. A raw PokeDaisy
+save already on a server, or on disk, still reaches the built-in core in its own form:
+GBA restores go through Sigil on every server version, and the built-in launch rewrites
+a footered `.srm` through Sigil after keeping the original as a rollback. The clock and
+chip feature bits that tell Sigil a cart has a clock come from the ROM scan in
+`CartFeatureScanner`, which covers GBA for this. Details per emulator are in
+Sigil's `docs/platforms/gba.md`.
+
 ### RetroArch and the file-based default
 
 Not id-derived at all. The save is named for the ROM, not the title:
@@ -514,7 +598,10 @@ built-in emulator is its libretro core to the save resolver and the literal
 validating or pathing a state against the latter compares a row to a value that
 never wrote it. `RestoreStateUseCase` falls back to the cached row's own core
 when a caller supplies none, so a new restore entry point must either pass the
-`CoreVersionExtractor` value or inherit that fallback.
+`CoreVersionExtractor` value or inherit that fallback. For RetroArch that value is the core the
+launch uses (`RetroArchCoreResolver`: game override, platform default, registry default), so a
+game run with a non-default core files its states under that core's folder, not the platform's
+first core.
 
 The on-disk core folder is the libretro `corename`, not the core id
 (`EmulatorRegistry.getRetroArchSaveDirName`). Cores whose folder differs from
@@ -522,6 +609,85 @@ their id by case alone are deliberately absent from that map; `matchExistingFold
 only rescues a folder that already exists, so the first write into a fresh tree
 uses the raw id and is harmless solely because Android's storage is
 case-insensitive. Do not "complete" that map.
+
+Cores added 2026-12-08, with `corename` taken from
+`https://github.com/libretro/libretro-core-info/blob/master/<id>_libretro.info` and the save
+notes from `https://docs.libretro.com/library/<id>/`, both read that day. The `.srm` layout
+under `saves/<corename>` is unverified for every core in this table; only geargrafx and
+gearlynx document `.srm` files in the frontend's save directory.
+
+| Core id | corename | Platforms | Saves per docs.libretro.com |
+|---|---|---|---|
+| mesen2 | MesenCE | nes, snes, gb, gbc, gba, sms, gg, tg16, tgcd, wonderswan, wsc | supported, location not stated |
+| skyemu | SkyEmu | gba, nds | supported, location not stated |
+| noods | NooDS | nds | no features table |
+| panda3ds | Panda3DS | 3ds | supported, location not stated |
+| citra2018 | Citra 2018 | 3ds | supported, location not stated |
+| ymir | Emir | saturn | supported, location not stated |
+| geargrafx | Geargrafx | tg16, tgcd, supergrafx | `*.srm`, plus shared `geargrafx_mb128.sav` |
+| gearlynx | Gearlynx | lynx | `*.srm` (EEPROM, NVRAM, cartridge RAM) |
+| geolith | Geolith | neogeo, neogeocd | `*.srm`, `*.nv`, `*.mcr`, `*.brm` |
+| pcsx2 | LRPS2 | ps2 | no features table |
+| play | Play! | ps2 | supported, location not stated |
+| armsx2 | ARMSX2 | ps2 | not supported; data under the system directory |
+| rpcs3 | RPCS3 | ps3 | not supported; data under `system/rpcs3` |
+| vita3k | Vita3K | vita | not supported; data under `system/vita3k` |
+| cemu | Cemu | wiiu | supported, location not stated |
+| xenia_edge | Xenia Edge | xbox360 | not supported |
+
+GBA DS (`gba_ds`, added 2026-12-10) has no `libretro-core-info` entry. RetroArch's
+sort-into-folders names the folder after the core's own `library_name`
+(`runloop.c`, `sysinfo->library_name`), which `kyannon/gba-ds` `src/libretro.c` sets to
+`GBA DS`. Its battery save is `RETRO_MEMORY_SAVE_RAM` (`retro_get_memory_data`), so the
+frontend writes `saves/GBA DS/<rom>.srm` as it does for mGBA; save sync covers it.
+
+### DuckStation and PPSSPP name states after the disc
+
+Both keep one state folder for every game, so a state belongs to a game only
+through the serial in its name. `StateSlotPattern.SerialKeyed` matches on that
+serial; the rom file name plays no part. Verified against upstream source
+2026-11-12:
+
+| Emulator | Game state | Never a game's state |
+|----------|-----------|----------------------|
+| DuckStation (`src/core/system.cpp` `GetGameSaveStatePath` 6175, `GetGlobalSaveStatePath` 6183; `PER_GAME_SAVE_STATE_SLOTS = 10` in `system.h`) | `<serial>_<slot>.sav` (slots 1..10), `<serial>_resume.sav` (the auto slot) | `savestate_<n>.sav`, `resume.sav` |
+| PPSSPP (`Core/SaveState.cpp` 80-87 and 688-710, `SaveState.h:46`) | `<DISC_ID>_<DISC_VERSION>_<slot>.ppst`, screenshot `<same stem>.jpg` | `<...>_<slot>.undo.ppst`, `<...>_<slot>.undo.jpg`, `<...>_<slot>.name.txt`, `load_undo.ppst` |
+
+DuckStation's serial is its GameDatabase entry serial when it knows the disc,
+else the boot id (`SLUS-12345`); EXE paths get a hash id. 867 database entries
+map several disc codes to one serial (Sigil `docs/platforms/psx.md:80`), so a
+game whose database serial differs from its disc code matches nothing and is
+left alone. PPSSPP's slot count is the `iSaveStateSlotCount` setting, so no
+maximum is assumed, and its `DISC_VERSION` is only ever taken from a name PPSSPP
+already wrote: a cached copy without one is not placed.
+
+The serial set comes from `StateSerialResolver.serialsFor`, and only from Sigil
+reading the local disc on every call:
+
+1. `TitleIdExtractor.extractTitleIdWithSource` on the rom, used only when
+   `fromBinary`; the result is stored with the lock when it differs from the
+   stored value (an existing `saveId` is kept);
+2. for a game with `game_discs` rows, one binary read per downloaded disc;
+3. anything else (filename fallback, unreadable, no rom) is the empty set, which
+   matches no file, so nothing is cached, displaced, restored or repaired.
+
+No stored `titleId` stands in for the read, locked or not: `titleIdLocked` only
+means RomM may not overwrite the value, and `PspSavePrefixLearner` sets it on a
+title id that never came from the disc.
+
+Sigil's psx `title_id` is the normalised boot serial and its psp `title_id` is the
+disc id without a dash (`ULUS10064`), never `save_id`. RomM's `title_id` is never
+used.
+
+A cached state whose name carries another serial is detached from the game
+(`StateCacheDao.detachFromGame` negates its `gameId`; row and file are kept) and
+its server copy is tombstoned for the game. A cached copy whose name carries no
+serial, which is every copy downloaded from RomM, is placed by `provenStateKey`
+only when the serial in its own DuckStation header (`src/core/save_state_version.h`
+`SAVE_STATE_HEADER`: magic `0x43435544` at 0, `serial[32]` at 136) is one of the
+game's, and then under `<that serial>_<slot>.sav`; a foreign or unreadable header
+is not placed. PPSSPP copies without a `DISC_VERSION` in their name are not
+placed.
 
 ## Which config answers, and under which key
 

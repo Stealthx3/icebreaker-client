@@ -56,12 +56,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nendo.argosy.ui.components.surfaceMaterial
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalMotionTier
 import com.nendo.argosy.ui.theme.LocalUiScale
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.theme.Motion
-import com.nendo.argosy.ui.theme.MotionTier
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.theme.trackGradientEnd
 import androidx.compose.ui.graphics.Brush
@@ -164,7 +165,7 @@ fun EnumValueControl(
     optionCount: Int? = null,
 ) {
     val theme = LocalArgosyTheme.current
-    val triangleTint = if (focused) theme.focusAccent else theme.textMute
+    val triangleTint = if (focused) theme.accentInk else theme.textMute
     val flashTint = lerp(theme.focusAccent, Color.White, 0.5f)
     val s = LocalUiScale.current.scale
     val leftFlash = remember { Animatable(0f) }
@@ -216,7 +217,7 @@ fun EnumValueControl(
             Text(
                 text = shown,
                 style = MaterialTheme.typography.bodyMedium,
-                color = valueColor ?: (if (focused) lerp(theme.focusAccent, Color.White, 0.45f) else theme.focusAccent),
+                color = valueColor ?: (if (focused) theme.focusLabel else theme.accentInk),
                 modifier = Modifier.clickableNoFocus(onClick = onOpen),
             )
         }
@@ -240,7 +241,7 @@ fun StepperControl(
     numericValue: Int? = null,
 ) {
     val theme = LocalArgosyTheme.current
-    val signTint = if (focused) theme.focusAccent else theme.textMute
+    val signTint = if (focused) theme.accentInk else theme.textMute
     val flashTint = lerp(theme.focusAccent, Color.White, 0.5f)
     val minusFlash = remember { Animatable(0f) }
     val plusFlash = remember { Animatable(0f) }
@@ -285,7 +286,7 @@ fun StepperControl(
             Text(
                 text = shown,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (focused) lerp(theme.focusAccent, Color.White, 0.45f) else theme.textPrimary,
+                color = if (focused) theme.focusLabel else theme.textPrimary,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -330,7 +331,8 @@ private fun segmentedTrackWidth(segment: Float, count: Int, scale: Float): Dp {
 /**
  * Pill track of equal segments for an enum of up to four options. [focused] marks the owning row:
  * the selected segment turns solid accent while it holds focus. Selection moves on Left/Right and
- * tap; confirm never touches it.
+ * tap; confirm never touches it. [trackRole] paints the track in the current surface material;
+ * null keeps it opaque.
  */
 @Composable
 fun SegmentedControl(
@@ -340,20 +342,27 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     focused: Boolean = false,
     enabled: Boolean = true,
+    trackRole: SurfaceRole? = null,
 ) {
     val theme = LocalArgosyTheme.current
     val s = LocalUiScale.current.scale
-    val reduced = LocalMotionTier.current == MotionTier.Reduced
+    val reduced = reducedMotion()
     val pill = RoundedCornerShape(Dimens.radiusPill)
     val gap = (ComponentDefaults.Segmented.gapDp * s).dp
     val selectedFill = if (focused) theme.focusAccent else theme.surfaceBase
-    val selectedLabel = if (focused) MaterialTheme.colorScheme.onPrimary else theme.focusAccent
+    val selectedLabel = if (focused) MaterialTheme.colorScheme.onPrimary else theme.accentInk
     val count = options.size.coerceAtLeast(1)
     BoxWithConstraints(
         modifier = modifier
             .height((ComponentDefaults.Segmented.heightDp * s).dp)
             .clip(pill)
-            .background(theme.surfaceElevated)
+            .then(
+                if (trackRole != null) {
+                    Modifier.surfaceMaterial(trackRole, pill, theme.surfaceElevated)
+                } else {
+                    Modifier.background(theme.surfaceElevated)
+                }
+            )
             .padding((ComponentDefaults.Segmented.trackPaddingDp * s).dp),
     ) {
         val segmentWidth = (maxWidth - gap * (count - 1)) / count
@@ -422,19 +431,24 @@ fun ArgosyTrackSlider(
     minValue: Float = 0f,
     maxValue: Float = 1f,
     focused: Boolean = false,
+    locked: Boolean = false,
 ) {
     val theme = LocalArgosyTheme.current
     val s = LocalUiScale.current.scale
     val trackHeight = ComponentDefaults.TrackSlider.trackHeight * s
     val trackRadius = ComponentDefaults.TrackSlider.trackRadius * s
     val thumbSize = ComponentDefaults.TrackSlider.thumbSize * s
-    val fillColor = if (focused) lerp(theme.focusAccent, Color.White, 0.25f) else theme.focusAccent
+    val fillColor = when {
+        locked -> theme.textMute
+        focused -> lerp(theme.focusAccent, Color.White, 0.25f)
+        else -> theme.focusAccent
+    }
     val trackColor = theme.surfaceElevated
     fun fractionToValue(fraction: Float) = minValue + fraction.coerceIn(0f, 1f) * (maxValue - minValue)
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height((thumbSize * 2).dp)
+    val input = if (locked) {
+        Modifier
+    } else {
+        Modifier
             .pointerInput(minValue, maxValue) {
                 detectTapGestures { offset -> onValueChange(fractionToValue(offset.x / size.width)) }
             }
@@ -443,9 +457,19 @@ fun ArgosyTrackSlider(
                     change.consume()
                     onValueChange(fractionToValue(change.position.x / size.width))
                 }
-            },
+            }
+    }
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height((thumbSize * 2).dp)
+            .then(input),
     ) {
-        val fraction = if (maxValue > minValue) ((value - minValue) / (maxValue - minValue)).coerceIn(0f, 1f) else 0f
+        val fraction = when {
+            locked -> 1f
+            maxValue > minValue -> ((value - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
+            else -> 0f
+        }
         val trackPx = trackHeight.dp.toPx()
         val thumbPx = thumbSize.dp.toPx()
         val centerY = this.size.height / 2f
@@ -470,6 +494,7 @@ fun ArgosyTrackSlider(
             size = Size(fillWidth, trackPx),
             cornerRadius = radius,
         )
+        if (locked) return@Canvas
         drawRoundRect(
             color = theme.textPrimary,
             topLeft = Offset((fillWidth - thumbPx / 2f).coerceIn(0f, this.size.width - thumbPx), centerY - thumbPx / 2f),

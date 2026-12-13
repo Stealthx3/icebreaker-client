@@ -38,10 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -56,6 +54,8 @@ import com.nendo.argosy.domain.model.PinnedCollection
 import com.nendo.argosy.domain.usecase.collection.CategoryType
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.components.dragReorderContainer
 import com.nendo.argosy.ui.components.dragReorderItem
 import com.nendo.argosy.ui.components.liftedReorderHints
@@ -92,6 +92,7 @@ fun ManagePinsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
+    val reduced = reducedMotion()
 
     val dragState = rememberDragReorderState(
         listState = listState,
@@ -107,13 +108,7 @@ fun ManagePinsScreen(
     LaunchedEffect(uiState.focusedIndex) {
         if (dragState.draggingKey != null) return@LaunchedEffect
         if (uiState.pins.isNotEmpty() && uiState.focusedIndex in uiState.pins.indices) {
-            val visibleItems = listState.layoutInfo.visibleItemsInfo
-            val viewportHeight = listState.layoutInfo.viewportEndOffset
-            val avgItemHeight = if (visibleItems.isNotEmpty()) {
-                visibleItems.sumOf { it.size } / visibleItems.size
-            } else 80
-            val targetOffset = (viewportHeight / 2) - (avgItemHeight / 2)
-            listState.animateScrollToItem(uiState.focusedIndex, -targetOffset)
+            listState.animateScrollToItemCentered(uiState.focusedIndex, reduced)
         }
     }
 
@@ -253,7 +248,7 @@ private fun PinRow(
     }
 
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val focusedContentColor = lerp(focusAccent, Color.White, 0.45f)
+    val focusedContentColor = LocalArgosyTheme.current.focusLabel
 
     Row(
         modifier = modifier
@@ -272,7 +267,7 @@ private fun PinRow(
             Icon(
                 Icons.Default.DragHandle,
                 contentDescription = stringResource(R.string.settings_shell_managepins_moving_desc),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.size(Dimens.iconMd)
             )
         } else {

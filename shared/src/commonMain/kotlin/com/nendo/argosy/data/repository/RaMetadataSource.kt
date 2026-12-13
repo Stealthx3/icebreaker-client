@@ -11,6 +11,8 @@ import com.nendo.argosy.data.remote.ra.RAWebUserSummary
 import com.nendo.argosy.data.remote.romm.RomMAchievementService
 import com.nendo.argosy.data.remote.romm.RomMEarnedAchievement
 import com.nendo.argosy.data.remote.romm.RomMRAGameProgression
+import com.nendo.argosy.domain.model.AchievementComment
+import com.nendo.argosy.domain.model.AchievementComments
 import com.nendo.argosy.domain.model.RecapAwardKind
 import com.nendo.argosy.domain.model.SnapshotUnlock
 import com.nendo.argosy.util.Logger
@@ -40,11 +42,11 @@ data class RaGameAward(
 )
 
 /**
- * The one place that picks the source of RetroAchievements metadata for recaps. Unlocks try the
- * user's web API key first, then RomM's RA progression, then a session's stored unlock snapshots;
- * awards try the web API key, then RomM; rich presence comes from the web API key alone. A failing
- * source hands the call to the next one. Reads the RA username and web API key once per call.
- * Never calls `startsession` or `ping` and never uses the RA password.
+ * The one place that picks the source of RetroAchievements metadata. Unlocks try the user's web
+ * API key first, then RomM's RA progression, then a session's stored unlock snapshots; awards try
+ * the web API key, then RomM; rich presence and achievement comments come from the web API key
+ * alone. A failing source hands the call to the next one. Reads the RA username and web API key
+ * once per call. Never calls `startsession` or `ping` and never uses the RA password.
  */
 @Singleton
 class RaMetadataSource @Inject constructor(
@@ -125,6 +127,29 @@ class RaMetadataSource @Inject constructor(
     }
 
     /**
+     * The community comments on achievement [raAchievementId], newest first. Comments exist only
+     * through the web API key, so there is no fallback source.
+     */
+    suspend fun achievementComments(raAchievementId: Long): AchievementComments {
+        val prefs = preferencesRepository.userPreferences.first()
+        if (prefs.raUsername.isNullOrBlank()) return AchievementComments.NotSignedIn
+        val credentials = webCredentials() ?: return AchievementComments.NeedsKey
+        return when (val result = webClient.achievementComments(credentials, raAchievementId).recordedFor(credentials)) {
+            is RAWebResult.Success -> AchievementComments.Loaded(
+                result.value.mapNotNull { comment ->
+                    val text = comment.commentText?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    AchievementComment(comment.user.orEmpty(), comment.submitted.orEmpty(), text)
+                }
+            )
+            is RAWebResult.Rejected -> AchievementComments.KeyRejected
+            is RAWebResult.Failed -> {
+                Logger.debug(TAG, "Comments for achievement $raAchievementId unavailable (${result.describe()})")
+                AchievementComments.Unavailable
+            }
+        }
+    }
+
+    /**
      * RomM's progression, refreshed first when the cache predates [through].
      */
     suspend fun romMProgression(through: Instant): List<RomMRAGameProgression> {
@@ -152,6 +177,29 @@ class RaMetadataSource @Inject constructor(
     }
 
     /**
+     * [raGameId]'s definitions from the web API key, with the user's dated unlocks fresh through
+     * [through] when an RA username is stored and none without one. Null when no key is set or
+     * the call fails.
+     */
+    suspend fun webGameProgress(raGameId: Long, through: Instant): RAWebGameProgress? {
+        val prefs = preferencesRepository.userPreferences.first()
+        val apiKey = prefs.raWebApiKey?.takeIf { it.isNotBlank() } ?: return null
+        val username = prefs.raUsername?.takeIf { it.isNotBlank() }
+        val answer = if (username != null) {
+            webClient.gameProgress(RAWebCredentials(username, apiKey), raGameId, through)
+        } else {
+            webClient.gameDefinitions(apiKey, raGameId)
+        }
+        return when (val result = answer.recordedFor(apiKey)) {
+            is RAWebResult.Success -> result.value
+            else -> {
+                Logger.debug(TAG, "Web progress for $raGameId unavailable (${result.describe()})")
+                null
+            }
+        }
+    }
+
+    /**
      * True when neither the web API key nor RomM's cached progression can answer for [raGameId],
      * the only case a session takes unlock snapshots.
      */
@@ -174,8 +222,11 @@ class RaMetadataSource @Inject constructor(
         return RAWebCredentials(username, apiKey)
     }
 
-    private fun <T> RAWebResult<T>.recordedFor(credentials: RAWebCredentials): RAWebResult<T> {
-        keyHealth.record(credentials.apiKey, this)
+    private fun <T> RAWebResult<T>.recordedFor(credentials: RAWebCredentials): RAWebResult<T> =
+        recordedFor(credentials.apiKey)
+
+    private fun <T> RAWebResult<T>.recordedFor(apiKey: String): RAWebResult<T> {
+        keyHealth.record(apiKey, this)
         return this
     }
 

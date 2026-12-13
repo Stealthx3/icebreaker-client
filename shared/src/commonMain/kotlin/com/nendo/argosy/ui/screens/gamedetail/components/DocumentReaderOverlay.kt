@@ -50,6 +50,7 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.Scrim
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.platform.config
 import com.nendo.argosy.platform.copy
@@ -58,6 +59,7 @@ import com.nendo.argosy.platform.height
 import com.nendo.argosy.platform.recycle
 import com.nendo.argosy.platform.setPixels
 import com.nendo.argosy.platform.width
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 
 data class DocumentReaderState(
     val title: String,
@@ -154,10 +156,10 @@ fun DocumentReaderOverlay(
     val zoom = remember(state.pageIndex) { PageZoom() }
     val verticalTurns = state.pages.isEmpty()
     val currentVerticalTurns by androidx.compose.runtime.rememberUpdatedState(verticalTurns)
-    Box(
+    Scrim(
+        color = MaterialTheme.colorScheme.scrim.copy(alpha = READER_SCRIM_ALPHA),
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = READER_SCRIM_ALPHA))
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val position = if (currentVerticalTurns) offset.y else offset.x
@@ -183,7 +185,7 @@ fun DocumentReaderOverlay(
                 Text(
                     text = state.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalArgosyTheme.current.accentInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)

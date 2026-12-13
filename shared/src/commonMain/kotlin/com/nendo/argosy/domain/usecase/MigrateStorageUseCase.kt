@@ -65,13 +65,18 @@ class MigrateStorageUseCase @Inject constructor(
                 }
 
                 val platformFolder = gameRepository.getDownloadDirForPlatformId(current.platformId)
+                if (platformFolder == null) {
+                    Log.d(TAG, "Migration: ${current.title} has no platform folder to move from")
+                    skipped++
+                    return@forEachIndexed
+                }
                 if (keepsOwnFolder(current.platformId, File(localPath), platformFolder)) {
                     Log.d(TAG, "Migration: ${current.title} stays in its platform's own folder")
                     skipped++
                     return@forEachIndexed
                 }
                 val outcome = relocator.relocate(current, platformFolder, newRoot) { file ->
-                    GameFileRelocator.mapped(file, oldRoot, newRoot, platformFolder, File(newRoot, current.platformSlug))
+                    GameFileRelocator.mapped(file, oldRoot, newRoot, platformFolder, File(newRoot, platformFolder.name))
                 }
                 when (outcome) {
                     RelocationOutcome.MOVED, RelocationOutcome.ALREADY_MOVED -> {

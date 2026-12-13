@@ -64,13 +64,18 @@ exception is legitimate, and the boundary where it becomes a violation again.
   Dispatchers.IO, never main (GLRetroView serialize/destroy latch-block the
   caller until the GL thread runs). A progress overlay over a blocked main
   thread is a bug, not a mitigation - a frozen spinner means main is blocked.
-  Exception: LibretroActivity.onDestroy calls destroyNative on main when the
-  core is still alive. Android rebuilds a game screen by destroying the old
-  activity and creating the new one on main, and the new one's
-  LibretroDroid.create unloads whatever core is loaded; the old core has to be
-  gone first, and only blocking onDestroy orders the two. The screen is
-  already off when this runs. Any other blocking native call on main is still
-  a violation.
+  Exception: LibretroActivity.onDestroy, and onPause when the activity is
+  finishing, call destroyNative on main when the core is still alive. Android
+  rebuilds a game screen by destroying the old activity and creating the new
+  one on main, and the new one's LibretroDroid.create unloads whatever core is
+  loaded; the old core has to be gone first, and only a blocking destroy
+  orders the two. The screen is already off when this runs. Every serialize,
+  unserialize and destroyNative call in LibretroActivity and CheatSessionManager
+  goes through one core lock (CoreGate), so this destroy may wait on that lock
+  for an in-flight save to finish; no other path makes main wait on it. Netplay
+  is ended before every destroy; its per-frame calls run on the GL thread and
+  never take the lock, which destroy holds while it waits on that thread. Any other blocking native
+  call on main is still a violation.
 
 ## Feature completeness (what "done" means)
 
@@ -173,6 +178,12 @@ folder resolution); "tidying" them breaks resolution.
 ## Routing (touching X -> read Y first)
 
 - Any new feature request -> the investigate skill (scoped plan before code).
+- Generic skills (planning:investigate, design:design-direction, design:ui-smells,
+  review:security-audit, writing:plain-prose and the rest) come from the
+  rommapp-skills marketplace (rommapp/agent-skills) that .claude/settings.json
+  registers. Install once per checkout:
+  `for p in review writing design planning; do claude plugin install "$p@rommapp-skills" --scope project; done`.
+  The local investigate and ui-design-direction skills are Argosy's overlays on them.
 - Coupled-change axes -> .claude/skills/investigate/coupling-map.md.
 - Writing any code -> code-quality skill. Settings/modals -> menu-patterns.
 - Dimensions/colors -> design-tokens. Dual-screen -> dual-screen skill.

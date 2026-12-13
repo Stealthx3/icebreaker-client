@@ -75,6 +75,7 @@ class LaunchProgressTracker internal constructor(
 
         private val finished = CompletableDeferred<Unit>()
         private var pendingAnswer: CompletableDeferred<LaunchPromptOption?>? = null
+        private var pendingRoomChoice: CompletableDeferred<Int?>? = null
 
         val isFinished: Boolean get() = finished.isCompleted
 
@@ -108,6 +109,20 @@ class LaunchProgressTracker internal constructor(
         suspend fun offerRecap(recap: LaunchRecap): Boolean =
             awaitAnswer(LaunchStep.Recap(recap)) == LaunchPromptOption.START_GAME
 
+        /**
+         * Shows [question] and returns the task id of the open game the player chose to close, or
+         * null when the launch is cancelled instead.
+         */
+        suspend fun chooseGameToClose(question: LaunchStep.MakeRoom): Int? {
+            val choice = CompletableDeferred<Int?>()
+            synchronized(lock) {
+                if (isCancelled) return null
+                pendingRoomChoice = choice
+            }
+            publish(this, question)
+            return choice.await().also { synchronized(lock) { pendingRoomChoice = null } }
+        }
+
         private suspend fun awaitAnswer(step: LaunchStep): LaunchPromptOption? {
             val answer = CompletableDeferred<LaunchPromptOption?>()
             synchronized(lock) {
@@ -122,9 +137,14 @@ class LaunchProgressTracker internal constructor(
             pendingAnswer?.complete(option)
         }
 
+        internal fun closeToMakeRoom(taskId: Int) {
+            pendingRoomChoice?.complete(taskId)
+        }
+
         internal fun cancel() {
             isCancelled = true
             pendingAnswer?.complete(null)
+            pendingRoomChoice?.complete(null)
         }
 
         internal fun markFinished() {
@@ -172,6 +192,10 @@ class LaunchProgressTracker internal constructor(
         synchronized(lock) { live }?.answer(option)
     }
 
+    fun closeToMakeRoom(taskId: Int) {
+        synchronized(lock) { live }?.closeToMakeRoom(taskId)
+    }
+
     /**
      * Cancels the launch in progress. False when there is none, or its game screen is already
      * opening.
@@ -189,16 +213,17 @@ class LaunchProgressTracker internal constructor(
 
     /**
      * Ends [ticket]. A launch that opened its game keeps showing until the screen that started it
-     * stops outside a [holdForWindow] hold, or briefly when it never does.
+     * stops outside a [holdForWindow] hold, or briefly when it never does. [heldByGame] marks a
+     * launch whose content carries on past the launcher, as [LaunchProgress.heldByGame] describes.
      */
-    fun finish(ticket: Ticket, launched: Boolean) {
+    fun finish(ticket: Ticket, launched: Boolean, heldByGame: Boolean = false) {
         synchronized(lock) {
             ticket.markFinished()
             if (draining === ticket) draining = null
             if (live !== ticket) return
             if (launched && !ticket.isCancelled) {
                 _progress.value = LaunchProgress(
-                    ticket.gameTitle, LaunchStep.Launching, ticket.gameId, clock(), ticket.failure
+                    ticket.gameTitle, LaunchStep.Launching, ticket.gameId, clock(), ticket.failure, heldByGame
                 )
                 launchingHold?.cancel()
                 launchingHold = scope.launch {

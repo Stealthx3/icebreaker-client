@@ -1,37 +1,22 @@
 package com.nendo.argosy.core.notification
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
@@ -52,11 +37,14 @@ import com.nendo.argosy.platform.image.bitmap
 import com.nendo.argosy.platform.image.intrinsicHeight
 import com.nendo.argosy.platform.image.intrinsicWidth
 import com.nendo.argosy.res.ArgosyR as R
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import com.nendo.argosy.data.preferences.NoticeCorner
+import com.nendo.argosy.ui.common.OverlayPlacement
+import com.nendo.argosy.ui.common.overlayAlignment
+import com.nendo.argosy.ui.common.overlayPanelOpenHere
 import com.nendo.argosy.ui.components.PlatformIconAssets
-import com.nendo.argosy.ui.primitives.ArgosyProgressBar
-import com.nendo.argosy.ui.theme.Dimens
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
-import kotlinx.coroutines.delay
 import com.nendo.argosy.platform.assets
 import com.nendo.argosy.platform.list
 import com.nendo.argosy.platform.open
@@ -76,9 +64,16 @@ import com.nendo.argosy.platform.externalCacheDir
 import com.nendo.argosy.platform.dataDir
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
-
-private val PERSISTENT_BAR_HEIGHT = 52.dp  // Static: matches specific UI design spec
-private val FOOTER_CLEARANCE = 56.dp  // Static: matches specific UI design spec
+import com.nendo.argosy.ui.notification.NoticeBand
+import com.nendo.argosy.ui.notification.NoticeBandArt
+import com.nendo.argosy.ui.notification.NoticeBandBar
+import com.nendo.argosy.ui.notification.NoticeBandText
+import com.nendo.argosy.ui.notification.NoticeHoldFrame
+import com.nendo.argosy.ui.notification.NotificationSeverity
+import com.nendo.argosy.ui.notification.accentColor
+import com.nendo.argosy.ui.notification.bandEdgeInsets
+import com.nendo.argosy.ui.notification.holdBar
+import com.nendo.argosy.ui.notification.runNoticeHold
 
 @Composable
 fun NotificationText.resolve(): String = when (this) {
@@ -93,68 +88,78 @@ fun NotificationText.resolve(context: com.nendo.argosy.platform.PlatformContext)
     is NotificationText.Plural -> context.resources.getQuantityString(id, count, *args.toTypedArray())
 }
 
-private fun NotificationProgress.displayText(): String = "$current / $total"
-
 /**
- * [mutedKeys] hides notifications a screen is already showing better than a toast can. Muting is
- * a render decision, so the notification is still held and reappears the moment that screen is
- * left, and a screen cannot mute anything it is not displaying.
+ * The in-app notice bands, at [placement]. [criticalOnly] draws only [Notification.isCritical]
+ * notices; the others keep their timers and expire unseen, and persistent bands return once it
+ * clears. While a panel is open on this display the bands hide, the transient hold pauses and
+ * later notices queue behind it.
  */
 @Composable
 fun NotificationHost(
     manager: NotificationManager,
+    placement: OverlayPlacement,
     modifier: Modifier = Modifier,
-    mutedKeys: Set<String> = emptySet()
+    mutedKeys: Set<String> = emptySet(),
+    criticalOnly: Boolean = false
 ) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val started = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    DisposableEffect(manager, started) {
+        if (started) manager.onSurfaceStarted()
+        onDispose { if (started) manager.onSurfaceStopped() }
+    }
+
     val notifications by manager.notifications.collectAsState()
     val persistentAll by manager.persistentNotifications.collectAsState()
-    val visiblePersistent = persistentAll.filterNot { it.key in mutedKeys }
+    val noticePreferences by manager.preferences.collectAsState()
+    val panelOpen = overlayPanelOpenHere()
+    val gated = rememberUpdatedState(panelOpen)
+    val visiblePersistent = if (started && noticePreferences.enabled && !panelOpen) {
+        persistentAll.filterNot { it.key in mutedKeys || (criticalOnly && !it.isCritical) }
+    } else {
+        emptyList()
+    }
     val persistent = visiblePersistent.lastOrNull()
-    val current = notifications.firstOrNull { it.key == null || it.key !in mutedKeys }
+    val current = if (started) notifications.firstOrNull { it.key == null || it.key !in mutedKeys } else null
 
+    var hold by remember { mutableStateOf<Pair<String, NoticeHoldFrame>?>(null) }
     LaunchedEffect(current?.id) {
         current?.let { notification ->
-            delay(notification.duration.ms)
+            runNoticeHold(notification.duration.ms, snapshotFlow { gated.value }, onFrame = { frame ->
+                hold = notification.id to frame
+            })
             manager.dismiss(notification.id)
         }
     }
+    val currentFrame = hold?.takeIf { it.first == current?.id }?.second ?: NoticeHoldFrame.Hidden
 
+    val drawnTransient = current?.takeIf { (!criticalOnly || it.isCritical) && currentFrame.visible }
+    val shownTransient = rememberLatest(drawnTransient)
+    val shownPersistent = rememberLatest(persistent)
+
+    val corner = placement.corner
     Box(modifier = modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = current != null,
-            enter = slideInHorizontally(initialOffsetX = { it }) +
-                    fadeIn(animationSpec = tween(200)) +
-                    scaleIn(
-                        initialScale = 0.92f,
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)
-                    ),
-            exit = slideOutHorizontally(targetOffsetX = { it / 3 }) +
-                   fadeOut(animationSpec = tween(150)) +
-                   scaleOut(targetScale = 0.95f),
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = Dimens.spacingMd)
-                .padding(bottom = if (persistent != null) PERSISTENT_BAR_HEIGHT + FOOTER_CLEARANCE + Dimens.spacingSm else FOOTER_CLEARANCE)
+                .align(corner.overlayAlignment)
+                .padding(placement.bandEdgeInsets()),
+            horizontalAlignment = if (corner.isStart) Alignment.Start else Alignment.End
         ) {
-            current?.let { notification ->
-                NotificationBar(notification = notification)
-            }
-        }
-
-        AnimatedVisibility(
-            visible = persistent != null,
-            enter = slideInHorizontally(initialOffsetX = { it }) +
-                    fadeIn(animationSpec = tween(200)),
-            exit = slideOutHorizontally(targetOffsetX = { it / 3 }) +
-                   fadeOut(animationSpec = tween(150)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = Dimens.spacingMd, bottom = FOOTER_CLEARANCE)
-        ) {
-            persistent?.let { notification ->
-                PersistentNotificationBar(
+            shownTransient?.let { notification ->
+                TransientNotificationBand(
                     notification = notification,
-                    alsoRunning = visiblePersistent.size - 1
+                    visible = drawnTransient != null,
+                    frame = hold?.takeIf { it.first == notification.id }?.second
+                        ?: NoticeHoldFrame.Expired,
+                    corner = corner
+                )
+            }
+            shownPersistent?.let { notification ->
+                PersistentNotificationBand(
+                    notification = notification,
+                    alsoRunning = visiblePersistent.size - 1,
+                    visible = persistent != null,
+                    corner = corner
                 )
             }
         }
@@ -162,201 +167,75 @@ fun NotificationHost(
 }
 
 @Composable
-private fun NotificationBar(
+private fun <T : Any> rememberLatest(value: T?): T? {
+    val latest = remember { mutableStateOf(value) }
+    SideEffect {
+        if (value != null) latest.value = value
+    }
+    return value ?: latest.value
+}
+
+@Composable
+private fun rememberPlatformIconUri(platformSlug: String?): String? {
+    val context = LocalContext.current
+    return remember(platformSlug) {
+        platformSlug?.let { slug -> PlatformIconAssets.resolveAssetUri(context, slug) }
+    }
+}
+
+@Composable
+private fun TransientNotificationBand(
     notification: Notification,
-    modifier: Modifier = Modifier
+    visible: Boolean,
+    frame: NoticeHoldFrame,
+    corner: NoticeCorner
 ) {
-    val typeColors = notificationColors(notification.type)
-    val accent = notification.accentColor?.let { Color(it) }
-    val colors = if (accent != null) NotificationColors(icon = accent, tint = accent) else typeColors
-    val baseColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
-    val backgroundColor = colors.tint.copy(alpha = 0.15f).compositeOver(baseColor)
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val isError = notification.type == NotificationType.ERROR
-
-    Row(
-        modifier = modifier
-            .widthIn(max = if (isError) Dimens.modalWidth + Dimens.spacingSm + Dimens.borderMedium else Dimens.modalWidth - Dimens.headerHeight + Dimens.spacingSm)
-            .clip(RoundedCornerShape(Dimens.spacingSm + Dimens.borderMedium))
-            .background(backgroundColor)
-            .padding(Dimens.spacingSm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val platformIconUri = notification.platformSlug?.let { slug ->
-            val context = LocalContext.current
-            remember(slug) { PlatformIconAssets.resolveAssetUri(context, slug) }
-        }
-
-        when {
-            notification.imagePath != null -> AsyncImage(
-                model = notification.imagePath,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(Dimens.iconLg)
-                    .clip(RoundedCornerShape(Dimens.spacingSm - Dimens.borderMedium))
-            )
-            platformIconUri != null -> AsyncImage(
-                model = platformIconUri,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(Dimens.iconMd)
-            )
-            else -> Icon(
-                painter = painterResource(R.drawable.ic_helm),
-                contentDescription = null,
-                tint = colors.icon,
-                modifier = Modifier.size(Dimens.iconMd)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(Dimens.spacingSm))
-
-        Column(modifier = Modifier.weight(1f)) {
-            val isError = notification.type == NotificationType.ERROR
-            Text(
-                text = notification.title.resolve(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = textColor,
-                maxLines = if (isError) 2 else 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            notification.subtitle?.let { subtitle ->
-                Text(
-                    text = subtitle.resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = textColor.copy(alpha = 0.7f),
-                    maxLines = if (isError) 3 else 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+    val platformIconUri = rememberPlatformIconUri(notification.platformSlug)
+    val art = when {
+        notification.images.isNotEmpty() -> NoticeBandArt.Images(notification.images)
+        platformIconUri != null -> NoticeBandArt.Asset(platformIconUri)
+        else -> NoticeBandArt.Mark
     }
+
+    NoticeBand(
+        visible = visible,
+        corner = corner,
+        text = NoticeBandText(
+            title = notification.title.resolve(),
+            subtitle = notification.subtitle?.resolve()
+        ),
+        art = art,
+        accent = notification.accentColor?.let { Color(it) } ?: notification.type.severity().accentColor(),
+        bar = frame.holdBar(durationMs = notification.duration.ms, restartKey = notification.id)
+    )
 }
 
 @Composable
-private fun PersistentNotificationBar(
+private fun PersistentNotificationBand(
     notification: Notification,
     alsoRunning: Int,
-    modifier: Modifier = Modifier
+    visible: Boolean,
+    corner: NoticeCorner
 ) {
-    val baseColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
-    val accentColor = MaterialTheme.colorScheme.secondary
-    val backgroundColor = accentColor.copy(alpha = 0.10f).compositeOver(baseColor)
-    val textColor = MaterialTheme.colorScheme.onSurface
+    val platformIconUri = rememberPlatformIconUri(notification.platformSlug)
 
-    Column(
-        modifier = modifier
-            .widthIn(max = Dimens.modalWidth - Dimens.headerHeight + Dimens.spacingSm)
-            .clip(RoundedCornerShape(Dimens.spacingSm + Dimens.borderMedium))
-            .background(backgroundColor)
-    ) {
-        Row(
-            modifier = Modifier.padding(Dimens.spacingSm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val platformIconUri = notification.platformSlug?.let { slug ->
-                val context = LocalContext.current
-                remember(slug) { PlatformIconAssets.resolveAssetUri(context, slug) }
-            }
-
-            if (platformIconUri != null) {
-                Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Dimens.iconLg),
-                        color = accentColor,
-                        strokeWidth = Dimens.borderMedium
-                    )
-                    AsyncImage(
-                        model = platformIconUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(Dimens.iconSm)
-                    )
-                }
-            } else {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(Dimens.iconSm + Dimens.borderMedium),
-                    color = accentColor,
-                    strokeWidth = Dimens.borderMedium
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Dimens.spacingSm))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = notification.title.resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = textColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                notification.subtitle?.let { subtitle ->
-                    Text(
-                        text = subtitle.resolve(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textColor.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            notification.progress?.let { progress ->
-                Text(
-                    text = progress.displayText(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accentColor
-                )
-            }
-
-            if (alsoRunning > 0) {
-                Spacer(modifier = Modifier.width(Dimens.spacingSm))
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.notification_persistent_also_running,
-                        alsoRunning,
-                        alsoRunning
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = textColor.copy(alpha = 0.7f)
-                )
-            }
-        }
-
-        notification.progress?.let { progress ->
-            ArgosyProgressBar(progress = progress.fraction, tint = accentColor)
-        }
-    }
+    NoticeBand(
+        visible = visible,
+        corner = corner,
+        text = NoticeBandText(
+            title = notification.title.resolve(),
+            subtitle = notification.subtitle?.resolve()
+        ),
+        art = platformIconUri?.let { NoticeBandArt.Asset(it) } ?: NoticeBandArt.Mark,
+        accent = NotificationSeverity.PROGRESS.accentColor(),
+        bar = notification.progress?.let { NoticeBandBar.Progress(it.fraction) } ?: NoticeBandBar.Indeterminate,
+        badge = if (alsoRunning > 0) stringResource(R.string.notif_band_progress_also_running, alsoRunning) else null
+    )
 }
 
-private data class NotificationColors(
-    val icon: Color,
-    val tint: Color
-)
-
-@Composable
-private fun notificationColors(type: NotificationType): NotificationColors {
-    val semantic = LocalLauncherTheme.current.semanticColors
-    return when (type) {
-        NotificationType.SUCCESS -> NotificationColors(
-            icon = semantic.success,
-            tint = semantic.success
-        )
-        NotificationType.INFO -> NotificationColors(
-            icon = MaterialTheme.colorScheme.primary,
-            tint = MaterialTheme.colorScheme.primary
-        )
-        NotificationType.WARNING -> NotificationColors(
-            icon = semantic.warning,
-            tint = semantic.warning
-        )
-        NotificationType.ERROR -> NotificationColors(
-            icon = MaterialTheme.colorScheme.error,
-            tint = MaterialTheme.colorScheme.error
-        )
-    }
+internal fun NotificationType.severity(): NotificationSeverity = when (this) {
+    NotificationType.SUCCESS -> NotificationSeverity.SUCCESS
+    NotificationType.INFO -> NotificationSeverity.INFO
+    NotificationType.WARNING -> NotificationSeverity.WARNING
+    NotificationType.ERROR -> NotificationSeverity.ERROR
 }

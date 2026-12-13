@@ -3,6 +3,7 @@ package com.nendo.argosy.ui.primitives
 import com.nendo.argosy.ui.util.hasDisplayProfile
 import com.nendo.argosy.ui.util.tvFocusGlow
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
@@ -24,7 +25,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.ui.theme.LocalActiveGamePalette
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalMotionTier
 import com.nendo.argosy.ui.theme.Motion
 
 enum class FocusDirection { Up, Down, Left, Right }
@@ -50,6 +50,10 @@ data class FocusIndicators(
     }
 }
 
+/**
+ * Draws the focus visuals [indicators] names. Focus is the only state that fills: [selected] marks
+ * the current item with the stripe alone, and draws nothing when [indicators] has no stripe.
+ */
 fun Modifier.argosyFocusIndicators(
     focused: Boolean,
     indicators: FocusIndicators = FocusIndicators.Default,
@@ -62,15 +66,15 @@ fun Modifier.argosyFocusIndicators(
     stripeWidth: Dp = 4.dp,
     fillAlpha: Float = 0.18f,
     shape: Shape = RectangleShape,
+    alphaSpec: AnimationSpec<Float>? = null,
 ): Modifier = composed {
     val theme = LocalArgosyTheme.current
     val palette = LocalActiveGamePalette.current
     val effectiveTint = tint ?: palette.firstOrNull() ?: theme.focusAccent
     val effectiveStripeColor = stripeColor ?: effectiveTint
     val effectiveRingColor = ringColor ?: effectiveTint
-    val tier = LocalMotionTier.current
-    val tierSpringFloat = Motion.tierFocusSpring(tier)
-    val tierSpringDp = Motion.tierFocusSpringDp(tier)
+    val tierSpringFloat = alphaSpec ?: Motion.focusSpring
+    val tierSpringDp = Motion.focusSpringDp
 
     val translationY by animateDpAsState(
         targetValue = if (focused && indicators.lift) -liftDp else 0.dp,
@@ -93,11 +97,7 @@ fun Modifier.argosyFocusIndicators(
         label = "argosy-ring-alpha",
     )
     val fillAlphaAnim by animateFloatAsState(
-        targetValue = when {
-            focused && indicators.fill -> fillAlpha
-            selected && indicators.fill -> fillAlpha * 0.6f
-            else -> 0f
-        },
+        targetValue = if (focused && indicators.fill) fillAlpha else 0f,
         animationSpec = tierSpringFloat,
         label = "argosy-fill-alpha",
     )
@@ -161,6 +161,24 @@ fun Modifier.argosyFocusIndicators(
         }
     }
     m
+}
+
+/**
+ * The underline that marks the current tab of a tab row: a [thickness] bar along the bottom edge,
+ * inset by [inset] on each side and by no more than a quarter of the width.
+ */
+fun Modifier.currentTabUnderline(visible: Boolean, color: Color, thickness: Dp, inset: Dp): Modifier {
+    if (!visible) return this
+    return drawBehind {
+        val h = thickness.toPx()
+        val side = inset.toPx().coerceAtMost(size.width / 4f)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(side, size.height - h),
+            size = Size(size.width - side * 2f, h),
+            cornerRadius = CornerRadius(h / 2f, h / 2f),
+        )
+    }
 }
 
 private fun DrawScope.drawFocusOutline(outline: Outline, color: Color) {

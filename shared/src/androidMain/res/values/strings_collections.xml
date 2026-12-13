@@ -53,6 +53,13 @@
     <string name="collections_options_delete">Delete Collection</string>
     <!-- Option row. Verb phrase: remove one game from the collection; %1$s is the game's title. -->
     <string name="collections_options_remove_game">Remove \"%1$s\"</string>
+    <!-- Option row while the focused game is still running in the background, on a device with
+         more than one screen. %1$d is the number drawn on that screen. Verb: to move the running
+         game. -->
+    <string name="collections_options_move_to_display">Move to Display %1$d</string>
+    <!-- Last option row while the focused game is still running in the background. Verb phrase:
+         saves and closes the running game. -->
+    <string name="collections_options_close_game">Close game</string>
     <!-- Fallback noun used in place of the game's title above if it is somehow unknown. -->
     <string name="collections_options_remove_game_fallback">Game</string>
 
@@ -114,16 +121,12 @@
 
     <!-- === CollectionDetailScreen.kt === -->
     <string name="collections_detail_loading">Loading&#8230;</string>
-    <!-- Footer hint, search active. Verb: open the focused game. -->
-    <string name="collections_detail_hint_search_open">Open</string>
-    <string name="collections_detail_hint_search_close">Close Search</string>
+    <!-- Enter key of the on-screen controller keyboard while searching a collection. Verb. -->
+    <string name="collections_detail_keyboard_submit">Search</string>
     <string name="collections_detail_hint_navigate">Navigate</string>
-    <!-- Footer hint, search inactive. Verb: open the focused game. Distinct key from
-         collections_detail_hint_search_open (different code branch), never reused. -->
+    <!-- Footer hint. Verb: open the focused game. -->
     <string name="collections_detail_hint_open">Open</string>
     <string name="collections_detail_hint_back">Back</string>
-    <!-- Footer hint. Verb: open search. -->
-    <string name="collections_detail_hint_search">Search</string>
     <string name="collections_detail_hint_unpin">Unpin</string>
     <string name="collections_detail_hint_pin">Pin</string>
     <!-- Footer hint. Verb: jump between alphabet sections. -->
@@ -138,14 +141,20 @@
     <string name="collections_detail_hint_options_hold_swap_screens">Options, hold to Swap Screens</string>
     <!-- Footer hint on dual-screen devices: holding Select swaps the two screens. Verb phrase. -->
     <string name="collections_detail_hint_hold_swap_screens">Hold to Swap Screens</string>
-    <string name="collections_detail_hint_refreshing">Refreshing&#8230;</string>
-    <string name="collections_detail_hint_refresh">Refresh</string>
+    <!-- Footer hint. Verb: open the filter and sort panel for the collection's games. -->
+    <string name="collections_detail_hint_filter">Filter</string>
+    <!-- Label in front of the chips naming the filters in force on the collection. -->
+    <string name="collections_detail_active_filters_label">Filters:</string>
+    <!-- Empty state when the collection has games but the active filters hide all of them. -->
+    <string name="collections_detail_empty_filtered_title">No games match these filters</string>
+    <!-- %1$s is a short summary of the active filters, for example "Genre: RPG". -->
+    <string name="collections_detail_empty_filtered_body">Filtered by %1$s</string>
+    <!-- Shown beside the filter button glyph in the filtered empty state. Verb phrase. -->
+    <string name="collections_detail_empty_filtered_hint">Change filters</string>
     <!-- Icon button. Verb: go back. -->
     <string name="collections_detail_back_description">Back</string>
     <!-- Search field placeholder; %1$s is the collection's name. -->
     <string name="collections_detail_search_placeholder">Search %1$s</string>
-    <!-- Icon button. Verb: close the search field. -->
-    <string name="collections_detail_close_search_description">Close search</string>
     <!-- Icon button. Verb: open the search field. -->
     <string name="collections_detail_search_description">Search</string>
     <string name="collections_detail_empty_title">No games in this collection</string>
@@ -161,6 +170,8 @@
     <!-- Footer hint, search active. Verb: open the focused category. -->
     <string name="collections_browser_hint_search_select">Select</string>
     <string name="collections_browser_hint_search_close">Close Search</string>
+    <!-- Enter key of the on-screen controller keyboard while searching a browse-by list. Verb. -->
+    <string name="collections_browser_keyboard_submit">Search</string>
     <string name="collections_browser_hint_navigate">Navigate</string>
     <!-- Footer hint, search inactive. Verb: open the focused category. -->
     <string name="collections_browser_hint_select">Select</string>
@@ -198,27 +209,33 @@
 
     <!-- === VirtualCategoryScreen.kt === -->
     <string name="collections_category_loading">Loading&#8230;</string>
-    <string name="collections_category_hint_search_open">Open</string>
-    <string name="collections_category_hint_search_close">Close Search</string>
+    <!-- Enter key of the on-screen controller keyboard while searching a category's games. Verb. -->
+    <string name="collections_category_keyboard_submit">Search</string>
     <string name="collections_category_hint_navigate">Navigate</string>
     <string name="collections_category_hint_open">Open</string>
     <string name="collections_category_hint_back">Back</string>
-    <string name="collections_category_hint_search">Search</string>
     <string name="collections_category_hint_unpin">Unpin</string>
     <string name="collections_category_hint_pin">Pin</string>
     <string name="collections_category_hint_jump">Jump</string>
-    <string name="collections_category_hint_refreshing">Refreshing&#8230;</string>
-    <string name="collections_category_hint_refresh">Refresh</string>
+    <!-- Footer hint. Verb: open the filter and sort panel for the category's games. -->
+    <string name="collections_category_hint_filter">Filter</string>
+    <!-- Label in front of the chips naming the filters in force on the category. -->
+    <string name="collections_category_active_filters_label">Filters:</string>
+    <!-- Empty state when the category has games but the active filters hide all of them. -->
+    <string name="collections_category_empty_filtered_title">No games match these filters</string>
+    <!-- %1$s is a short summary of the active filters, for example "Genre: RPG". -->
+    <string name="collections_category_empty_filtered_body">Filtered by %1$s</string>
+    <!-- Shown beside the filter button glyph in the filtered empty state. Verb phrase. -->
+    <string name="collections_category_empty_filtered_hint">Change filters</string>
     <!-- Footer hint on dual-screen devices, where Select swaps the two screens. Verb phrase. -->
     <string name="collections_category_hint_swap_screens">Swap Screens</string>
-    <!-- Footer hint on dual-screen devices: A opens the game, and holding A downloads every game in the category. %1$d is how many games would download. -->
-    <string name="collections_category_hint_open_hold_download_all">Open, hold to Download All (%1$d)</string>
-    <!-- Footer hint. Downloads every downloadable game in this category; %1$d is how many
-         qualify. Distinct key from collections_options_download_all (different usage site). -->
-    <string name="collections_category_hint_download_all">Download All (%1$d)</string>
-    <!-- Footer hint on dual-screen devices: pressing Select downloads every downloadable game in
-         this category, and holding it swaps the two screens. %1$d is how many games qualify. -->
-    <string name="collections_category_hint_download_all_hold_swap_screens">Download All (%1$d), hold to Swap Screens</string>
+    <!-- Footer hint on dual-screen devices: A opens the game, and holding A opens the options menu for the category and the focused game. -->
+    <string name="collections_category_hint_open_hold_options">Open, hold for Options</string>
+    <!-- Footer hint. Noun: opens the options menu for the category and the focused game. -->
+    <string name="collections_category_hint_options">Options</string>
+    <!-- Footer hint on dual-screen devices: pressing Select opens the options menu for the
+         category and the focused game, and holding it swaps the two screens. -->
+    <string name="collections_category_hint_options_hold_swap_screens">Options, hold to Swap Screens</string>
     <!-- Footer hint on dual-screen devices: holding Select swaps the two screens. Verb phrase. -->
     <string name="collections_category_hint_hold_swap_screens">Hold to Swap Screens</string>
     <!-- Title of the confirmation shown before every game in a category is queued for download. Question. -->
@@ -239,7 +256,6 @@
     <string name="collections_category_back_description">Back</string>
     <!-- Search field placeholder; %1$s is the category's own name (for example "Platformer"). -->
     <string name="collections_category_search_placeholder">Search %1$s</string>
-    <string name="collections_category_close_search_description">Close search</string>
     <string name="collections_category_search_description">Search</string>
     <string name="collections_category_empty_title">No games in this category</string>
     <!-- How many games are in this category, shown under its name in the header. -->
@@ -247,13 +263,6 @@
         <item quantity="one">%d game</item>
         <item quantity="other">%d games</item>
     </plurals>
-    <!-- Fallback platform name shown on a game card when the game's platform cannot be
-         resolved. Distinct key from collections_category_platform_unknown (different
-         usage site). -->
-    <string name="collections_detail_platform_unknown">Unknown</string>
-    <!-- Fallback platform name shown on a game card when the game's platform cannot be
-         resolved. Distinct key from collections_detail_platform_unknown. -->
-    <string name="collections_category_platform_unknown">Unknown</string>
 
     <!-- === downloads/DownloadsScreen.kt === -->
     <string name="downloads_empty_title">No Downloads</string>
@@ -297,6 +306,14 @@
     <!-- Per-file download percentage. %1$d is 0-100. -->
     <string name="downloads_file_state_percent">%1$d%%</string>
     <string name="downloads_file_state_waiting_for_server">Waiting for server&#8230;</string>
+    <!-- Downloads list, state of one file whose transfer dropped and will try again. Verb in
+         progress. -->
+    <string name="downloads_file_state_retrying">Retrying&#8230;</string>
+    <string name="downloads_file_state_waiting_for_network">Waiting for network&#8230;</string>
+    <!-- Downloads list, status line of a game whose download dropped and will try again. Verb in
+         progress. -->
+    <string name="downloads_item_status_retrying">Retrying&#8230;</string>
+    <string name="downloads_item_status_waiting_for_network">Waiting for network&#8230;</string>
     <string name="downloads_item_status_moving">Moving to ROM storage&#8230;</string>
     <!-- Fallback shown while extracting if no core-reported status message is available. -->
     <string name="downloads_item_status_extracting_fallback">Extracting&#8230;</string>

@@ -33,6 +33,8 @@ import com.nendo.argosy.core.notification.NotificationType
 import com.nendo.argosy.core.notification.showError
 import com.nendo.argosy.data.download.MediaDownloadManager
 import com.nendo.argosy.data.media.MediaDirectoryManager
+import com.nendo.argosy.data.remote.jellyfin.JELLYFIN_CLIENT_CERTIFICATE_REQUIRED
+import com.nendo.argosy.data.remote.jellyfin.JellyfinConnectionManager
 import com.nendo.argosy.data.remote.jellyfin.JellyfinResult
 import com.nendo.argosy.data.remote.jellyfin.JellyfinSyncProgress
 import com.nendo.argosy.data.remote.jellyfin.JellyfinSyncResult
@@ -46,6 +48,7 @@ import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.ui.screens.settings.JellyfinState
 import com.nendo.argosy.ui.screens.settings.MediaRelocationPrompt
 import com.nendo.argosy.util.Logger
+import com.nendo.argosy.util.ServerAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -93,9 +96,11 @@ class JellyfinSettingsDelegate @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val mediaDownloadManager: MediaDownloadManager,
     private val notificationManager: NotificationManager,
+    private val connectionManager: JellyfinConnectionManager,
     @ApplicationContext private val context: Context
 ) {
     private val _state = MutableStateFlow(JellyfinState())
+    private var resolvingAddress = false
     val state: StateFlow<JellyfinState> = _state.asStateFlow()
 
     val librarySyncProgress: StateFlow<JellyfinSyncProgress> = mediaRepository.syncProgress
@@ -144,20 +149,22 @@ class JellyfinSettingsDelegate @Inject constructor(
     }
 
     fun commitServerConfig(scope: CoroutineScope, onFocusReset: () -> Unit, onSaved: () -> Unit) {
-        val url = _state.value.configUrl.trim().trimEnd('/')
-        if (url.isBlank()) {
+        val typed = _state.value.configUrl
+        if (typed.isBlank()) {
             _state.update {
                 it.copy(configError = context.getString(R.string.settings_jellyfin_delegate_config_error_empty))
             }
             return
         }
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            _state.update {
-                it.copy(configError = context.getString(R.string.settings_jellyfin_delegate_config_error_scheme))
-            }
-            return
-        }
+        if (resolvingAddress) return
+        resolvingAddress = true
         scope.launch {
+            val url = try {
+                ServerAddress.resolve(typed) { connectionManager.validateServer(it) is JellyfinResult.Success }
+                    .trimEnd('/')
+            } finally {
+                resolvingAddress = false
+            }
             preferencesRepository.setJellyfinServerUrl(url)
             _state.update {
                 it.copy(
@@ -314,13 +321,18 @@ class JellyfinSettingsDelegate @Inject constructor(
      */
     fun onSignInFailed(reason: String, onFocusReset: () -> Unit) {
         val state = _state.value
-        val fallBackToPassword = !state.showLoginForm && state.quickConnectCode.isBlank()
+        val fallBackToPassword = !state.showLoginForm && state.quickConnectCode.isBlank() &&
+            reason != JELLYFIN_CLIENT_CERTIFICATE_REQUIRED
         _state.update {
             it.copy(
                 quickConnectRequested = false,
                 quickConnectCode = "",
                 isSigningIn = false,
-                signInError = reason,
+                signInError = if (reason == JELLYFIN_CLIENT_CERTIFICATE_REQUIRED) {
+                    context.getString(R.string.settings_jellyfin_error_client_certificate_required)
+                } else {
+                    reason
+                },
                 passwordFallbackOffered = true,
                 showLoginForm = it.showLoginForm || fallBackToPassword,
                 loginUsername = if (fallBackToPassword) "" else it.loginUsername,

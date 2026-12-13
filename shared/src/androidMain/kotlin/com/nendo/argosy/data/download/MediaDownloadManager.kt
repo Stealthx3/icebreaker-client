@@ -132,7 +132,7 @@ actual class MediaDownloadManager @Inject constructor(
     private val dispatching = AtomicBoolean(false)
 
     init {
-        scope.launch { restoreQueueFromDatabase() }
+        if (!com.nendo.argosy.libretro.slot.GameSlots.isSlotProcess) scope.launch { restoreQueueFromDatabase() }
     }
 
     actual fun hasActiveMediaDownload(): Boolean {

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.reducedMotion
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -34,6 +35,36 @@ private fun footerOverlapPx(): Int {
     return (if (footerVisible) footerPx else 0) + navBarPx
 }
 
+private fun farJumpSnapIndex(index: Int, visibleCount: Int, first: Int, last: Int): Int? {
+    val near = visibleCount.coerceAtLeast(1) * FAR_JUMP_VIEWPORTS
+    return when {
+        index > last + near -> (index - near).coerceAtLeast(0)
+        index < first - near -> index + near
+        else -> null
+    }
+}
+
+private suspend fun LazyListState.snapNearFarItem(index: Int) {
+    val visible = layoutInfo.visibleItemsInfo
+    val first = firstVisibleItemIndex
+    farJumpSnapIndex(index, visible.size, first, visible.lastOrNull()?.index ?: first)
+        ?.let { scrollToItem(it) }
+}
+
+private suspend fun LazyGridState.snapNearFarItem(index: Int) {
+    val visible = layoutInfo.visibleItemsInfo
+    val first = firstVisibleItemIndex
+    farJumpSnapIndex(index, visible.size, first, visible.lastOrNull()?.index ?: first)
+        ?.let { scrollToItem(it) }
+}
+
+private suspend fun LazyStaggeredGridState.snapNearFarItem(index: Int) {
+    val visible = layoutInfo.visibleItemsInfo
+    val first = firstVisibleItemIndex
+    farJumpSnapIndex(index, visible.size, first, visible.lastOrNull()?.index ?: first)
+        ?.let { scrollToItem(it) }
+}
+
 /**
  * Scrolls to [index] with animation, but pre-snaps to within a couple of
  * viewports of the target when it is far outside the visible window, so
@@ -41,102 +72,156 @@ private fun footerOverlapPx(): Int {
  * across the whole list.
  */
 suspend fun LazyListState.fastAnimateScrollToItem(index: Int, scrollOffset: Int = 0) {
-    val visible = layoutInfo.visibleItemsInfo
-    val near = visible.size.coerceAtLeast(1) * FAR_JUMP_VIEWPORTS
-    val first = firstVisibleItemIndex
-    val last = visible.lastOrNull()?.index ?: first
-    if (index > last + near) {
-        scrollToItem((index - near).coerceAtLeast(0))
-    } else if (index < first - near) {
-        scrollToItem(index + near)
-    }
+    snapNearFarItem(index)
     animateScrollToItem(index, scrollOffset)
 }
 
 suspend fun LazyGridState.fastAnimateScrollToItem(index: Int, scrollOffset: Int = 0) {
-    val visible = layoutInfo.visibleItemsInfo
-    val near = visible.size.coerceAtLeast(1) * FAR_JUMP_VIEWPORTS
-    val first = firstVisibleItemIndex
-    val last = visible.lastOrNull()?.index ?: first
-    if (index > last + near) {
-        scrollToItem((index - near).coerceAtLeast(0))
-    } else if (index < first - near) {
-        scrollToItem(index + near)
-    }
+    snapNearFarItem(index)
     animateScrollToItem(index, scrollOffset)
 }
 
 suspend fun LazyStaggeredGridState.fastAnimateScrollToItem(index: Int, scrollOffset: Int = 0) {
-    val visible = layoutInfo.visibleItemsInfo
-    val near = visible.size.coerceAtLeast(1) * FAR_JUMP_VIEWPORTS
-    val first = firstVisibleItemIndex
-    val last = visible.lastOrNull()?.index ?: first
-    if (index > last + near) {
-        scrollToItem((index - near).coerceAtLeast(0))
-    } else if (index < first - near) {
-        scrollToItem(index + near)
-    }
+    snapNearFarItem(index)
     animateScrollToItem(index, scrollOffset)
 }
 
+private suspend fun centerOnItem(
+    index: Int,
+    animate: Boolean,
+    snapFarJumps: Boolean,
+    topInsetPx: Int,
+    bottomInsetPx: Int,
+    totalItems: () -> Int,
+    canScroll: () -> Boolean,
+    viewportHeight: () -> Int,
+    visibleHeights: () -> List<Pair<Int, Int>>,
+    snapNear: suspend () -> Unit,
+    scrollTo: suspend (offset: Int, animate: Boolean) -> Unit
+) {
+    if (index < 0) return
+    if (totalItems() == 0) snapshotFlow { totalItems() }.first { it > 0 }
+    if (index >= totalItems()) return
+    if (!canScroll()) return
+    if (snapFarJumps && animate) snapNear()
+    val visible = visibleHeights()
+    if (visible.isEmpty()) {
+        scrollTo(0, animate)
+        return
+    }
+    val itemHeight = visible.firstOrNull { it.first == index }?.second
+        ?: (visible.sumOf { it.second } / visible.size)
+    val band = viewportHeight() - topInsetPx - bottomInsetPx
+    scrollTo(-((band - itemHeight) / 2), animate)
+}
+
 /**
- * Animates the list until the item at [index] sits vertically centred in the viewport,
- * the way menu focus follows the cursor. A negative or out-of-range index is a no-op.
- * An unmeasured list suspends until its first layout pass so an early call still lands.
- * A list that fits its viewport cannot centre and is left where it is. When the target
- * item is not yet laid out, its height is estimated from the average visible item, so
- * rows of differing heights settle within one estimate of true centre.
+ * Animates until the item at [index] sits centred in the band left after [topInsetPx] and
+ * [bottomInsetPx] of chrome; a top inset expects matching top content padding. An unmeasured
+ * list waits for its first layout, one that fits its viewport is left alone, and [snapFarJumps]
+ * pre-snaps near a far target as [fastAnimateScrollToItem] does. [reduced] jumps straight there.
  */
-suspend fun LazyListState.animateScrollToItemCentered(index: Int) = scrollToItemCentered(index, animate = true)
+suspend fun LazyListState.animateScrollToItemCentered(
+    index: Int,
+    reduced: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = scrollToItemCentered(index, animate = !reduced, topInsetPx, bottomInsetPx, snapFarJumps)
 
 /**
  * [animateScrollToItemCentered] with the motion optional: [animate] false jumps straight to the
- * centred position, for reduced motion.
+ * centred position, for reduced motion and for restoring a position on first composition.
  */
-suspend fun LazyListState.scrollToItemCentered(index: Int, animate: Boolean) {
-    if (index < 0) return
-    if (layoutInfo.totalItemsCount == 0) {
-        snapshotFlow { layoutInfo.totalItemsCount }.first { it > 0 }
+suspend fun LazyListState.scrollToItemCentered(
+    index: Int,
+    animate: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = centerOnItem(
+    index = index,
+    animate = animate,
+    snapFarJumps = snapFarJumps,
+    topInsetPx = topInsetPx,
+    bottomInsetPx = bottomInsetPx,
+    totalItems = { layoutInfo.totalItemsCount },
+    canScroll = { canScrollForward || canScrollBackward },
+    viewportHeight = { layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset },
+    visibleHeights = { layoutInfo.visibleItemsInfo.map { it.index to it.size } },
+    snapNear = { snapNearFarItem(index) },
+    scrollTo = { offset, animated ->
+        if (animated) animateScrollToItem(index, offset) else scrollToItem(index, offset)
     }
-    val info = layoutInfo
-    if (index >= info.totalItemsCount) return
-    if (!canScrollForward && !canScrollBackward) return
-    val visible = info.visibleItemsInfo
-    if (visible.isEmpty()) {
-        if (animate) animateScrollToItem(index) else scrollToItem(index)
-        return
-    }
-    val viewportHeight = info.viewportEndOffset - info.viewportStartOffset
-    val itemHeight = visible.firstOrNull { it.index == index }?.size
-        ?: (visible.sumOf { it.size } / visible.size)
-    val centerOffset = (viewportHeight - itemHeight) / 2
-    if (animate) animateScrollToItem(index, -centerOffset) else scrollToItem(index, -centerOffset)
-}
+)
 
 /**
  * The grid form of [LazyListState.animateScrollToItemCentered]. A grid scrolls by rows, so this
- * centres the row the item at [index] sits in. Content padding is not discounted, which is why a
- * grid with chrome drawn over it wants [GridFocusedScroll] instead.
+ * centres the row the item at [index] sits in.
  */
-suspend fun LazyGridState.animateScrollToItemCentered(index: Int) {
-    if (index < 0) return
-    if (layoutInfo.totalItemsCount == 0) {
-        snapshotFlow { layoutInfo.totalItemsCount }.first { it > 0 }
+suspend fun LazyGridState.animateScrollToItemCentered(
+    index: Int,
+    reduced: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = scrollToItemCentered(index, animate = !reduced, topInsetPx, bottomInsetPx, snapFarJumps)
+
+suspend fun LazyGridState.scrollToItemCentered(
+    index: Int,
+    animate: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = centerOnItem(
+    index = index,
+    animate = animate,
+    snapFarJumps = snapFarJumps,
+    topInsetPx = topInsetPx,
+    bottomInsetPx = bottomInsetPx,
+    totalItems = { layoutInfo.totalItemsCount },
+    canScroll = { canScrollForward || canScrollBackward },
+    viewportHeight = { layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset },
+    visibleHeights = { layoutInfo.visibleItemsInfo.map { it.index to it.size.height } },
+    snapNear = { snapNearFarItem(index) },
+    scrollTo = { offset, animated ->
+        if (animated) animateScrollToItem(index, offset) else scrollToItem(index, offset)
     }
-    val info = layoutInfo
-    if (index >= info.totalItemsCount) return
-    if (!canScrollForward && !canScrollBackward) return
-    val visible = info.visibleItemsInfo
-    if (visible.isEmpty()) {
-        animateScrollToItem(index)
-        return
+)
+
+/**
+ * The staggered-grid form of [LazyListState.animateScrollToItemCentered]; lanes of differing
+ * heights centre on the item's own height.
+ */
+suspend fun LazyStaggeredGridState.animateScrollToItemCentered(
+    index: Int,
+    reduced: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = scrollToItemCentered(index, animate = !reduced, topInsetPx, bottomInsetPx, snapFarJumps)
+
+suspend fun LazyStaggeredGridState.scrollToItemCentered(
+    index: Int,
+    animate: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    snapFarJumps: Boolean = false
+) = centerOnItem(
+    index = index,
+    animate = animate,
+    snapFarJumps = snapFarJumps,
+    topInsetPx = topInsetPx,
+    bottomInsetPx = bottomInsetPx,
+    totalItems = { layoutInfo.totalItemsCount },
+    canScroll = { canScrollForward || canScrollBackward },
+    viewportHeight = { layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset },
+    visibleHeights = { layoutInfo.visibleItemsInfo.map { it.index to it.size.height } },
+    snapNear = { snapNearFarItem(index) },
+    scrollTo = { offset, animated ->
+        if (animated) animateScrollToItem(index, offset) else scrollToItem(index, offset)
     }
-    val viewportHeight = info.viewportEndOffset - info.viewportStartOffset
-    val itemHeight = visible.firstOrNull { it.index == index }?.size?.height
-        ?: (visible.sumOf { it.size.height } / visible.size)
-    val centerOffset = (viewportHeight - itemHeight) / 2
-    animateScrollToItem(index, -centerOffset)
-}
+)
 
 /**
  * Whether a focus-follow scroll moves the list. The first pass always places the list; after
@@ -161,9 +246,11 @@ fun FocusedScroll(
 ) {
     var isInitialPass by remember(listState) { mutableStateOf(true) }
     val touchMode by rememberUpdatedState(isTouchMode)
+    val reduced by rememberUpdatedState(reducedMotion())
     val footerPx = footerOverlapPx()
 
     LaunchedEffect(focusedIndex, footerPx) {
+        if (focusedIndex < 0) return@LaunchedEffect
         val layoutInfo = listState.layoutInfo
         val visibleItems = layoutInfo.visibleItemsInfo
 
@@ -175,9 +262,10 @@ fun FocusedScroll(
             return@LaunchedEffect
         }
 
-        val instant = isInitialPass
+        val firstPass = isInitialPass
         isInitialPass = false
-        if (!shouldFollowFocus(instant, touchMode)) return@LaunchedEffect
+        if (!shouldFollowFocus(firstPass, touchMode)) return@LaunchedEffect
+        val instant = firstPass || reduced
 
         val visibleEnd = layoutInfo.viewportEndOffset - footerPx
         val viewportHeight = visibleEnd - layoutInfo.viewportStartOffset
@@ -223,20 +311,23 @@ fun SectionHeaderLockScroll(
     sections: List<ListSection>,
     headerListIndexOf: (ListSection) -> Int,
     headerListIndices: Set<Int>,
-    isTouchMode: Boolean = false
+    isTouchMode: Boolean = false,
+    bottomInset: Dp = 0.dp
 ) {
     var previousSection by remember(listState) { mutableIntStateOf(Int.MIN_VALUE) }
     var isInitialPass by remember(listState) { mutableStateOf(true) }
     val touchMode by rememberUpdatedState(isTouchMode)
-    val footerPx = footerOverlapPx()
+    val reduced by rememberUpdatedState(reducedMotion())
+    val footerPx = footerOverlapPx() + with(LocalDensity.current) { bottomInset.roundToPx() }
 
     LaunchedEffect(focusedIndex, sections, footerPx) {
         val sectionIndex = sections.indexOfLast { focusedIndex >= it.focusStartIndex }
         val sectionChanged = sectionIndex != previousSection
         previousSection = sectionIndex
-        val instant = isInitialPass
+        val firstPass = isInitialPass
         isInitialPass = false
-        if (!shouldFollowFocus(instant, touchMode)) return@LaunchedEffect
+        if (!shouldFollowFocus(firstPass, touchMode)) return@LaunchedEffect
+        val instant = firstPass || reduced
 
         if (listState.layoutInfo.totalItemsCount == 0) {
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
@@ -311,11 +402,12 @@ fun GridFocusedScroll(
     val topInsetPx = with(density) { topInset.roundToPx() }
     val bottomInsetPx = with(density) { bottomInset.roundToPx() } + footerOverlapPx()
     var isInitialPass by remember(gridState) { mutableStateOf(true) }
+    val reduced by rememberUpdatedState(reducedMotion())
 
     LaunchedEffect(focusedIndex, topInsetPx, bottomInsetPx) {
         if (focusedIndex < 0) return@LaunchedEffect
 
-        val instant = isInitialPass
+        val instant = isInitialPass || reduced
         isInitialPass = false
 
         if (gridState.layoutInfo.totalItemsCount == 0) {
@@ -357,12 +449,14 @@ fun SectionFocusedScroll(
     focusedIndex: Int,
     focusToListIndex: (Int) -> Int,
     sections: List<ListSection>,
-    isTouchMode: Boolean = false
+    isTouchMode: Boolean = false,
+    bottomInset: Dp = 0.dp
 ) {
     var previousFocusIndex by remember { mutableIntStateOf(focusedIndex) }
     var isInitialPass by remember(listState) { mutableStateOf(true) }
     val touchMode by rememberUpdatedState(isTouchMode)
-    val footerPx = footerOverlapPx()
+    val reduced by rememberUpdatedState(reducedMotion())
+    val footerPx = footerOverlapPx() + with(LocalDensity.current) { bottomInset.roundToPx() }
 
     LaunchedEffect(focusedIndex, footerPx) {
         val jumped = abs(focusedIndex - previousFocusIndex) > 1
@@ -377,7 +471,7 @@ fun SectionFocusedScroll(
         val firstPass = isInitialPass
         isInitialPass = false
         if (!shouldFollowFocus(firstPass, touchMode)) return@LaunchedEffect
-        val instant = jumped || firstPass
+        val instant = jumped || firstPass || reduced
 
         val viewportHeight = layoutInfo.viewportEndOffset - footerPx - layoutInfo.viewportStartOffset
         val listIndex = focusToListIndex(focusedIndex)

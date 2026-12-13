@@ -30,6 +30,7 @@ import com.nendo.argosy.data.local.dao.PlayRecordDeletionDao
 import com.nendo.argosy.data.local.dao.PlaySessionDao
 import com.nendo.argosy.data.local.dao.PlayTimeSummary
 import com.nendo.argosy.data.local.entity.PlaySessionEntity
+import com.nendo.argosy.data.model.GamePlayActivity
 import com.nendo.argosy.data.model.PlayDay
 import com.nendo.argosy.data.model.PlayTimeSnapshot
 import com.nendo.argosy.data.preferences.SyncPreferencesRepository
@@ -66,6 +67,79 @@ class PlayStatsRepository @Inject constructor(
 
     suspend fun getSessionsSince(since: Instant): List<PlaySessionEntity> =
         playSessionDao.getSessionsSince(since)
+
+    /**
+     * Active play time this device recorded for [gameId] in sessions that started at or after
+     * [since].
+     */
+    suspend fun activePlayMsSince(gameId: Long, since: Instant): Long = withContext(Dispatchers.IO) {
+        val device = localDeviceId()
+        playSessionDao.getSessionsSince(since)
+            .filter { it.gameId == gameId && it.deviceId == device }
+            .sumOf { it.activePlayMs }
+    }
+
+    /**
+     * The signed-in account's active play time per game id over sessions that started at or after
+     * [since], private games excluded.
+     */
+    suspend fun activeMsPerGameSince(since: Instant): Map<Long, Long> = withContext(Dispatchers.IO) {
+        val ownerUserId = syncPreferencesRepository.getRommUserId()
+        val hidden = syncPreferencesRepository.privateIgdbIds()
+        playSessionDao.getActiveMsPerGame(ownerUserId, since, MIN_DISPLAY_MS, GAME_TOTALS_LIMIT, hidden)
+            .associate { it.gameId to it.activeMs }
+    }
+
+    /**
+     * The signed-in account's active play time per game id over sessions that started in
+     * [start, end), private games excluded, most played first.
+     */
+    suspend fun activeMsPerGameInRange(start: Instant, end: Instant, limit: Int): Map<Long, Long> =
+        withContext(Dispatchers.IO) {
+            val ownerUserId = syncPreferencesRepository.getRommUserId()
+            val hidden = syncPreferencesRepository.privateIgdbIds()
+            playSessionDao.getActiveMsPerGameInRange(ownerUserId, start, end, MIN_DISPLAY_MS, limit, hidden)
+                .associate { it.gameId to it.activeMs }
+        }
+
+    /**
+     * Active play time of each game's most recent session for the signed-in account, keyed by
+     * game id. Sessions under [MIN_DISPLAY_MS] and games with no session are left out.
+     */
+    suspend fun lastSessionActiveMs(gameIds: Collection<Long>): Map<Long, Long> = withContext(Dispatchers.IO) {
+        val ownerUserId = syncPreferencesRepository.getRommUserId()
+        gameIds.mapNotNull { gameId ->
+            val activeMs = playSessionDao.getLatestForGameAndOwner(gameId, ownerUserId)?.activePlayMs
+            activeMs?.takeIf { it >= MIN_DISPLAY_MS }?.let { gameId to it }
+        }.toMap()
+    }
+
+    /**
+     * The signed-in account's play of [gameId] over the [GamePlayActivityCalculator.WEEKS] weeks
+     * ending at [now], with the end and device of its latest session that counts toward those weeks.
+     */
+    suspend fun gamePlayActivity(
+        gameId: Long,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): GamePlayActivity = withContext(Dispatchers.IO) {
+        val ownerUserId = syncPreferencesRepository.getRommUserId()
+        val start = GamePlayActivityCalculator.windowStart(now, zone)
+        val sessions = playSessionDao.getSessionsForGameAndOwnerInRange(gameId, ownerUserId, start, now)
+        val weekMs = GamePlayActivityCalculator.weekActiveMs(sessions, now, zone, minWeekMs = MIN_DISPLAY_MS)
+        val latest = GamePlayActivityCalculator.latestCountedSession(
+            windowSessions = sessions,
+            weekMs = weekMs,
+            beforeWindow = playSessionDao.getLatestForGameAndOwnerBefore(gameId, ownerUserId, start),
+            now = now,
+            zone = zone
+        )
+        GamePlayActivity(
+            weekActiveMs = weekMs,
+            lastPlayedAt = latest?.endTime,
+            lastPlayedDevice = latest?.let(GamePlayActivityCalculator::deviceName)
+        )
+    }
 
     suspend fun getSessionsInRange(start: Instant, end: Instant): List<PlaySessionEntity> =
         playSessionDao.getSessionsInRange(start, end)

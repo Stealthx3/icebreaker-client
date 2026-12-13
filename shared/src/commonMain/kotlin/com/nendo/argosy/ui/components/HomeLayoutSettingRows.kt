@@ -1,25 +1,21 @@
 package com.nendo.argosy.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.res.ArgosyR as R
 import androidx.compose.ui.Modifier
-import com.nendo.argosy.domain.model.CustomGridShape
-import com.nendo.argosy.domain.model.GRID_AXIS_STEPS
-import com.nendo.argosy.domain.model.GridAxis
-import com.nendo.argosy.domain.model.isAtStepBound
-import com.nendo.argosy.domain.model.stepIndex
-import com.nendo.argosy.domain.model.stepped
+import com.nendo.argosy.domain.model.HomeColumnCount
+import com.nendo.argosy.domain.model.HomeColumnTheme
 import com.nendo.argosy.domain.model.HomeFocusPosition
-import com.nendo.argosy.domain.model.HomeGridKind
+import com.nendo.argosy.ui.screens.home.fixedSlots
 import com.nendo.argosy.domain.model.HomeLayoutKind
 import com.nendo.argosy.domain.model.MAX_LANE_COUNT
 import com.nendo.argosy.domain.model.MIN_LANE_COUNT
 import com.nendo.argosy.domain.model.HomeLayoutSettings
 import com.nendo.argosy.domain.model.HomeRowAlignment
 import com.nendo.argosy.domain.model.HomeScrollAxis
-import com.nendo.argosy.domain.model.HomeTileAutoAdd
 import com.nendo.argosy.ui.primitives.SegmentedControl
 import kotlin.math.roundToInt
 
@@ -30,7 +26,7 @@ import kotlin.math.roundToInt
  * are the exception: they say which rows home offers rather than how one layout draws, so they are
  * listed by [homeRailFields] and a host places them among its own content rows.
  */
-enum class HomeLayoutSettingField {
+enum class HomeLayoutSettingField(val columnTheme: HomeColumnTheme? = null) {
     ROW_ALIGNMENT,
     FOCUS_POSITION,
     INVERTED,
@@ -41,16 +37,26 @@ enum class HomeLayoutSettingField {
     AUTO_GRID_LANES,
     SHOW_TITLES,
     AUTO_GRID_SHOW_ALL,
-    CUSTOM_GRID_COLUMNS,
-    CUSTOM_GRID_ROWS,
-    CUSTOM_GRID_AUTO_ADD,
-    CUSTOM_GRID_EMPTY_SLOTS,
-    CUSTOM_GRID_PERSIST_PAGES,
-    CUSTOM_GRID_AUTO_FIT,
+    COLUMNS_COUNT,
+    COLUMNS_INFO_BAND,
+    COLUMNS_SHOW_ALL,
+    COLUMNS_THEME_CONTINUE(HomeColumnTheme.CONTINUE),
+    COLUMNS_THEME_PLAY_IT_AGAIN(HomeColumnTheme.PLAY_IT_AGAIN),
+    COLUMNS_THEME_ALMOST_THERE(HomeColumnTheme.ALMOST_THERE),
+    COLUMNS_THEME_FRIENDS_PLAYING(HomeColumnTheme.FRIENDS_PLAYING),
+    COLUMNS_THEME_JUST_ADDED(HomeColumnTheme.JUST_ADDED),
+    COLUMNS_THEME_GATHERING_DUST(HomeColumnTheme.GATHERING_DUST),
+    COLUMNS_THEME_FAVORITES(HomeColumnTheme.FAVORITES),
+    COLUMNS_THEME_PINNED_COLLECTION(HomeColumnTheme.PINNED_COLLECTION),
+    COLUMNS_THEME_MOST_PLAYED_GENRE(HomeColumnTheme.MOST_PLAYED_GENRE),
+    COLUMNS_PLATFORMS,
     RAIL_MEDIA_LIBRARIES,
     RAIL_CONTINUE_WATCHING,
     RAIL_NEXT_UP
 }
+
+private val COLUMN_THEME_FIELDS: List<HomeLayoutSettingField> =
+    HomeLayoutSettingField.entries.filter { it.columnTheme != null }
 
 /**
  * The media row toggles, in render order. Kept apart from the per-layout lists because which rows
@@ -62,6 +68,43 @@ fun homeRailFields(): List<HomeLayoutSettingField> = listOf(
     HomeLayoutSettingField.RAIL_CONTINUE_WATCHING,
     HomeLayoutSettingField.RAIL_NEXT_UP
 )
+
+/**
+ * The row title for this field. [HomeLayoutSettingField.AUTO_GRID_LANES] names its columns
+ * form here; its row title follows the scroll axis and reads rows when the grid scrolls sideways.
+ */
+@get:StringRes
+val HomeLayoutSettingField.titleRes: Int
+    get() = when (this) {
+        HomeLayoutSettingField.ROW_ALIGNMENT -> R.string.ui_home_layout_row_alignment
+        HomeLayoutSettingField.FOCUS_POSITION -> R.string.ui_home_layout_focus_position
+        HomeLayoutSettingField.INVERTED -> R.string.ui_home_layout_inverted
+        HomeLayoutSettingField.RESTING_SCALE -> R.string.ui_home_layout_resting_scale
+        HomeLayoutSettingField.NEIGHBOUR_PUSH -> R.string.ui_home_layout_neighbour_push
+        HomeLayoutSettingField.PLATFORM_BADGE -> R.string.ui_home_layout_platform_badge
+        HomeLayoutSettingField.SCROLL_AXIS -> R.string.ui_home_layout_scroll_axis
+        HomeLayoutSettingField.AUTO_GRID_LANES -> R.string.ui_home_layout_lanes_columns
+        HomeLayoutSettingField.SHOW_TITLES -> R.string.ui_home_layout_show_titles
+        HomeLayoutSettingField.AUTO_GRID_SHOW_ALL -> R.string.ui_home_layout_show_all_games
+        HomeLayoutSettingField.COLUMNS_COUNT -> R.string.ui_home_layout_columns_count
+        HomeLayoutSettingField.COLUMNS_INFO_BAND -> R.string.ui_home_layout_columns_info_band
+        HomeLayoutSettingField.COLUMNS_SHOW_ALL -> R.string.ui_home_layout_columns_show_all_games
+        HomeLayoutSettingField.COLUMNS_THEME_CONTINUE -> R.string.ui_home_layout_columns_theme_continue
+        HomeLayoutSettingField.COLUMNS_THEME_PLAY_IT_AGAIN -> R.string.ui_home_layout_columns_theme_play_it_again
+        HomeLayoutSettingField.COLUMNS_THEME_ALMOST_THERE -> R.string.ui_home_layout_columns_theme_almost_there
+        HomeLayoutSettingField.COLUMNS_THEME_FRIENDS_PLAYING -> R.string.ui_home_layout_columns_theme_friends_playing
+        HomeLayoutSettingField.COLUMNS_THEME_JUST_ADDED -> R.string.ui_home_layout_columns_theme_just_added
+        HomeLayoutSettingField.COLUMNS_THEME_GATHERING_DUST -> R.string.ui_home_layout_columns_theme_gathering_dust
+        HomeLayoutSettingField.COLUMNS_THEME_FAVORITES -> R.string.ui_home_layout_columns_theme_favorites
+        HomeLayoutSettingField.COLUMNS_THEME_PINNED_COLLECTION ->
+            R.string.ui_home_layout_columns_theme_pinned_collection
+        HomeLayoutSettingField.COLUMNS_THEME_MOST_PLAYED_GENRE ->
+            R.string.ui_home_layout_columns_theme_most_played_genre
+        HomeLayoutSettingField.COLUMNS_PLATFORMS -> R.string.ui_home_layout_columns_platforms
+        HomeLayoutSettingField.RAIL_MEDIA_LIBRARIES -> R.string.ui_home_layout_rail_libraries
+        HomeLayoutSettingField.RAIL_CONTINUE_WATCHING -> R.string.ui_home_layout_rail_continue_watching
+        HomeLayoutSettingField.RAIL_NEXT_UP -> R.string.ui_home_layout_rail_next_up
+    }
 
 private const val SCALE_PERCENT_STEP = 10
 private const val RESTING_SCALE_MIN_PERCENT = 50
@@ -87,35 +130,25 @@ fun homeLayoutFieldsFor(kind: HomeLayoutKind): List<HomeLayoutSettingField> = wh
         HomeLayoutSettingField.SHOW_TITLES,
         HomeLayoutSettingField.AUTO_GRID_SHOW_ALL
     )
-    HomeLayoutKind.CUSTOM_GRID -> listOf(
-        HomeLayoutSettingField.CUSTOM_GRID_COLUMNS,
-        HomeLayoutSettingField.CUSTOM_GRID_ROWS,
-        HomeLayoutSettingField.CUSTOM_GRID_EMPTY_SLOTS,
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_FIT,
-        HomeLayoutSettingField.CUSTOM_GRID_PERSIST_PAGES,
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_ADD
-    )
+    HomeLayoutKind.CUSTOM_GRID -> emptyList()
+    HomeLayoutKind.COLUMNS -> listOf(
+        HomeLayoutSettingField.COLUMNS_COUNT,
+        HomeLayoutSettingField.COLUMNS_INFO_BAND,
+        HomeLayoutSettingField.COLUMNS_SHOW_ALL
+    ) + COLUMN_THEME_FIELDS + HomeLayoutSettingField.COLUMNS_PLATFORMS
 }
 
-/**
- * Whether [field] is offered for [settings]: one of the selected layout's fields, less the page rows
- * a scrolling custom grid has no pages for.
- */
 fun isHomeLayoutFieldShown(settings: HomeLayoutSettings, field: HomeLayoutSettingField): Boolean =
-    field in homeLayoutFieldsFor(settings.selected) &&
-        !(field == HomeLayoutSettingField.CUSTOM_GRID_PERSIST_PAGES &&
-            settings.customGrid.gridKind == HomeGridKind.SCROLL)
+    field in homeLayoutFieldsFor(settings.selected)
 
 /**
  * Left/right adjustment for [field]. Booleans follow the house rule that left is off and right is
- * on; enums and numbers stop at either end. [customGridShape] is the custom grid's current shape, which an axis
- * locks to when the other axis becomes non-fixed.
+ * on; enums and numbers stop at either end.
  */
 fun adjustHomeLayoutField(
     settings: HomeLayoutSettings,
     field: HomeLayoutSettingField,
-    direction: Int,
-    customGridShape: CustomGridShape
+    direction: Int
 ): HomeLayoutSettings = when (field) {
         HomeLayoutSettingField.ROW_ALIGNMENT ->
             settings.copy(carousel = settings.carousel.copy(rowAlignment = step(settings.carousel.rowAlignment, direction)))
@@ -146,28 +179,24 @@ fun adjustHomeLayoutField(
             settings.copy(autoGrid = settings.autoGrid.copy(showAllGames = direction > 0))
         HomeLayoutSettingField.AUTO_GRID_LANES ->
             settings.copy(autoGrid = settings.autoGrid.copy(laneCount = stepSpan(settings.autoGrid.laneCount, direction)))
-        HomeLayoutSettingField.CUSTOM_GRID_COLUMNS ->
-            settings.copy(
-                customGrid = settings.customGrid.withColumns(
-                    settings.customGrid.columns.stepped(direction),
-                    customGridShape
-                )
-            )
-        HomeLayoutSettingField.CUSTOM_GRID_ROWS ->
-            settings.copy(
-                customGrid = settings.customGrid.withRows(
-                    settings.customGrid.rows.stepped(direction),
-                    customGridShape
-                )
-            )
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_ADD ->
-            settings.copy(customGrid = settings.customGrid.copy(autoAdd = step(settings.customGrid.autoAdd, direction)))
-        HomeLayoutSettingField.CUSTOM_GRID_EMPTY_SLOTS ->
-            settings.copy(customGrid = settings.customGrid.copy(showEmptySlots = direction > 0))
-        HomeLayoutSettingField.CUSTOM_GRID_PERSIST_PAGES ->
-            settings.copy(customGrid = settings.customGrid.copy(persistBlankPages = direction > 0))
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_FIT ->
-            settings.copy(customGrid = settings.customGrid.copy(autoFit = direction > 0))
+        HomeLayoutSettingField.COLUMNS_COUNT ->
+            settings.copy(columns = settings.columns.copy(columnCount = step(settings.columns.columnCount, direction)))
+        HomeLayoutSettingField.COLUMNS_INFO_BAND ->
+            settings.copy(columns = settings.columns.copy(showInfoBand = direction > 0))
+        HomeLayoutSettingField.COLUMNS_SHOW_ALL ->
+            settings.copy(columns = settings.columns.copy(showAllGames = direction > 0))
+        HomeLayoutSettingField.COLUMNS_THEME_CONTINUE,
+        HomeLayoutSettingField.COLUMNS_THEME_PLAY_IT_AGAIN,
+        HomeLayoutSettingField.COLUMNS_THEME_ALMOST_THERE,
+        HomeLayoutSettingField.COLUMNS_THEME_FRIENDS_PLAYING,
+        HomeLayoutSettingField.COLUMNS_THEME_JUST_ADDED,
+        HomeLayoutSettingField.COLUMNS_THEME_GATHERING_DUST,
+        HomeLayoutSettingField.COLUMNS_THEME_FAVORITES,
+        HomeLayoutSettingField.COLUMNS_THEME_PINNED_COLLECTION,
+        HomeLayoutSettingField.COLUMNS_THEME_MOST_PLAYED_GENRE ->
+            settings.withColumnTheme(field, shown = direction > 0)
+        HomeLayoutSettingField.COLUMNS_PLATFORMS ->
+            settings.copy(columns = settings.columns.copy(showPlatformColumns = direction > 0))
         HomeLayoutSettingField.RAIL_MEDIA_LIBRARIES ->
             settings.copy(rails = settings.rails.copy(showLibraries = direction > 0))
         HomeLayoutSettingField.RAIL_CONTINUE_WATCHING ->
@@ -181,16 +210,14 @@ fun isHomeLayoutFieldAtBound(
     field: HomeLayoutSettingField,
     direction: Int
 ): Boolean = when (field) {
-    HomeLayoutSettingField.CUSTOM_GRID_COLUMNS -> settings.customGrid.columns.isAtStepBound(direction)
-    HomeLayoutSettingField.CUSTOM_GRID_ROWS -> settings.customGrid.rows.isAtStepBound(direction)
     HomeLayoutSettingField.ROW_ALIGNMENT ->
         settings.carousel.rowAlignment.isAtEnd(direction, HomeRowAlignment.entries.size)
     HomeLayoutSettingField.FOCUS_POSITION ->
         settings.carousel.focusPosition.isAtEnd(direction, HomeFocusPosition.entries.size)
     HomeLayoutSettingField.SCROLL_AXIS ->
         settings.autoGrid.scrollAxis.isAtEnd(direction, HomeScrollAxis.entries.size)
-    HomeLayoutSettingField.CUSTOM_GRID_AUTO_ADD ->
-        settings.customGrid.autoAdd.isAtEnd(direction, HomeTileAutoAdd.entries.size)
+    HomeLayoutSettingField.COLUMNS_COUNT ->
+        settings.columns.columnCount.isAtEnd(direction, HomeColumnCount.entries.size)
     else -> false
 }
 
@@ -212,20 +239,24 @@ fun toggleHomeLayoutField(settings: HomeLayoutSettings, field: HomeLayoutSetting
             settings.copy(
                 autoGrid = settings.autoGrid.copy(showAllGames = !settings.autoGrid.showAllGames)
             )
-        HomeLayoutSettingField.CUSTOM_GRID_EMPTY_SLOTS ->
+        HomeLayoutSettingField.COLUMNS_INFO_BAND ->
+            settings.copy(columns = settings.columns.copy(showInfoBand = !settings.columns.showInfoBand))
+        HomeLayoutSettingField.COLUMNS_SHOW_ALL ->
+            settings.copy(columns = settings.columns.copy(showAllGames = !settings.columns.showAllGames))
+        HomeLayoutSettingField.COLUMNS_THEME_CONTINUE,
+        HomeLayoutSettingField.COLUMNS_THEME_PLAY_IT_AGAIN,
+        HomeLayoutSettingField.COLUMNS_THEME_ALMOST_THERE,
+        HomeLayoutSettingField.COLUMNS_THEME_FRIENDS_PLAYING,
+        HomeLayoutSettingField.COLUMNS_THEME_JUST_ADDED,
+        HomeLayoutSettingField.COLUMNS_THEME_GATHERING_DUST,
+        HomeLayoutSettingField.COLUMNS_THEME_FAVORITES,
+        HomeLayoutSettingField.COLUMNS_THEME_PINNED_COLLECTION,
+        HomeLayoutSettingField.COLUMNS_THEME_MOST_PLAYED_GENRE ->
+            settings.withColumnTheme(field, shown = !settings.showsColumnTheme(field))
+        HomeLayoutSettingField.COLUMNS_PLATFORMS ->
             settings.copy(
-                customGrid = settings.customGrid.copy(
-                    showEmptySlots = !settings.customGrid.showEmptySlots
-                )
+                columns = settings.columns.copy(showPlatformColumns = !settings.columns.showPlatformColumns)
             )
-        HomeLayoutSettingField.CUSTOM_GRID_PERSIST_PAGES ->
-            settings.copy(
-                customGrid = settings.customGrid.copy(
-                    persistBlankPages = !settings.customGrid.persistBlankPages
-                )
-            )
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_FIT ->
-            settings.copy(customGrid = settings.customGrid.copy(autoFit = !settings.customGrid.autoFit))
         HomeLayoutSettingField.RAIL_MEDIA_LIBRARIES ->
             settings.copy(rails = settings.rails.copy(showLibraries = !settings.rails.showLibraries))
         HomeLayoutSettingField.RAIL_CONTINUE_WATCHING ->
@@ -273,27 +304,27 @@ fun HomeLayoutSettingRow(
 ) {
     when (field) {
         HomeLayoutSettingField.ROW_ALIGNMENT -> SegmentedPreference(
-            title = stringResource(R.string.ui_home_layout_row_alignment),
+            title = stringResource(field.titleRes),
             options = HomeRowAlignment.entries.map { alignmentLabel(it) },
             selectedIndex = settings.carousel.rowAlignment.ordinal,
             isFocused = isFocused,
             onSelect = { onAdjust(it - settings.carousel.rowAlignment.ordinal) }
         )
         HomeLayoutSettingField.FOCUS_POSITION -> SegmentedPreference(
-            title = stringResource(R.string.ui_home_layout_focus_position),
+            title = stringResource(field.titleRes),
             options = HomeFocusPosition.entries.map { focusPositionLabel(it) },
             selectedIndex = settings.carousel.focusPosition.ordinal,
             isFocused = isFocused,
             onSelect = { onAdjust(it - settings.carousel.focusPosition.ordinal) }
         )
         HomeLayoutSettingField.INVERTED -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_inverted),
+            title = stringResource(field.titleRes),
             isEnabled = settings.carousel.inverted,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.RESTING_SCALE -> SliderPreference(
-            title = stringResource(R.string.ui_home_layout_resting_scale),
+            title = stringResource(field.titleRes),
             value = percentOf(settings.carousel.restingScale),
             minValue = RESTING_SCALE_MIN_PERCENT,
             maxValue = RESTING_SCALE_MAX_PERCENT,
@@ -303,32 +334,32 @@ fun HomeLayoutSettingRow(
             onAdjust = { delta -> onAdjust(if (delta < 0) -1 else 1) }
         )
         HomeLayoutSettingField.NEIGHBOUR_PUSH -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_neighbour_push),
+            title = stringResource(field.titleRes),
             isEnabled = settings.carousel.neighbourPush,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.PLATFORM_BADGE -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_platform_badge),
+            title = stringResource(field.titleRes),
             isEnabled = settings.carousel.showPlatformBadge,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.SCROLL_AXIS -> SegmentedPreference(
-            title = stringResource(R.string.ui_home_layout_scroll_axis),
+            title = stringResource(field.titleRes),
             options = HomeScrollAxis.entries.map { scrollAxisLabel(it) },
             selectedIndex = settings.autoGrid.scrollAxis.ordinal,
             isFocused = isFocused,
             onSelect = { onAdjust(it - settings.autoGrid.scrollAxis.ordinal) }
         )
         HomeLayoutSettingField.SHOW_TITLES -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_show_titles),
+            title = stringResource(field.titleRes),
             isEnabled = settings.autoGrid.showTitles,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.AUTO_GRID_SHOW_ALL -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_show_all_games),
+            title = stringResource(field.titleRes),
             subtitle = stringResource(R.string.ui_home_layout_show_all_games_subtitle),
             isEnabled = settings.autoGrid.showAllGames,
             isFocused = isFocused,
@@ -342,62 +373,64 @@ fun HomeLayoutSettingRow(
             isFocused = isFocused,
             onAdjust = { delta -> onAdjust(if (delta < 0) -1 else 1) }
         )
-        HomeLayoutSettingField.CUSTOM_GRID_COLUMNS -> GridAxisStepperRow(
-            title = stringResource(R.string.ui_home_layout_custom_grid_columns),
-            axis = settings.customGrid.columns,
+        HomeLayoutSettingField.COLUMNS_COUNT -> SegmentedPreference(
+            title = stringResource(field.titleRes),
+            options = HomeColumnCount.entries.map { columnCountLabel(it) },
+            selectedIndex = settings.columns.columnCount.ordinal,
             isFocused = isFocused,
-            onAdjust = onAdjust
+            onSelect = { onAdjust(it - settings.columns.columnCount.ordinal) }
         )
-        HomeLayoutSettingField.CUSTOM_GRID_ROWS -> GridAxisStepperRow(
-            title = stringResource(R.string.ui_home_layout_custom_grid_rows),
-            axis = settings.customGrid.rows,
-            isFocused = isFocused,
-            onAdjust = onAdjust
-        )
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_ADD -> SegmentedPreference(
-            title = stringResource(R.string.ui_home_layout_custom_grid_auto_add),
-            options = HomeTileAutoAdd.entries.map { autoAddLabel(it) },
-            selectedIndex = settings.customGrid.autoAdd.ordinal,
-            isFocused = isFocused,
-            onSelect = { onAdjust(it - settings.customGrid.autoAdd.ordinal) }
-        )
-        HomeLayoutSettingField.CUSTOM_GRID_EMPTY_SLOTS -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_custom_grid_empty_slots),
-            subtitle = stringResource(R.string.ui_home_layout_custom_grid_empty_slots_subtitle),
-            isEnabled = settings.customGrid.showEmptySlots,
+        HomeLayoutSettingField.COLUMNS_INFO_BAND -> SwitchPreference(
+            title = stringResource(field.titleRes),
+            subtitle = stringResource(R.string.ui_home_layout_columns_info_band_subtitle),
+            isEnabled = settings.columns.showInfoBand,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
-        HomeLayoutSettingField.CUSTOM_GRID_PERSIST_PAGES -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_custom_grid_persist_pages),
-            subtitle = stringResource(R.string.ui_home_layout_custom_grid_persist_pages_subtitle),
-            isEnabled = settings.customGrid.persistBlankPages,
+        HomeLayoutSettingField.COLUMNS_SHOW_ALL -> SwitchPreference(
+            title = stringResource(field.titleRes),
+            subtitle = stringResource(R.string.ui_home_layout_columns_show_all_games_subtitle),
+            isEnabled = settings.columns.showAllGames,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
-        HomeLayoutSettingField.CUSTOM_GRID_AUTO_FIT -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_custom_grid_auto_fit),
-            subtitle = stringResource(R.string.ui_home_layout_custom_grid_auto_fit_subtitle),
-            isEnabled = settings.customGrid.autoFit,
+        HomeLayoutSettingField.COLUMNS_THEME_CONTINUE,
+        HomeLayoutSettingField.COLUMNS_THEME_PLAY_IT_AGAIN,
+        HomeLayoutSettingField.COLUMNS_THEME_ALMOST_THERE,
+        HomeLayoutSettingField.COLUMNS_THEME_FRIENDS_PLAYING,
+        HomeLayoutSettingField.COLUMNS_THEME_JUST_ADDED,
+        HomeLayoutSettingField.COLUMNS_THEME_GATHERING_DUST,
+        HomeLayoutSettingField.COLUMNS_THEME_FAVORITES,
+        HomeLayoutSettingField.COLUMNS_THEME_PINNED_COLLECTION,
+        HomeLayoutSettingField.COLUMNS_THEME_MOST_PLAYED_GENRE -> SwitchPreference(
+            title = stringResource(field.titleRes),
+            isEnabled = settings.showsColumnTheme(field),
+            isFocused = isFocused,
+            onToggle = { onToggle() }
+        )
+        HomeLayoutSettingField.COLUMNS_PLATFORMS -> SwitchPreference(
+            title = stringResource(field.titleRes),
+            subtitle = stringResource(R.string.ui_home_layout_columns_platforms_subtitle),
+            isEnabled = settings.columns.showPlatformColumns,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.RAIL_MEDIA_LIBRARIES -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_rail_libraries),
+            title = stringResource(field.titleRes),
             subtitle = stringResource(R.string.ui_home_layout_rail_libraries_subtitle),
             isEnabled = settings.rails.showLibraries,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.RAIL_CONTINUE_WATCHING -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_rail_continue_watching),
+            title = stringResource(field.titleRes),
             subtitle = stringResource(R.string.ui_home_layout_rail_continue_watching_subtitle),
             isEnabled = settings.rails.showContinueWatching,
             isFocused = isFocused,
             onToggle = { onToggle() }
         )
         HomeLayoutSettingField.RAIL_NEXT_UP -> SwitchPreference(
-            title = stringResource(R.string.ui_home_layout_rail_next_up),
+            title = stringResource(field.titleRes),
             subtitle = stringResource(R.string.ui_home_layout_rail_next_up_subtitle),
             isEnabled = settings.rails.showNextUp,
             isFocused = isFocused,
@@ -407,32 +440,15 @@ fun HomeLayoutSettingRow(
 }
 
 @Composable
-private fun GridAxisStepperRow(
-    title: String,
-    axis: GridAxis,
-    isFocused: Boolean,
-    onAdjust: (Int) -> Unit
-) {
-    SliderPreference(
-        title = title,
-        value = axis.stepIndex,
-        minValue = 0,
-        maxValue = GRID_AXIS_STEPS.lastIndex,
-        isFocused = isFocused,
-        valueLabel = when (axis) {
-            is GridAxis.Fixed -> axis.count.toString()
-            GridAxis.Fill -> stringResource(R.string.ui_home_layout_custom_grid_axis_fill)
-            GridAxis.Scroll -> stringResource(R.string.ui_home_layout_custom_grid_axis_scroll)
-        },
-        onAdjust = { delta -> onAdjust(if (delta < 0) -1 else 1) }
-    )
-}
+private fun columnCountLabel(count: HomeColumnCount): String =
+    count.fixedSlots?.toString() ?: stringResource(R.string.ui_home_layout_columns_count_auto)
 
-@Composable
-private fun autoAddLabel(mode: HomeTileAutoAdd): String = when (mode) {
-    HomeTileAutoAdd.OFF -> stringResource(R.string.ui_home_layout_auto_add_off)
-    HomeTileAutoAdd.AUTO -> stringResource(R.string.ui_home_layout_auto_add_auto)
-    HomeTileAutoAdd.PROMPT -> stringResource(R.string.ui_home_layout_auto_add_prompt)
+private fun HomeLayoutSettings.showsColumnTheme(field: HomeLayoutSettingField): Boolean =
+    field.columnTheme?.let { columns.showsTheme(it) } ?: false
+
+private fun HomeLayoutSettings.withColumnTheme(field: HomeLayoutSettingField, shown: Boolean): HomeLayoutSettings {
+    val theme = field.columnTheme ?: return this
+    return copy(columns = columns.withTheme(theme, shown))
 }
 
 @Composable
@@ -440,6 +456,7 @@ private fun layoutLabel(kind: HomeLayoutKind): String = when (kind) {
     HomeLayoutKind.CAROUSEL -> stringResource(R.string.ui_home_layout_kind_carousel)
     HomeLayoutKind.AUTO_GRID -> stringResource(R.string.ui_home_layout_kind_auto_grid)
     HomeLayoutKind.CUSTOM_GRID -> stringResource(R.string.ui_home_layout_kind_custom_grid)
+    HomeLayoutKind.COLUMNS -> stringResource(R.string.ui_home_layout_kind_columns)
 }
 
 @Composable

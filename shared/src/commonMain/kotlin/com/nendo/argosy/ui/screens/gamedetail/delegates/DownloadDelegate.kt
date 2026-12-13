@@ -65,8 +65,11 @@ import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.core.notification.showError
 import com.nendo.argosy.core.notification.showSuccess
 import com.nendo.argosy.ui.screens.common.GameActionsDelegate
+import com.nendo.argosy.ui.screens.common.GameDeletion
 import com.nendo.argosy.ui.screens.gamedetail.ExtractionFailedInfo
 import com.nendo.argosy.ui.screens.gamedetail.GameDownloadStatus
+import com.nendo.argosy.ui.screens.gamedetail.DownloadWaitStatus
+import com.nendo.argosy.ui.screens.gamedetail.toDownloadWaitStatus
 import com.nendo.argosy.ui.screens.gamedetail.LaunchEvent
 import com.nendo.argosy.di.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +87,7 @@ import javax.inject.Inject
 data class DownloadUiState(
     val downloadStatus: GameDownloadStatus = GameDownloadStatus.NOT_DOWNLOADED,
     val downloadProgress: Float = 0f,
-    val isAwaitingServer: Boolean = false,
+    val downloadWaitStatus: DownloadWaitStatus? = null,
     val downloadSizeBytes: Long? = null,
     val isRefreshingGameData: Boolean = false,
     val showExtractionFailedPrompt: Boolean = false,
@@ -132,7 +135,7 @@ class DownloadDelegate @Inject constructor(
     }
 
     fun updateDownloadStatus(status: GameDownloadStatus, progress: Float) {
-        _state.update { it.copy(downloadStatus = status, downloadProgress = progress) }
+        _state.update { it.copy(downloadStatus = status, downloadProgress = progress, downloadWaitStatus = null) }
     }
 
     fun updateDownloadSize(sizeBytes: Long?) {
@@ -200,7 +203,7 @@ class DownloadDelegate @Inject constructor(
                         it.copy(
                             downloadStatus = status,
                             downloadProgress = progress,
-                            isAwaitingServer = activeDownload?.isAwaitingServer == true
+                            downloadWaitStatus = activeDownload?.toDownloadWaitStatus()
                         )
                     }
                 }
@@ -424,11 +427,20 @@ class DownloadDelegate @Inject constructor(
 
     fun deleteLocalFile(scope: CoroutineScope, gameId: Long, withSoundtrack: Boolean, onGameDeleted: () -> Unit) {
         scope.launch {
-            gameActions.deleteLocalFile(gameId, withSoundtrack)
-            notificationManager.showSuccess(
-                NotificationText.Res(R.string.gamedetail_notice_download_deleted)
-            )
-            onGameDeleted()
+            when (gameActions.deleteLocalFile(gameId, withSoundtrack)) {
+                GameDeletion.LEFT_LIBRARY -> {
+                    notificationManager.showSuccess(
+                        NotificationText.Res(R.string.gamedetail_notice_game_deleted)
+                    )
+                    _launchEvents.emit(LaunchEvent.NavigateBack)
+                }
+                GameDeletion.FILES_DELETED -> {
+                    notificationManager.showSuccess(
+                        NotificationText.Res(R.string.gamedetail_notice_download_deleted)
+                    )
+                    onGameDeleted()
+                }
+            }
         }
     }
 

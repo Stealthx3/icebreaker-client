@@ -70,6 +70,7 @@ class GameLauncherTest {
     private val launchProgressTracker = mockk<LaunchProgressTracker>(relaxed = true)
     private val steamInstallReports = mockk<com.nendo.argosy.data.launcher.SteamInstallReports>(relaxed = true)
     private val appsRepository = mockk<com.nendo.argosy.data.repository.AppsRepository>(relaxed = true)
+    private val peanutsBuilds = mockk<PeanutsBuilds>(relaxed = true)
 
     @Before
     fun setup() {
@@ -180,7 +181,11 @@ class GameLauncherTest {
             ),
             keepAlivePolicy = mockk {
                 coEvery { launchFlags(any(), any()) } answers { secondArg() }
-            }
+            },
+            emulatorEditLocks = com.nendo.argosy.data.emulator.config.EmulatorEditLocks(),
+            peanutsBuilds = dagger.Lazy { peanutsBuilds },
+            steamSaveBackups = dagger.Lazy { mockk(relaxed = true) },
+            retroArchConfigParser = mockk(relaxed = true)
         )
     }
 
@@ -256,6 +261,7 @@ class GameLauncherTest {
         val store = com.nendo.argosy.data.launcher.GameNativeStore.entries.first()
         val game = createGame(platformSlug = store.slug, source = GameSource.GAMENATIVE).copy(steamAppId = 42L)
         coEvery { gameDao.getById(game.id) } returns game
+        coEvery { steamInstallReports.storeReports(any(), any(), any(), any()) } returns emptyList()
         io.mockk.mockkObject(com.nendo.argosy.data.launcher.GameNativeLauncher)
         try {
             every { com.nendo.argosy.data.launcher.GameNativeLauncher.isInstalled(any()) } returns true
@@ -270,6 +276,140 @@ class GameLauncherTest {
         } finally {
             io.mockk.unmockkObject(com.nendo.argosy.data.launcher.GameNativeLauncher)
         }
+    }
+
+    private val storeGog = com.nendo.argosy.data.launcher.StorePlatform.GOG
+
+    private fun storeReport(launcher: com.nendo.argosy.data.launcher.StoreLauncher, id: Long) =
+        com.nendo.argosy.data.launcher.StoreInstallReport(launcher, id)
+
+    private fun withStoreLaunchers(
+        installed: Set<com.nendo.argosy.data.launcher.StoreLauncher>,
+        block: suspend () -> Unit
+    ) = runTest {
+        io.mockk.mockkObject(com.nendo.argosy.data.launcher.DroidDeckLauncher, com.nendo.argosy.data.launcher.GameNativeLauncher)
+        try {
+            every { com.nendo.argosy.data.launcher.GameNativeLauncher.isInstalled(any()) } returns
+                (com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE in installed)
+            every { com.nendo.argosy.data.launcher.DroidDeckLauncher.isInstalled(any()) } returns
+                (com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK in installed)
+            every {
+                com.nendo.argosy.data.launcher.GameNativeLauncher.createSourcedLaunchIntent(any(), any())
+            } returns mockk(relaxed = true)
+            every {
+                com.nendo.argosy.data.launcher.DroidDeckLauncher.createStoreLaunchIntent(any(), any())
+            } returns mockk(relaxed = true)
+            block()
+        } finally {
+            io.mockk.unmockkObject(com.nendo.argosy.data.launcher.DroidDeckLauncher, com.nendo.argosy.data.launcher.GameNativeLauncher)
+        }
+    }
+
+    @Test
+    fun `a droiddeck xbox row launches through droiddeck with its unsigned id and xbox source`() = withStoreLaunchers(
+        setOf(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK)
+    ) {
+        val store = com.nendo.argosy.data.launcher.StorePlatform.XBOX
+        val game = createGame(platformId = store.platformId, platformSlug = store.slug, source = GameSource.DROIDDECK)
+            .copy(steamAppId = -1L, steamLauncher = com.nendo.argosy.data.launcher.DroidDeckLauncher.packageName)
+        coEvery { gameDao.getById(game.id) } returns game
+        coEvery {
+            steamInstallReports.storeReports(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK, -1L, game.title, store)
+        } returns listOf(storeReport(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK, -1L))
+        val intent = mockk<android.content.Intent>(relaxed = true)
+        every { com.nendo.argosy.data.launcher.DroidDeckLauncher.createStoreLaunchIntent(-1L, store) } returns intent
+
+        val result = launcher.launch(game.id)
+
+        assertEquals(intent, (result as LaunchResult.Success).intent)
+        verify(exactly = 0) {
+            com.nendo.argosy.data.launcher.GameNativeLauncher.createSourcedLaunchIntent(any(), any())
+        }
+        coVerify { overlayWriter.recordPlayStart(game.id, any()) }
+    }
+
+    @Test
+    fun `a store row one launcher reports launches it directly without asking`() = withStoreLaunchers(
+        setOf(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK)
+    ) {
+        val game = createGame(platformSlug = storeGog.slug, source = GameSource.GAMENATIVE).copy(steamAppId = 42L)
+        coEvery { gameDao.getById(game.id) } returns game
+        coEvery { steamInstallReports.storeReports(any(), any(), any(), any()) } returns
+            listOf(storeReport(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, 42L))
+        val ticket = mockk<LaunchProgressTracker.Ticket>(relaxed = true)
+        every { launchProgressTracker.current } returns ticket
+
+        assertTrue(launcher.launch(game.id) is LaunchResult.Success)
+
+        coVerify(exactly = 0) { ticket.chooseLauncher(any()) }
+        verify { com.nendo.argosy.data.launcher.GameNativeLauncher.createSourcedLaunchIntent(42, "GOG") }
+        verify(exactly = 0) { com.nendo.argosy.data.launcher.DroidDeckLauncher.createStoreLaunchIntent(any(), any()) }
+    }
+
+    @Test
+    fun `a store row both launchers report asks which one and launches by that launcher's own id`() = withStoreLaunchers(
+        setOf(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK)
+    ) {
+        val game = createGame(platformSlug = storeGog.slug, source = GameSource.GAMENATIVE).copy(steamAppId = 42L)
+        coEvery { gameDao.getById(game.id) } returns game
+        coEvery { steamInstallReports.storeReports(any(), any(), any(), any()) } returns listOf(
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, 42L),
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK, -1L)
+        )
+        val ticket = mockk<LaunchProgressTracker.Ticket>()
+        every { launchProgressTracker.current } returns ticket
+        coEvery { ticket.chooseLauncher(any()) } returns
+            com.nendo.argosy.domain.model.LaunchPromptOption.LAUNCH_WITH_DROIDDECK
+
+        assertTrue(launcher.launch(game.id) is LaunchResult.Success)
+
+        coVerify {
+            ticket.chooseLauncher(
+                listOf(
+                    com.nendo.argosy.domain.model.LaunchPromptOption.LAUNCH_WITH_GAMENATIVE,
+                    com.nendo.argosy.domain.model.LaunchPromptOption.LAUNCH_WITH_DROIDDECK
+                )
+            )
+        }
+        verify { com.nendo.argosy.data.launcher.DroidDeckLauncher.createStoreLaunchIntent(-1L, storeGog) }
+        verify(exactly = 0) { com.nendo.argosy.data.launcher.GameNativeLauncher.createSourcedLaunchIntent(any(), any()) }
+    }
+
+    @Test
+    fun `a store row reported by a launcher that is not installed launches the other directly`() = withStoreLaunchers(
+        setOf(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE)
+    ) {
+        val game = createGame(platformSlug = storeGog.slug, source = GameSource.DROIDDECK).copy(steamAppId = -1L)
+        coEvery { gameDao.getById(game.id) } returns game
+        coEvery { steamInstallReports.storeReports(any(), any(), any(), any()) } returns listOf(
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK, -1L),
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, 42L)
+        )
+        val ticket = mockk<LaunchProgressTracker.Ticket>(relaxed = true)
+        every { launchProgressTracker.current } returns ticket
+
+        assertTrue(launcher.launch(game.id) is LaunchResult.Success)
+
+        coVerify(exactly = 0) { ticket.chooseLauncher(any()) }
+        verify { com.nendo.argosy.data.launcher.GameNativeLauncher.createSourcedLaunchIntent(42, "GOG") }
+    }
+
+    @Test
+    fun `cancelling the store launcher question cancels the launch`() = withStoreLaunchers(
+        setOf(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK)
+    ) {
+        val game = createGame(platformSlug = storeGog.slug, source = GameSource.GAMENATIVE).copy(steamAppId = 42L)
+        coEvery { gameDao.getById(game.id) } returns game
+        coEvery { steamInstallReports.storeReports(any(), any(), any(), any()) } returns listOf(
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.GAMENATIVE, 42L),
+            storeReport(com.nendo.argosy.data.launcher.StoreLauncher.DROIDDECK, -1L)
+        )
+        val ticket = mockk<LaunchProgressTracker.Ticket>()
+        every { launchProgressTracker.current } returns ticket
+        coEvery { ticket.chooseLauncher(any()) } returns null
+
+        assertEquals(LaunchResult.Cancelled, launcher.launch(game.id))
+        coVerify(exactly = 0) { overlayWriter.recordPlayStart(game.id, any()) }
     }
 
     private val gameNativePackage = com.nendo.argosy.data.launcher.GameNativeLauncher.packageName
@@ -702,6 +842,61 @@ class GameLauncherTest {
         }
     }
 
+    private suspend fun launchChdInDuckStation(versionName: String?) {
+        val chdPath = romFile("chd")
+        val game = createGame(localPath = chdPath, platformSlug = "psx")
+        coEvery { gameDao.getById(1L) } returns game
+        coEvery { variantResolver.getVariantOptions(game) } returns null
+        val duckstation = EmulatorRegistry.getById("duckstation")!!
+        coEvery { emulatorConfigDao.getByGameId(1L) } returns createConfig(
+            gameId = 1L,
+            packageName = duckstation.packageName,
+            displayName = duckstation.displayName
+        )
+        stubDetectorWith(installedEmulator(duckstation))
+        every { emulatorDetector.getByPackage(duckstation.packageName) } returns duckstation
+        val packageManager = mockk<android.content.pm.PackageManager>(relaxed = true)
+        every { context.packageManager } returns packageManager
+        every { packageManager.getPackageInfo(duckstation.packageName, 0) } returns
+            android.content.pm.PackageInfo().apply { this.versionName = versionName }
+        launcher.launch(1L)
+    }
+
+    @Test
+    fun `a current duckstation build is handed the plain rom path`() = runTest {
+        launchChdInDuckStation("0.1-12482-g2764526f7")
+
+        verify(exactly = 0) {
+            FileProvider.getUriForFile(any(), any(), match { it.extension.equals("chd", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun `an old duckstation build keeps the content uri it can open`() = runTest {
+        launchChdInDuckStation("0.1-8974-g1efe969f7")
+
+        verify(exactly = 1) {
+            FileProvider.getUriForFile(any(), any(), match { it.extension.equals("chd", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun `an unreadable duckstation version keeps the content uri`() = runTest {
+        launchChdInDuckStation(null)
+
+        verify(exactly = 1) {
+            FileProvider.getUriForFile(any(), any(), match { it.extension.equals("chd", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun `build numbers are read from duckstation version names`() {
+        assertEquals(12482, buildNumberOf("0.1-12482-g2764526f7"))
+        assertEquals(8974, buildNumberOf("0.1-8974-g1efe969f7"))
+        assertEquals(null, buildNumberOf("1.6"))
+        assertEquals(null, buildNumberOf(null))
+    }
+
     @Test
     fun `flycast is handed the rom path rather than a content uri it cannot open`() = runTest {
         val chdPath = romFile("chd")
@@ -899,7 +1094,7 @@ class GameLauncherTest {
             gameId = 1L,
             packageName = EmulatorRegistry.BUILTIN_PACKAGE,
             displayName = "Built-in",
-            coreName = "swanstation"
+            coreName = "mednafen_psx"
         )
         coEvery { emulatorConfigDao.getDefaultForPlatform(14L) } returns null
         stubDetectorWith(installedEmulator(builtinDef))
@@ -910,7 +1105,7 @@ class GameLauncherTest {
         runCatching { launcher.launch(1L) }
 
         verify { libretroCoreMgr.getCorePathForPlatform("psx", "mednafen_psx_hw") }
-        verify(exactly = 0) { libretroCoreMgr.getCorePathForPlatform("psx", "swanstation") }
+        verify(exactly = 0) { libretroCoreMgr.getCorePathForPlatform("psx", "mednafen_psx") }
     }
 
     @Test
@@ -1113,7 +1308,7 @@ class GameLauncherTest {
     fun `PS2 on the built-in core never raises the memory card picker`() = runTest {
         bindPs2ToBuiltin(coreSupportsPs2 = true)
         every { biosRepository.getLibretroSystemDir() } returns tempFolder.newFolder("system-cards")
-        every { saveHandlerRegistry.listPs2FolderMemcardsForEmulator(any(), any(), any()) } returns listOf(
+        coEvery { saveHandlerRegistry.listPs2FolderMemcardsForEmulator(any(), any()) } returns listOf(
             mockk(relaxed = true),
             mockk(relaxed = true)
         )
@@ -1121,7 +1316,7 @@ class GameLauncherTest {
         val result = launcher.launch(1L)
 
         assertTrue("got ${result::class.simpleName}", result !is LaunchResult.SelectMemcard)
-        verify(exactly = 0) { saveHandlerRegistry.listPs2FolderMemcardsForEmulator(any(), any(), any()) }
+        coVerify(exactly = 0) { saveHandlerRegistry.listPs2FolderMemcardsForEmulator(any(), any()) }
     }
 
     // -----------------------------------------------------------------------
@@ -1333,6 +1528,126 @@ class GameLauncherTest {
         assertTrue(
             "Multi-disc routing failed: ${result::class.simpleName}",
             result is LaunchResult.SelectDisc || result is LaunchResult.Error || result is LaunchResult.NoRomFile
+        )
+    }
+
+    private val peanutsTitleId = "01001B300B9BE000"
+
+    private fun peanutsGame(built: Boolean): GameEntity {
+        val game = createGame(platformSlug = PeanutsNative.PLATFORM_SLUG)
+            .copy(titleId = peanutsTitleId, playableInPeanuts = built)
+        coEvery { gameDao.getById(game.id) } returns game
+        val peanuts = EmulatorRegistry.getById(PeanutsNative.EMULATOR_ID)!!
+        coEvery { emulatorConfigDao.getByGameId(game.id) } returns createConfig(
+            gameId = game.id,
+            packageName = peanuts.packageName,
+            displayName = peanuts.displayName
+        )
+        stubDetectorWith(installedEmulator(peanuts))
+        every { emulatorDetector.getByPackage(peanuts.packageName) } returns peanuts
+        return game
+    }
+
+    private fun peanutsDump(): java.io.File =
+        java.io.File(tempFolder.newFolder("Diablo III_ Eternal Collection"), "Diablo III.nsp").apply { writeBytes(byteArrayOf(1)) }
+
+    private fun peanutsNup(): java.io.File =
+        java.io.File(tempFolder.newFolder("Diablo III Eternal Collection"), "Diablo III Eternal Collection.nup")
+            .apply { writeBytes(byteArrayOf(1)) }
+
+    private fun stubPeanutsBuilds(pack: Boolean, nups: List<java.io.File>) {
+        coEvery { peanutsBuilds.isBuiltForLaunch(any()) } returns pack
+        coEvery { peanutsBuilds.buildFilesFor(any()) } returns nups
+    }
+
+    @Test
+    fun `an unbuilt peanuts title with its dump launches the dump by path`() = runTest {
+        val dump = peanutsDump()
+        val game = peanutsGame(built = false).copy(localPath = dump.absolutePath)
+        stubPeanutsBuilds(pack = false, nups = emptyList())
+
+        assertEquals(dump.absolutePath, launcher.peanutsGamePath(game))
+    }
+
+    @Test
+    fun `a peanuts title built for launch starts by title id`() = runTest {
+        val game = peanutsGame(built = true).copy(localPath = peanutsDump().absolutePath)
+        stubPeanutsBuilds(pack = true, nups = listOf(peanutsNup()))
+
+        assertEquals(null, launcher.peanutsGamePath(game))
+    }
+
+    @Test
+    fun `a peanuts title with only a nup launches the nup by path`() = runTest {
+        val nup = peanutsNup()
+        val game = peanutsGame(built = true)
+        stubPeanutsBuilds(pack = false, nups = listOf(nup))
+
+        assertEquals(nup.absolutePath, launcher.peanutsGamePath(game))
+    }
+
+    @Test
+    fun `a peanuts title with no pack and no file launches by title id`() = runTest {
+        val game = peanutsGame(built = false)
+        stubPeanutsBuilds(pack = false, nups = emptyList())
+
+        assertEquals(null, launcher.peanutsGamePath(game))
+    }
+
+    @Test
+    fun `resuming a peanuts title never looks for a pack`() = runTest {
+        val game = peanutsGame(built = false).copy(localPath = peanutsDump().absolutePath)
+        coEvery { gameDao.getById(game.id) } returns game
+        stubPeanutsBuilds(pack = false, nups = emptyList())
+
+        launcher.launch(game.id, forResume = true)
+
+        coVerify(exactly = 0) { peanutsBuilds.isBuiltForLaunch(any()) }
+    }
+
+    @Test
+    fun `the peanuts command carries the path when given and the title id otherwise`() {
+        val peanuts = EmulatorRegistry.getById(PeanutsNative.EMULATOR_ID)!!
+
+        val byPath = peanutsLaunchCommand(peanuts, peanutsTitleId, "/storage/Games/switch/Diablo.nsp")!!
+        assertEquals(PeanutsNative.LAUNCH_ACTIVITY, byPath.activityClass)
+        assertEquals(
+            listOf(ResolvedExtra.StringExtra(PeanutsNative.EXTRA_GAME, "/storage/Games/switch/Diablo.nsp")),
+            byPath.extras
+        )
+
+        val byTitle = peanutsLaunchCommand(peanuts, peanutsTitleId)!!
+        assertEquals(listOf(ResolvedExtra.StringExtra(PeanutsNative.EXTRA_TITLE_ID, peanutsTitleId)), byTitle.extras)
+    }
+
+    @Test
+    fun `a direct-load build is looked for beside the dump and under the build folder`() {
+        assertEquals(
+            listOf(
+                "/storage/emulated/0/Games/switch/Diablo III Eternal Collection/direct/nsp-direct.tsv",
+                "/storage/emulated/0/Peanuts/$peanutsTitleId/direct/nsp-direct.tsv"
+            ),
+            peanutsDirectLoadFiles(
+                "/storage/emulated/0/Games/switch/Diablo III Eternal Collection/Diablo III_ Eternal Collection.nsp",
+                "/storage/emulated/0/Peanuts/",
+                peanutsTitleId
+            )
+        )
+        assertEquals(emptyList<String>(), peanutsDirectLoadFiles(null, null, peanutsTitleId))
+    }
+
+    @Test
+    fun `peanuts packs are looked for in its app storage and under the build folder`() {
+        assertEquals(
+            listOf(
+                "/storage/emulated/0/Android/data/dev.nxnative.android.peanuts/files/packs/$peanutsTitleId",
+                "/storage/emulated/0/Peanuts/$peanutsTitleId/pack"
+            ),
+            peanutsPackDirs("/storage/emulated/0", "/storage/emulated/0/Peanuts/", peanutsTitleId)
+        )
+        assertEquals(
+            listOf("/storage/emulated/0/Android/data/dev.nxnative.android.peanuts/files/packs/$peanutsTitleId"),
+            peanutsPackDirs("/storage/emulated/0/", null, peanutsTitleId)
         )
     }
 }

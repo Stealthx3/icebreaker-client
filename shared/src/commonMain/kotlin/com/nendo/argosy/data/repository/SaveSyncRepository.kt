@@ -10,6 +10,7 @@ import com.nendo.argosy.data.remote.romm.RomMCapabilities
 import com.nendo.argosy.data.remote.romm.RomMSave
 import com.nendo.argosy.data.sync.ConflictInfo
 import com.nendo.argosy.data.sync.ConflictResolution
+import com.nendo.argosy.data.sync.LiveSavePath
 import com.nendo.argosy.data.sync.NegotiateInventory
 import com.nendo.argosy.data.sync.SyncQueueManager
 import com.nendo.argosy.data.sync.strategy.NegotiatorSaveSyncStrategy
@@ -76,6 +77,7 @@ sealed class PreLaunchSyncResult {
         val channelName: String?,
         val serverSaveId: Long? = null,
         val restoreFailed: Boolean = false,
+        val noEmulatorUser: Boolean = false,
         val snapshotConflict: Boolean = false
     ) : PreLaunchSyncResult()
 }
@@ -125,7 +127,8 @@ class SaveSyncRepository @Inject constructor(
     private val strategySelector: SaveSyncStrategySelector,
     private val negotiateInventory: NegotiateInventory,
     private val saveRecoveryGate: com.nendo.argosy.data.sync.SaveRecoveryGate,
-    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>
+    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
+    private val liveSavePath: LiveSavePath
 ) {
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
@@ -240,6 +243,10 @@ class SaveSyncRepository @Inject constructor(
     suspend fun getSyncStatus(gameId: Long, emulatorId: String): SaveSyncEntity? =
         entityManager.getSyncStatus(gameId, emulatorId)
 
+    suspend fun getSaveRowsForGame(gameId: Long): List<SaveSyncEntity> = withContext(Dispatchers.IO) {
+        saveSyncDao.getByGame(gameId, syncPreferencesRepository.getRommUserId())
+    }
+
     suspend fun checkForAllServerUpdates(): List<SaveSyncEntity> =
         apiClient.checkForAllServerUpdates()
 
@@ -294,8 +301,10 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String? = null,
         skipBackup: Boolean = false,
-        knownServerSaveId: Long? = null
-    ): SaveSyncResult = apiClient.downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId)
+        knownServerSaveId: Long? = null,
+        placeOutsideChannel: Boolean = false
+    ): SaveSyncResult =
+        apiClient.downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, placeOutsideChannel)
 
     suspend fun downloadToCache(serverSaveId: Long, gameId: Long, channelName: String?): Long? =
         apiClient.downloadToCache(serverSaveId, gameId, channelName)
@@ -360,6 +369,22 @@ class SaveSyncRepository @Inject constructor(
         contentHash: String? = null
     ) = entityManager.markRestored(gameId, rommId, emulatorId, channelName, localPath, rommSaveId, serverTimestamp, contentHash)
 
+    /**
+     * The server-free half of pre-launch: waits for save recovery, then holds the disk against the
+     * active version exactly as [preLaunchSyncForGame] does, so running both is idempotent.
+     */
+    suspend fun checkDiskBeforeLaunch(
+        gameId: Long,
+        emulatorId: String,
+        channelName: String?,
+        secureSaves: Boolean
+    ): SaveSyncOrchestrator.DiskCheck = withContext(Dispatchers.IO) {
+        val syncChannel = snapshotRouter.get().launchChannel(gameId, channelName)
+        val ownerUserId = syncPreferencesRepository.getRommUserId()
+        saveRecoveryGate.awaitSettled()
+        orchestrator.checkDiskAgainstActive(gameId, emulatorId, syncChannel, secureSaves, ownerUserId)
+    }
+
     suspend fun preLaunchSyncForGame(
         gameId: Long,
         rommId: Long,
@@ -389,19 +414,21 @@ class SaveSyncRepository @Inject constructor(
             effectiveChannel,
             ownerUserId
         )
-        if (disk is SaveSyncOrchestrator.DiskCheck.Failed) {
-            val localPath = existing?.localSavePath
-            if (localPath == null) {
-                Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | active save could not be restored and no local path is known | decision=LocalIsNewer")
+        val livePath = liveSavePath.currentLocalSavePath(existing)
+        if (disk is SaveSyncOrchestrator.DiskCheck.Failed || disk is SaveSyncOrchestrator.DiskCheck.NoEmulatorUser) {
+            val noEmulatorUser = disk is SaveSyncOrchestrator.DiskCheck.NoEmulatorUser
+            if (existing == null || livePath == null) {
+                Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | active save could not be restored and no local path is known | noEmulatorUser=$noEmulatorUser, decision=LocalIsNewer")
                 return@withContext PreLaunchSyncResult.LocalIsNewer
             }
-            Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | active save could not be restored; asking how to launch | decision=LocalModified(restoreFailed)")
+            Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | active save could not be restored; asking how to launch | noEmulatorUser=$noEmulatorUser, decision=LocalModified(restoreFailed)")
             return@withContext PreLaunchSyncResult.LocalModified(
-                localSavePath = localPath,
+                localSavePath = livePath,
                 serverTimestamp = Instant.now(),
                 channelName = effectiveChannel,
                 serverSaveId = existing.rommSaveId,
-                restoreFailed = true
+                restoreFailed = true,
+                noEmulatorUser = noEmulatorUser
             )
         }
         if (existing?.userSelectedRestorePoint == true) {
@@ -418,7 +445,7 @@ class SaveSyncRepository @Inject constructor(
 
         val negotiator = strategySelector.current() as? NegotiatorSaveSyncStrategy
         if (negotiator != null) {
-            return@withContext negotiatePreLaunch(negotiator, gameId, rommId, emulatorId, effectiveChannel, secureSaves, existing)
+            return@withContext negotiatePreLaunch(negotiator, gameId, rommId, emulatorId, effectiveChannel, secureSaves, existing, livePath)
         }
 
         val serverSaves = try {
@@ -456,7 +483,7 @@ class SaveSyncRepository @Inject constructor(
                 serverSaveId = active.id
             )
             else -> PreLaunchSyncResult.LocalModified(
-                localSavePath = existing?.localSavePath ?: "",
+                localSavePath = livePath ?: "",
                 serverTimestamp = SaveSyncApiClient.parseTimestamp(active.updatedAt),
                 channelName = effectiveChannel,
                 serverSaveId = active.id
@@ -474,7 +501,8 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         slot: String,
         secureSaves: Boolean,
-        existing: SaveSyncEntity?
+        existing: SaveSyncEntity?,
+        livePath: String?
     ): PreLaunchSyncResult {
         val inventory = negotiateInventory.build(secureSaves, gameId)
         val plan = negotiator.planForGame(inventory, rommId) ?: run {
@@ -487,7 +515,7 @@ class SaveSyncRepository @Inject constructor(
         val decision = when (op?.action) {
             ReconcileAction.DOWNLOAD -> if (flaggedConflict) {
                 PreLaunchSyncResult.LocalModified(
-                    localSavePath = existing?.localSavePath.orEmpty(),
+                    localSavePath = livePath.orEmpty(),
                     serverTimestamp = serverTimestamp,
                     channelName = slot,
                     serverSaveId = op.saveId
@@ -496,13 +524,13 @@ class SaveSyncRepository @Inject constructor(
                 PreLaunchSyncResult.ServerIsNewer(serverTimestamp, slot, op.saveId)
             }
             ReconcileAction.CONFLICT -> PreLaunchSyncResult.LocalModified(
-                localSavePath = existing?.localSavePath.orEmpty(),
+                localSavePath = livePath.orEmpty(),
                 serverTimestamp = serverTimestamp,
                 channelName = slot,
                 serverSaveId = op.saveId
             )
             ReconcileAction.UPLOAD -> {
-                existing?.localSavePath?.let { orchestrator.queueUpload(gameId, emulatorId, it, slot) }
+                livePath?.let { orchestrator.queueUpload(gameId, emulatorId, it, slot) }
                 PreLaunchSyncResult.LocalIsNewer
             }
             ReconcileAction.NO_OP, null -> PreLaunchSyncResult.LocalIsNewer
@@ -594,21 +622,25 @@ class SaveSyncRepository @Inject constructor(
     suspend fun syncSavesForNewDownload(gameId: Long, rommId: Long, emulatorId: String) =
         orchestrator.syncSavesForNewDownload(gameId, rommId, emulatorId)
 
-    suspend fun clearSaveAtPath(targetPath: String): Boolean =
-        apiClient.clearSaveAtPath(targetPath)
+    suspend fun clearSaveAtPath(targetPath: String, gameId: Long?, emulatorId: String?): Boolean =
+        apiClient.clearSaveAtPath(targetPath, gameId, emulatorId)
 
     suspend fun clearSavesForTitle(
         targetPath: String,
         platformSlug: String,
-        titleId: String?
-    ): Boolean = apiClient.clearSavesForTitle(targetPath, platformSlug, titleId)
+        titleId: String?,
+        gameId: Long?,
+        emulatorId: String?
+    ): Boolean = apiClient.clearSavesForTitle(targetPath, platformSlug, titleId, gameId, emulatorId)
 
     suspend fun clearSavesBeforeRestore(
         targetPath: String,
         platformSlug: String,
         titleId: String?,
-        archiveRoots: Set<String>?
-    ): Boolean = apiClient.clearSavesBeforeRestore(targetPath, platformSlug, titleId, archiveRoots)
+        archiveRoots: Set<String>?,
+        gameId: Long?,
+        emulatorId: String?
+    ): Boolean = apiClient.clearSavesBeforeRestore(targetPath, platformSlug, titleId, archiveRoots, gameId, emulatorId)
 
     suspend fun flushPendingDeviceSync(gameId: Long) =
         apiClient.flushPendingDeviceSync(gameId)

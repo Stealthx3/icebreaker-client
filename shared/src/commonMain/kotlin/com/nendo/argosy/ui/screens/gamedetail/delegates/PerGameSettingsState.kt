@@ -87,4 +87,7 @@ data class PerGameSettingsState(
                 isDefault = true
             )
         ) + memcardCards
+
+    val memcardPickerInitialIndex: Int
+        get() = initialChoiceIndex(memcardPickerCards, isCurrent = { it.path == (selectedMemcardPath ?: "") })
 }

@@ -2,6 +2,8 @@ package com.nendo.argosy.ui.theme
 
 import com.nendo.argosy.platform.PlatformConfiguration as Configuration
 import com.nendo.argosy.platform.PlatformColor as AndroidColor
+import com.nendo.argosy.platform.PlatformValueAnimator as ValueAnimator
+import com.nendo.argosy.platform.PlatformBuild as Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -55,6 +57,8 @@ import com.nendo.argosy.data.preferences.PlatformIndicatorContent
 import com.nendo.argosy.data.preferences.PlatformIndicatorStyle
 import com.nendo.argosy.data.preferences.SystemIconPosition
 import com.nendo.argosy.data.preferences.ThemeMode
+import com.nendo.argosy.ui.common.LocalCoverGlowSource
+import com.nendo.argosy.ui.common.coverGlowSource
 import com.nendo.argosy.ui.components.FooterStyleConfig
 import com.nendo.argosy.ui.components.LocalFooterStyle
 import com.nendo.argosy.ui.theme.backdrop.LocalBackdropStamps
@@ -354,12 +358,36 @@ fun ALauncherTheme(
 }
 
 /**
- * Provides the launcher's CompositionLocals (LocalUiScale, LocalLauncherTheme,
- * LocalBoxArtStyle, LocalFooterStyle). Both [ALauncherTheme] and the
- * secondary-display theme call into this -- without it, cover-art style
- * settings (corners, borders, glow, etc.) silently fall back to defaults on
- * the dual-screen home and library grid because [LocalBoxArtStyle] would
- * never be overridden there.
+ * Re-provides the launcher theme with the dark set whatever the user's theme mode. Accent,
+ * surface tint, fonts and UI scale still follow the user's settings.
+ */
+@Composable
+fun ArgosyDarkTheme(
+    viewModel: ThemeViewModel = hiltViewModel(),
+    isSecondaryDisplay: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val themeState by viewModel.themeState.collectAsState()
+    val darkState = remember(themeState) { themeState.copy(themeMode = ThemeMode.DARK) }
+    val palette = rememberArgosyPalette(darkState)
+    val typography = MaterialTheme.typography
+
+    ProvideArgosyThemeLocals(
+        themeState = darkState,
+        palette = palette,
+        isSecondaryDisplay = isSecondaryDisplay
+    ) {
+        MaterialTheme(
+            colorScheme = argosyColorScheme(palette),
+            typography = typography,
+            content = content
+        )
+    }
+}
+
+/**
+ * Provides the launcher's CompositionLocals (LocalMotionTier, LocalUiScale, LocalLauncherTheme,
+ * LocalBoxArtStyle, LocalFooterStyle) for [ALauncherTheme] and the secondary-display theme.
  */
 @Composable
 fun ProvideArgosyThemeLocals(
@@ -428,13 +456,34 @@ fun ProvideArgosyThemeLocals(
     val stampProvider = remember(context) {
         runCatching { backdropStampProvider(context) }.getOrNull()
     }
+    val glowSource = remember(context) {
+        runCatching { coverGlowSource(context) }.getOrNull()
+    }
+
+    val motionTier = resolveMotionTier(
+        reduceAnimations = themeState.reduceAnimations,
+        animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
+    )
+
+    val surfaceMaterials = SurfaceMaterials(
+        material = resolveSurfaceMaterial(
+            stored = themeState.surfaceMaterial,
+            backdrop = themeState.surfaceBackdrop,
+            sdkInt = Build.VERSION.SDK_INT
+        ),
+        strength = surfaceMaterialStrength(themeState.surfaceMaterialStrength),
+        isDark = palette.isDarkTheme
+    )
 
     CompositionLocalProvider(
+        LocalMotionTier provides motionTier,
         LocalUiScale provides uiScaleConfig,
         LocalLauncherTheme provides launcherConfig,
         LocalArgosyTheme provides argosyThemeTokens(palette),
         LocalSurfaceBackdrop provides themeState.surfaceBackdrop,
+        LocalSurfaceMaterials provides surfaceMaterials,
         LocalBackdropStamps provides stampProvider,
+        LocalCoverGlowSource provides glowSource,
         LocalBoxArtStyle provides boxArtStyle,
         LocalFooterStyle provides footerStyle,
         content = content

@@ -30,6 +30,30 @@ class SigilSaveRootTest {
     }
 
     @Test
+    fun `an override on the Dolphin User folder roots at that folder`() {
+        val user = "/storage/emulated/0/RetroArch/saves/dolphin-emu/User"
+        val dirs = setOf("$user/Wii")
+
+        assertNull(SigilSaveHandler.rootFor(user, "dolphin_standalone"))
+        assertEquals(user, SigilSaveHandler.rootAbove("$user/", "dolphin_standalone", dirs::contains))
+    }
+
+    @Test
+    fun `an override on the Wii folder roots at the folder above it`() {
+        val user = "/storage/emulated/0/RetroArch/saves/dolphin-emu/User"
+
+        assertEquals(user, SigilSaveHandler.rootFor("$user/Wii", "dolphin_standalone"))
+    }
+
+    @Test
+    fun `an override with no anchor folder inside it has no root`() {
+        val path = "/storage/emulated/0/Saves/Dolphin"
+
+        assertNull(SigilSaveHandler.rootAbove(path, "dolphin_standalone") { false })
+        assertNull(SigilSaveHandler.rootAbove(path, "unknown_layout") { true })
+    }
+
+    @Test
     fun `a folder name that only starts like the anchor does not match`() {
         assertNull(SigilSaveHandler.rootFor("/storage/emulated/0/memcards_old/x", listOf("memcards")))
     }
@@ -57,10 +81,24 @@ class SigilSaveRootTest {
         assertEquals("pcsx2_standalone", SigilSaveHandler.layoutFor("armsx2", "ps2"))
         assertEquals("azahar", SigilSaveHandler.layoutFor("azahar", "n3ds"))
         assertEquals("flycast_standalone", SigilSaveHandler.layoutFor("flycast", "dc"))
+        assertEquals("mgba_standalone", SigilSaveHandler.layoutFor("pokedaisy", "gba"))
+        assertNull(SigilSaveHandler.layoutFor("pokedaisy", "gb"))
         assertEquals("citra", SigilSaveHandler.layoutFor("citra_mmj", "3ds"))
         assertEquals("citra", SigilSaveHandler.layoutFor("borked3ds", "3ds"))
         assertNull(SigilSaveHandler.layoutFor("retroarch_64", "ps2"))
         assertNull(SigilSaveHandler.layoutFor("argosy", "psx"))
+    }
+
+    @Test
+    fun `ARMSX1 cards root at the data folder holding psxlab and stay protected`() {
+        val files = "$data/com.nanodata.armsx/files"
+        val root = SigilSaveHandler.rootFor("$files/psxlab/cards", "armsx1")
+
+        assertEquals("armsx1", SigilSaveHandler.layoutFor("armsx1", "psx"))
+        assertEquals(files, root)
+        assertEquals(files, SigilSaveHandler.rootAbove(files, "armsx1", setOf("$files/psxlab")::contains))
+        assertTrue(SigilSaveHandler.isProtectedSavePath("$files/psxlab/cards/card1.mcd"))
+        assertTrue(SigilSaveHandler.isProtectedSavePath("$files/psxlab/cards"))
     }
 
     @Test

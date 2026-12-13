@@ -18,7 +18,11 @@
     <string name="dual_dashboard_rail_cheats">金手指</string>
     <string name="dual_dashboard_rail_settings">設定</string>
     <string name="dual_dashboard_rail_quit">結束</string>
-    <string name="dual_dashboard_rail_quit_confirm">再點一次</string>
+    <string name="dual_dashboard_exit_return">返回 Argosy</string>
+    <string name="dual_dashboard_exit_title">離開遊戲？</string>
+    <string name="dual_dashboard_exit_message">返回 Argosy 後，遊戲會在背景繼續執行。關閉遊戲會停止它，遊戲中未儲存的進度將會遺失。</string>
+    <string name="dual_dashboard_exit_message_return_only">你在 Argosy 中時，遊戲會在背景繼續執行。</string>
+    <string name="dual_dashboard_exit_close">關閉遊戲</string>
     <string name="dual_dashboard_rail_page">第 %1$d 頁</string>
     <string name="dual_dashboard_rail_percent">%1$d%%</string>
     <string name="dual_dashboard_achievements_progress">%1$d / %2$d</string>
@@ -30,6 +34,7 @@
     <string name="dual_dashboard_state_just_now">剛剛</string>
     <string name="dual_dashboard_state_latest">最新</string>
     <string name="dual_dashboard_total_play">共 %1$s</string>
+    <string name="dual_dashboard_session_play">本次 %1$s</string>
     <string name="dual_dashboard_manual_resume">從第 %1$d 頁繼續</string>
     <string name="dual_dashboard_guide_progress">已讀 %1$d%%</string>
     <string name="dual_dashboard_document_open">開啟</string>
@@ -248,7 +253,6 @@
     <string name="dual_library_grid_header">%1$s（%2$d）</string>
     <string name="dual_library_grid_active_filters_label">篩選：</string>
     <string name="dual_library_grid_empty_title">尚無遊戲</string>
-    <string name="dual_library_grid_empty_body">請在設定中從Rom Manager同步您的遊戲庫</string>
     <string name="dual_library_grid_empty_filtered_body">篩選條件：%1$s</string>
     <string name="dual_library_grid_empty_filtered_hint">變更篩選</string>
     <plurals name="dual_library_grid_filter_count">
@@ -439,6 +443,10 @@
     <string name="dual_detail_option_write_review">撰寫評論</string>
     <string name="dual_showcase_progress_main">%1$s / 主線 %2$s</string>
     <string name="dual_showcase_played">已遊玩 %1$s</string>
+    <string name="dual_showcase_running">執行中</string>
+    <string name="dual_showcase_running_in">正在 %1$s 中執行</string>
+    <string name="dual_showcase_saving">正在儲存</string>
+    <string name="dual_showcase_running_with_time">已執行 %1$s</string>
     <string name="dual_showcase_journey_header">你的旅程</string>
     <string name="dual_showcase_journey_main">主線 %1$s</string>
     <string name="dual_showcase_completionist">完全攻略 %1$s</string>

@@ -55,7 +55,6 @@ import com.nendo.argosy.platform.PlatformSettings as Settings
 import com.nendo.argosy.platform.rememberLauncherForActivityResult
 import com.nendo.argosy.platform.PlatformActivityResultContracts as ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -99,13 +98,18 @@ import com.nendo.argosy.ui.dualscreen.PresentOnCompanion
 import com.nendo.argosy.ui.dualscreen.PresentationSlot
 import com.nendo.argosy.ui.dualscreen.SlotOwner
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.backdrop.BackdropRole
-import com.nendo.argosy.ui.theme.backdrop.surfaceBackdrop
+import com.nendo.argosy.ui.components.ScreenBackdropLayer
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.nendo.argosy.libretro.frame.FrameRegistry
 import androidx.compose.ui.text.input.KeyboardType
 import com.nendo.argosy.ui.common.rememberStorageAccessRequest
+import com.nendo.argosy.ui.components.permissions.rememberPermissionGrantLauncher
+import com.nendo.argosy.ui.common.androidNameRes
 import com.nendo.argosy.ui.components.CustomTileMenuModal
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.screens.settings.components.ControllerOrderModal
@@ -119,6 +123,10 @@ import com.nendo.argosy.ui.filebrowser.FileBrowserScreen
 import com.nendo.argosy.ui.filebrowser.FileFilter
 import com.nendo.argosy.ui.input.LocalInputDispatcher
 import com.nendo.argosy.ui.navigation.Screen
+import com.nendo.argosy.ui.navigation.depthEntryMotion
+import com.nendo.argosy.ui.theme.animateModalBlur
+import com.nendo.argosy.ui.theme.modalScrim
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.primitives.ArgosyConfirmModal
 import com.nendo.argosy.ui.primitives.ArgosyConfirmModalHost
 import com.nendo.argosy.util.formatBytes
@@ -138,8 +146,11 @@ import com.nendo.argosy.ui.screens.settings.sections.BiosSection
 import com.nendo.argosy.ui.screens.settings.sections.BiosDownloadFailureModal
 import com.nendo.argosy.ui.screens.settings.sections.DistributeResultModal
 import com.nendo.argosy.ui.screens.settings.sections.RomMItem
-import com.nendo.argosy.ui.screens.settings.sections.buildRomMItemsFromState
+import com.nendo.argosy.ui.screens.settings.sections.RomMLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.rommFocusIndexOf
+import com.nendo.argosy.ui.screens.settings.sections.raFocusIndexOf
+import com.nendo.argosy.ui.screens.settings.sections.RAItem
+import com.nendo.argosy.ui.screens.settings.sections.RALayoutState
 import com.nendo.argosy.ui.screens.settings.sections.DriversSection
 import com.nendo.argosy.ui.screens.settings.sections.AmbientLedSection
 import com.nendo.argosy.ui.screens.settings.sections.AudioSection
@@ -157,6 +168,8 @@ import com.nendo.argosy.ui.screens.settings.sections.EmulatorsSection
 import com.nendo.argosy.ui.screens.settings.sections.PlatformDetailSection
 import com.nendo.argosy.ui.screens.settings.sections.PlatformDetailItem
 import com.nendo.argosy.ui.screens.settings.sections.platformDetailItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsSection
+import com.nendo.argosy.ui.screens.settings.sections.emulatorOptionsSections
 import com.nendo.argosy.ui.screens.settings.sections.FrameSection
 import com.nendo.argosy.ui.screens.settings.sections.BuiltinVideoSection
 import com.nendo.argosy.ui.screens.settings.sections.BuiltinControlsSection
@@ -171,10 +184,21 @@ import com.nendo.argosy.ui.screens.settings.sections.ControllerGripSection
 import com.nendo.argosy.ui.screens.settings.sections.HomeScreenSection
 import com.nendo.argosy.ui.screens.settings.sections.InterfaceSection
 import com.nendo.argosy.ui.screens.settings.sections.JellyfinSection
+import com.nendo.argosy.ui.screens.settings.sections.NavidromeSection
+import com.nendo.argosy.ui.screens.settings.sections.NetworkSection
+import com.nendo.argosy.ui.components.connections.quickConnectionsCanForget
+import com.nendo.argosy.ui.components.connections.quickConnectionsFocusedRow
 import com.nendo.argosy.ui.screens.settings.sections.MainSettingsSection
+import com.nendo.argosy.ui.screens.settings.sections.PerformanceProfileEditorSection
+import com.nendo.argosy.ui.screens.settings.sections.PerformanceProfilesItem
+import com.nendo.argosy.ui.screens.settings.sections.PerformanceProfilesSection
+import com.nendo.argosy.ui.screens.settings.sections.performanceProfilesItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.PermissionsSection
 import com.nendo.argosy.ui.screens.settings.sections.RASettingsSection
 import com.nendo.argosy.ui.screens.settings.sections.RAWebApiKeyModal
+import com.nendo.argosy.ui.screens.settings.sections.IgdbCredentialModal
+import com.nendo.argosy.ui.screens.settings.sections.MetadataProvidersSection
+import com.nendo.argosy.ui.screens.settings.sections.MissingRomsSection
 import com.nendo.argosy.ui.screens.settings.sections.ShaderStackSection
 import com.nendo.argosy.ui.screens.settings.sections.SocialSection
 import com.nendo.argosy.ui.screens.settings.sections.SteamSection
@@ -218,6 +242,10 @@ import com.nendo.argosy.ui.screens.settings.components.LocalSettingsTouchFocus
 import com.nendo.argosy.ui.screens.settings.components.SettingsTouchFocus
 import com.nendo.argosy.ui.screens.settings.sections.LibrarySection
 import com.nendo.argosy.libretro.shader.shaderStack
+import com.nendo.argosy.ui.screens.common.ClientCertPasswordModal
+import com.nendo.argosy.ui.screens.settings.components.ClientCertManagerModal
+
+const val SETTINGS_ACTION_RA_WEB_API_KEY = "raWebApiKey"
 
 @Composable
 fun SettingsScreen(
@@ -227,9 +255,11 @@ fun SettingsScreen(
     initialPlatformId: Long? = null,
     onNavigateToAvatarEditor: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
+    onOpenHome: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val networkState by viewModel.networkConnections.state.collectAsState()
     val imageCacheProgress by viewModel.imageCacheProgress.collectAsState()
     val context = LocalContext.current
 
@@ -243,10 +273,13 @@ fun SettingsScreen(
                 kotlinx.coroutines.delay(300)
                 when (initialAction) {
                     "rommConfig" -> viewModel.startRommConfig()
-                    "syncLibrary" -> {
-                        val items = buildRomMItemsFromState(viewModel.uiState.value)
-                        viewModel.setFocusIndex(rommFocusIndexOf(RomMItem.SyncLibrary, items))
-                    }
+                    "syncLibrary" -> viewModel.setFocusIndex(
+                        rommFocusIndexOf(RomMItem.SyncLibrary, RomMLayoutState.from(viewModel.uiState.value))
+                    )
+                    SETTINGS_ACTION_RA_WEB_API_KEY ->
+                        raFocusIndexOf(RAItem.WebApiKey, RALayoutState.from(viewModel.uiState.value))
+                            .takeIf { it >= 0 }
+                            ?.let(viewModel::setFocusIndex)
                 }
             }
         }
@@ -288,15 +321,11 @@ fun SettingsScreen(
     var showFileBrowser by remember { mutableStateOf(false) }
     var fileBrowserTitle by remember { mutableStateOf<String?>(null) }
     var fileBrowserCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var fileBrowserStartPath by remember { mutableStateOf<String?>(null) }
     var showSettingsBackupBrowser by remember { mutableStateOf(false) }
     var showCertBrowser by remember { mutableStateOf(false) }
+    var showClientCertBrowser by remember { mutableStateOf(false) }
     var showCustomFrameBrowser by remember { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        viewModel.onNotificationPermissionResult(granted)
-    }
 
     val blePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -326,6 +355,7 @@ fun SettingsScreen(
     LaunchedEffect(uiState.currentSection) {
         showFileBrowser = false
         fileBrowserCallback = null
+        fileBrowserStartPath = null
         inputDispatcher.blockInputFor(Motion.transitionDebounceMs)
     }
 
@@ -335,6 +365,11 @@ fun SettingsScreen(
                 viewModel.hasPendingBiosCopy -> { path: String -> viewModel.onBiosCopyFolderSelected(path) }
                 else -> { path: String -> viewModel.setStoragePath(path) }
             }
+            fileBrowserStartPath = if (viewModel.hasPendingBiosCopy) {
+                null
+            } else {
+                uiState.storage.romStoragePath.takeIf { it.isNotEmpty() }
+            }
             showFileBrowser = true
             viewModel.clearFolderPickerFlag()
         }
@@ -343,6 +378,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) {
         viewModel.openLogFolderPickerEvent.collect {
             fileBrowserCallback = { path -> viewModel.setFileLoggingPath(path) }
+            fileBrowserStartPath = uiState.fileLoggingPath
             showFileBrowser = true
         }
     }
@@ -356,6 +392,12 @@ fun SettingsScreen(
     LaunchedEffect(Unit) {
         viewModel.openCertificatePickerEvent.collect {
             showCertBrowser = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.openClientCertPickerEvent.collect {
+            showClientCertBrowser = true
         }
     }
 
@@ -382,15 +424,13 @@ fun SettingsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.openDeviceSettingsEvent.collect {
-            context.startActivity(Intent(Settings.ACTION_SETTINGS))
-        }
+    LaunchedEffect(onOpenHome) {
+        viewModel.openHomeEvent.collect { onOpenHome() }
     }
 
     LaunchedEffect(Unit) {
-        viewModel.downloadUpdateEvent.collect {
-            viewModel.downloadAndInstallUpdate(context)
+        viewModel.openDeviceSettingsEvent.collect {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
         }
     }
 
@@ -403,14 +443,15 @@ fun SettingsScreen(
         viewModel.requestStoragePermissionEvent.collect { requestStorageAccess() }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.requestNotificationPermissionEvent.collect {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationPermissionLauncher.launch(com.nendo.argosy.platform.PlatformManifestPermission.POST_NOTIFICATIONS)
-            } else {
-                viewModel.onNotificationPermissionResult(true)
-            }
-        }
+    val grantPermission = rememberPermissionGrantLauncher(
+        grantFor = viewModel::permissionGrantFor,
+        onRootGrant = viewModel::grantPermissionOnRoot,
+        onPrivilegedEnable = viewModel::enablePrivilegedAccess,
+        onResult = viewModel::refreshPermissions
+    )
+
+    LaunchedEffect(grantPermission) {
+        viewModel.grantPermissionEvent.collect { permission -> grantPermission(permission) }
     }
 
     LaunchedEffect(Unit) {
@@ -497,11 +538,25 @@ fun SettingsScreen(
     fun platformName(platformId: Long): String =
         uiState.emulators.platforms.find { it.platform.id == platformId }?.platform?.name ?: platformFallbackName
 
+    fun platformStorage(platformId: Long): PlatformStorageConfig? =
+        uiState.storage.platformConfigs.find { it.platformId == platformId }
+
     val platformRomPathTitleTemplate = stringResource(R.string.settings_shell_filebrowser_platform_rom_path_title)
     LaunchedEffect(Unit) {
         viewModel.launchPlatformFolderPicker.collect { platformId ->
             fileBrowserTitle = platformRomPathTitleTemplate.format(platformName(platformId))
             fileBrowserCallback = { path -> viewModel.setPlatformPath(platformId, path) }
+            fileBrowserStartPath = platformStorage(platformId)?.effectivePath
+            showFileBrowser = true
+        }
+    }
+
+    val peanutsBuildFolderTitle = stringResource(R.string.settings_shell_filebrowser_peanuts_build_folder_title)
+    LaunchedEffect(Unit) {
+        viewModel.launchPeanutsBuildFolderPicker.collect {
+            fileBrowserTitle = peanutsBuildFolderTitle
+            fileBrowserCallback = { path -> viewModel.setPeanutsBuildPath(path) }
+            fileBrowserStartPath = uiState.storage.peanutsBuildPath
             showFileBrowser = true
         }
     }
@@ -511,6 +566,7 @@ fun SettingsScreen(
         viewModel.openGameNativeSyncDirPickerEvent.collect { folder ->
             fileBrowserTitle = gameNativeSyncFolderTitleTemplate.format(folder.displayName)
             fileBrowserCallback = { path -> viewModel.setGameNativeSyncDir(folder, path) }
+            fileBrowserStartPath = uiState.steam.gameNativeSyncDirs[folder]
             showFileBrowser = true
         }
     }
@@ -518,9 +574,10 @@ fun SettingsScreen(
     val savePathTitle = stringResource(R.string.settings_shell_filebrowser_save_path_title)
     LaunchedEffect(Unit) {
         viewModel.launchSavePathPicker.collect {
-            uiState.emulators.savePathModalInfo?.emulatorId?.let { emulatorId ->
+            uiState.emulators.savePathModalInfo?.let { info ->
                 fileBrowserTitle = savePathTitle
-                fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(emulatorId, path) }
+                fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(info.emulatorId, path) }
+                fileBrowserStartPath = info.savePath
                 showFileBrowser = true
             }
         }
@@ -531,6 +588,7 @@ fun SettingsScreen(
         viewModel.launchPlatformSavePathPicker.collect { platformId ->
             fileBrowserTitle = platformSavePathTitleTemplate.format(platformName(platformId))
             fileBrowserCallback = { path -> viewModel.setPlatformSavePath(platformId, path) }
+            fileBrowserStartPath = platformStorage(platformId)?.effectiveSavePath
             showFileBrowser = true
         }
     }
@@ -546,6 +604,7 @@ fun SettingsScreen(
         viewModel.launchPlatformStatePathPicker.collect { platformId ->
             fileBrowserTitle = platformStatePathTitleTemplate.format(platformName(platformId))
             fileBrowserCallback = { path -> viewModel.setPlatformStatePath(platformId, path) }
+            fileBrowserStartPath = platformStorage(platformId)?.effectiveStatePath
             showFileBrowser = true
         }
     }
@@ -555,6 +614,7 @@ fun SettingsScreen(
         viewModel.launchBuiltinSavePathPicker.collect {
             fileBrowserTitle = builtinSavePathTitle
             fileBrowserCallback = { path -> viewModel.setBuiltinSavePath(path) }
+            fileBrowserStartPath = uiState.builtinVideo.savePath.takeIf { it.isNotEmpty() }
             showFileBrowser = true
         }
     }
@@ -564,6 +624,7 @@ fun SettingsScreen(
         viewModel.launchBuiltinStatePathPicker.collect {
             fileBrowserTitle = builtinStatePathTitle
             fileBrowserCallback = { path -> viewModel.setBuiltinStatePath(path) }
+            fileBrowserStartPath = uiState.builtinVideo.statePath.takeIf { it.isNotEmpty() }
             showFileBrowser = true
         }
     }
@@ -574,6 +635,8 @@ fun SettingsScreen(
         viewModel.launchPlatformBuiltinSavePathPicker.collect { platformId ->
             fileBrowserTitle = platformBuiltinSavePathTitleTemplate.format(platformName(platformId))
             fileBrowserCallback = { path -> viewModel.setPlatformBuiltinSavePath(platformId, path) }
+            fileBrowserStartPath = uiState.platformLibretro.platformSettings[platformId]?.savePath
+                ?: uiState.builtinVideo.savePath.takeIf { it.isNotEmpty() }
             showFileBrowser = true
         }
     }
@@ -584,6 +647,8 @@ fun SettingsScreen(
         viewModel.launchPlatformBuiltinStatePathPicker.collect { platformId ->
             fileBrowserTitle = platformBuiltinStatePathTitleTemplate.format(platformName(platformId))
             fileBrowserCallback = { path -> viewModel.setPlatformBuiltinStatePath(platformId, path) }
+            fileBrowserStartPath = uiState.platformLibretro.platformSettings[platformId]?.statePath
+                ?: uiState.builtinVideo.statePath.takeIf { it.isNotEmpty() }
             showFileBrowser = true
         }
     }
@@ -635,18 +700,15 @@ fun SettingsScreen(
         }
     }
 
-    val soundPickerBlur by animateDpAsState(
-        targetValue = if (uiState.sounds.showSoundPicker) Motion.blurRadiusModal else 0.dp,
-        animationSpec = Motion.focusSpringDp,
-        label = "soundPickerBlur"
-    )
+    val soundPickerBlur by animateModalBlur(uiState.sounds.showSoundPicker, label = "soundPickerBlur")
 
     Box(modifier = Modifier.fillMaxSize()) {
+        ScreenBackdropLayer(BackdropRole.CONTENT, Modifier.blur(soundPickerBlur))
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .blur(soundPickerBlur)
-                .surfaceBackdrop(BackdropRole.CONTENT)
+                .modalScrim(uiState.sounds.showSoundPicker)
         ) {
             SettingsAmbientPresentation(uiState, viewModel)
             if (uiState.currentSection != SettingsSection.SHADER_STACK &&
@@ -695,6 +757,11 @@ fun SettingsScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .depthEntryMotion(
+                            key = uiState.currentSection,
+                            depth = uiState.backStack.size,
+                            reduced = reducedMotion()
+                        )
                         .observeTouchDown { viewModel.enterTouchMode() }
                 ) {
                     when (uiState.currentSection) {
@@ -705,7 +772,11 @@ fun SettingsScreen(
                         SettingsSection.SYNC_SETTINGS -> SyncSettingsSection(uiState, viewModel, imageCacheProgress)
                         SettingsSection.STEAM_SETTINGS -> SteamSection(uiState, viewModel)
                         SettingsSection.JELLYFIN -> JellyfinSection(uiState, viewModel)
+                        SettingsSection.NAVIDROME -> NavidromeSection(uiState, viewModel)
+                        SettingsSection.NETWORK_BLUETOOTH -> NetworkSection(viewModel)
                         SettingsSection.RETRO_ACHIEVEMENTS -> RASettingsSection(uiState, viewModel)
+                        SettingsSection.METADATA_PROVIDERS -> MetadataProvidersSection(uiState, viewModel)
+                        SettingsSection.MISSING_ROMS -> MissingRomsSection(uiState, viewModel)
                         SettingsSection.STORAGE -> StorageSection(uiState, viewModel)
                         SettingsSection.STORAGE_GAMES -> StorageGamesSection(uiState, viewModel)
                         SettingsSection.STORAGE_MEDIA -> StorageMediaSection(uiState, viewModel)
@@ -746,8 +817,9 @@ fun SettingsScreen(
                             uiState = uiState,
                             viewModel = viewModel,
                             onLaunchSavePathPicker = {
-                                uiState.emulators.savePathModalInfo?.emulatorId?.let { emulatorId ->
-                                    fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(emulatorId, path) }
+                                uiState.emulators.savePathModalInfo?.let { info ->
+                                    fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(info.emulatorId, path) }
+                                    fileBrowserStartPath = info.savePath
                                     showFileBrowser = true
                                 }
                             }
@@ -756,12 +828,14 @@ fun SettingsScreen(
                             uiState = uiState,
                             viewModel = viewModel,
                             onLaunchSavePathPicker = {
-                                uiState.emulators.savePathModalInfo?.emulatorId?.let { emulatorId ->
-                                    fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(emulatorId, path) }
+                                uiState.emulators.savePathModalInfo?.let { info ->
+                                    fileBrowserCallback = { path -> viewModel.setEmulatorSavePath(info.emulatorId, path) }
+                                    fileBrowserStartPath = info.savePath
                                     showFileBrowser = true
                                 }
                             }
                         )
+                        SettingsSection.EMULATOR_OPTIONS -> EmulatorOptionsSection(uiState, viewModel)
                         SettingsSection.BUILTIN_VIDEO -> BuiltinVideoSection(uiState, viewModel)
                         SettingsSection.BUILTIN_CONTROLS -> BuiltinControlsSection(uiState, viewModel)
                         SettingsSection.BUILTIN_SAVES -> BuiltinSavesSection(uiState, viewModel)
@@ -773,6 +847,8 @@ fun SettingsScreen(
                         SettingsSection.PERMISSIONS -> PermissionsSection(uiState, viewModel)
                         SettingsSection.STEAM_SHORTCUT -> com.nendo.argosy.ui.screens.settings.sections.SteamShortcutSection(uiState, viewModel)
                         SettingsSection.DRIVERS -> DriversSection(uiState, viewModel)
+                        SettingsSection.PERFORMANCE_PROFILES -> PerformanceProfilesSection(uiState, viewModel)
+                        SettingsSection.PERFORMANCE_PROFILE_EDITOR -> PerformanceProfileEditorSection(uiState, viewModel)
                         SettingsSection.ABOUT -> AboutSection(uiState, viewModel)
                         SettingsSection.SOCIAL -> SocialSection(uiState, viewModel)
                     }
@@ -786,6 +862,9 @@ fun SettingsScreen(
                     viewModel.getFrameRegistry().getAllFrames()
                         .getOrNull(uiState.focusedIndex - 2)
                         ?.source == FrameRegistry.Source.CUSTOM,
+                networkForgetFocused = uiState.currentSection == SettingsSection.NETWORK_BLUETOOTH &&
+                    quickConnectionsFocusedRow(networkState)
+                        ?.let { quickConnectionsCanForget(networkState, it) } == true,
                 onHintClick = { button ->
                     when (button) {
                         InputButton.A -> { inputHandler.onConfirm() }
@@ -858,11 +937,14 @@ fun SettingsScreen(
             onDismiss = { viewModel.closeChangelog() }
         )
 
+        com.nendo.argosy.ui.screens.settings.components.AboutToolsOverlays(tools = viewModel.aboutTools)
+
         uiState.rootScriptDialog?.let { dialog ->
             com.nendo.argosy.ui.screens.settings.dialogs.RootScriptDialog(
                 state = dialog,
                 onMoveFocus = viewModel::moveRootScriptFocus,
                 onReboot = viewModel::rebootAfterRootScript,
+                onConfirmBackup = viewModel::confirmRootScriptBackup,
                 onDismiss = viewModel::dismissRootScriptDialog
             )
         }
@@ -981,12 +1063,49 @@ fun SettingsScreen(
     )
 
     ArgosyConfirmModalHost(
+        visible = uiState.navidrome.showSignOutConfirm,
+        title = stringResource(R.string.settings_navidrome_signout_title),
+        message = stringResource(R.string.settings_navidrome_signout_message),
+        confirmLabel = stringResource(R.string.settings_navidrome_signout_confirm),
+        destructive = true,
+        onConfirm = { viewModel.confirmNavidromeSignOut() },
+        onDismiss = { viewModel.cancelNavidromeSignOut() }
+    )
+
+    ArgosyConfirmModalHost(
         visible = uiState.showImportSettingsConfirm,
         title = stringResource(R.string.settings_shell_modal_import_settings_title),
         message = stringResource(R.string.settings_shell_modal_import_settings_message),
         confirmLabel = stringResource(R.string.settings_shell_modal_import_settings_confirm),
         onConfirm = { viewModel.confirmImportSettings() },
         onDismiss = { viewModel.cancelImportSettings() }
+    )
+
+    val emulatorOptions = uiState.emulatorOptions
+    ArgosyConfirmModalHost(
+        visible = uiState.currentSection == SettingsSection.EMULATOR_OPTIONS && emulatorOptions.pendingEdit != null,
+        title = stringResource(R.string.settings_emulator_options_edit_confirm_title),
+        message = stringResource(
+            R.string.settings_emulator_options_edit_confirm_message,
+            emulatorOptions.emulatorName.orEmpty()
+        ),
+        confirmLabel = stringResource(R.string.settings_emulator_options_edit_confirm_action),
+        onConfirm = { viewModel.confirmEmulatorOptionEdit() },
+        onDismiss = { viewModel.cancelEmulatorOptionEdit() },
+        working = if (emulatorOptions.writing) stringResource(R.string.settings_emulator_options_edit_applying) else null
+    )
+
+    val syncWarning = uiState.permissions.saveSyncWarning
+    val syncWarningName = syncWarning?.androidNameRes?.let { stringResource(it) }.orEmpty()
+    ArgosyConfirmModalHost(
+        visible = syncWarning != null,
+        title = stringResource(R.string.permissions_sync_warning_title),
+        message = stringResource(R.string.permissions_sync_warning_message, syncWarningName),
+        confirmLabel = stringResource(R.string.permissions_sync_warning_confirm),
+        cancelLabel = stringResource(R.string.permissions_sync_warning_keep),
+        destructive = true,
+        onConfirm = { viewModel.confirmPermissionSyncWarning() },
+        onDismiss = { viewModel.dismissPermissionSyncWarning() }
     )
 
     ArgosyConfirmModalHost(
@@ -1028,6 +1147,22 @@ fun SettingsScreen(
         onDismiss = { viewModel.cancelPlatformMigration() },
         neutralLabel = stringResource(R.string.settings_shell_modal_migrate_platform_skip),
         onNeutral = { viewModel.skipPlatformMigration() }
+    )
+
+    val folderNameSwitch = uiState.storage.showFolderNameSwitchConfirm
+    ArgosyConfirmModalHost(
+        visible = folderNameSwitch != null,
+        title = stringResource(
+            if (folderNameSwitch?.useServerNames == false) R.string.settings_shell_modal_folder_names_off_title
+            else R.string.settings_shell_modal_folder_names_on_title
+        ),
+        message = stringResource(
+            if (folderNameSwitch?.useServerNames == false) R.string.settings_shell_modal_folder_names_off_message
+            else R.string.settings_shell_modal_folder_names_on_message
+        ),
+        confirmLabel = stringResource(R.string.settings_shell_modal_folder_names_confirm),
+        onConfirm = { viewModel.confirmPlatformFolderNames() },
+        onDismiss = { viewModel.cancelPlatformFolderNames() }
     )
 
     val purgePlatformConfig = uiState.storage.showPurgePlatformConfirm?.let { platformId ->
@@ -1087,7 +1222,11 @@ fun SettingsScreen(
         ArgosyConfirmModalHost(
             visible = uiState.storage.showPurgeAllConfirm,
             title = stringResource(R.string.settings_shell_modal_reset_library_title),
-            message = stringResource(R.string.settings_shell_modal_reset_library_message),
+            message = withLocalHistoryWarning(
+                stringResource(R.string.settings_shell_modal_reset_library_message),
+                R.plurals.settings_shell_modal_reset_library_local_history,
+                uiState.storage.purgeAllLocalHistory
+            ),
             confirmLabel = stringResource(R.string.settings_shell_modal_reset_library_confirm),
             destructive = true,
             onConfirm = { viewModel.confirmPurgeAll() },
@@ -1099,6 +1238,7 @@ fun SettingsScreen(
         HardResetModal(
             preview = uiState.storage.hardResetPreview,
             pendingUploads = uiState.storage.hardResetPendingUploads,
+            localHistory = uiState.storage.hardResetLocalHistory,
             isResetting = uiState.storage.isHardResetting,
             canSyncNow = uiState.server.connectionStatus == ConnectionStatus.ONLINE &&
                 !uiState.syncSettings.isSyncing,
@@ -1117,6 +1257,16 @@ fun SettingsScreen(
                 viewModel.confirmStoragePlatformGameDelete(platformGameDelete.gameId, withSoundtrack)
             },
             onDismiss = { viewModel.dismissStoragePlatformGameDelete() }
+        )
+    }
+
+    val platformRemoveOriginal = uiState.storagePlatformGames.removeOriginalConfirm
+    if (platformRemoveOriginal != null) {
+        com.nendo.argosy.ui.common.GameConfirmModal(
+            confirm = platformRemoveOriginal,
+            onConfirm = { viewModel.confirmStoragePlatformRemoveOriginal(platformRemoveOriginal.gameId) },
+            onDismiss = { viewModel.dismissStoragePlatformRemoveOriginal() },
+            onDeleteGame = { viewModel.switchStoragePlatformToDeleteGame(platformRemoveOriginal.gameId) }
         )
     }
 
@@ -1199,7 +1349,11 @@ fun SettingsScreen(
     ArgosyConfirmModalHost(
         visible = uiState.syncSettings.showResetSaveCacheConfirm,
         title = stringResource(R.string.settings_shell_modal_reset_save_cache_title),
-        message = stringResource(R.string.settings_shell_modal_reset_save_cache_message),
+        message = withLocalHistoryWarning(
+            stringResource(R.string.settings_shell_modal_reset_save_cache_message),
+            R.plurals.settings_shell_modal_reset_save_cache_local_history,
+            uiState.syncSettings.resetSaveCacheLocalHistory
+        ),
         confirmLabel = stringResource(R.string.settings_shell_modal_reset_save_cache_confirm),
         destructive = true,
         onConfirm = { viewModel.confirmResetSaveCache() },
@@ -1239,7 +1393,11 @@ fun SettingsScreen(
     ArgosyConfirmModalHost(
         visible = uiState.syncSettings.showClearStateCacheConfirm,
         title = stringResource(R.string.settings_shell_modal_clear_state_cache_title),
-        message = stringResource(R.string.settings_shell_modal_clear_state_cache_message),
+        message = withLocalHistoryWarning(
+            stringResource(R.string.settings_shell_modal_clear_state_cache_message),
+            R.plurals.settings_shell_modal_clear_state_cache_local_history,
+            uiState.syncSettings.clearStateCacheLocalHistory
+        ),
         confirmLabel = stringResource(R.string.settings_shell_modal_clear_state_cache_confirm),
         destructive = true,
         onConfirm = { viewModel.confirmClearStateCache() },
@@ -1363,12 +1521,48 @@ fun SettingsScreen(
         }
     }
 
+    if (uiState.clientCert.managerOpenFor != null) {
+        ClientCertManagerModal(
+            state = uiState.clientCert,
+            onSelect = { viewModel.selectClientCertAction(it) },
+            onDismiss = { viewModel.closeClientCertManager() }
+        )
+    }
+
+    ArgosyConfirmModalHost(
+        visible = uiState.clientCert.confirmingRemoval,
+        title = stringResource(R.string.settings_client_cert_remove_title),
+        message = stringResource(R.string.settings_client_cert_remove_message),
+        confirmLabel = stringResource(R.string.settings_client_cert_remove_confirm),
+        destructive = true,
+        onConfirm = { viewModel.confirmClientCertRemoval() },
+        onDismiss = { viewModel.cancelClientCertRemoval() }
+    )
+
+    uiState.clientCert.passwordEntry?.let { entry ->
+        ClientCertPasswordModal(
+            entry = entry,
+            onDraftChange = { viewModel.setClientCertPassword(it) },
+            onSubmit = { viewModel.submitClientCertPassword() },
+            onDismiss = { viewModel.closeClientCertPassword() }
+        )
+    }
+
     uiState.retroAchievements.webApiKeyEditor?.let { editor ->
         RAWebApiKeyModal(
             editor = editor,
             onDraftChange = { viewModel.setRAWebApiKeyDraft(it) },
             onAction = { viewModel.runRAWebApiKeyAction(it) },
             onDismiss = { viewModel.closeRAWebApiKeyEditor() }
+        )
+    }
+
+    uiState.metadataProviders.igdbEditor?.let { editor ->
+        IgdbCredentialModal(
+            editor = editor,
+            onDraftChange = { viewModel.setIgdbDraft(it) },
+            onAction = { viewModel.runIgdbEditorAction(it) },
+            onDismiss = { viewModel.closeIgdbEditor() }
         )
     }
 
@@ -1391,15 +1585,18 @@ fun SettingsScreen(
         FileBrowserScreen(
             mode = FileBrowserMode.FOLDER_SELECTION,
             title = fileBrowserTitle,
+            initialPath = fileBrowserStartPath,
             onPathSelected = { path ->
                 showFileBrowser = false
                 fileBrowserTitle = null
+                fileBrowserStartPath = null
                 fileBrowserCallback?.invoke(path)
                 fileBrowserCallback = null
             },
             onDismiss = {
                 showFileBrowser = false
                 fileBrowserTitle = null
+                fileBrowserStartPath = null
                 fileBrowserCallback = null
             }
         )
@@ -1418,6 +1615,19 @@ fun SettingsScreen(
                 viewModel.assignEmulatorBiosFile(path)
             },
             onDismiss = { emulatorBiosBrowserName = null }
+        )
+    }
+
+    if (showClientCertBrowser) {
+        FileBrowserScreen(
+            mode = FileBrowserMode.FILE_SELECTION,
+            title = stringResource(R.string.settings_client_cert_filebrowser_title),
+            fileFilter = com.nendo.argosy.ui.filebrowser.FileFilter.CLIENT_CERTIFICATE,
+            onPathSelected = { path ->
+                showClientCertBrowser = false
+                viewModel.onClientCertFilePicked(path)
+            },
+            onDismiss = { showClientCertBrowser = false }
         )
     }
 
@@ -1485,6 +1695,7 @@ fun SettingsScreen(
         FileBrowserScreen(
             mode = FileBrowserMode.FOLDER_SELECTION,
             title = stringResource(R.string.settings_shell_filebrowser_music_location_title),
+            initialPath = uiState.ambientAudio.musicDirPath,
             onPathSelected = { path ->
                 showMusicLocationBrowser = false
                 viewModel.onMusicLocationSelected(path)
@@ -1499,6 +1710,7 @@ fun SettingsScreen(
         FileBrowserScreen(
             mode = FileBrowserMode.FOLDER_SELECTION,
             title = stringResource(R.string.settings_shell_filebrowser_media_location_title),
+            initialPath = uiState.jellyfin.mediaDirPath,
             onPathSelected = { path ->
                 showMediaLocationBrowser = false
                 viewModel.onMediaLocationSelected(path)
@@ -1537,6 +1749,9 @@ fun SettingsScreen(
             mode = FileBrowserMode.FILE_SELECTION,
             fileFilter = FileFilter.AUDIO,
             title = stringResource(R.string.settings_shell_filebrowser_custom_sound_title),
+            initialPath = uiState.sounds.soundConfigs[soundType]
+                ?.takeIf { !it.isRommSource }
+                ?.customFilePath,
             onPathSelected = { path ->
                 customSoundTargetType = null
                 viewModel.setCustomSoundFile(soundType, path)
@@ -1558,6 +1773,7 @@ fun SettingsScreen(
     if (showImageCacheBrowser) {
         FileBrowserScreen(
             mode = FileBrowserMode.FOLDER_SELECTION,
+            initialPath = uiState.syncSettings.imageCachePath,
             onPathSelected = { path ->
                 showImageCacheBrowser = false
                 viewModel.setImageCachePath(path)
@@ -1579,6 +1795,7 @@ fun SettingsScreen(
     if (showBiosFolderBrowser) {
         FileBrowserScreen(
             mode = FileBrowserMode.FOLDER_SELECTION,
+            initialPath = uiState.bios.customBiosPath,
             onPathSelected = { path ->
                 showBiosFolderBrowser = false
                 viewModel.onBiosFolderSelected(path)
@@ -1621,7 +1838,11 @@ private fun settingsSectionTitle(uiState: SettingsUiState): String = when (uiSta
     SettingsSection.SYNC_SETTINGS -> stringResource(R.string.settings_shell_header_sync_settings)
     SettingsSection.STEAM_SETTINGS -> stringResource(R.string.settings_shell_header_steam)
     SettingsSection.JELLYFIN -> stringResource(R.string.settings_shell_header_jellyfin)
+    SettingsSection.NAVIDROME -> stringResource(R.string.settings_navidrome_header)
+    SettingsSection.NETWORK_BLUETOOTH -> stringResource(R.string.settings_shell_header_network)
     SettingsSection.RETRO_ACHIEVEMENTS -> stringResource(R.string.settings_shell_header_retroachievements)
+    SettingsSection.METADATA_PROVIDERS -> stringResource(R.string.settings_shell_header_metadata)
+    SettingsSection.MISSING_ROMS -> stringResource(R.string.settings_shell_header_missing_roms)
     SettingsSection.STORAGE -> stringResource(R.string.settings_shell_header_storage)
     SettingsSection.STORAGE_GAMES -> stringResource(R.string.settings_shell_header_storage_games)
     SettingsSection.STORAGE_MEDIA -> stringResource(R.string.settings_shell_header_storage_media)
@@ -1666,6 +1887,7 @@ private fun settingsSectionTitle(uiState: SettingsUiState): String = when (uiSta
         config?.platform?.name?.uppercase()
             ?: stringResource(R.string.settings_shell_header_platform_detail_fallback)
     }
+    SettingsSection.EMULATOR_OPTIONS -> stringResource(R.string.settings_emulator_options_header)
     SettingsSection.BUILTIN_VIDEO -> stringResource(R.string.settings_shell_header_builtin_video)
     SettingsSection.BUILTIN_CONTROLS -> stringResource(R.string.settings_shell_header_builtin_controls)
     SettingsSection.BUILTIN_SAVES -> stringResource(R.string.settings_shell_header_builtin_saves)
@@ -1677,6 +1899,11 @@ private fun settingsSectionTitle(uiState: SettingsUiState): String = when (uiSta
     SettingsSection.PERMISSIONS -> stringResource(R.string.settings_shell_header_permissions)
     SettingsSection.STEAM_SHORTCUT -> stringResource(R.string.settings_shell_header_steam_shortcut)
     SettingsSection.DRIVERS -> stringResource(R.string.settings_shell_header_drivers)
+    SettingsSection.PERFORMANCE_PROFILES -> stringResource(R.string.settings_shell_header_performance_profiles)
+    SettingsSection.PERFORMANCE_PROFILE_EDITOR -> {
+        uiState.performanceProfiles.editor?.name?.uppercase()
+            ?: stringResource(R.string.settings_shell_header_performance_profile_fallback)
+    }
     SettingsSection.ABOUT -> stringResource(R.string.settings_shell_header_about)
     SettingsSection.SOCIAL -> stringResource(R.string.settings_shell_header_social)
 }
@@ -1714,7 +1941,7 @@ private fun SettingsHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .surfaceMaterial(SurfaceRole.HEADER, base = MaterialTheme.colorScheme.surface)
             .padding(horizontal = Dimens.spacingLg, vertical = Dimens.spacingMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -1767,7 +1994,7 @@ private fun PlatformContextIndicator(
         Text(
             text = platformName,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = LocalArgosyTheme.current.accentInk
         )
 
         Row(
@@ -1917,6 +2144,7 @@ private fun SettingsFooter(
     uiState: SettingsUiState,
     shaderStack: ShaderStackState,
     customFrameFocused: Boolean = false,
+    networkForgetFocused: Boolean = false,
     onHintClick: ((InputButton) -> Unit)? = null
 ) {
     if (uiState.emulators.showSavePathModal || uiState.emulators.showEmulatorPicker ||
@@ -2014,7 +2242,22 @@ private fun SettingsFooter(
     val resetSystemComboHint = stringResource(R.string.settings_shell_footer_reset_system_combo)
     val launchTargetsScreenHint = stringResource(R.string.settings_shell_footer_launch_targets_screen)
     val launchTargetsResetHint = stringResource(R.string.settings_shell_footer_launch_targets_reset)
+    val networkForgetHint = stringResource(R.string.settings_shell_footer_network_forget)
+    val networkGroupHint = stringResource(R.string.settings_shell_footer_network_group)
+    val emulatorOptionsFilesHint = stringResource(R.string.settings_emulator_options_footer_files)
+    val performanceProfileOptionsHint = stringResource(R.string.settings_shell_footer_performance_profile_options)
     val launchTargetRows = remember(uiState.launchTargets) { launchTargetsLayout(uiState.launchTargets) }
+    val emulatorOptionsSectionCount = remember(uiState.emulatorOptions) {
+        emulatorOptionsSections(uiState.emulatorOptions).size
+    }
+    val inPerformanceProfiles = uiState.currentSection == SettingsSection.PERFORMANCE_PROFILES
+    val focusedPerformanceItem = remember(inPerformanceProfiles, uiState.focusedIndex, uiState.performanceProfiles) {
+        if (inPerformanceProfiles) {
+            performanceProfilesItemAtFocusIndex(uiState.focusedIndex, uiState.performanceProfiles)
+        } else {
+            null
+        }
+    }
 
     val hints = buildList {
         if (uiState.currentSection != SettingsSection.BOX_ART &&
@@ -2022,7 +2265,7 @@ private fun SettingsFooter(
             uiState.currentSection != SettingsSection.PLAY_TIME) {
             add(InputButton.DPAD to navigateHint)
         }
-        if (uiState.currentSection == SettingsSection.MAIN) {
+        if (uiState.currentSection == SettingsSection.MAIN && !uiState.settingsSearch.isActive) {
             add((if (uiState.controls.quickNavigation) InputButton.LT_RT else InputButton.LB_RB) to mainGroupHint)
         }
         if (uiState.currentSection == SettingsSection.SHADER_STACK &&
@@ -2060,6 +2303,17 @@ private fun SettingsFooter(
         }
         if (customFrameFocused) {
             add(InputButton.Y to removeFrameHint)
+        }
+        if (uiState.currentSection == SettingsSection.EMULATOR_OPTIONS &&
+            emulatorOptionsSectionCount >= 2
+        ) {
+            add(InputButton.LB_RB to emulatorOptionsFilesHint)
+        }
+        if (uiState.currentSection == SettingsSection.NETWORK_BLUETOOTH) {
+            add(InputButton.LB_RB to networkGroupHint)
+        }
+        if (networkForgetFocused) {
+            add(InputButton.X to networkForgetHint)
         }
         if (uiState.currentSection == SettingsSection.NAVIGATION) {
             val focusedNavigationItem = navigationItemAtFocusIndex(uiState.focusedIndex, uiState.controls)
@@ -2136,6 +2390,13 @@ private fun SettingsFooter(
         if (uiState.currentSection == SettingsSection.STORAGE_GAMES) {
             add(InputButton.X to sortHint)
         }
+        if (inPerformanceProfiles) {
+            val performance = uiState.performanceProfiles
+            val modalOpen = performance.optionsFor != null || performance.renameFor != null || performance.deleteFor != null
+            if (!modalOpen && focusedPerformanceItem is PerformanceProfilesItem.Profile) {
+                add(InputButton.X to performanceProfileOptionsHint)
+            }
+        }
         if (uiState.currentSection == SettingsSection.LAUNCH_TARGETS && !uiState.launchTargets.pickerOpen) {
             if (launchTargetRows.jumpSections.size >= 2) {
                 add(InputButton.LB_RB to launchTargetsScreenHint)
@@ -2182,16 +2443,11 @@ private fun SettingsFooter(
         }
         if (uiState.currentSection == SettingsSection.PLATFORM_DETAIL) {
             val config = uiState.emulators.platforms.getOrNull(uiState.platformDetail.platformIndex)
-            val detail = uiState.platformDetail
             val storageConfig = config?.let { c ->
                 uiState.storage.platformConfigs.find { it.platformId == c.platform.id }
             }
-            val syncEnabled = storageConfig?.syncEnabled ?: true
             val focusedItem = config?.let {
-                platformDetailItemAtFocusIndex(
-                    uiState.focusedIndex, it, detail, syncEnabled,
-                    storageConfig?.folderMemcardCount ?: -1
-                )
+                platformDetailItemAtFocusIndex(uiState.focusedIndex, uiState, it)
             }
             if (focusedItem is PlatformDetailItem.Core ||
                 focusedItem is PlatformDetailItem.Extension ||
@@ -2207,6 +2463,7 @@ private fun SettingsFooter(
             }
             val canReset = when (focusedItem) {
                 is PlatformDetailItem.RomPath -> storageConfig?.customRomPath != null
+                is PlatformDetailItem.PeanutsBuildFolder -> uiState.storage.peanutsBuildPath != null
                 is PlatformDetailItem.SavePath -> storageConfig?.canResetSavePath == true
                 is PlatformDetailItem.StatePath -> storageConfig?.isUserStatePathOverride == true
                 is PlatformDetailItem.MemoryCard -> storageConfig?.memcardResettable == true
@@ -2218,11 +2475,13 @@ private fun SettingsFooter(
             val aLabel = when (focusedItem) {
                 is PlatformDetailItem.SyncToggle, is PlatformDetailItem.LegacyMode -> toggleLabelHint
                 is PlatformDetailItem.BuiltinVideo, is PlatformDetailItem.BuiltinControls,
-                is PlatformDetailItem.BuiltinSaves, is PlatformDetailItem.BuiltinCoreOptions -> openLabelHint
+                is PlatformDetailItem.BuiltinSaves, is PlatformDetailItem.BuiltinCoreOptions,
+                is PlatformDetailItem.EmulatorOptions -> openLabelHint
                 else -> selectLabelHint
             }
             add(InputButton.A to aLabel)
         } else if (uiState.currentSection != SettingsSection.SHADER_STACK &&
+            uiState.currentSection != SettingsSection.EMULATOR_OPTIONS &&
             uiState.currentSection != SettingsSection.PLAY_TIME &&
             uiState.currentSection != SettingsSection.PLAY_TIME_PLATFORMS &&
             uiState.currentSection != SettingsSection.PLAY_TIME_DEVICES &&
@@ -2319,6 +2578,18 @@ private fun cachesClearConfirmTitle(target: CachesClearTarget?): String = when (
     CachesClearTarget.FRAMES -> stringResource(R.string.settings_shell_caches_frames_title)
     null -> ""
 }
+
+@Composable
+private fun withLocalHistoryWarning(
+    message: String,
+    @androidx.annotation.PluralsRes warningRes: Int,
+    localHistory: Int
+): String =
+    if (localHistory > 0) {
+        message + "\n\n" + pluralStringResource(warningRes, localHistory, localHistory)
+    } else {
+        message
+    }
 
 @Composable
 private fun cachesClearConfirmMessage(target: CachesClearTarget?): String = when (target) {

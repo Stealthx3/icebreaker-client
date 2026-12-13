@@ -85,7 +85,7 @@ private val ZIP_AS_ROM_PLATFORMS = setOf(
     "hyperneogeo64", "hyper-neo-geo-64",
     "gameandwatch",
     "vita", "psvita",
-    "dos"
+    "dos", "win3x", "win9x"
 )
 
 // Modern and disc-based platforms where zip is never the playable format.
@@ -432,8 +432,8 @@ object ZipExtractor {
         gameTitle: String,
         platformDir: File
     ): File {
-        val sanitizedTitle = sanitizeFileName(gameTitle)
-        val gameFolder = File(platformDir, sanitizedTitle).apply { mkdirs() }
+        val gameFolder = GameFolders.resolve(platformDir, listOf(gameTitle)).apply { mkdirs() }
+        val sanitizedTitle = gameFolder.name.removeSuffix(GameFolders.PLAYLIST_SUFFIX)
 
         val extension = romFile.name.substringAfterLast('.', "").lowercase()
         val targetFileName = if (romFile.name.startsWith(sanitizedTitle)) {
@@ -579,13 +579,8 @@ object ZipExtractor {
         onProgress: ((bytesWritten: Long, totalBytes: Long) -> Unit)? = null
     ): ExtractedFolderRom {
         val validExtensions = PlatformDefinitions.definitionFor(platformSlug)?.extensions ?: emptySet()
-        val sanitizedTitle = sanitizeFileName(gameTitle)
-        val existingPlaylistFolder = File(platformDir, "$sanitizedTitle.m3u")
-        val gameFolder = if (existingPlaylistFolder.isDirectory) {
-            existingPlaylistFolder
-        } else {
-            File(platformDir, sanitizedTitle)
-        }
+        val gameFolder = GameFolders.resolve(platformDir, listOf(gameTitle))
+        val sanitizedTitle = gameFolder.name.removeSuffix(GameFolders.PLAYLIST_SUFFIX)
 
         Log.d(TAG, "=== Folder ROM Extraction Start ===")
         Log.d(TAG, "Archive file: ${archiveFilePath.absolutePath}")
@@ -822,8 +817,7 @@ object ZipExtractor {
 
                     targetFile.outputStream().buffered().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        val inputStream = sevenZ.getInputStream(entry)
-                        var bytes = inputStream.read(buffer)
+                        var bytes = sevenZ.read(buffer)
                         while (bytes >= 0) {
                             output.write(buffer, 0, bytes)
                             bytesWritten += bytes
@@ -831,7 +825,7 @@ object ZipExtractor {
                                 onProgress?.invoke(bytesWritten, totalBytes)
                                 lastReportedBytes = bytesWritten
                             }
-                            bytes = inputStream.read(buffer)
+                            bytes = sevenZ.read(buffer)
                         }
                     }
 
@@ -885,6 +879,4 @@ object ZipExtractor {
             else -> discFiles.filter { it.extension.lowercase() != "mdf" }
         }
     }
-
-    private fun sanitizeFileName(name: String): String = FileNames.gameFolderName(name)
 }

@@ -62,9 +62,9 @@ private fun SteamLauncherLinkRow(
     onClick: () -> Unit
 ) {
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val contentColor = if (isFocused) lerp(focusAccent, Color.White, 0.45f)
+    val contentColor = if (isFocused) LocalArgosyTheme.current.focusLabel
         else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (isFocused) lerp(focusAccent, Color.White, 0.45f).copy(alpha = 0.8f)
+    val subtitleColor = if (isFocused) LocalArgosyTheme.current.focusLabel.copy(alpha = 0.8f)
         else MaterialTheme.colorScheme.onSurfaceVariant
     val background = if (isFocused) focusAccent.copy(alpha = 0.15f) else Color.Transparent
 

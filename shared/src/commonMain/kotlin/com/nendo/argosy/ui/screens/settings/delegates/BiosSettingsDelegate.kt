@@ -1,6 +1,13 @@
 package com.nendo.argosy.ui.screens.settings.delegates
 
+import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.core.notification.NotificationDuration
+import com.nendo.argosy.core.notification.NotificationManager
+import com.nendo.argosy.core.notification.NotificationText
+import com.nendo.argosy.core.notification.NotificationType
+import com.nendo.argosy.core.notification.showError
 import com.nendo.argosy.data.emulator.EmulatorRegistry
+import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.emulator.GpuDriverManager
 import com.nendo.argosy.data.local.dao.FirmwareDao
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
@@ -8,6 +15,9 @@ import com.nendo.argosy.data.repository.PlatformRepository
 import com.nendo.argosy.data.repository.BiosDownloadResult
 import com.nendo.argosy.data.repository.BiosRepository
 import com.nendo.argosy.data.repository.FirmwareBulkProgress
+import com.nendo.argosy.data.repository.LocalBiosImportResult
+import com.nendo.argosy.data.repository.LocalBiosImporter
+import com.nendo.argosy.ui.common.isNextStep
 import com.nendo.argosy.ui.common.labelRes
 import com.nendo.argosy.ui.screens.settings.BiosDownloadFailureItem
 import com.nendo.argosy.ui.screens.settings.BiosFirmwareItem
@@ -33,7 +43,9 @@ class BiosSettingsDelegate @Inject constructor(
     private val firmwareDao: FirmwareDao,
     private val platformRepository: PlatformRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val gpuDriverManager: GpuDriverManager
+    private val gpuDriverManager: GpuDriverManager,
+    private val localBiosImporter: LocalBiosImporter,
+    private val notificationManager: NotificationManager
 ) {
     private val _state = MutableStateFlow(BiosState())
     val state: StateFlow<BiosState> = _state.asStateFlow()
@@ -58,6 +70,8 @@ class BiosSettingsDelegate @Inject constructor(
         val prefs = preferencesRepository.preferences.first()
         biosRepository.reconcileDownloadedFirmware()
         val allFirmware = firmwareDao.getAllFirmware()
+        val skipped = biosRepository.getSkippedFirmwareIds()
+        val wanted = allFirmware.filterNot { it.rommId in skipped }
         val platforms = platformRepository.getAllPlatforms()
 
         val platformGroups = allFirmware
@@ -73,22 +87,25 @@ class BiosSettingsDelegate @Inject constructor(
                             fileName = entity.fileName,
                             fileSizeBytes = entity.fileSizeBytes,
                             isDownloaded = entity.localPath != null,
-                            localPath = entity.localPath
+                            localPath = entity.localPath,
+                            isSkipped = entity.localPath == null && entity.rommId in skipped,
+                            isFromDevice = entity.isLocal
                         )
                     }
+                    val wantedItems = items.filterNot { it.rommId in skipped }
                     BiosPlatformGroup(
                         platformSlug = slug,
                         platformName = platform.name,
-                        totalFiles = items.size,
-                        downloadedFiles = items.count { it.localPath != null },
+                        totalFiles = wantedItems.size,
+                        downloadedFiles = wantedItems.count { it.localPath != null },
                         firmwareItems = firmwareItems
                     )
                 } else null
             }
             .sortedBy { it.platformName }
 
-        val totalFiles = allFirmware.size
-        val downloadedFiles = allFirmware.count { it.localPath != null }
+        val totalFiles = wanted.size
+        val downloadedFiles = wanted.count { it.localPath != null }
 
         _state.update {
             it.copy(
@@ -164,6 +181,52 @@ class BiosSettingsDelegate @Inject constructor(
         }
     }
 
+    fun findLocalBios(scope: CoroutineScope) {
+        if (_state.value.isFindingLocal || _state.value.isDownloading) return
+        _state.update { it.copy(isFindingLocal = true) }
+        scope.launch {
+            val result = try {
+                localBiosImporter.importFromGameFolder()
+            } finally {
+                _state.update { it.copy(isFindingLocal = false) }
+            }
+            announceLocalImport(result)
+            loadBiosState()
+        }
+    }
+
+    private fun announceLocalImport(result: LocalBiosImportResult) {
+        when (result) {
+            LocalBiosImportResult.NoGameFolder -> notificationManager.showError(
+                NotificationText.Res(R.string.settings_bios_find_local_no_folder)
+            )
+            is LocalBiosImportResult.Completed -> {
+                val title = if (result.added > 0) {
+                    NotificationText.Plural(R.plurals.settings_bios_find_local_added, result.added, listOf(result.added))
+                } else {
+                    NotificationText.Res(R.string.settings_bios_find_local_none_added)
+                }
+                val wrong = result.wrongVersion
+                notificationManager.show(
+                    title = title,
+                    subtitle = wrong.takeIf { it.isNotEmpty() }?.let {
+                        NotificationText.Plural(
+                            R.plurals.settings_bios_find_local_wrong_version,
+                            it.size,
+                            listOf(it.size, it.joinToString(", "))
+                        )
+                    },
+                    type = when {
+                        wrong.isNotEmpty() -> NotificationType.WARNING
+                        result.added > 0 -> NotificationType.SUCCESS
+                        else -> NotificationType.INFO
+                    },
+                    duration = if (wrong.isNotEmpty()) NotificationDuration.LONG else NotificationDuration.SHORT
+                )
+            }
+        }
+    }
+
     fun dismissDownloadFailureModal() {
         _state.update { it.copy(showDownloadFailureModal = false, downloadFailures = emptyList()) }
     }
@@ -173,9 +236,7 @@ class BiosSettingsDelegate @Inject constructor(
         scope.launch {
             _state.update { it.copy(isDownloading = true, downloadProgress = 0f) }
 
-            biosRepository.reconcileDownloadedFirmware()
-            val missing = firmwareDao.getMissingByPlatformSlug(platformSlug)
-            val targets = missing.ifEmpty { firmwareDao.getByPlatformSlug(platformSlug) }
+            val targets = biosRepository.platformDownloadTargets(platformSlug)
             var completed = 0
             val failedFiles = mutableListOf<String>()
 
@@ -251,6 +312,24 @@ class BiosSettingsDelegate @Inject constructor(
         }
     }
 
+    fun requestPruneBios(firmware: BiosFirmwareItem) {
+        if (!firmware.isDownloaded || _state.value.isDownloading) return
+        _state.update { it.copy(pruneConfirm = firmware) }
+    }
+
+    fun dismissPruneBios() {
+        _state.update { it.copy(pruneConfirm = null) }
+    }
+
+    fun confirmPruneBios(scope: CoroutineScope) {
+        val firmware = _state.value.pruneConfirm ?: return
+        _state.update { it.copy(pruneConfirm = null) }
+        scope.launch {
+            biosRepository.pruneFirmware(firmware.rommId)
+            loadBiosState()
+        }
+    }
+
     fun distributeAllBios(scope: CoroutineScope) {
         if (_state.value.isDistributing) return
         scope.launch {
@@ -276,7 +355,8 @@ class BiosSettingsDelegate @Inject constructor(
                         platformSlug = slug,
                         platformName = platformName(slug),
                         filesCopied = 0,
-                        failureRes = failure.labelRes
+                        failureRes = failure.labelRes,
+                        isNextStep = failure.isNextStep
                     )
                 }
                 val platformResults = (copied + failed).sortedBy { it.platformName }
@@ -305,6 +385,40 @@ class BiosSettingsDelegate @Inject constructor(
                     deviceGpuName = if (shouldPromptGpuDriver) gpuDriverManager.getDeviceGpu() else null,
                     gpuDriverInfo = recommendedDriver?.let { driver -> GpuDriverInfo(name = driver.name) },
                     gpuDriverPromptFocusIndex = if (recommendedDriver == null) 1 else 0
+                )
+            }
+        }
+    }
+
+    fun installBiosForPlatform(scope: CoroutineScope, platformSlug: String, emulatorId: String?) {
+        if (_state.value.isDistributing) return
+        if (emulatorId == null || PlatformDefinitions.getCanonicalSlug(platformSlug) == "switch") {
+            distributeAllBios(scope)
+            return
+        }
+        scope.launch {
+            _state.update { it.copy(isDistributing = true) }
+            val copied = biosRepository.installBiosForPlatform(platformSlug, emulatorId)
+            val platformName = platformRepository.getAllPlatforms().find { it.slug == platformSlug }?.name ?: platformSlug
+            val failure = BiosRepository.DistributeFailure.INSTALL_FAILED.takeIf { copied == 0 }
+            val item = DistributeResultItem(
+                emulatorId = emulatorId,
+                emulatorName = EmulatorRegistry.getById(emulatorId)?.displayName ?: emulatorId,
+                platformResults = listOf(
+                    PlatformDistributeResult(
+                        platformSlug = platformSlug,
+                        platformName = platformName,
+                        filesCopied = copied,
+                        failureRes = failure?.labelRes,
+                        isNextStep = failure?.isNextStep ?: false
+                    )
+                )
+            )
+            _state.update {
+                it.copy(
+                    isDistributing = false,
+                    distributeResults = listOf(item),
+                    showDistributeResultModal = true
                 )
             }
         }

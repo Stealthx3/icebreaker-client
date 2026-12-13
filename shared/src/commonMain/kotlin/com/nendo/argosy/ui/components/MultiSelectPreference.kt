@@ -5,14 +5,12 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -100,7 +98,7 @@ fun MultiSelectPreference(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isFocused) preferenceContentColor(true) else MaterialTheme.colorScheme.primary,
+            color = if (isFocused) preferenceContentColor(true) else LocalArgosyTheme.current.accentInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -189,13 +187,10 @@ private fun MultiSelectPickerModal(
             enter = fadeIn(animationSpec = tween(duration, easing = Motion.argosyEase)),
             exit = fadeOut(animationSpec = tween(duration, easing = Motion.argosyEase))
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = MODAL_SCRIM_ALPHA))
-                    .padding(bottom = gripReserveBottomInset())
-                    .clickableSurfaceNoFocus { onDismiss() },
-                contentAlignment = Alignment.Center
+            ModalBackdrop(
+                color = Color.Black.copy(alpha = MODAL_SCRIM_ALPHA),
+                onDismiss = onDismiss,
+                contentPadding = PaddingValues(bottom = gripReserveBottomInset())
             ) {
                 Box(
                     modifier = Modifier
@@ -256,7 +251,6 @@ private fun MultiSelectRow(label: String, focused: Boolean, checked: Boolean, on
             .argosyFocusIndicators(
                 focused = focused,
                 indicators = FocusIndicators.ListRow,
-                selected = checked,
                 shape = RoundedCornerShape(Dimens.radiusControl)
             )
             .clickableNoFocus(onClick = onClick)
@@ -273,7 +267,7 @@ private fun MultiSelectRow(label: String, focused: Boolean, checked: Boolean, on
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = theme.focusAccent,
+                tint = theme.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
         }

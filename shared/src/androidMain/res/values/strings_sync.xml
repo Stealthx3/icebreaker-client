@@ -80,6 +80,12 @@
          name. "Android/data" is a literal folder path; leave it untranslated.
          "Argosy" is this app's name. -->
     <string name="sync_blocked_access_denied_switch_detail">Your device is blocking access to %1$s save data. Configure an external save path in %2$s (outside Android/data), then set the same path in Argosy.</string>
+    <!-- Heading: the emulator's save file (such as a memory card) is there and readable, but
+         its contents are not in a form Argosy can read. "Save" is the noun: the game's save data. -->
+    <string name="sync_blocked_save_damaged_title">Save Couldn\'t Be Read</string>
+    <!-- Explanation under that heading. %1$s is a file name such as mcd001.ps2; leave it as it is.
+         "save" is the noun: the game's save data. -->
+    <string name="sync_blocked_save_damaged_detail">Argosy can\'t read the contents of %1$s, so this session\'s save wasn\'t synced.</string>
     <!-- Stands in for the emulator's name in the two explanations above, where the
          sentence is about whose save data is blocked. -->
     <string name="sync_blocked_access_denied_emulator_fallback">emulator</string>
@@ -145,6 +151,10 @@
     <!-- Notification line while a game is being fetched from the game server. %1$s is
          the game's title. -->
     <string name="sync_download_service_downloading">Downloading: %1$s</string>
+    <!-- Download notification while a dropped download waits to try again. %1$s is the game
+         title. -->
+    <string name="sync_download_service_retrying">Retrying: %1$s</string>
+    <string name="sync_download_service_waiting_for_network">Waiting for network: %1$s</string>
     <!-- Notification line naming the next game waiting its turn. %1$s is the game's
          title. Past participle describing the game, not a command. -->
     <string name="sync_download_service_queued">Queued: %1$s</string>

@@ -83,5 +83,204 @@ object DesktopMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_214_215, MIGRATION_215_216, MIGRATION_216_217, MIGRATION_217_218, MIGRATION_218_219, MIGRATION_219_220, MIGRATION_220_221, MIGRATION_221_222)
+    val MIGRATION_222_223 = object : Migration(222, 223) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `resumeValidator` TEXT")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `responseTotalBytes` INTEGER")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `validatedBytes` INTEGER")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `retryAttempt` INTEGER NOT NULL DEFAULT 0")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `nextRetryAt` INTEGER")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `requestKey` TEXT")
+            connection.execSQL("ALTER TABLE `download_queue` ADD COLUMN `representationChecksum` TEXT")
+        }
+    }
+
+    val MIGRATION_223_224 = object : Migration(223, 224) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `games` ADD COLUMN `videoNormalizedPath` TEXT")
+        }
+    }
+
+    val MIGRATION_224_225 = object : Migration(224, 225) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `home_tiles` ADD COLUMN `parentTileId` INTEGER")
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_home_tiles_parentTileId` ON `home_tiles` (`parentTileId`)")
+        }
+    }
+
+    val MIGRATION_225_226 = object : Migration(225, 226) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `managed_installers` ADD COLUMN `includePrereleases` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val MIGRATION_226_227 = object : Migration(226, 227) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `save_sync` ADD COLUMN `localIdentityHash` TEXT")
+        }
+    }
+
+    val MIGRATION_227_228 = object : Migration(227, 228) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `platform_libretro_settings` ADD COLUMN `audioLatencyMs` INTEGER")
+        }
+    }
+
+    val MIGRATION_228_229 = object : Migration(228, 229) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `play_sessions` ADD COLUMN `foldedIntoTotal` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val MIGRATION_229_230 = object : Migration(229, 230) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `music_downloads` (" +
+            "`trackKey` TEXT NOT NULL, `source` TEXT NOT NULL, `trackId` TEXT NOT NULL, " +
+            "`title` TEXT NOT NULL, `artist` TEXT, `album` TEXT, `albumId` TEXT, " +
+            "`trackNumber` INTEGER, `durationSec` INTEGER, `year` INTEGER, `genre` TEXT, " +
+            "`artCacheKey` TEXT, `artLocalPath` TEXT, `filePath` TEXT, `status` TEXT NOT NULL, " +
+            "`sizeBytes` INTEGER, `downloadedAt` INTEGER, PRIMARY KEY(`trackKey`))")
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_music_downloads_source_albumId` " +
+            "ON `music_downloads` (`source`, `albumId`)")
+        }
+    }
+
+    val MIGRATION_230_231 = object : Migration(230, 231) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `romm_music_tracks` (" +
+            "`ownerUserId` INTEGER NOT NULL, `romFileId` INTEGER NOT NULL, `romId` INTEGER NOT NULL, " +
+            "`title` TEXT, `artist` TEXT, `album` TEXT, `genre` TEXT, `year` INTEGER, " +
+            "`track` INTEGER, `disc` INTEGER, `durationSeconds` REAL, `gameName` TEXT, " +
+            "`platformId` INTEGER NOT NULL, `platformSlug` TEXT NOT NULL, `platformName` TEXT NOT NULL, " +
+            "`streamUrl` TEXT NOT NULL, `coverUrl` TEXT, `gameCoverUrl` TEXT, " +
+            "PRIMARY KEY(`ownerUserId`, `romFileId`))")
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_romm_music_tracks_ownerUserId_romId` " +
+            "ON `romm_music_tracks` (`ownerUserId`, `romId`)")
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `romm_music_index_state` (" +
+            "`ownerUserId` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, `trackCount` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`ownerUserId`))")
+        }
+    }
+
+    val MIGRATION_232_233 = object : Migration(232, 233) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `music_playlist_orders` (" +
+            "`ownerKey` INTEGER NOT NULL, `playlistName` TEXT NOT NULL, `entries` TEXT NOT NULL, " +
+            "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`ownerKey`, `playlistName`))")
+        }
+    }
+
+    val MIGRATION_235_236 = object : Migration(235, 236) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("UPDATE `games` SET `saveFeatures` = NULL WHERE `platformSlug` IN " +
+            "('gb', 'gbc', 'gameboy', 'game_boy', 'game-boy', 'gameboycolor', 'game_boy_color', 'game-boy-color')")
+        }
+    }
+
+    val MIGRATION_236_237 = object : Migration(236, 237) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `games` ADD COLUMN `playableInPeanuts` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val MIGRATION_237_238 = object : Migration(237, 238) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `gridKind` TEXT NOT NULL DEFAULT 'PAGED'")
+            connection.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `startLine` INTEGER NOT NULL DEFAULT 0")
+            connection.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `blurPercent` INTEGER")
+            connection.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `dimPercent` INTEGER")
+            connection.execSQL("DROP INDEX IF EXISTS `index_home_grid_pages_ownerUserId_sortOrder`")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_home_grid_pages_ownerUserId_gridKind_sortOrder_startLine` " +
+            "ON `home_grid_pages` (`ownerUserId`, `gridKind`, `sortOrder`, `startLine`)")
+            connection.execSQL("ALTER TABLE `home_tiles` ADD COLUMN `fillRow` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val MIGRATION_238_239 = object : Migration(238, 239) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `games` ADD COLUMN `metadataState` INTEGER")
+        }
+    }
+
+    val MIGRATION_239_240 = object : Migration(239, 240) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `firmware` ADD COLUMN `isLocal` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val MIGRATION_240_241 = object : Migration(240, 241) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `romm_steam_games` (" +
+            "`rommId` INTEGER NOT NULL, `steamAppId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+            "`rommPlatformId` INTEGER NOT NULL, `lastBackupChangeNumber` INTEGER, " +
+            "PRIMARY KEY(`rommId`))")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_romm_steam_games_steamAppId` " +
+            "ON `romm_steam_games` (`steamAppId`)")
+        }
+    }
+
+    val MIGRATION_241_242 = object : Migration(241, 242) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `performance_profiles` (" +
+            "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `board` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, " +
+            "`cpuMaxKhz` TEXT NOT NULL, `gpuMaxHz` INTEGER NOT NULL, `performanceMode` TEXT, " +
+            "`fanMode` INTEGER, `fanDuty` INTEGER, `refreshRateHz` INTEGER, `targetFps` INTEGER, " +
+            "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `performance_profile_assignments` (" +
+            "`tier` TEXT NOT NULL, `scopeKey` TEXT NOT NULL, `profileId` TEXT NOT NULL, " +
+            "PRIMARY KEY(`tier`, `scopeKey`))")
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_profile_assignments_profileId` " +
+            "ON `performance_profile_assignments` (`profileId`)")
+        }
+    }
+
+    val MIGRATION_242_243 = object : Migration(242, 243) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE platforms ADD COLUMN decompressNsw INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+
+    val MIGRATION_243_244 = object : Migration(243, 244) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `romm_steam_games_new` (" +
+            "`ownerUserId` INTEGER NOT NULL, `rommId` INTEGER NOT NULL, `steamAppId` INTEGER NOT NULL, " +
+            "`name` TEXT NOT NULL, `rommPlatformId` INTEGER NOT NULL, `lastBackupChangeNumber` INTEGER, " +
+            "PRIMARY KEY(`ownerUserId`, `rommId`))")
+            connection.execSQL("INSERT INTO `romm_steam_games_new` " +
+            "(`ownerUserId`, `rommId`, `steamAppId`, `name`, `rommPlatformId`, `lastBackupChangeNumber`) " +
+            "SELECT a.`rommUserId`, g.`rommId`, g.`steamAppId`, g.`name`, g.`rommPlatformId`, " +
+            "g.`lastBackupChangeNumber` FROM `romm_steam_games` g " +
+            "JOIN (SELECT `rommUserId` FROM `romm_accounts` " +
+            "WHERE `isActive` = 1 OR (SELECT COUNT(*) FROM `romm_accounts`) = 1 " +
+            "ORDER BY `isActive` DESC LIMIT 1) a")
+            connection.execSQL("DROP TABLE `romm_steam_games`")
+            connection.execSQL("ALTER TABLE `romm_steam_games_new` RENAME TO `romm_steam_games`")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_romm_steam_games_ownerUserId_steamAppId` " +
+            "ON `romm_steam_games` (`ownerUserId`, `steamAppId`)")
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `performance_profiles_new` (" +
+            "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `board` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, " +
+            "`cpuMaxKhz` TEXT NOT NULL, `gpuMaxHz` INTEGER NOT NULL, `performanceMode` TEXT, " +
+            "`fanMode` INTEGER, `fanDuty` INTEGER, `refreshRateHz` INTEGER, " +
+            "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            connection.execSQL("INSERT INTO `performance_profiles_new` " +
+            "(`id`, `name`, `board`, `deviceModel`, `cpuMaxKhz`, `gpuMaxHz`, `performanceMode`, " +
+            "`fanMode`, `fanDuty`, `refreshRateHz`, `createdAt`) " +
+            "SELECT `id`, `name`, `board`, `deviceModel`, `cpuMaxKhz`, `gpuMaxHz`, `performanceMode`, " +
+            "`fanMode`, `fanDuty`, `refreshRateHz`, `createdAt` FROM `performance_profiles`")
+            connection.execSQL("DROP TABLE `performance_profiles`")
+            connection.execSQL("ALTER TABLE `performance_profiles_new` RENAME TO `performance_profiles`")
+        }
+    }
+
+    val MIGRATION_244_245 = object : Migration(244, 245) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `performance_profiles` ADD COLUMN `autoTargetFps` INTEGER")
+            connection.execSQL("CREATE TABLE IF NOT EXISTS `auto_tuning_games` (" +
+            "`gameId` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `targetFps` INTEGER NOT NULL, " +
+            "`board` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `ceilingKey` TEXT, `memory` TEXT, " +
+            "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`gameId`))")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_214_215, MIGRATION_215_216, MIGRATION_216_217, MIGRATION_217_218, MIGRATION_218_219, MIGRATION_219_220, MIGRATION_220_221, MIGRATION_221_222, MIGRATION_222_223, MIGRATION_223_224, MIGRATION_224_225, MIGRATION_225_226, MIGRATION_226_227, MIGRATION_227_228, MIGRATION_228_229, MIGRATION_229_230, MIGRATION_230_231, DesktopHandMigrations.MIGRATION_231_232, MIGRATION_232_233, DesktopHandMigrations.MIGRATION_233_234, DesktopHandMigrations.MIGRATION_234_235, MIGRATION_235_236, MIGRATION_236_237, MIGRATION_237_238, MIGRATION_238_239, MIGRATION_239_240, MIGRATION_240_241, MIGRATION_241_242, MIGRATION_242_243, MIGRATION_243_244, MIGRATION_244_245)
 }

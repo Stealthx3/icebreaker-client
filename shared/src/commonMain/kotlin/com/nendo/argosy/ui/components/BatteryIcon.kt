@@ -26,7 +26,7 @@ internal fun BatteryIcon(
 ) {
     val fillColor = when {
         isCharging -> ColorTokens.Domain.Battery.charging
-        level <= BATTERY_LOW_PERCENT -> ColorTokens.Domain.Battery.low
+        level <= BatteryThresholds.LOW_PERCENT -> ColorTokens.Domain.Battery.low
         else -> color
     }
 

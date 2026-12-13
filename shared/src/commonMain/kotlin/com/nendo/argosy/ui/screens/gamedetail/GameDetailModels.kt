@@ -20,10 +20,17 @@ import com.nendo.argosy.domain.model.SyncState
 import com.nendo.argosy.ui.common.savechannel.SaveChannelState
 import com.nendo.argosy.ui.screens.common.SyncOverlayState
 import com.nendo.argosy.ui.screens.gamedetail.components.SaveStatusInfo
+import com.nendo.argosy.ui.screens.gamedetail.components.unlockedFirst
 
+/**
+ * One entry of the game page's screenshot strip and viewer. A video entry is the game's RomM
+ * gameplay video: [remoteUrl] holds its server resource path, [cachedPath] is always null, and it
+ * is never decoded as an image, cached as a screenshot, or offered as artwork.
+ */
 data class ScreenshotPair(
     val remoteUrl: String,
-    val cachedPath: String?
+    val cachedPath: String?,
+    val isVideo: Boolean = false
 )
 
 data class UpdateFileUi(
@@ -96,12 +103,15 @@ data class GameDetailUi(
     val completion: Int,
     val status: String?,
     val isRommGame: Boolean,
+    val isServerBacked: Boolean = false,
+    val isLocalOnly: Boolean,
     val isRemovedFromRomm: Boolean = false,
     val canRemoveFromLibrary: Boolean = false,
     val isFavorite: Boolean,
     val playCount: Int,
     val playTimeMinutes: Int,
     val screenshots: List<ScreenshotPair>,
+    val videoPath: String? = null,
     val achievements: List<AchievementUi> = emptyList(),
     val emulatorName: String?,
     val canPlay: Boolean,
@@ -210,20 +220,28 @@ data class GameDocument(
 
 data class MoreOptionsContext(
     val isDownloaded: Boolean = false,
+    val playableWithoutFile: Boolean = false,
     val isRommGame: Boolean = false,
+    val isLocalOnly: Boolean = false,
     val isAndroidApp: Boolean = false,
     val isSteamGame: Boolean = false,
     val canRemoveFromLibrary: Boolean = false,
     val canManageSaves: Boolean = false,
     val canManageStates: Boolean = false,
+    val hasSteamBackups: Boolean = false,
     val isMultiDisc: Boolean = false,
     val hasVariants: Boolean = false,
     val hasSiblingGroup: Boolean = false,
     val hasUpdates: Boolean = false,
     val hasManageableFiles: Boolean = false,
     val platformSlug: String? = null,
-    val launchDisplayCount: Int = 0
-)
+    val launchDisplayCount: Int = 0,
+    val offersDownload: Boolean = false,
+    val hasMusic: Boolean = false,
+    val canRemoveOriginal: Boolean = false
+) {
+    val hasLocalFile: Boolean get() = isDownloaded && !playableWithoutFile
+}
 
 /**
  * The focusable option rows, in render order. Single source of truth: the modal renders
@@ -234,9 +252,12 @@ fun buildMoreOptions(ctx: MoreOptionsContext): List<MoreOptionAction> = buildLis
     val isEmulatedGame = !ctx.isSteamGame && !ctx.isAndroidApp
     val usesTitleId = ctx.platformSlug?.let(com.nendo.argosy.data.platform.PlatformDefinitions::hasTitleId) == true
 
+    if (ctx.offersDownload) add(MoreOptionAction.Download)
     if (ctx.isDownloaded && ctx.launchDisplayCount > 1) add(MoreOptionAction.LaunchOnDisplay)
     if (ctx.canManageSaves || ctx.canManageStates) add(MoreOptionAction.ManageSaves)
+    if (ctx.hasSteamBackups) add(MoreOptionAction.SteamBackups)
     if (canTrackProgress) add(MoreOptionAction.RatingsStatus)
+    if (ctx.hasMusic) add(MoreOptionAction.PlayMusic)
     if (ctx.isSteamGame) add(MoreOptionAction.ChangeSteamLauncher)
     if (isEmulatedGame) add(MoreOptionAction.SpeedrunSplits)
     if (usesTitleId && isEmulatedGame) add(MoreOptionAction.RefreshTitleId)
@@ -245,17 +266,22 @@ fun buildMoreOptions(ctx: MoreOptionsContext): List<MoreOptionAction> = buildLis
     if (ctx.hasSiblingGroup) add(MoreOptionAction.ActiveVariant)
     if ((ctx.hasManageableFiles || ctx.hasUpdates) && ctx.isDownloaded) add(MoreOptionAction.Files)
     if (canTrackProgress) add(MoreOptionAction.RefreshData)
+    if (ctx.isLocalOnly) add(MoreOptionAction.MatchGame)
     add(MoreOptionAction.AddToCollection)
     add(MoreOptionAction.Artwork)
-    if (ctx.isDownloaded || ctx.isAndroidApp) add(MoreOptionAction.Delete)
+    if (ctx.hasLocalFile || ctx.isAndroidApp) add(MoreOptionAction.Delete)
+    if (ctx.canRemoveOriginal) add(MoreOptionAction.RemoveOriginal)
     if (ctx.isSteamGame || ctx.canRemoveFromLibrary) add(MoreOptionAction.RemoveFromLibrary)
     add(MoreOptionAction.ToggleHide)
 }
 
 sealed class MoreOptionAction {
+    data object Download : MoreOptionAction()
     data object LaunchOnDisplay : MoreOptionAction()
     data object ManageSaves : MoreOptionAction()
+    data object SteamBackups : MoreOptionAction()
     data object RatingsStatus : MoreOptionAction()
+    data object PlayMusic : MoreOptionAction()
     data object RateGame : MoreOptionAction()
     data object SetDifficulty : MoreOptionAction()
     data object SetProgress : MoreOptionAction()
@@ -271,9 +297,11 @@ sealed class MoreOptionAction {
     data object RefreshData : MoreOptionAction()
     data object AddToCollection : MoreOptionAction()
     data object RefreshTitleId : MoreOptionAction()
+    data object MatchGame : MoreOptionAction()
     data object SpeedrunSplits : MoreOptionAction()
     data object Artwork : MoreOptionAction()
     data object Delete : MoreOptionAction()
+    data object RemoveOriginal : MoreOptionAction()
     data object RemoveFromLibrary : MoreOptionAction()
     data object ToggleHide : MoreOptionAction()
 }
@@ -305,8 +333,10 @@ data class GameDetailUiState(
     val isLoading: Boolean = true,
     val isRefreshingGameData: Boolean = false,
     val downloadStatus: GameDownloadStatus = GameDownloadStatus.NOT_DOWNLOADED,
+    val playableWithoutFile: Boolean = false,
+    val canRemoveOriginal: Boolean = false,
     val hasManageableFiles: Boolean = false,
-    val isAwaitingServer: Boolean = false,
+    val downloadWaitStatus: DownloadWaitStatus? = null,
     val downloadSizeBytes: Long? = null,
     val selectedCoreId: String? = null,
     val siblingGameIds: List<Long> = emptyList(),
@@ -342,6 +372,7 @@ data class GameDetailUiState(
     val focusedScreenshotIndex: Int = 0,
     val showScreenshotViewer: Boolean = false,
     val viewerScreenshotIndex: Int = 0,
+    val viewerVideoPaused: Boolean = false,
     val repairedBackgroundPath: String? = null,
     val showExtractionFailedPrompt: Boolean = false,
     val extractionFailedInfo: ExtractionFailedInfo? = null,
@@ -352,6 +383,11 @@ data class GameDetailUiState(
     val showCreateCollectionDialog: Boolean = false,
     val showAchievementList: Boolean = false,
     val achievementListFocusIndex: Int = 0,
+    /**
+     * The achievement the list was opened on from outside game details, held until the game's
+     * achievements arrive and the row can be found. Zero focuses the first row.
+     */
+    val achievementEntryFocusRaId: Long? = null,
     val reviewSummary: com.nendo.argosy.data.social.ReviewSummary? = null,
     val friendsActivity: List<com.nendo.argosy.data.social.FriendActivity> = emptyList(),
     val reviewPage: com.nendo.argosy.data.social.GameReviewsPage? = null,
@@ -360,10 +396,14 @@ data class GameDetailUiState(
     val reviewEditor: ReviewEditorState? = null,
     val hasVariants: Boolean = false,
     val hasSiblingGroup: Boolean = false,
+    val hasGameMusic: Boolean = false,
     val hasSocialAccount: Boolean = false,
     val isPrivate: Boolean = false,
     val perGameSettings: com.nendo.argosy.ui.screens.gamedetail.delegates.PerGameSettingsState =
-        com.nendo.argosy.ui.screens.gamedetail.delegates.PerGameSettingsState()
+        com.nendo.argosy.ui.screens.gamedetail.delegates.PerGameSettingsState(),
+    val running: com.nendo.argosy.ui.common.RunningGameUi? = null,
+    val runningMoveTargets: List<com.nendo.argosy.ui.screens.running.RunningMoveTarget> = emptyList(),
+    val stream: com.nendo.argosy.ui.screens.stream.StreamOffer? = null
 ) {
     val hasPreviousGame: Boolean get() = currentGameIndex > 0
     val hasNextGame: Boolean get() = currentGameIndex >= 0 && currentGameIndex < siblingGameIds.size - 1
@@ -374,6 +414,9 @@ data class GameDetailUiState(
     // Convenience accessors for backward compatibility
     val showSaveCacheDialog: Boolean get() = saveChannel.isVisible
     val showRenameDialog: Boolean get() = saveChannel.showRenameDialog
+
+    val isViewerOnVideo: Boolean
+        get() = showScreenshotViewer && game?.screenshots?.getOrNull(viewerScreenshotIndex)?.isVideo == true
 
     /**
      * Which menu rows this state shows. The menu's focus index is resolved against it everywhere,
@@ -394,7 +437,22 @@ data class GameDetailUiState(
                 hasRelated = relatedGames.isNotEmpty(),
                 hasPerGameSettings = game != null && !game.isSteamGame && !game.isAndroidApp &&
                     downloadStatus == GameDownloadStatus.DOWNLOADED,
-                hasDocuments = documents.isNotEmpty()
+                hasDocuments = documents.isNotEmpty(),
+                isRunning = running != null,
+                moveTargetCount = if (running != null) runningMoveTargets.size else 0,
+                stream = stream
             )
         }
+}
+
+/**
+ * Moves the achievement list's focus onto [GameDetailUiState.achievementEntryFocusRaId] once
+ * [achievements] has rows, in the list's own unlocked-first order, and drops the request. An
+ * achievement the list does not hold focuses the first row.
+ */
+fun GameDetailUiState.withAchievementEntryFocus(achievements: List<AchievementUi>): GameDetailUiState {
+    val raId = achievementEntryFocusRaId ?: return this
+    if (achievements.isEmpty()) return this
+    val index = achievements.unlockedFirst().indexOfFirst { it.raId == raId }.coerceAtLeast(0)
+    return copy(achievementListFocusIndex = index, achievementEntryFocusRaId = null)
 }

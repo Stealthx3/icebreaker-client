@@ -47,10 +47,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nendo.argosy.res.stringResource
@@ -134,7 +139,7 @@ fun ControllerOrderModal(
             if (isDown && event.repeatCount > 0) return@listener true
             if (!isDown && event.action != AndroidKeyCodes.ACTION_UP) return@listener true
             val pad = event.device?.takeIf { it.isPhysicalGamepad() }
-            val outcome = controller.onPadKey(gamepadInputHandler?.mapKeyToEvent(event.keyCode), isDown, pad)
+            val outcome = controller.onPadKey(gamepadInputHandler?.mapKeyToEvent(event.keyCode, event.deviceId), isDown, pad)
             playFeedback(outcome)
             if (outcome == SeatKeyOutcome.READY || outcome == SeatKeyOutcome.CLOSE) currentOnDismiss.value()
             true
@@ -208,7 +213,7 @@ fun ControllerOrderModal(
 private fun playFeedback(outcome: SeatKeyOutcome) {
     val event = when (outcome) {
         SeatKeyOutcome.CLAIMED, SeatKeyOutcome.READY -> GamepadEvent.Confirm
-        SeatKeyOutcome.CLOSE -> GamepadEvent.Back
+        SeatKeyOutcome.CLOSE, SeatKeyOutcome.RELEASED -> GamepadEvent.Back
         SeatKeyOutcome.CLEARED -> GamepadEvent.SecondaryAction
         SeatKeyOutcome.NONE -> return
     }
@@ -285,20 +290,29 @@ private fun PlayerDots(port: Int) {
     }
 }
 
+private data class PadBatteryReading(val level: Int, val isCharging: Boolean)
+
 @Composable
 private fun PadBattery(device: InputDevice?, tint: Color) {
-    val battery = device?.padBattery()
+    var reading by remember(device) { mutableStateOf<PadBatteryReading?>(null) }
+    LaunchedEffect(device) {
+        reading = withContext(Dispatchers.IO) { device?.let(::readPadBattery) }
+    }
+    val battery = reading
     if (battery == null) {
         Spacer(modifier = Modifier.size(width = Dimens.iconMd, height = Dimens.radiusLg))
         return
     }
     BatteryIcon(
-        level = (battery.capacity * 100).toInt(),
+        level = battery.level,
         isCharging = battery.isCharging,
         color = tint,
         modifier = Modifier.size(width = Dimens.iconMd, height = Dimens.radiusLg)
     )
 }
+
+private fun readPadBattery(device: InputDevice): PadBatteryReading? =
+    device.padBattery()?.let { PadBatteryReading((it.capacity * 100).toInt(), it.isCharging) }
 
 private const val GLYPH_1 = ""
 private const val GLYPH_2 = ""

@@ -3,6 +3,7 @@ package com.nendo.argosy.ui.screens.settings
 import androidx.lifecycle.viewModelScope
 import com.nendo.argosy.data.local.entity.getDisplayName
 import com.nendo.argosy.ui.input.InputDispatcher.Companion.computeWrappedIndex
+import com.nendo.argosy.data.launcher.GameNativeLauncher
 import com.nendo.argosy.data.steam.SteamConnectionState
 import com.nendo.argosy.ui.input.InputResult
 import com.nendo.argosy.ui.input.UiShortcut
@@ -20,6 +21,7 @@ import com.nendo.argosy.ui.screens.settings.sections.ambientLedMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.BiosItem
 import com.nendo.argosy.ui.components.toggleHomeLayoutField
 import com.nendo.argosy.ui.screens.settings.sections.BuiltinEmulatorItem
+import com.nendo.argosy.ui.screens.settings.sections.builtinEmulatorLayout
 import com.nendo.argosy.ui.screens.settings.sections.PlatformDetailItem
 import com.nendo.argosy.ui.screens.settings.sections.platformDetailItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.platformDetailMaxFocusIndex
@@ -29,6 +31,12 @@ import com.nendo.argosy.ui.screens.settings.sections.BoxArtItem
 import com.nendo.argosy.ui.screens.settings.sections.AudioItem
 import com.nendo.argosy.ui.screens.settings.sections.InstallerItem
 import com.nendo.argosy.ui.screens.settings.sections.NavigationItem
+import com.nendo.argosy.ui.screens.settings.sections.PerformanceEditorItem
+import com.nendo.argosy.ui.screens.settings.sections.PerformanceProfilesItem
+import com.nendo.argosy.ui.screens.settings.sections.performanceEditorItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.performanceEditorMaxFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.performanceProfilesItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.performanceProfilesMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.installerItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.installersMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.DisplaysItem
@@ -41,6 +49,12 @@ import com.nendo.argosy.ui.screens.settings.sections.AccountsItem
 import com.nendo.argosy.ui.screens.settings.sections.accountsItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.accountsMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.MainSettingsItem
+import com.nendo.argosy.ui.screens.settings.sections.MetadataProvidersItem
+import com.nendo.argosy.ui.screens.settings.sections.metadataProvidersItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.metadataProvidersMaxFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.MissingRomItem
+import com.nendo.argosy.ui.screens.settings.sections.missingRomItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.missingRomsMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.StorageItem
 import com.nendo.argosy.data.preferences.FontSlot
 import com.nendo.argosy.ui.screens.settings.sections.ThemeBackdropItem
@@ -64,6 +78,7 @@ import com.nendo.argosy.ui.screens.settings.sections.themeSoundsItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.themeSoundsMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.aboutHasChangelog
 import com.nendo.argosy.ui.screens.settings.sections.aboutItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.aboutUpdateActions
 import com.nendo.argosy.ui.screens.settings.sections.boxArtItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.audioItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.audioMaxFocusIndex
@@ -79,6 +94,7 @@ import com.nendo.argosy.ui.screens.settings.sections.interfaceItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.mainSettingsItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.aboutMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.SteamItem
+import com.nendo.argosy.ui.screens.settings.sections.hasSteamLauncher
 import com.nendo.argosy.ui.screens.settings.sections.steamItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.steamMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.boxArtMaxFocusIndex
@@ -137,12 +153,24 @@ import com.nendo.argosy.ui.screens.settings.sections.JellyfinItem
 import com.nendo.argosy.ui.screens.settings.sections.JellyfinLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.jellyfinItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.jellyfinMaxFocusIndex
+import com.nendo.argosy.ui.screens.settings.components.NAVIDROME_CONFIG_CANCEL_INDEX
+import com.nendo.argosy.ui.screens.settings.components.NAVIDROME_CONFIG_SAVE_INDEX
+import com.nendo.argosy.ui.screens.settings.components.NAVIDROME_LOGIN_CANCEL_INDEX
+import com.nendo.argosy.ui.screens.settings.components.NAVIDROME_LOGIN_SUBMIT_INDEX
+import com.nendo.argosy.ui.screens.settings.sections.NavidromeItem
+import com.nendo.argosy.ui.screens.settings.sections.NavidromeLayoutState
+import com.nendo.argosy.ui.screens.settings.sections.navidromeItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.navidromeMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.RomMItem
 import com.nendo.argosy.ui.screens.settings.sections.SavesItem
 import com.nendo.argosy.ui.screens.settings.sections.SavesLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.SyncSettingsItem
 import com.nendo.argosy.ui.screens.settings.sections.coreManagementMaxFocusIndex
-import com.nendo.argosy.ui.screens.settings.sections.buildRomMItemsFromState
+import com.nendo.argosy.ui.screens.settings.sections.RAItem
+import com.nendo.argosy.ui.screens.settings.sections.RALayoutState
+import com.nendo.argosy.ui.screens.settings.sections.raItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.raMaxFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.RomMLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.rommItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.rommMaxFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.savesItemAtFocusIndex
@@ -156,6 +184,7 @@ import com.nendo.argosy.ui.screens.settings.sections.libraryItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.LibraryItem
 import com.nendo.argosy.ui.screens.settings.sections.LibraryLayoutState
 import com.nendo.argosy.libretro.shader.shaderStack
+import com.nendo.argosy.data.remote.ssl.ClientCertTarget
 
 private fun nextRommAuthMethod(current: RomMAuthMethod): RomMAuthMethod = when (current) {
     RomMAuthMethod.DEVICE -> RomMAuthMethod.PAIRING_CODE
@@ -166,13 +195,19 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
     val state = vm._uiState.value
     return when (state.currentSection) {
         SettingsSection.MAIN -> {
-            val item = mainSettingsItemAtFocusIndex(state.focusedIndex, state.controls)
+            if (state.settingsSearch.isActive) {
+                routeSettingsSearchConfirm(vm, state.focusedIndex)
+                return InputResult.HANDLED
+            }
+            val item = mainSettingsItemAtFocusIndex(state.focusedIndex, state)
             when (item) {
                 is MainSettingsItem.Header -> Unit
+                MainSettingsItem.Search -> vm.openSettingsSearch()
                 MainSettingsItem.ManagedInstallers ->
                     vm.navigateToSection(managedInstallersDestination())
                 MainSettingsItem.DeviceSettings -> vm.viewModelScope.launch { vm._openDeviceSettingsEvent.emit(Unit) }
                 MainSettingsItem.RomM -> vm.navigateToSection(SettingsSection.ROMM)
+                MainSettingsItem.MetadataProviders -> vm.navigateToSection(SettingsSection.METADATA_PROVIDERS)
                 MainSettingsItem.Saves -> vm.navigateToSection(SettingsSection.SAVES)
                 MainSettingsItem.RetroAchievements -> vm.navigateToSection(SettingsSection.RETRO_ACHIEVEMENTS)
                 MainSettingsItem.Storage -> vm.navigateToSection(SettingsSection.STORAGE)
@@ -186,6 +221,7 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
                 MainSettingsItem.BuiltinEmulator -> vm.navigateToSection(SettingsSection.BUILTIN_EMULATOR)
                 MainSettingsItem.Bios -> vm.navigateToSection(SettingsSection.BIOS)
                 MainSettingsItem.Drivers -> vm.navigateToSection(SettingsSection.DRIVERS)
+                MainSettingsItem.PerformanceProfiles -> vm.navigateToSection(SettingsSection.PERFORMANCE_PROFILES)
                 MainSettingsItem.Permissions -> vm.navigateToSection(SettingsSection.PERMISSIONS)
                 MainSettingsItem.SteamShortcut -> vm.navigateToSection(SettingsSection.STEAM_SHORTCUT)
                 MainSettingsItem.About -> vm.navigateToSection(SettingsSection.ABOUT)
@@ -194,6 +230,8 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
                 MainSettingsItem.Social -> vm.navigateToSection(SettingsSection.SOCIAL)
                 MainSettingsItem.Steam -> vm.navigateToSection(SettingsSection.STEAM_SETTINGS)
                 MainSettingsItem.Jellyfin -> vm.navigateToSection(SettingsSection.JELLYFIN)
+                MainSettingsItem.Navidrome -> vm.navigateToSection(SettingsSection.NAVIDROME)
+                MainSettingsItem.NetworkBluetooth -> vm.navigateToSection(SettingsSection.NETWORK_BLUETOOTH)
                 null -> {}
             }
             InputResult.HANDLED
@@ -203,6 +241,8 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
         SettingsSection.SAVES -> routeSavesConfirm(vm, state)
         SettingsSection.STEAM_SETTINGS -> routeSteamConfirm(vm, state)
         SettingsSection.JELLYFIN -> routeJellyfinConfirm(vm, state)
+        SettingsSection.NAVIDROME -> routeNavidromeConfirm(vm, state)
+        SettingsSection.NETWORK_BLUETOOTH -> InputResult.HANDLED
         SettingsSection.RETRO_ACHIEVEMENTS -> {
             val ra = state.retroAchievements
             if (ra.showLoginForm) {
@@ -212,33 +252,28 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
                     3 -> vm.hideRALoginForm()
                 }
             } else {
-                if (ra.isLoggedIn) {
-                    val pushIndex = raLoggedInPushIndex(ra.proxyEnabled)
-                    when (state.focusedIndex) {
-                        RA_LOGGED_IN_LOGOUT_INDEX -> vm.logoutFromRA()
-                        RA_LOGGED_IN_WEB_API_KEY_INDEX -> {
-                            vm.openRAWebApiKeyEditor()
-                            return InputResult.handled(SoundType.OPEN_MODAL)
-                        }
-                        RA_LOGGED_IN_PLAY_MODE_INDEX -> {
-                            if (!state.syncSettings.secureSaves) return InputResult.HANDLED
-                            vm.cycleRADefaultMode(1)
-                            return InputResult.handled(SoundType.SELECT)
-                        }
-                        RA_LOGGED_IN_PROXY_TOGGLE_INDEX -> vm.setRAProxyEnabled(!ra.proxyEnabled)
-                        pushIndex -> if (ra.canPushToRetroArch) vm.pushRACredentialsToRetroArch()
-                        RA_LOGGED_IN_PROXY_FIELD_INDEX -> if (ra.proxyEnabled) vm.raDelegate.setFocusField(RA_LOGGED_IN_PROXY_FIELD_INDEX)
+                when (raItemAtFocusIndex(state.focusedIndex, RALayoutState.from(state))) {
+                    RAItem.Login -> vm.showRALoginForm()
+                    RAItem.Logout -> vm.logoutFromRA()
+                    RAItem.WebApiKey -> {
+                        vm.openRAWebApiKeyEditor()
+                        return InputResult.handled(SoundType.OPEN_MODAL)
                     }
-                } else {
-                    when (state.focusedIndex) {
-                        0 -> vm.showRALoginForm()
-                        1 -> vm.setRAProxyEnabled(!ra.proxyEnabled)
-                        2 -> if (ra.proxyEnabled) vm.raDelegate.setFocusField(2)
+                    RAItem.PlayMode -> {
+                        if (!state.syncSettings.secureSaves) return InputResult.HANDLED
+                        vm.cycleRADefaultMode(1)
+                        return InputResult.handled(SoundType.SELECT)
                     }
+                    RAItem.ProxyToggle -> vm.setRAProxyEnabled(!ra.proxyEnabled)
+                    RAItem.ProxyField -> vm.raDelegate.setFocusField(state.focusedIndex)
+                    RAItem.PushToRetroArch -> vm.pushRACredentialsToRetroArch()
+                    null -> {}
                 }
             }
             InputResult.HANDLED
         }
+        SettingsSection.METADATA_PROVIDERS -> routeMetadataProvidersConfirm(vm, state)
+        SettingsSection.MISSING_ROMS -> routeMissingRomsConfirm(vm, state)
         SettingsSection.SYNC_SETTINGS -> {
             when (syncSettingsItemAtFocusIndex(state.focusedIndex)) {
                 SyncSettingsItem.PlatformFilters -> vm.showPlatformFiltersModal()
@@ -309,6 +344,7 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
         SettingsSection.PLATFORMS -> routeEmulatorsConfirm(vm, state)
         SettingsSection.BUILTIN_EMULATOR -> routeBuiltinEmulatorConfirm(vm, state)
         SettingsSection.PLATFORM_DETAIL -> routePlatformDetailConfirm(vm, state)
+        SettingsSection.EMULATOR_OPTIONS -> routeEmulatorOptionsConfirm(vm, state)
         SettingsSection.BIOS -> routeBiosConfirm(vm, state)
         SettingsSection.PERMISSIONS -> routePermissionsConfirm(vm, state)
         SettingsSection.STEAM_SHORTCUT -> {
@@ -331,6 +367,8 @@ internal fun routeConfirm(vm: SettingsViewModel): InputResult {
         SettingsSection.MANAGED_INSTALLERS -> routeInstallersConfirm(vm, state)
         SettingsSection.EMULATOR_MANAGER -> routeEmulatorManagerConfirm(vm, state)
         SettingsSection.EMULATOR_MANAGER_DETAIL -> routeEmulatorDetailConfirm(vm, state)
+        SettingsSection.PERFORMANCE_PROFILES -> routePerformanceProfilesConfirm(vm, state)
+        SettingsSection.PERFORMANCE_PROFILE_EDITOR -> routePerformanceEditorConfirm(vm, state)
     }
 }
 
@@ -382,6 +420,113 @@ private fun routeEmulatorDetailConfirm(vm: SettingsViewModel, state: SettingsUiS
     }
 }
 
+private fun routePerformanceProfilesConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
+    val performance = state.performanceProfiles
+    return when (val item = performanceProfilesItemAtFocusIndex(state.focusedIndex, performance)) {
+        PerformanceProfilesItem.Tuning -> {
+            vm.setPerformanceTuning(!performance.tuningEnabled)
+            InputResult.toggled(!performance.tuningEnabled)
+        }
+        PerformanceProfilesItem.DefaultProfile -> {
+            vm.requestEnumPicker(PerformanceProfilesItem.DefaultProfile.key)
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        is PerformanceProfilesItem.Profile -> if (item.row.usable) {
+            vm.openPerformanceProfileEditor(item.row.id)
+            InputResult.HANDLED
+        } else {
+            vm.openPerformanceProfileOptions(item.row.id)
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        PerformanceProfilesItem.NewProfile -> {
+            vm.createPerformanceProfile()
+            InputResult.HANDLED
+        }
+        PerformanceProfilesItem.ProfilesHeader, PerformanceProfilesItem.Empty, null -> InputResult.HANDLED
+    }
+}
+
+private fun routePerformanceEditorConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
+    val editor = state.performanceProfiles.editor ?: return InputResult.HANDLED
+    return when (performanceEditorItemAtFocusIndex(state.focusedIndex, editor)) {
+        PerformanceEditorItem.Save -> if (editor.dirty && !editor.saving) {
+            vm.savePerformanceProfileEdits()
+            InputResult.HANDLED
+        } else {
+            InputResult.handled(SoundType.SILENT)
+        }
+        is PerformanceEditorItem.Limit, null -> InputResult.handled(SoundType.SILENT)
+    }
+}
+
+private fun routeMetadataProvidersConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
+    val providers = state.metadataProviders
+    return when (metadataProvidersItemAtFocusIndex(state.focusedIndex, state)) {
+        MetadataProvidersItem.IgdbClientId -> {
+            vm.openIgdbEditor(IgdbCredentialField.CLIENT_ID)
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        MetadataProvidersItem.IgdbSecret -> {
+            vm.openIgdbEditor(IgdbCredentialField.SECRET)
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        MetadataProvidersItem.IgdbStatus -> {
+            if (!providers.igdbConfigured || providers.igdbStatus == IgdbConnectionStatus.CHECKING) {
+                return InputResult.handled(SoundType.SILENT)
+            }
+            vm.verifyIgdbCredentials()
+            InputResult.HANDLED
+        }
+        MetadataProvidersItem.RaWebApiKey -> {
+            vm.openRAWebApiKeyEditor()
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        MetadataProvidersItem.Hasheous -> {
+            vm.setHasheousEnabled(!providers.hasheousEnabled)
+            InputResult.toggled(!providers.hasheousEnabled)
+        }
+        MetadataProvidersItem.LibretroThumbnails -> {
+            vm.setLibretroThumbnailsEnabled(!providers.libretroThumbnailsEnabled)
+            InputResult.toggled(!providers.libretroThumbnailsEnabled)
+        }
+        MetadataProvidersItem.Refresh -> {
+            if (providers.jobRunning) return InputResult.handled(SoundType.SILENT)
+            vm.refreshLocalMetadata()
+            InputResult.HANDLED
+        }
+        MetadataProvidersItem.ScanForGames -> {
+            if (providers.jobRunning || !providers.romFolderSet) return InputResult.handled(SoundType.SILENT)
+            vm.openScanChooser()
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        MetadataProvidersItem.MissingRoms -> {
+            vm.navigateToSection(SettingsSection.MISSING_ROMS)
+            InputResult.HANDLED
+        }
+        is MetadataProvidersItem.Header, null -> InputResult.HANDLED
+    }
+}
+
+private fun routeMissingRomsConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
+    val missing = state.missingRoms
+    if (missing.searching) return InputResult.handled(SoundType.SILENT)
+    return when (val item = missingRomItemAtFocusIndex(state.focusedIndex, missing)) {
+        MissingRomItem.FindAll -> {
+            vm.findAllMissingRoms()
+            InputResult.HANDLED
+        }
+        MissingRomItem.DeleteAll -> {
+            vm.requestDeleteAllMissingRoms()
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        is MissingRomItem.Game -> {
+            vm.openMissingRomActions(item.game.id)
+            InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        MissingRomItem.Empty, null -> InputResult.handled(SoundType.SILENT)
+    }
+}
+
 private fun routeInstallersConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
     val installers = state.managedInstallers
     if (installers.busyId != null) return InputResult.HANDLED
@@ -394,6 +539,10 @@ private fun routeInstallersConfirm(vm: SettingsViewModel, state: SettingsUiState
         is InstallerItem.Entry -> {
             vm.installManagedInstaller(item.row.id)
             InputResult.handled(SoundType.SELECT)
+        }
+        is InstallerItem.Prereleases -> {
+            vm.toggleInstallerPrereleases(item.row.id)
+            InputResult.handled(SoundType.TOGGLE)
         }
         is InstallerItem.ImeEnable -> {
             vm.openInstallerImeSettings()
@@ -470,21 +619,24 @@ private fun routeRomMConfirm(vm: SettingsViewModel, state: SettingsUiState): Inp
                 return InputResult.handled(SoundType.OPEN_MODAL)
             }
             indices.connectIndex -> vm.connectToRomm()
-            indices.scanIndex -> vm.showRommScanner()
             indices.certificateIndex -> vm.requestCertificatePicker()
+            indices.clientCertificateIndex -> {
+                vm.openClientCertManager(ClientCertTarget.ROMM)
+                return InputResult.handled(SoundType.OPEN_MODAL)
+            }
             indices.cancelIndex -> vm.cancelRommConfig()
             else -> vm._uiState.update { it.copy(server = it.server.copy(rommFocusField = state.focusedIndex)) }
         }
         return InputResult.HANDLED
     }
 
-    val items = buildRomMItemsFromState(state)
-    when (rommItemAtFocusIndex(state.focusedIndex, items)) {
+    when (rommItemAtFocusIndex(state.focusedIndex, RomMLayoutState.from(state))) {
         RomMItem.RomManager -> vm.startRommConfig()
         RomMItem.RomMSignOut -> vm.requestRommSignOut()
         RomMItem.Accounts -> vm.navigateToSection(SettingsSection.ACCOUNTS)
         RomMItem.SyncSettings -> vm.navigateToSection(SettingsSection.SYNC_SETTINGS)
         RomMItem.SyncLibrary -> if (isOnline) vm.syncRomm()
+        RomMItem.NotOnDevice -> return InputResult.handled(SoundType.SILENT)
         else -> {}
     }
     return InputResult.HANDLED
@@ -522,6 +674,10 @@ private fun routeJellyfinConfirm(vm: SettingsViewModel, state: SettingsUiState):
             else -> vm.requestJellyfinSignIn()
         }
         JellyfinItem.PasswordSignIn -> vm.showJellyfinLoginForm()
+        JellyfinItem.ClientCertificate -> {
+            vm.openClientCertManager(ClientCertTarget.JELLYFIN)
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
         JellyfinItem.SyncLibrary -> if (state.jellyfin.isSignedIn) vm.syncJellyfinLibrary()
         JellyfinItem.StreamingQuality -> return InputResult.handled(SoundType.SILENT)
         JellyfinItem.AudioLanguage, JellyfinItem.Subtitles,
@@ -542,6 +698,40 @@ private fun routeJellyfinConfirm(vm: SettingsViewModel, state: SettingsUiState):
             return InputResult.handled(SoundType.TOGGLE)
         }
         JellyfinItem.MediaLocation -> vm.openMediaLocationPicker()
+        else -> {}
+    }
+    return InputResult.HANDLED
+}
+
+private fun routeNavidromeConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
+    val navidrome = state.navidrome
+    if (navidrome.configuring) {
+        when (state.focusedIndex) {
+            NAVIDROME_CONFIG_SAVE_INDEX -> vm.commitNavidromeConfig()
+            NAVIDROME_CONFIG_CANCEL_INDEX -> vm.cancelNavidromeConfig()
+            else -> vm.setNavidromeConfigFocusField(state.focusedIndex)
+        }
+        return InputResult.HANDLED
+    }
+
+    if (navidrome.showLoginForm) {
+        when (state.focusedIndex) {
+            NAVIDROME_LOGIN_SUBMIT_INDEX -> vm.submitNavidromeSignIn()
+            NAVIDROME_LOGIN_CANCEL_INDEX -> vm.hideNavidromeLoginForm()
+            else -> vm.setNavidromeLoginFocusField(state.focusedIndex)
+        }
+        return InputResult.HANDLED
+    }
+
+    when (navidromeItemAtFocusIndex(state.focusedIndex, NavidromeLayoutState.from(state))) {
+        NavidromeItem.MusicServer -> vm.startNavidromeConfig()
+        NavidromeItem.Account -> if (navidrome.isSignedIn) {
+            vm.requestNavidromeSignOut()
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        } else {
+            vm.showNavidromeLoginForm()
+        }
+        NavidromeItem.Connection -> vm.checkNavidromeConnection()
         else -> {}
     }
     return InputResult.HANDLED
@@ -571,7 +761,9 @@ private fun routeSavesConfirm(vm: SettingsViewModel, state: SettingsUiState): In
 private fun routeSteamConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
     when (val item = steamItemAtFocusIndex(state.focusedIndex, state.steam)) {
         SteamItem.PreLogin -> routeSteamPreLoginConfirm(vm, state)
-        SteamItem.GnInstall -> {}
+        SteamItem.GnInstall -> if (state.steam.downloadingLauncherId == null) {
+            vm.installSteamLauncher(GameNativeLauncher.registryId)
+        }
         SteamItem.SyncLibrary -> vm.syncSteamLibrary()
         SteamItem.AddManual -> vm.showAddSteamGameDialog()
         SteamItem.GameNativeLibrary -> {
@@ -599,15 +791,12 @@ private fun routeSteamConfirm(vm: SettingsViewModel, state: SettingsUiState): In
     return InputResult.HANDLED
 }
 
-/**
- * A GameNative install is handled by the card's own click. A visible QR means A cancels it,
- * and any idle state (disconnected, connected after a cancel, or errored) starts a fresh
- * connect plus QR auth rather than resuming a flow that is no longer running.
- */
 private fun routeSteamPreLoginConfirm(vm: SettingsViewModel, state: SettingsUiState) {
     val steam = state.steam
     when {
-        !steam.gnInstalled -> {}
+        !hasSteamLauncher(steam) -> if (steam.downloadingLauncherId == null) {
+            vm.installSteamLauncher(GameNativeLauncher.registryId)
+        }
         steam.qrUrl != null -> vm.cancelSteamQrAuth()
         !steam.authPolling && steam.connectionState != SteamConnectionState.CONNECTING -> {
             vm.connectToSteam()
@@ -650,6 +839,10 @@ private fun routeStorageConfirm(vm: SettingsViewModel, state: SettingsUiState): 
         }
         StorageItem.FolderNameFromRom -> {
             vm.toggleFolderNameFromRom()
+            return InputResult.handled(SoundType.TOGGLE)
+        }
+        StorageItem.PlatformFoldersFromServer -> {
+            vm.togglePlatformFoldersFromServer()
             return InputResult.handled(SoundType.TOGGLE)
         }
         StorageItem.ResetLibrary -> vm.requestPurgeAll()
@@ -795,20 +988,31 @@ private fun routeInterfaceConfirm(vm: SettingsViewModel, state: SettingsUiState)
             vm.requestEnumPicker(InterfaceItem.ScreenOrientation.key)
             return InputResult.handled(SoundType.OPEN_MODAL)
         }
+        InterfaceItem.NoticeCorner -> {
+            vm.requestEnumPicker(InterfaceItem.NoticeCorner.key)
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        InterfaceItem.ReducedMotion -> vm.setReduceAnimations(!state.display.reduceAnimations)
         InterfaceItem.CompactFooter -> vm.setCompactFooter(!state.display.compactFooter)
         InterfaceItem.DisplayProfile -> vm.cycleDisplayProfile()
         InterfaceItem.StartFullScreen -> vm.setStartFullScreen(!state.display.startFullScreen)
         InterfaceItem.HideSystemNavigationBar ->
             vm.setHideSystemNavigationBar(!state.display.hideSystemNavigationBar)
         InterfaceItem.HideSystemStatusBar -> vm.setHideSystemStatusBar(!state.display.hideSystemStatusBar)
-        InterfaceItem.QuickPanelInEmulators -> vm.setQuickPanelInEmulators(!state.display.quickPanelInEmulators)
         InterfaceItem.LockScreenArt -> vm.setLockScreenArt(!state.display.lockScreenArt)
         InterfaceItem.HomeApp -> vm.setHomeAppAvailable(!state.display.homeAppAvailable)
         InterfaceItem.StatusClock -> vm.setShowStatusClock(!state.display.showStatusClock)
         InterfaceItem.StatusBattery -> vm.setShowStatusBattery(!state.display.showStatusBattery)
         InterfaceItem.StatusNetwork -> vm.setShowStatusNetwork(!state.display.showStatusNetwork)
+        InterfaceItem.CompactStatusBar -> vm.setCompactStatusBar(!state.display.compactStatusBar)
         InterfaceItem.PreLaunchRecaps -> vm.setPreLaunchRecaps(!state.display.preLaunchRecaps)
         InterfaceItem.MonthlyRecap -> vm.setMonthlyRecap(!state.display.monthlyRecap)
+        InterfaceItem.Notifications -> vm.setNotificationsEnabled(!state.display.notificationsEnabled)
+        InterfaceItem.NotifyDownloadsFinished ->
+            vm.setNotifyDownloadsFinished(!state.display.notifyDownloadsFinished)
+        InterfaceItem.NotifyBattery -> vm.setNotifyBattery(!state.display.notifyBattery)
+        InterfaceItem.NotifyCharging -> vm.setNotifyCharging(!state.display.notifyCharging)
+        InterfaceItem.NotifyControllers -> vm.setNotifyControllers(!state.display.notifyControllers)
         InterfaceItem.ControllerGrip -> vm.navigateToControllerGrip()
         InterfaceItem.HomeScreen -> vm.navigateToHomeScreen()
         InterfaceItem.LibraryView -> vm.navigateToLibraryView()
@@ -833,6 +1037,14 @@ private fun routeDisplaysConfirm(vm: SettingsViewModel, state: SettingsUiState):
         DisplaysItem.DualScreenMatchSize -> vm.setDualScreenMatchSize(!state.display.dualScreenMatchSize)
         DisplaysItem.DisplayRoles -> {
             vm.requestEnumPicker(DisplaysItem.DisplayRoles.key)
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        DisplaysItem.NavigationMenu -> {
+            vm.requestEnumPicker(DisplaysItem.NavigationMenu.key)
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        DisplaysItem.Dock -> {
+            vm.requestEnumPicker(DisplaysItem.Dock.key)
             return InputResult.handled(SoundType.OPEN_MODAL)
         }
         DisplaysItem.ScreenLayout -> vm.navigateToScreens()
@@ -875,7 +1087,7 @@ private fun routeAudioConfirm(vm: SettingsViewModel, state: SettingsUiState): In
 
 private fun routeThemeConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
     when (themeItemAtFocusIndex(state.focusedIndex)) {
-        ThemeItem.Mode -> return InputResult.handled(SoundType.SILENT)
+        ThemeItem.Mode, ThemeItem.Material, ThemeItem.MaterialStrength -> return InputResult.handled(SoundType.SILENT)
         ThemeItem.TintBleed -> vm.cycleSurfaceTintBleed()
         ThemeItem.AccentFooter -> vm.setUseAccentColorFooter(!state.display.useAccentColorFooter)
         ThemeItem.Backdrop -> vm.navigateToThemeBackdrop()
@@ -899,6 +1111,7 @@ private fun routeThemeMusicConfirm(vm: SettingsViewModel, state: SettingsUiState
             return InputResult.toggled(newEnabled, if (newEnabled) SoundType.TOGGLE else SoundType.SILENT)
         }
         ThemeMusicItem.BgmVolume -> vm.cycleAmbientAudioVolume()
+        ThemeMusicItem.GameMusicVolume -> return InputResult.handled(SoundType.SILENT)
         ThemeMusicItem.BgmPlaylist -> vm.openBgmPlaylistManager()
         ThemeMusicItem.BrowseServerMusic -> vm.openMusicBrowserBgm()
         ThemeMusicItem.BrowseLocalMusic -> vm.openBgmAddMusicBrowser()
@@ -1032,6 +1245,10 @@ private fun routeHomeScreenConfirm(vm: SettingsViewModel, state: SettingsUiState
         }
         HomeScreenItem.NewBadge, HomeScreenItem.LayoutSelector, HomeScreenItem.BoxArt ->
             return InputResult.handled(SoundType.SILENT)
+        HomeScreenItem.EditHome -> {
+            vm.openHomeEditor()
+            return InputResult.handled(SoundType.SELECT)
+        }
         is HomeScreenItem.LayoutField -> {
             val updated = toggleHomeLayoutField(state.display.homeLayout, focused.field)
             if (updated == state.display.homeLayout) return InputResult.handled(SoundType.SILENT)
@@ -1119,6 +1336,11 @@ private fun routeNavigationConfirm(vm: SettingsViewModel, state: SettingsUiState
             vm.setSwapStartSelect(swapped)
             return InputResult.toggled(swapped)
         }
+        NavigationItem.ForgetController -> vm.forgetActiveController()
+        NavigationItem.CheckButtons -> {
+            vm.openButtonCheck()
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
         NavigationItem.IgnoreControllerTouchpad -> {
             val enabled = !state.controls.ignoreControllerTouchpad
             vm.setIgnoreControllerTouchpad(enabled)
@@ -1153,6 +1375,16 @@ private fun routeNavigationConfirm(vm: SettingsViewModel, state: SettingsUiState
             return InputResult.toggled(enabled)
         }
         NavigationItem.SystemHotkeysAccess -> vm.openAccessibilitySettings()
+        NavigationItem.HomeButtonInGames -> {
+            val enabled = !state.controls.homeButtonInGames
+            vm.setHomeButtonInGames(enabled)
+            return InputResult.toggled(enabled)
+        }
+        NavigationItem.QuickPanelInEmulators -> {
+            val enabled = !state.display.quickPanelInEmulators
+            vm.setQuickPanelInEmulators(enabled)
+            return InputResult.toggled(enabled)
+        }
         NavigationItem.SystemHomeCombo -> {
             vm.startSystemComboCapture(SystemHotkeyAction.HOME)
             return InputResult.handled(SoundType.OPEN_MODAL)
@@ -1242,6 +1474,7 @@ private fun routeBiosConfirm(vm: SettingsViewModel, state: SettingsUiState): Inp
                 vm.distributeAllBios()
             }
         }
+        BiosItem.FindLocal -> vm.findLocalBios()
         BiosItem.BiosPath -> {
             if (!bios.isBiosMigrating) {
                 if (bios.biosPathActionIndex == 0) {
@@ -1260,7 +1493,9 @@ private fun routeBiosConfirm(vm: SettingsViewModel, state: SettingsUiState): Inp
             }
         }
         is BiosItem.FirmwareFile -> {
-            if (!item.firmware.isDownloaded) {
+            if (item.firmware.isDownloaded) {
+                vm.requestPruneBios(item.firmware)
+            } else {
                 vm.downloadSingleBios(item.firmware.rommId)
             }
         }
@@ -1279,17 +1514,32 @@ private fun routeAboutConfirm(vm: SettingsViewModel, state: SettingsUiState): In
     val hasChangelog = aboutHasChangelog(state.updateCheck)
     when (aboutItemAtFocusIndex(state.focusedIndex, hasLogPath, hasChangelog)) {
         AboutItem.CheckUpdates -> {
-            if (state.aboutUpdateActionIndex == 1) {
-                vm.openChangelog()
-            } else if (state.updateCheck.updateAvailable) {
-                vm.viewModelScope.launch { vm._downloadUpdateEvent.emit(Unit) }
-            } else {
-                vm.checkForUpdates()
-            }
+            val actions = aboutUpdateActions(state.updateCheck)
+            actions.getOrNull(state.aboutUpdateActionIndex.coerceIn(0, actions.lastIndex))
+                ?.let { vm.runUpdateAction(it) }
         }
         AboutItem.ChangelogPreview -> vm.openChangelog()
         AboutItem.BetaUpdates -> {
             vm.setBetaUpdatesEnabled(!state.betaUpdatesEnabled)
+            return InputResult.handled(SoundType.TOGGLE)
+        }
+        AboutItem.ControllerTest -> {
+            vm.aboutTools.openControllerTest()
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        AboutItem.DisplayInfo -> {
+            vm.aboutTools.openDisplayInfo()
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        AboutItem.ExportDiagnostics -> vm.aboutTools.exportDiagnostics()
+        AboutItem.RunSetupAgain -> vm.runSetupAgain()
+        AboutItem.ShowUpdatePrompt -> vm.aboutTools.showUpdatePromptNow()
+        AboutItem.ResetNotices -> {
+            vm.aboutTools.requestResetNotices()
+            return InputResult.handled(SoundType.OPEN_MODAL)
+        }
+        AboutItem.DebugUpdateChecks -> {
+            vm.setDebugUpdateChecksEnabled(!state.debugUpdateChecksEnabled)
             return InputResult.handled(SoundType.TOGGLE)
         }
         AboutItem.FileLogging -> {
@@ -1310,7 +1560,8 @@ private fun routeAboutConfirm(vm: SettingsViewModel, state: SettingsUiState): In
             vm.requestImportSettings()
             return InputResult.handled(SoundType.OPEN_MODAL)
         }
-        AboutItem.SystemizeHelper -> vm.applyRootScript(com.nendo.argosy.data.model.RootScript.SYSTEMIZE)
+        AboutItem.SystemizeHelper ->
+            com.nendo.argosy.util.SystemAppStatus.systemAppScript(vm.context)?.let(vm::applyRootScript)
         AboutItem.RestartApp -> vm.restartApp()
         else -> {}
     }
@@ -1355,11 +1606,20 @@ internal fun routeNavigateBack(vm: SettingsViewModel): Boolean {
  */
 private fun routeDismissTopOverlay(vm: SettingsViewModel): Boolean {
     val state = vm._uiState.value
+    val performance = state.performanceProfiles
     return when {
+        performance.deleteFor != null -> { vm.dismissPerformanceProfileDelete(); true }
+        performance.renameFor != null -> { vm.dismissPerformanceProfileRename(); true }
+        performance.optionsFor != null -> { vm.closePerformanceProfileOptions(); true }
+        performance.editor?.showDiscardPrompt == true -> { vm.keepEditingPerformanceProfile(); true }
+        state.currentSection == SettingsSection.PERFORMANCE_PROFILE_EDITOR && performance.editor?.dirty == true -> {
+            vm.requestPerformanceProfileDiscard(); true
+        }
         state.playTime.engagedFigure != null -> { vm.setPlayTimeEngagedFigure(null); true }
         state.changelog.visible -> { vm.closeChangelog(); true }
         state.rootScriptDialog != null -> { vm.dismissRootScriptDialog(); true }
         state.storagePlatformGames.deleteConfirm != null -> { vm.dismissStoragePlatformGameDelete(); true }
+        state.storagePlatformGames.removeOriginalConfirm != null -> { vm.dismissStoragePlatformRemoveOriginal(); true }
         state.storagePlatformGames.categoryDeleteConfirm != null -> { vm.dismissStoragePlatformCategoryDelete(); true }
         state.playTime.deleteConfirm != null -> { vm.dismissPlayTimeGameDelete(); true }
         state.emulators.showSavePathModal -> { vm.dismissSavePathModal(); true }
@@ -1387,19 +1647,33 @@ private fun routeDismissTopOverlay(vm: SettingsViewModel): Boolean {
         vm.shaderChainManager.shaderStack.isReordering -> { vm.cancelShaderLift(); true }
         state.accounts.pairing.active -> { vm.cancelAddAccount(); true }
         state.accounts.switchInProgress -> true
+        state.clientCert.passwordEntry != null -> { vm.closeClientCertPassword(); true }
+        state.clientCert.managerOpenFor != null -> { vm.closeClientCertManager(); true }
         state.server.rommAddressVerifyPrompt != null -> { vm.cancelUnverifiedRommAddress(); true }
         state.server.rommAddressEditor != null -> { vm.closeRommAddressEditor(); true }
         state.server.rommAddressMenu != null -> { vm.closeRommAddressMenu(); true }
         state.server.rommConfiguring -> { vm.cancelRommConfig(); true }
         state.jellyfin.configuring -> { vm.cancelJellyfinConfig(); true }
         state.jellyfin.showLoginForm -> { vm.hideJellyfinLoginForm(); true }
+        state.navidrome.configuring -> { vm.cancelNavidromeConfig(); true }
+        state.navidrome.showLoginForm -> { vm.hideNavidromeLoginForm(); true }
         state.retroAchievements.webApiKeyEditor != null -> { vm.closeRAWebApiKeyEditor(); true }
+        state.metadataProviders.igdbEditor != null -> { vm.closeIgdbEditor(); true }
+        state.metadataProviders.showScanChooser -> { vm.closeScanChooser(); true }
+        state.missingRoms.choices.isNotEmpty() -> { vm.skipMissingRomChoice(); true }
+        state.missingRoms.confirmDeleteId != null || state.missingRoms.confirmDeleteAll -> {
+            vm.dismissDeleteMissingRoms(); true
+        }
+        state.missingRoms.actionsFor != null -> { vm.closeMissingRomActions(); true }
         state.retroAchievements.showLoginForm -> { vm.hideRALoginForm(); true }
         state.currentSection == SettingsSection.PLATFORM_DETAIL && state.platformDetail.showRemoveConfirm -> {
             vm._uiState.update { it.copy(platformDetail = it.platformDetail.copy(showRemoveConfirm = false)) }; true
         }
         state.currentSection == SettingsSection.PLATFORM_DETAIL && state.platformDetail.combineRestoreCount > 0 -> {
             vm.dismissCombineRestore(); true
+        }
+        state.currentSection == SettingsSection.MAIN && state.settingsSearch.isActive -> {
+            vm.clearSettingsSearch(); true
         }
         else -> false
     }
@@ -1477,7 +1751,11 @@ private fun computeMaxFocusIndex(
     state: SettingsUiState,
     isConnected: Boolean
 ): Int = when (state.currentSection) {
-    SettingsSection.MAIN -> mainSettingsMaxFocusIndex(state.controls)
+    SettingsSection.MAIN -> if (state.settingsSearch.isActive) {
+        SETTINGS_SEARCH_FIELD_INDEX + state.settingsSearch.results.size
+    } else {
+        mainSettingsMaxFocusIndex(state)
+    }
     SettingsSection.ACCOUNTS -> if (state.accounts.pairing.active || state.accounts.switchInProgress) {
         0
     } else {
@@ -1486,7 +1764,7 @@ private fun computeMaxFocusIndex(
     SettingsSection.ROMM -> if (state.server.rommConfiguring) {
         rommConfigMaxIndex(state.server)
     } else {
-        rommMaxFocusIndex(buildRomMItemsFromState(state))
+        rommMaxFocusIndex(RomMLayoutState.from(state))
     }
     SettingsSection.SAVES -> savesMaxFocusIndex(SavesLayoutState.from(state))
     SettingsSection.SYNC_SETTINGS -> syncSettingsMaxFocusIndex()
@@ -1496,15 +1774,19 @@ private fun computeMaxFocusIndex(
         state.jellyfin.showLoginForm -> JELLYFIN_LOGIN_CANCEL_INDEX
         else -> jellyfinMaxFocusIndex(JellyfinLayoutState.from(state))
     }
-    SettingsSection.RETRO_ACHIEVEMENTS -> when {
-        state.retroAchievements.showLoginForm -> 3
-        state.retroAchievements.isLoggedIn -> raLoggedInMaxFocusIndex(
-            proxyEnabled = state.retroAchievements.proxyEnabled,
-            canPushToRetroArch = state.retroAchievements.canPushToRetroArch
-        )
-        state.retroAchievements.proxyEnabled -> RA_PROXY_FIELD_INDEX
-        else -> RA_PROXY_TOGGLE_INDEX
+    SettingsSection.NAVIDROME -> when {
+        state.navidrome.configuring -> NAVIDROME_CONFIG_CANCEL_INDEX
+        state.navidrome.showLoginForm -> NAVIDROME_LOGIN_CANCEL_INDEX
+        else -> navidromeMaxFocusIndex(NavidromeLayoutState.from(state))
     }
+    SettingsSection.NETWORK_BLUETOOTH -> 0
+    SettingsSection.RETRO_ACHIEVEMENTS -> if (state.retroAchievements.showLoginForm) {
+        3
+    } else {
+        raMaxFocusIndex(RALayoutState.from(state))
+    }
+    SettingsSection.METADATA_PROVIDERS -> metadataProvidersMaxFocusIndex(state)
+    SettingsSection.MISSING_ROMS -> missingRomsMaxFocusIndex(state.missingRoms)
     SettingsSection.STORAGE -> createStorageLayoutInfo(state).let { it.layout.maxFocusIndex(it.state) }
     SettingsSection.STORAGE_GAMES -> storageGamesMaxFocusIndex(createStorageGamesLayoutInfo(state))
     SettingsSection.STORAGE_MEDIA -> storageMediaMaxFocusIndex(createStorageMediaLayoutInfo(state))
@@ -1538,13 +1820,13 @@ private fun computeMaxFocusIndex(
         state.emulatorManager,
         state.managedInstallers.busyId != null
     )
+    SettingsSection.PERFORMANCE_PROFILES -> performanceProfilesMaxFocusIndex(state.performanceProfiles)
+    SettingsSection.PERFORMANCE_PROFILE_EDITOR -> performanceEditorMaxFocusIndex(state.performanceProfiles.editor)
     SettingsSection.PLATFORMS -> emulatorsMaxFocusIndex(state.emulators.platforms)
-    SettingsSection.BUILTIN_EMULATOR -> when {
-        !state.emulators.builtinLibretroEnabled -> BuiltinEmulatorItem.ENABLE.focusIndex
-        state.emulators.hudEnabled -> BuiltinEmulatorItem.HUD_LAST_SAVE.focusIndex
-        else -> BuiltinEmulatorItem.HUD_ENABLED.focusIndex
-    }
+    SettingsSection.BUILTIN_EMULATOR -> builtinEmulatorLayout.maxFocusIndex(state.emulators)
     SettingsSection.PLATFORM_DETAIL -> platformDetailMaxFocusIndex(state)
+    SettingsSection.EMULATOR_OPTIONS ->
+        com.nendo.argosy.ui.screens.settings.sections.emulatorOptionsMaxFocusIndex(state.emulatorOptions)
     SettingsSection.BUILTIN_VIDEO -> builtinVideoMaxFocusIndex(state.builtinVideo, state.platformLibretro.platformSettings)
     SettingsSection.BUILTIN_CONTROLS -> builtinControlsMaxFocusIndex(state.builtinControls)
     SettingsSection.BUILTIN_SAVES -> builtinSavesMaxFocusIndex(state.builtinVideo, state.platformLibretro.platformSettings)
@@ -1567,11 +1849,7 @@ private fun computeMaxFocusIndex(
 private fun routePlatformDetailConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {
     val config = state.emulators.platforms.getOrNull(state.platformDetail.platformIndex) ?: return InputResult.HANDLED
     val storageConfig = state.storage.platformConfigs.find { it.platformId == config.platform.id }
-    val syncEnabled = storageConfig?.syncEnabled ?: true
-    val item = platformDetailItemAtFocusIndex(
-        state.focusedIndex, config, state.platformDetail, syncEnabled,
-        storageConfig?.folderMemcardCount ?: -1
-    ) ?: return InputResult.HANDLED
+    val item = platformDetailItemAtFocusIndex(state.focusedIndex, state, config) ?: return InputResult.HANDLED
     when (item) {
         PlatformDetailItem.Emulator -> {
             val hasInstallableKnown = config.availableEmulators.isNotEmpty() ||
@@ -1604,10 +1882,13 @@ private fun routePlatformDetailConfirm(vm: SettingsViewModel, state: SettingsUiS
         PlatformDetailItem.BuiltinControls -> vm.navigateToBuiltinControlsForPlatform(state.platformDetail.platformIndex)
         PlatformDetailItem.BuiltinSaves -> vm.navigateToBuiltinSavesForPlatform(state.platformDetail.platformIndex)
         PlatformDetailItem.BuiltinCoreOptions -> vm.navigateToCoreOptionsForPlatform()
+        PlatformDetailItem.EmulatorOptions ->
+            vm.navigateToEmulatorOptionsForPlatform(state.platformDetail.platformIndex)
         PlatformDetailItem.ClearArtCache -> vm.clearPlatformArtCache(config.platform.slug)
         PlatformDetailItem.ScanFiles -> vm.scanFilesForPlatform(config.platform.id)
         PlatformDetailItem.ScanApps -> vm.scanInstalledAndroidGames()
         PlatformDetailItem.RomPath -> vm.openPlatformFolderPicker(config.platform.id)
+        PlatformDetailItem.PeanutsBuildFolder -> vm.openPeanutsBuildFolderPicker()
         PlatformDetailItem.SavePath -> vm.launchSavePathPicker(config.platform.id)
         PlatformDetailItem.MemoryCard -> vm.openMemcardPicker(config)
         PlatformDetailItem.StatePath -> vm.launchStatePathPicker(config.platform.id)
@@ -1623,18 +1904,69 @@ private fun routePlatformDetailConfirm(vm: SettingsViewModel, state: SettingsUiS
                 ?.combineContent ?: false
             vm.togglePlatformCombineContent(config.platform.id, !current)
         }
+        PlatformDetailItem.DecompressNsw -> {
+            val current = storageConfig?.decompressNsw ?: true
+            vm.togglePlatformDecompressNsw(config.platform.id, !current)
+        }
         PlatformDetailItem.SkipFullSync -> {
             val current = storageConfig?.skipFullSync ?: false
             vm.togglePlatformSkipFullSync(config.platform.id, !current)
         }
-        PlatformDetailItem.SyncNow -> vm.syncPlatform(config.platform.id, config.platform.getDisplayName())
+        PlatformDetailItem.SyncNow -> {
+            if (state.server.connectionStatus != ConnectionStatus.ONLINE) return InputResult.handled(SoundType.SILENT)
+            vm.syncPlatform(config.platform.id, config.platform.getDisplayName())
+        }
         PlatformDetailItem.RemoveFiles -> vm.requestRemoveLocalFiles()
         PlatformDetailItem.BiosDownload -> vm.downloadBiosForPlatform(config.platform.slug)
-        PlatformDetailItem.BiosInstall -> vm.distributeAllBios()
+        PlatformDetailItem.BiosInstall -> vm.installBiosForPlatform(config.platform.slug, config.effectiveEmulatorId)
         PlatformDetailItem.BiosCopy -> vm.launchBiosCopyPicker(config.platform.slug)
         else -> {}
     }
     return InputResult.HANDLED
+}
+
+private fun routeEmulatorOptionsConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult =
+    when (val row = com.nendo.argosy.ui.screens.settings.sections
+        .emulatorOptionsRowAtFocusIndex(state.focusedIndex, state.emulatorOptions)
+    ) {
+        is com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsRow.OtherKeysToggle -> {
+            vm.toggleEmulatorOptionsOtherKeys(row.fileId)
+            InputResult.handled(SoundType.TOGGLE)
+        }
+        com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsRow.Failed -> {
+            vm.retryEmulatorOptions()
+            InputResult.handled(SoundType.SELECT)
+        }
+        is com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsRow.Option ->
+            routeEmulatorOptionValueConfirm(vm, state, row.option)
+        is com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsRow.Undo -> {
+            if (state.emulatorOptions.writing) {
+                InputResult.handled(SoundType.SILENT)
+            } else {
+                vm.undoEmulatorOption(row.option.id)
+                InputResult.handled(SoundType.SELECT)
+            }
+        }
+        else -> InputResult.handled(SoundType.SILENT)
+    }
+
+private fun routeEmulatorOptionValueConfirm(
+    vm: SettingsViewModel,
+    state: SettingsUiState,
+    option: EmulatorOptionUi
+): InputResult {
+    if (!option.editable || !state.emulatorOptions.canWrite(option.id) || state.emulatorOptions.writing) {
+        return InputResult.handled(SoundType.SILENT)
+    }
+    return when {
+        option.choices.isNotEmpty() || option.id == state.emulatorOptions.driverOptionId -> {
+            vm.requestEnumPicker(com.nendo.argosy.ui.screens.settings.sections.emulatorOptionPickerKey(option))
+            InputResult.handled(SoundType.SELECT)
+        }
+        option.type == com.nendo.argosy.data.emulator.config.ConfigValueType.BOOL ->
+            vm.toggleEmulatorOption(option.id)?.let { InputResult.toggled(it) } ?: InputResult.handled(SoundType.SILENT)
+        else -> InputResult.handled(SoundType.SILENT)
+    }
 }
 
 private fun routeBuiltinEmulatorConfirm(vm: SettingsViewModel, state: SettingsUiState): InputResult {

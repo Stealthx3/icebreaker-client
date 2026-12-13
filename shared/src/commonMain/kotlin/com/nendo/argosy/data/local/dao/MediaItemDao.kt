@@ -57,6 +57,9 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE ownerUserId = :ownerUserId AND itemId IN (:itemIds)")
     suspend fun getByItemIds(ownerUserId: String, itemIds: List<String>): List<MediaItemEntity>
 
+    @Query("SELECT * FROM media_items WHERE ownerUserId = :ownerUserId AND itemId IN (:itemIds)")
+    fun observeByItemIds(ownerUserId: String, itemIds: List<String>): Flow<List<MediaItemEntity>>
+
     /**
      * Browsable titles sharing a genre and released near [yearLo]..[yearHi].
      *
@@ -100,15 +103,17 @@ interface MediaItemDao {
      */
     @Query(
         "SELECT * FROM media_items WHERE ownerUserId = :ownerUserId AND parentId = :parentId " +
+            "AND itemType = :itemType " +
             "ORDER BY indexNumber IS NULL, indexNumber ASC, sortName ASC"
     )
-    fun observeByParent(ownerUserId: String, parentId: String): Flow<List<MediaItemEntity>>
+    fun observeChildren(ownerUserId: String, parentId: String, itemType: String): Flow<List<MediaItemEntity>>
 
     @Query(
         "SELECT * FROM media_items WHERE ownerUserId = :ownerUserId AND parentId = :parentId " +
+            "AND itemType = :itemType " +
             "ORDER BY indexNumber IS NULL, indexNumber ASC, sortName ASC"
     )
-    suspend fun getByParent(ownerUserId: String, parentId: String): List<MediaItemEntity>
+    suspend fun getChildren(ownerUserId: String, parentId: String, itemType: String): List<MediaItemEntity>
 
     @Query(
         "SELECT * FROM media_items WHERE ownerUserId = :ownerUserId AND seriesId = :seriesId " +

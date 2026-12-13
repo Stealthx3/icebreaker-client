@@ -123,14 +123,17 @@ import com.nendo.argosy.ui.components.AppMenuRow
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.FooterSpacer
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.animateScrollToItemCentered
 import com.nendo.argosy.ui.components.liftedReorderHints
 import com.nendo.argosy.ui.primitives.InputGlyph
 import androidx.compose.ui.graphics.lerp
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.animateModalBlur
 import com.nendo.argosy.ui.theme.generated.ColorTokens
-import androidx.compose.animation.core.animateDpAsState
+import com.nendo.argosy.ui.theme.modalScrim
+import com.nendo.argosy.ui.theme.reducedMotion
 import androidx.compose.ui.draw.blur
 import com.nendo.argosy.platform.LocalPlatformConfiguration as LocalConfiguration
 import com.nendo.argosy.platform.get
@@ -183,14 +186,12 @@ fun AppsScreen(
         }
     }
 
+    val reduced = reducedMotion()
     LaunchedEffect(uiState.focusedIndex) {
         if (uiState.apps.isNotEmpty()) {
-            val cols = uiState.columnsCount
-            val focusedRow = uiState.focusedIndex / cols
-            val targetIndex = (focusedRow * cols).coerceIn(0, uiState.apps.lastIndex)
             isProgrammaticScroll = true
             scope.launch {
-                gridState.animateScrollToItem(targetIndex)
+                gridState.animateScrollToItemCentered(uiState.focusedIndex.coerceIn(0, uiState.apps.lastIndex), reduced)
                 isProgrammaticScroll = false
             }
         }
@@ -232,14 +233,10 @@ fun AppsScreen(
         }
     }
 
-    val modalBlur by animateDpAsState(
-        targetValue = if (uiState.showContextMenu) Motion.blurRadiusModal else 0.dp,
-        animationSpec = Motion.focusSpringDp,
-        label = "contextMenuBlur"
-    )
+    val modalBlur by animateModalBlur(uiState.showContextMenu, label = "contextMenuBlur")
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().blur(modalBlur)) {
+        Column(modifier = Modifier.fillMaxSize().blur(modalBlur).modalScrim(uiState.showContextMenu)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -382,10 +379,10 @@ fun AppsScreen(
 
         if (uiState.showContextMenu) {
             ModalPresenceEffect()
-            Box(
+            Scrim(
+                color = Color.Black.copy(alpha = 0.6f),
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.6f))
                     .clickableSurfaceNoFocus { viewModel.dismissContextMenu() },
                 contentAlignment = Alignment.Center
             ) {

@@ -10,6 +10,8 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.packageName
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.core.notification.NoticeImage
+import com.nendo.argosy.core.notification.NotificationCategory
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
@@ -50,10 +52,11 @@ class SessionEndNotices @Inject constructor(
                     title = NotificationText.Res(copy.uploaded),
                     subtitle = game?.title?.let { NotificationText.Raw(it) },
                     type = NotificationType.SUCCESS,
-                    imagePath = coverPathFor(gameId),
+                    images = coverFor(gameId),
                     duration = NotificationDuration.MEDIUM,
                     key = syncKey(gameId),
-                    immediate = true
+                    immediate = true,
+                    category = NotificationCategory.SAVE
                 )
             }
             is SyncSaveOnSessionEndUseCase.Result.NoChange -> {
@@ -62,10 +65,11 @@ class SessionEndNotices @Inject constructor(
                     title = NotificationText.Res(copy.unchanged),
                     subtitle = game?.title?.let { NotificationText.Raw(it) },
                     type = NotificationType.INFO,
-                    imagePath = coverPathFor(gameId),
+                    images = coverFor(gameId),
                     duration = NotificationDuration.SHORT,
                     key = syncKey(gameId),
-                    immediate = true
+                    immediate = true,
+                    category = NotificationCategory.SAVE
                 )
             }
             is SyncSaveOnSessionEndUseCase.Result.Queued -> {
@@ -74,10 +78,11 @@ class SessionEndNotices @Inject constructor(
                     title = NotificationText.Res(copy.queued),
                     subtitle = game?.title?.let { NotificationText.Raw(it) },
                     type = NotificationType.INFO,
-                    imagePath = coverPathFor(gameId),
+                    images = coverFor(gameId),
                     duration = NotificationDuration.MEDIUM,
                     key = syncKey(gameId),
-                    immediate = true
+                    immediate = true,
+                    category = NotificationCategory.SAVE
                 )
             }
             is SyncSaveOnSessionEndUseCase.Result.NoSaveFound -> {
@@ -99,10 +104,11 @@ class SessionEndNotices @Inject constructor(
                         )
                     ),
                     type = NotificationType.ERROR,
-                    imagePath = coverPathFor(gameId),
+                    images = coverFor(gameId),
                     duration = NotificationDuration.MEDIUM,
                     key = syncKey(gameId),
-                    immediate = true
+                    immediate = true,
+                    category = NotificationCategory.SAVE
                 )
             }
         }
@@ -114,10 +120,11 @@ class SessionEndNotices @Inject constructor(
             title = NotificationText.Res(copy.notKept),
             subtitle = game?.title?.let { NotificationText.Raw(it) },
             type = NotificationType.ERROR,
-            imagePath = coverPathFor(gameId),
+            images = coverFor(gameId),
             duration = NotificationDuration.LONG,
             key = syncKey(gameId),
-            immediate = true
+            immediate = true,
+            category = NotificationCategory.SAVE
         )
     }
 
@@ -134,7 +141,7 @@ class SessionEndNotices @Inject constructor(
             title = NotificationText.Res(title),
             subtitle = game?.title?.let { NotificationText.Raw(it) },
             type = type,
-            imagePath = coverPathFor(gameId),
+            images = coverFor(gameId),
             duration = NotificationDuration.MEDIUM,
             key = syncKey(gameId),
             immediate = true
@@ -153,5 +160,6 @@ class SessionEndNotices @Inject constructor(
 
     private fun syncKey(gameId: Long): String = "sync-$gameId"
 
-    private suspend fun coverPathFor(gameId: Long): String? = gameArtDao.resolved(gameId).coverPath
+    private suspend fun coverFor(gameId: Long): List<NoticeImage> =
+        NoticeImage.coverOf(gameArtDao.resolved(gameId).coverPath)
 }

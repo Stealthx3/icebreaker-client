@@ -1,6 +1,7 @@
 package com.nendo.argosy.ui.screens.library
 
 import com.nendo.argosy.data.local.entity.PlatformEntity
+import com.nendo.argosy.data.model.PlatformSystem
 import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.repository.PlatformRepository
 import com.nendo.argosy.data.model.ActiveSort
@@ -27,6 +28,7 @@ import org.junit.Test
 
 private const val GAME_BOY_ID = 3L
 private const val SNES_ID = 9L
+private const val LOCAL_SNES_ID = -1001L
 private const val SNES_NAME = "Super Nintendo"
 private const val GAME_BOY_NAME = "Game Boy"
 
@@ -55,6 +57,7 @@ class LibraryTileFilterArrivalTest {
     private val gradientExtractionDelegate =
         mockk<com.nendo.argosy.ui.screens.common.GradientExtractionDelegate>(relaxed = true)
     private val modalResetSignal = com.nendo.argosy.ui.ModalResetSignal()
+    private val filterMemory = LibraryFilterMemory()
 
     @Before
     fun setUp() {
@@ -71,10 +74,10 @@ class LibraryTileFilterArrivalTest {
         every { gameRepository.observeAllList() } returns flowOf(emptyList())
         every { mediaRepository.isSignedIn } returns flowOf(false)
         every { mediaRepository.observeLibraries() } returns flowOf(emptyList())
-        every { platformRepository.observeVisiblePlatforms() } returns MutableStateFlow(
+        every { platformRepository.observePlatformSystemsWithGames() } returns MutableStateFlow(
             listOf(
-                platform(GAME_BOY_ID, GAME_BOY_NAME),
-                platform(SNES_ID, SNES_NAME)
+                system(GAME_BOY_ID, GAME_BOY_NAME),
+                system(SNES_ID, SNES_NAME)
             )
         )
         coEvery { platformRepository.getById(SNES_ID) } returns platform(SNES_ID, SNES_NAME)
@@ -190,18 +193,82 @@ class LibraryTileFilterArrivalTest {
 
     @Test
     fun `a tile arriving before the platforms load is applied once they do`() = runTest(dispatcher) {
-        val platforms = MutableStateFlow(emptyList<PlatformEntity>())
-        every { platformRepository.observeVisiblePlatforms() } returns platforms
+        val platforms = MutableStateFlow(emptyList<PlatformSystem>())
+        every { platformRepository.observePlatformSystemsWithGames() } returns platforms
         val viewModel = viewModel()
 
         viewModel.setInitialTileFilters(LibraryLinkFilters(platformIds = setOf(GAME_BOY_ID)))
         advanceUntilIdle()
         assertEquals(emptySet<Long>(), viewModel.platformIds())
 
-        platforms.value = listOf(platform(GAME_BOY_ID, GAME_BOY_NAME))
+        platforms.value = listOf(system(GAME_BOY_ID, GAME_BOY_NAME))
         advanceUntilIdle()
 
         assertEquals(setOf(GAME_BOY_ID), viewModel.platformIds())
+    }
+
+    @Test
+    fun `a tile naming a local row filters on its whole system`() = runTest(dispatcher) {
+        every { platformRepository.observePlatformSystemsWithGames() } returns MutableStateFlow(
+            listOf(PlatformSystem(platform(SNES_ID, SNES_NAME), listOf(SNES_ID, LOCAL_SNES_ID)))
+        )
+        val viewModel = viewModel()
+
+        viewModel.setInitialTileFilters(LibraryLinkFilters(platformIds = setOf(LOCAL_SNES_ID)))
+        advanceUntilIdle()
+
+        val chosen = viewModel.uiState.value.activeFilters.platforms.single()
+        assertEquals(SNES_ID, chosen.id)
+        assertEquals(setOf(SNES_ID, LOCAL_SNES_ID), chosen.memberIds)
+    }
+
+    private fun playableByDefault() {
+        every { gameRepository.observePlayableList() } returns flowOf(emptyList())
+        every { preferences.userPreferences } returns flowOf(
+            UserPreferences(libraryDefaultSource = SourceFilter.PLAYABLE.name)
+        )
+    }
+
+    @Test
+    fun `the default source seeds the first visit`() = runTest(dispatcher) {
+        playableByDefault()
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SourceFilter.PLAYABLE, viewModel.uiState.value.activeFilters.source)
+    }
+
+    @Test
+    fun `a cleared default filter stays cleared on the next visit`() = runTest(dispatcher) {
+        playableByDefault()
+        val first = viewModel()
+        advanceUntilIdle()
+
+        first.clearAllFilters()
+        advanceUntilIdle()
+        val second = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SourceFilter.ALL, second.uiState.value.activeFilters.source)
+    }
+
+    @Test
+    fun `a tile's filters are not carried into the next plain visit`() = runTest(dispatcher) {
+        playableByDefault()
+        val plain = viewModel()
+        advanceUntilIdle()
+        plain.clearAllFilters()
+        advanceUntilIdle()
+
+        val fromTile = viewModel()
+        fromTile.setInitialTileFilters(LibraryLinkFilters(source = SourceFilter.FAVORITES))
+        advanceUntilIdle()
+        val next = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SourceFilter.FAVORITES, fromTile.uiState.value.activeFilters.source)
+        assertEquals(SourceFilter.ALL, next.uiState.value.activeFilters.source)
     }
 
     private fun viewModel() = LibraryViewModel(
@@ -239,11 +306,16 @@ class LibraryTileFilterArrivalTest {
         showcaseSource = mockk(relaxed = true),
         reorderPlatforms = mockk(relaxed = true),
         quickNavigation = mockk { io.mockk.every { enabled } returns MutableStateFlow(true) },
-        launchProgressTracker = mockk { io.mockk.every { launchLive } returns MutableStateFlow(false) }
+        launchProgressTracker = mockk { io.mockk.every { launchLive } returns MutableStateFlow(false) },
+        runningGameMenu = mockk(relaxed = true),
+        streamLaunch = com.nendo.argosy.ui.screens.stream.noStreamLaunch(),
+        filterMemory = filterMemory
     ).also { it.listDispatcher = dispatcher }
 
     private fun LibraryViewModel.platformIds(): Set<Long> =
         uiState.value.activeFilters.platforms.map { it.id }.toSet()
+
+    private fun system(id: Long, name: String) = PlatformSystem(platform(id, name), listOf(id))
 
     private fun platform(id: Long, name: String) = PlatformEntity(
         id = id,

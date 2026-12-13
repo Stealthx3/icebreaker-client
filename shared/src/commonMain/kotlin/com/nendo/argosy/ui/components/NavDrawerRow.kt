@@ -30,18 +30,20 @@ import androidx.compose.ui.unit.dp
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.motionEnter
+import com.nendo.argosy.ui.theme.motionExit
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.rememberHoverFocus
 import com.nendo.argosy.ui.util.tvFocusGlow
 import com.nendo.argosy.ui.util.hasDisplayProfile
 
 internal const val DRAWER_FOCUS_WASH_ALPHA = 0.15f
-private const val NAV_ROW_SELECTED_FILL_ALPHA = 0.5f
 private const val NAV_ROW_DISABLED_ALPHA = 0.4f
 
 /**
- * Navigation drawer row: a primary left indicator while focused, the icon, then the label.
- * Setting [labelVisible] to false animates the label and [trailing] out so the row narrows
+ * Navigation drawer row: the icon, then the label. Focus draws the accent wash. The current
+ * destination, [isSelected], draws the primary left stripe and an accent icon and label, never a
+ * fill. Setting [labelVisible] to false animates the label and [trailing] out so the row narrows
  * to its icon. A disabled row keeps its focus visuals and dims its content.
  */
 @Composable
@@ -58,20 +60,20 @@ fun NavDrawerRow(
 ) {
     val hover = rememberHoverFocus()
     val isFocused = isFocused || hover.isHovered
-    val backgroundColor = when {
-        isFocused -> LocalArgosyTheme.current.focusAccent.copy(alpha = DRAWER_FOCUS_WASH_ALPHA)
-        isSelected -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = NAV_ROW_SELECTED_FILL_ALPHA)
-        else -> Color.Transparent
+    val backgroundColor = if (isFocused) {
+        LocalArgosyTheme.current.focusAccent.copy(alpha = DRAWER_FOCUS_WASH_ALPHA)
+    } else {
+        Color.Transparent
     }
 
     val baseContentColor = if (isFocused || isSelected) {
-        MaterialTheme.colorScheme.primary
+        LocalArgosyTheme.current.accentInk
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     val contentColor = if (enabled) baseContentColor else baseContentColor.copy(alpha = NAV_ROW_DISABLED_ALPHA)
 
-    val indicatorWidth = if (isFocused) Dimens.spacingXs else 0.dp
+    val indicatorWidth = if (isSelected) Dimens.spacingXs else 0.dp
     val shape = RoundedCornerShape(topEnd = Dimens.radiusMd, bottomEnd = Dimens.radiusMd)
 
     Row(
@@ -90,7 +92,7 @@ fun NavDrawerRow(
                 .height(if (hasDisplayProfile) Dimens.spacingXl else Dimens.spacingXxl)
                 .background(MaterialTheme.colorScheme.primary)
         )
-        Spacer(modifier = Modifier.width(if (isFocused) (Dimens.spacingLg - Dimens.spacingXs) else Dimens.spacingLg))
+        Spacer(modifier = Modifier.width(if (isSelected) (Dimens.spacingLg - Dimens.spacingXs) else Dimens.spacingLg))
         Icon(
             imageVector = icon,
             contentDescription = label,
@@ -99,10 +101,14 @@ fun NavDrawerRow(
         AnimatedVisibility(
             visible = labelVisible,
             modifier = Modifier.weight(1f),
-            enter = expandHorizontally(tween(Motion.durationSlide, easing = Motion.argosyEase)) +
-                fadeIn(tween(Motion.durationContent)),
-            exit = shrinkHorizontally(tween(Motion.durationSlide, easing = Motion.argosyEase)) +
-                fadeOut(tween(Motion.durationContent))
+            enter = motionEnter(
+                expandHorizontally(tween(Motion.durationSlide, easing = Motion.argosyEase)) +
+                    fadeIn(tween(Motion.durationContent))
+            ),
+            exit = motionExit(
+                shrinkHorizontally(tween(Motion.durationSlide, easing = Motion.argosyEase)) +
+                    fadeOut(tween(Motion.durationContent))
+            )
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

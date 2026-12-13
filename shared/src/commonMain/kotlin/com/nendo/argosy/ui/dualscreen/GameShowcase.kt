@@ -1,5 +1,14 @@
 package com.nendo.argosy.ui.dualscreen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.nendo.argosy.ui.components.GameTitle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -109,6 +119,7 @@ import com.nendo.argosy.ui.common.color
 import com.nendo.argosy.ui.common.icon
 import com.nendo.argosy.ui.common.labelRes
 import com.nendo.argosy.ui.common.playerCountGlyph
+import com.nendo.argosy.ui.common.rememberBox3dImageModel
 import com.nendo.argosy.ui.common.rememberFileImageModel
 import com.nendo.argosy.data.model.ArtSlot
 import com.nendo.argosy.ui.components.Box3dCover
@@ -125,10 +136,9 @@ import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalBoxArtStyle
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
-import com.nendo.argosy.ui.theme.LocalMotionTier
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
-import com.nendo.argosy.ui.theme.MotionTier
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.theme.generated.ColorTokens
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.util.formatPlayTime
@@ -161,11 +171,12 @@ fun GameShowcase(
     style: PresentationStyle,
     bottomInset: Dp,
     backgroundBlur: Int = 0,
+    onVideoPlayingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val art = detail.gameId?.let { com.nendo.argosy.ui.common.rememberResolvedArt(it) }
     val liveDetail = remember(detail, art) { detail.withLiveArt(art) }
-    val reduced = LocalMotionTier.current == MotionTier.Reduced
+    val reduced = reducedMotion()
     val durations = remember(reduced) { showcaseMotionDurations(reduced) }
     val scope = rememberCoroutineScope()
     val coordinator = remember(scope, reduced) {
@@ -186,6 +197,7 @@ fun GameShowcase(
         style = style,
         bottomInset = bottomInset,
         backgroundBlur = backgroundBlur,
+        onVideoPlayingChange = onVideoPlayingChange,
         modifier = modifier
     )
 }
@@ -213,6 +225,7 @@ private fun GameShowcaseContent(
     style: PresentationStyle,
     bottomInset: Dp,
     backgroundBlur: Int,
+    onVideoPlayingChange: (Boolean) -> Unit,
     modifier: Modifier
 ) {
     val contentBottom = bottomInset + Dimens.spacingMd
@@ -226,6 +239,12 @@ private fun GameShowcaseContent(
     }
     var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     var titleBounds by remember { mutableStateOf(Rect.Zero) }
+    var videoPlaying by remember { mutableStateOf(false) }
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (videoPlaying) 0f else 1f,
+        animationSpec = tween(durations.backdropCrossfadeMs),
+        label = "showcaseChrome"
+    )
     val cinematicText = if (heldDetail != null && style.layout == PresentationLayout.CINEMATIC) {
         rememberShowcaseLayer(
             motion, durations, durations.textDelayMs, durations.textRiseDp,
@@ -239,6 +258,8 @@ private fun GameShowcaseContent(
           viewportOrigin = it.positionInRoot()
       }) {
         val gutter = maxWidth * GUTTER_SHARE
+        val viewportWidth = maxWidth
+        val viewportHeight = maxHeight
         Box(Modifier.fillMaxSize().frostedBackdropSource(backdrop).background(theme.surfaceBase)) {
             (detail.backdropUrl ?: detail.artUrl)?.let { background ->
                 val isScreenshot = detail.backdropIsScreenshotOrArt && background == detail.backdropUrl
@@ -257,13 +278,23 @@ private fun GameShowcaseContent(
                         .then(if (backgroundBlurRadius > 0.dp) Modifier.blur(backgroundBlurRadius) else Modifier)
                 )
             }
-            ShowcaseScrim(style = style, color = theme.surfaceBase)
+            ShowcaseVideo(
+                detail = detail,
+                fadeMs = durations.backdropCrossfadeMs,
+                onPlayingChange = {
+                    videoPlaying = it
+                    onVideoPlayingChange(it)
+                }
+            )
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
+                ShowcaseScrim(style = style, color = theme.surfaceBase)
+            }
             if (style.layout == PresentationLayout.CINEMATIC && style.scrim == PresentationScrim.GRADIENT) {
                 val color = presentationScrimColor()
                 val strength = style.scrimStrength / DEFAULT_STRENGTH
                 Box(Modifier.fillMaxSize().drawBehind {
                     val bounds = titleBounds.translate(-viewportOrigin)
-                    val textAlpha = cinematicText?.alpha ?: 0f
+                    val textAlpha = (cinematicText?.alpha ?: 0f) * chromeAlpha
                     if (bounds.width > 0f && bounds.height > 0f && strength > 0f) {
                         val radii = presentationTitleRadii(
                             size.width, size.height, bounds.width, bounds.height,
@@ -292,9 +323,11 @@ private fun GameShowcaseContent(
         }
 
         if (heldDetail != null) {
+          Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
             when (style.layout) {
                 PresentationLayout.LOGO -> LogoShowcase(
                     detail = heldDetail,
+                    glowAlpha = logoGlowAlpha(style),
                     gutter = gutter,
                     coverLayer = rememberShowcaseLayer(
                         motion, durations, durations.coverDelayMs, durations.coverDriftDp,
@@ -307,8 +340,8 @@ private fun GameShowcaseContent(
                     detail = heldDetail,
                     style = style,
                     bottom = bottomInset,
-                    viewportWidth = maxWidth,
-                    viewportHeight = maxHeight,
+                    viewportWidth = viewportWidth,
+                    viewportHeight = viewportHeight,
                     onTitleBoundsChanged = { titleBounds = it },
                     coverLayer = rememberShowcaseLayer(
                         motion, durations, durations.coverDelayMs, durations.coverDriftDp, horizontal = true
@@ -321,19 +354,32 @@ private fun GameShowcaseContent(
                     friends = friends,
                     gutter = gutter,
                     bottom = contentBottom,
-                    columnWidth = maxWidth * JOURNAL_COLUMN_WIDTH_SHARE,
+                    columnWidth = viewportWidth * JOURNAL_COLUMN_WIDTH_SHARE,
                     textLayer = rememberShowcaseLayer(
                         motion, durations, durations.textDelayMs, durations.textRiseDp,
                         horizontal = false, onFinished = onEntranceFinished
                     ).modifier
                 )
             }
+          }
+          ShowcaseVideoTitle(
+              detail = heldDetail,
+              visible = videoPlaying,
+              durations = durations,
+              modifier = Modifier
+                  .align(Alignment.BottomStart)
+                  .padding(start = gutter, bottom = gutter)
+          )
         }
       }
     }
 }
 
 private const val GUTTER_SHARE = 0.0375f
+
+internal fun logoGlowAlpha(style: PresentationStyle): Float =
+    if (style.scrim == PresentationScrim.NONE) 0f
+    else (LOGO_GLOW_ALPHA * style.scrimStrength / DEFAULT_STRENGTH).coerceIn(0f, 1f)
 
 @Composable
 private fun ShowcaseScrim(style: PresentationStyle, color: Color) {
@@ -375,6 +421,7 @@ private fun presentationScrimColor(): Color = if (LocalLauncherTheme.current.isD
 @Composable
 private fun LogoShowcase(
     detail: CompanionDetail,
+    glowAlpha: Float,
     gutter: Dp,
     coverLayer: Modifier,
     motion: ShowcaseMotionState,
@@ -392,23 +439,25 @@ private fun LogoShowcase(
         val floatLayer = Modifier.showcaseFloat(motion, durations, enabled = logo != null)
         Box(Modifier.fillMaxSize().then(coverLayer).then(floatLayer), contentAlignment = Alignment.Center) {
             if (logo != null) {
-                val glow = theme.surfaceBase
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            val brush = Brush.radialGradient(
-                                0f to glow.copy(alpha = LOGO_GLOW_ALPHA),
-                                LOGO_GLOW_HOLD to glow.copy(alpha = LOGO_GLOW_ALPHA * LOGO_GLOW_HOLD_FADE),
-                                1f to Color.Transparent,
-                                center = center,
-                                radius = size.height / 2f
-                            )
-                            scale(scaleX = size.width / size.height, scaleY = 1f, pivot = center) {
-                                drawCircle(brush = brush, radius = size.height / 2f, center = center)
+                if (glowAlpha > 0f) {
+                    val glow = theme.surfaceBase
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                val brush = Brush.radialGradient(
+                                    0f to glow.copy(alpha = glowAlpha),
+                                    LOGO_GLOW_HOLD to glow.copy(alpha = glowAlpha * LOGO_GLOW_HOLD_FADE),
+                                    1f to Color.Transparent,
+                                    center = center,
+                                    radius = size.height / 2f
+                                )
+                                scale(scaleX = size.width / size.height, scaleY = 1f, pivot = center) {
+                                    drawCircle(brush = brush, radius = size.height / 2f, center = center)
+                                }
                             }
-                        }
-                )
+                    )
+                }
                 AsyncImage(
                     model = rememberFileImageModel(logo),
                     contentDescription = detail.title,
@@ -419,16 +468,55 @@ private fun LogoShowcase(
                         .fillMaxHeight(LOGO_HEIGHT_SHARE)
                 )
             } else {
-                Text(
-                    text = detail.title,
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = theme.textPrimary,
+                GameTitle(
+                    title = detail.title,
+                    titleStyle = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
+                    titleColor = theme.textPrimary,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    adaptiveSize = true
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ShowcaseVideoTitle(
+    detail: CompanionDetail,
+    visible: Boolean,
+    durations: ShowcaseMotionDurations,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val rise = with(density) { ComponentDefaults.GameShowcase.videoLogoRiseDp.dp.roundToPx() }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(durations.backdropCrossfadeMs)) +
+            slideInVertically(tween(durations.backdropCrossfadeMs)) { rise },
+        exit = fadeOut(tween(durations.backdropCrossfadeMs)) +
+            slideOutVertically(tween(durations.backdropCrossfadeMs)) { rise },
+        modifier = modifier
+    ) {
+        var logoFailed by remember(detail.logoUrl) { mutableStateOf(false) }
+        val logo = detail.logoUrl?.takeIf { !logoFailed }
+        if (logo != null) {
+            AsyncImage(
+                model = rememberFileImageModel(logo),
+                contentDescription = detail.title,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.BottomStart,
+                onError = { logoFailed = true },
+                modifier = Modifier.height(ComponentDefaults.GameShowcase.videoLogoHeightDp.dp)
+            )
+        } else {
+            GameTitle(
+                title = detail.title,
+                titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                titleColor = LocalArgosyTheme.current.textPrimary,
+                maxLines = 1
+            )
         }
     }
 }
@@ -472,7 +560,26 @@ private fun CinematicShowcase(
             },
         interactiveCover = true,
         coverLayer = coverLayer,
-        textLayer = textLayer
+        textLayer = textLayer,
+        showsRunning = true
+    )
+}
+
+private val SHOWCASE_RUNNING_LABELS = com.nendo.argosy.ui.components.RunningLineLabels(
+    running = R.string.dual_showcase_running,
+    runningIn = R.string.dual_showcase_running_in,
+    saving = R.string.dual_showcase_saving,
+    runningWithTime = R.string.dual_showcase_running_with_time
+)
+
+@Composable
+private fun ShowcaseRunningLine(detail: CompanionDetail) {
+    val running = detail.gameId?.let { com.nendo.argosy.ui.common.LocalRunningGames.current.markFor(it) } ?: return
+    com.nendo.argosy.ui.components.RunningSubLine(
+        running = running,
+        labels = SHOWCASE_RUNNING_LABELS,
+        style = MaterialTheme.typography.titleMedium,
+        timeColor = LocalArgosyTheme.current.textDim
     )
 }
 
@@ -485,7 +592,8 @@ internal fun GameHero(
     metadataModifier: Modifier = Modifier,
     interactiveCover: Boolean = false,
     coverLayer: Modifier = Modifier,
-    textLayer: Modifier = Modifier
+    textLayer: Modifier = Modifier,
+    showsRunning: Boolean = false
 ) {
     val textDirection = LocalLayoutDirection.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -511,7 +619,7 @@ internal fun GameHero(
             val metadata: @Composable (Modifier) -> Unit = { containerModifier ->
                 Box(containerModifier) {
                     CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
-                        GameHeroMetadata(detail, style, metadataModifier, textLayer)
+                        GameHeroMetadata(detail, style, metadataModifier, textLayer, showsRunning)
                     }
                 }
             }
@@ -539,7 +647,8 @@ private fun GameHeroMetadata(
     detail: CompanionDetail,
     style: PresentationStyle,
     modifier: Modifier,
-    textLayer: Modifier
+    textLayer: Modifier,
+    showsRunning: Boolean
 ) {
     val theme = LocalArgosyTheme.current
     val friends = detail.stats?.friends.orEmpty().takeIf { style.shows(PresentationStat.FRIENDS) }.orEmpty()
@@ -566,6 +675,7 @@ private fun GameHeroMetadata(
                 developer?.let {
                     Text(text = it, style = MaterialTheme.typography.titleMedium, color = theme.textDim)
                 }
+                if (showsRunning) ShowcaseRunningLine(detail)
             }
             val friendsAfterRatings = friends.isNotEmpty() && rows.any { it.first == RailGroup.RATINGS }
             rows.forEachIndexed { index, row ->
@@ -616,13 +726,12 @@ private fun JournalShowcase(
     ) {
         detail.subtitle?.let { ShowcaseSubtitle(it, detail.platformSlug) }
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingXs)) {
-            Text(
-                text = detail.title,
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Bold,
-                color = theme.textPrimary,
+            GameTitle(
+                title = detail.title,
+                titleStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                titleColor = theme.textPrimary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                adaptiveSize = true
             )
             developer?.let {
                 Text(
@@ -634,6 +743,7 @@ private fun JournalShowcase(
                 )
             }
         }
+        ShowcaseRunningLine(detail)
         if (factRow.isNotEmpty()) {
             ShowcaseRailRow(factRow, textStyle = MaterialTheme.typography.titleSmall, textColor = theme.textDim)
         }
@@ -681,7 +791,7 @@ private fun JournalJourneyCard(stats: CompanionGameStats, style: PresentationSty
                 Text(
                     text = "${(it * PERCENT).toInt()}%",
                     style = MaterialTheme.typography.labelMedium,
-                    color = theme.focusAccent
+                    color = theme.accentInk
                 )
             }
         }
@@ -740,13 +850,12 @@ private fun ShowcaseTitle(detail: CompanionDetail) {
     val theme = LocalArgosyTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingXs)) {
         detail.subtitle?.let { ShowcaseSubtitle(it, detail.platformSlug, pill = false) }
-        Text(
-            text = detail.title,
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Bold,
-            color = theme.textPrimary,
+        GameTitle(
+            title = detail.title,
+            titleStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+            titleColor = theme.textPrimary,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            adaptiveSize = true
         )
     }
 }
@@ -839,7 +948,7 @@ private fun ShowcaseFlatCover(
     val boxArtStyle = LocalBoxArtStyle.current
     when (route) {
         BoxArtRoute.BOX_3D_IMAGE -> ShowcaseImage(
-            model = rememberFileImageModel(detail.box3dUrl),
+            model = rememberBox3dImageModel(detail.box3dUrl),
             width = width,
             height = height,
             onError = { onImageFailed(BoxArtRoute.BOX_3D_IMAGE, ArtSlot.BOX_3D) }
@@ -949,7 +1058,7 @@ private fun showcaseRailItems(
     journeyShown: Boolean
 ): List<Pair<PresentationStat, RailItem>> {
     val context = LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = LocalArgosyTheme.current.accentInk
     val playedTemplate = stringResource(R.string.dual_showcase_played)
     return PresentationStat.entries.filter { style.shows(it) }.mapNotNull { stat ->
         when (stat) {

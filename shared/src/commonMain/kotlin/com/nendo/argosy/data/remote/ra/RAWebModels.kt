@@ -27,7 +27,11 @@ data class RAWebAchievementProgress(
     @Json(name = "ID") val id: Long,
     @Json(name = "BadgeName") val badgeName: String? = null,
     @Json(name = "DateEarned") val dateEarned: String? = null,
-    @Json(name = "DateEarnedHardcore") val dateEarnedHardcore: String? = null
+    @Json(name = "DateEarnedHardcore") val dateEarnedHardcore: String? = null,
+    @Json(name = "Title") val title: String? = null,
+    @Json(name = "Description") val description: String? = null,
+    @Json(name = "Points") val points: Int? = null,
+    @Json(name = "type") val type: String? = null
 )
 
 /**
@@ -42,11 +46,38 @@ data class RAWebGameProgress(
     @Json(name = "HighestAwardDate") val highestAwardDate: String? = null
 )
 
+/**
+ * `API_GetGame` image subset. Each value is a path on the RetroAchievements media host.
+ */
+@JsonClass(generateAdapter = true)
+data class RAWebGame(
+    @Json(name = "ImageTitle") val imageTitle: String? = null,
+    @Json(name = "ImageIngame") val imageIngame: String? = null,
+    @Json(name = "ImageBoxArt") val imageBoxArt: String? = null
+)
+
 @JsonClass(generateAdapter = true)
 data class RAWebCompletionPage(
     @Json(name = "Count") val count: Int = 0,
     @Json(name = "Total") val total: Int = 0,
     @Json(name = "Results") val results: List<RAWebCompletionEntry> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class RAWebCommentsPage(
+    @Json(name = "Count") val count: Int = 0,
+    @Json(name = "Total") val total: Int = 0,
+    @Json(name = "Results") val results: List<RAWebComment> = emptyList()
+)
+
+/**
+ * One comment of `API_GetComments`. [submitted] is ISO 8601 in UTC.
+ */
+@JsonClass(generateAdapter = true)
+data class RAWebComment(
+    @Json(name = "User") val user: String? = null,
+    @Json(name = "Submitted") val submitted: String? = null,
+    @Json(name = "CommentText") val commentText: String? = null
 )
 
 /**

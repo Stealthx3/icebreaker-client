@@ -157,7 +157,7 @@ class SaveManagementDelegate @Inject constructor(
             } else {
                 computeEffectiveSavePath(emulatorId, game.platformSlug, emulatorPackage, coreName)
             }
-            val stateCoreId = coreVersionExtractor.getCoreIdForEmulator(emulatorId, game.platformSlug)
+            val stateCoreId = coreVersionExtractor.getCoreIdForEmulator(emulatorId, game)
             saveChannelDelegate.show(
                 scope = scope,
                 gameId = gameId,

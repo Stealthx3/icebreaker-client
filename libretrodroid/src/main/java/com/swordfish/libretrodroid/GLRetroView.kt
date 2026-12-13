@@ -134,6 +134,10 @@ class GLRetroView(
         LibretroDroid.setAudioVolume(value)
     }
 
+    fun setAudioLatency(latencyMs: Int) {
+        queueEvent { LibretroDroid.setAudioLatency(latencyMs) }
+    }
+
     var frameSpeed: Int by Delegates.observable(1) { _, _, value ->
         queueEvent { LibretroDroid.setFrameSpeed(value) }
     }
@@ -342,6 +346,7 @@ class GLRetroView(
             buildShader(data.shader),
             getDefaultRefreshRate(),
             data.preferLowLatencyAudio,
+            data.audioLatencyMs,
             data.forceSoftwareTiming,
             data.enableMicrophone,
             data.skipDuplicateFrames,
@@ -945,17 +950,7 @@ class GLRetroView(
                     LibretroDroid.SHADER_UPSCALE_CUT3_PARAM_HARD_EDGES_SEARCH_MAX_DISTANCE to toParam(config.hardEdgesSearchMaxDistance),
                 )
             )
-            is ShaderConfig.Custom -> GLRetroShader(
-                LibretroDroid.SHADER_CUSTOM,
-                passes = config.passes.map { pass ->
-                    GLRetroShaderPass(
-                        vertex = pass.vertex,
-                        fragment = pass.fragment,
-                        linear = pass.linear,
-                        scale = pass.scale
-                    )
-                }
-            )
+            is ShaderConfig.Custom -> GLRetroShaders.custom(config, openGLESVersion)
         }
     }
 

@@ -5,8 +5,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,11 +45,13 @@ import com.nendo.argosy.platform.resources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.ui.components.FooterHints
+import com.nendo.argosy.ui.components.Scrim
 import com.nendo.argosy.ui.components.launchOverlayFadeMs
 import com.nendo.argosy.ui.input.ModalInputEffect
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import com.nendo.argosy.ui.theme.Motion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 
@@ -106,7 +106,7 @@ fun monthlyRecapBackdropBlur(): Dp {
     val controller = rememberMonthlyRecapController()
     val state by controller.state.collectAsState()
     val blur by animateDpAsState(
-        targetValue = if (state != null) Motion.blurRadiusDrawer else 0.dp,
+        targetValue = if (state != null && !reducedMotion()) Motion.blurRadiusDrawer else 0.dp,
         animationSpec = tween(launchOverlayFadeMs()),
         label = "monthlyRecapBlur"
     )
@@ -145,10 +145,10 @@ private fun MonthlyRecapContent(
         modifier = modifier.fillMaxSize().focusProperties { canFocus = false }
     ) {
         val shown = state ?: lastShown ?: return@AnimatedVisibility
-        Box(
+        Scrim(
+            color = scrimColor,
             modifier = Modifier
                 .fillMaxSize()
-                .background(scrimColor)
                 .clickableSurfaceNoFocus { },
             contentAlignment = Alignment.Center
         ) {

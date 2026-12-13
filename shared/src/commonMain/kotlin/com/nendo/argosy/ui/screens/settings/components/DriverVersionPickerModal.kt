@@ -44,6 +44,10 @@ import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 
@@ -61,14 +65,13 @@ fun DriverVersionPickerModal(
     FocusedScroll(listState = listState, focusedIndex = focusIndex)
 
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
     val terminal = download != null && (download.isComplete || download.error != null)
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
@@ -76,7 +79,7 @@ fun DriverVersionPickerModal(
             modifier = Modifier
                 .width(Dimens.modalWidthLg)
                 .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -84,7 +87,7 @@ fun DriverVersionPickerModal(
             Text(
                 text = stringResource(R.string.settings_driver_picker_title),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = group.name,
@@ -168,7 +171,7 @@ private fun DriverReleaseRow(
     onClick: () -> Unit
 ) {
     val displayName = release.title.ifBlank { release.tagName }
-    val focusContent = lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+    val focusContent = LocalArgosyTheme.current.focusLabel
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -186,7 +189,7 @@ private fun DriverReleaseRow(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = stringResource(R.string.settings_driver_picker_downloaded_desc),
                 tint = if (isFocused) focusContent
-                       else MaterialTheme.colorScheme.primary,
+                       else LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
             Spacer(modifier = Modifier.width(Dimens.spacingSm))
@@ -201,7 +204,7 @@ private fun DriverReleaseRow(
                 )
                 if (release.isLatestStable) {
                     Spacer(modifier = Modifier.width(Dimens.spacingSm))
-                    StatusPill(text = stringResource(R.string.settings_driver_picker_latest_badge), color = MaterialTheme.colorScheme.primary)
+                    StatusPill(text = stringResource(R.string.settings_driver_picker_latest_badge), color = LocalArgosyTheme.current.accentInk)
                 }
                 if (release.prerelease) {
                     Spacer(modifier = Modifier.width(Dimens.spacingSm))
@@ -249,7 +252,7 @@ private fun DownloadStatusBlock(download: DriverDownloadState) {
                 Text(
                     text = stringResource(R.string.settings_driver_picker_saved_to_header),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalArgosyTheme.current.accentInk,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(

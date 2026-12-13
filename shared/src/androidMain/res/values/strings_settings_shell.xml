@@ -193,8 +193,15 @@
     <string name="settings_shell_header_steam_shortcut">ADD TO STEAM</string>
     <!-- "GPU" is the graphics chip. -->
     <string name="settings_shell_header_drivers">GPU DRIVERS</string>
+    <string name="settings_shell_header_performance_profiles">PERFORMANCE PROFILES</string>
+    <!-- Fallback heading for the profile editor when the profile's own name is unknown. -->
+    <string name="settings_shell_header_performance_profile_fallback">PROFILE</string>
+    <!-- X-button hint on a saved performance profile: opens Rename, Duplicate and Delete. Noun, plural. -->
+    <string name="settings_shell_footer_performance_profile_options">Options</string>
     <string name="settings_shell_header_about">ABOUT</string>
     <string name="settings_shell_header_social">SOCIAL</string>
+    <!-- Heading of the Wi-Fi and Bluetooth settings screen. Shown in capitals. -->
+    <string name="settings_shell_header_network">NETWORK AND BLUETOOTH</string>
     <!-- Small label next to the header showing "no specific platform is selected". Adjective. -->
     <string name="settings_shell_header_context_global">Global</string>
 
@@ -215,6 +222,9 @@
     <string name="settings_shell_filebrowser_platform_rom_path_title">%1$s ROM Path</string>
     <!-- Title of the folder picker for a GameNative sync folder. %1$s is the folder's label. -->
     <string name="settings_shell_filebrowser_gamenative_sync_folder_title">%1$s Sync Folder</string>
+    <!-- Title of the folder picker for the Peanuts Native build folder. "Peanuts" is an
+         emulator's name and is not translated. "Build" is a noun. -->
+    <string name="settings_shell_filebrowser_peanuts_build_folder_title">Peanuts Build Folder</string>
     <string name="settings_shell_filebrowser_save_path_title">Save Path</string>
     <string name="settings_shell_filebrowser_platform_save_path_title">%1$s Save Path</string>
     <string name="settings_shell_filebrowser_platform_state_path_title">%1$s State Path</string>
@@ -283,13 +293,18 @@
     <string name="settings_shell_modal_migrate_platform_message">Move downloaded games to the new location? Files will be copied and then removed from the old location.</string>
     <string name="settings_shell_modal_migrate_platform_confirm">Migrate</string>
     <string name="settings_shell_modal_migrate_platform_skip">Skip</string>
+    <string name="settings_shell_modal_folder_names_on_title">Use server folder names?</string>
+    <string name="settings_shell_modal_folder_names_off_title">Use Argosy folder names?</string>
+    <string name="settings_shell_modal_folder_names_on_message">Downloaded games move into folders named the way your RomM server names them. Files are renamed in place, nothing is copied.</string>
+    <string name="settings_shell_modal_folder_names_off_message">Downloaded games move back into Argosy\'s own platform folders. Files are renamed in place, nothing is copied.</string>
+    <string name="settings_shell_modal_folder_names_confirm">Move</string>
 
     <string name="settings_shell_modal_purge_platform_title">Purge %1$s?</string>
     <string name="settings_shell_modal_purge_platform_fallback">Platform</string>
-    <string name="settings_shell_modal_purge_platform_message">This will delete all %1$d games and their local ROM files. This cannot be undone.</string>
+    <string name="settings_shell_modal_purge_platform_message">This will delete all %1$d games and their downloaded ROM files. Files from your local library stay on this device. This cannot be undone.</string>
     <string name="settings_shell_modal_purge_platform_confirm">Purge</string>
     <string name="settings_shell_modal_purge_disabled_title">Also remove %1$s from this device?</string>
-    <string name="settings_shell_modal_purge_disabled_message">Its %1$d games are now hidden. Purging also deletes them and their local ROM files. This cannot be undone.</string>
+    <string name="settings_shell_modal_purge_disabled_message">Its %1$d games are now hidden. Purging also deletes them and their downloaded ROM files. Files from your local library stay on this device. This cannot be undone.</string>
     <string name="settings_shell_modal_purge_disabled_keep">Keep files</string>
 
     <string name="settings_shell_modal_sync_first_title">Sync Saves First</string>
@@ -300,6 +315,12 @@
     <string name="settings_shell_modal_reset_library_title">Reset Library?</string>
     <string name="settings_shell_modal_reset_library_message">Clears the database and image cache. Downloaded files stay on disk. Permanently lost: play time, local collections, download history, save sync state, and per-game settings. You will need to re-sync your library.</string>
     <string name="settings_shell_modal_reset_library_confirm">Reset</string>
+    <!-- Second paragraph of the Reset Library confirm, shown when the device holds cached saves
+         or states for games that are not on a server. "save" is a noun. %1$d is the count. -->
+    <plurals name="settings_shell_modal_reset_library_local_history">
+        <item quantity="one">Also deletes %1$d cached save or state for games that are not on a server. It has no other copy.</item>
+        <item quantity="other">Also deletes %1$d cached saves and states for games that are not on a server. They have no other copy.</item>
+    </plurals>
 
     <!-- Appended to the delete-game confirm message when unsynced saves would be lost. The
          separating space is added by the code, so do not begin this string with one. "Save"
@@ -313,6 +334,8 @@
     <string name="settings_shell_modal_delete_game_soundtrack_title">Delete %1$s?</string>
     <!-- %1$s is the unsynced-saves warning above (or empty). -->
     <string name="settings_shell_modal_delete_game_soundtrack_message">Removes all downloaded files for this game.%1$s Choose whether to also delete its soundtrack.</string>
+    <!-- Shown instead of the message above for a game from the local library: its file is deleted and the game leaves the library. %1$s is the unsynced-saves warning (or empty). -->
+    <string name="settings_shell_modal_delete_game_soundtrack_message_local">Deletes this game\'s file from your device and removes the game from your library.%1$s Choose whether to also delete its soundtrack.</string>
     <string name="settings_shell_modal_delete_game_cancel">Cancel</string>
     <string name="settings_shell_modal_delete_game_only">Delete Game</string>
     <string name="settings_shell_modal_delete_game_with_soundtrack">Delete + Soundtrack</string>
@@ -320,6 +343,8 @@
     <!-- %1$s is the game's title. Separate usage site from the soundtrack variant above. -->
     <string name="settings_shell_modal_delete_game_plain_title">Delete %1$s?</string>
     <string name="settings_shell_modal_delete_game_plain_message">Removes all downloaded files for this game.%1$s This cannot be undone.</string>
+    <!-- Shown instead of the message above for a game from the local library: its file is deleted and the game leaves the library. %1$s is the unsynced-saves warning (or empty). -->
+    <string name="settings_shell_modal_delete_game_plain_message_local">Deletes this game\'s file from your device and removes the game from your library.%1$s This cannot be undone.</string>
     <string name="settings_shell_modal_delete_game_plain_confirm">Delete Game</string>
 
     <string name="settings_shell_modal_romm_signout_title">Sign Out of RomM?</string>
@@ -342,6 +367,12 @@
     <string name="settings_shell_modal_reset_save_cache_title">Reset Save Cache?</string>
     <string name="settings_shell_modal_reset_save_cache_message">This will delete all locally cached save snapshots and pending sync operations. Your actual save files and server saves are not affected.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Reset</string>
+    <!-- Second paragraph of the Reset Save Cache confirm, shown when the cache holds saves or
+         states for games that are not on a server. "save" is a noun. %1$d is the count. -->
+    <plurals name="settings_shell_modal_reset_save_cache_local_history">
+        <item quantity="one">%1$d cached save or state belongs to a game that is not on a server. It has no other copy and will be deleted.</item>
+        <item quantity="other">%1$d cached saves and states belong to games that are not on a server. They have no other copy and will be deleted.</item>
+    </plurals>
 
     <string name="settings_shell_modal_remove_frame_title">Remove Frame?</string>
     <string name="settings_shell_modal_remove_frame_message">This imported frame will be deleted. Platforms using it fall back to their default.</string>
@@ -358,6 +389,12 @@
     <string name="settings_shell_modal_clear_state_cache_title">Clear State Cache?</string>
     <string name="settings_shell_modal_clear_state_cache_message">This will delete all locally cached save state snapshots and their pending sync operations. Save files and server copies are not affected.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Clear</string>
+    <!-- Second paragraph of the Clear State Cache confirm, shown when the cache holds save states
+         for games that are not on a server. %1$d is the count. -->
+    <plurals name="settings_shell_modal_clear_state_cache_local_history">
+        <item quantity="one">%1$d cached save state belongs to a game that is not on a server. It has no other copy and will be deleted.</item>
+        <item quantity="other">%1$d cached save states belong to games that are not on a server. They have no other copy and will be deleted.</item>
+    </plurals>
 
     <!-- Confirm button shared by every "Clear ... ?" cache modal below. -->
     <string name="settings_shell_modal_caches_clear_confirm">Clear</string>
@@ -474,6 +511,12 @@
     <!-- Y-button hint on the Display Targets screen: returns the focused row to the default
          screen. Verb. -->
     <string name="settings_shell_footer_launch_targets_reset">Reset</string>
+    <!-- Footer hint on a saved network or paired device in the Network and Bluetooth settings:
+         keep the button held to make the device forget it. Verb phrase. -->
+    <string name="settings_shell_footer_network_forget">Hold to forget</string>
+    <!-- Bumper hint on the Network and Bluetooth screen: jumps to the previous or next group
+         (Wi-Fi, nearby networks, Bluetooth, found controllers). Noun. -->
+    <string name="settings_shell_footer_network_group">Section</string>
     <!-- A-button hint label when the focused row is a toggle. Verb. -->
     <string name="settings_shell_footer_toggle_label">Toggle</string>
     <!-- A-button hint label when the focused row opens a sub-screen. Verb. -->

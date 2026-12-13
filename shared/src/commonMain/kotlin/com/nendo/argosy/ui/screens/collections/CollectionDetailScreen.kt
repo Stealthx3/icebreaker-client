@@ -1,37 +1,24 @@
 package com.nendo.argosy.ui.screens.collections
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,15 +39,21 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.components.AlphabetSidebar
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.LetterJumpOverlay
 import com.nendo.argosy.ui.input.LocalInputDispatcher
 import com.nendo.argosy.ui.navigation.Screen
-import com.nendo.argosy.ui.components.gamelist.GameListRow
-import com.nendo.argosy.ui.screens.collections.dialogs.CollectionOption
 import com.nendo.argosy.ui.screens.collections.dialogs.CollectionOptionsModal
 import com.nendo.argosy.ui.screens.collections.dialogs.DeleteCollectionDialog
 import com.nendo.argosy.ui.screens.collections.dialogs.EditCollectionDialog
 import com.nendo.argosy.ui.screens.collections.dialogs.RemoveGameDialog
 import com.nendo.argosy.ui.theme.Dimens
+
+private val COLLECTION_LABELS = GameSetLabels(
+    loading = R.string.collections_detail_loading,
+    filteredEmptyTitle = R.string.collections_detail_empty_filtered_title,
+    filteredEmptyBody = R.string.collections_detail_empty_filtered_body,
+    filteredEmptyHint = R.string.collections_detail_empty_filtered_hint
+)
 
 @Composable
 fun CollectionDetailScreen(
@@ -94,146 +87,80 @@ fun CollectionDetailScreen(
     }
 
     val uiState by viewModel.uiState.collectAsState()
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(uiState.focusedIndex) {
-        if (uiState.games.isNotEmpty() && uiState.focusedIndex in uiState.games.indices) {
-            val visibleItems = listState.layoutInfo.visibleItemsInfo
-            val viewportHeight = listState.layoutInfo.viewportEndOffset
-            val avgItemHeight = if (visibleItems.isNotEmpty()) {
-                visibleItems.sumOf { it.size } / visibleItems.size
-            } else 120
-            val targetOffset = (viewportHeight / 2) - (avgItemHeight / 2)
-            listState.animateScrollToItem(uiState.focusedIndex, -targetOffset)
-        }
-    }
+    val downloadIndicators by viewModel.downloadIndicators.collectAsState()
+    val collectionName = uiState.collection?.name ?: ""
+    val hasDialogOpen = uiState.showEditDialog || uiState.showDeleteDialog || uiState.showRemoveGameDialog
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollectionDetailHeader(
-                collectionName = uiState.collection?.name ?: "",
+                collectionName = collectionName,
                 gameCount = uiState.games.size,
-                isSearchActive = uiState.isSearchActive,
-                searchQuery = uiState.searchQuery,
-                onBack = { if (uiState.isSearchActive) viewModel.closeSearch() else onBack() },
-                onSearchOpen = { viewModel.openSearch() },
-                onSearchChange = { viewModel.setSearchQuery(it) },
-                onSearchClose = { viewModel.closeSearch() }
+                onBack = onBack,
+                onSearchOpen = { viewModel.browser.openSearchPanel() }
             )
-
-            when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.collections_detail_loading),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                uiState.games.isEmpty() -> {
-                    EmptyCollectionDetail()
-                }
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = Dimens.spacingLg,
-                                end = if (uiState.showSectionSidebar) Dimens.spacingLg + 44.dp else Dimens.spacingLg,
-                                top = Dimens.spacingSm,
-                                bottom = 80.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
-                        ) {
-                            val hasDialogOpen = uiState.showEditDialog || uiState.showDeleteDialog || uiState.showRemoveGameDialog
-                            itemsIndexed(uiState.games, key = { _, g -> g.id }) { index, game ->
-                                GameListRow(
-                                    title = game.title,
-                                    platformSlug = game.platformSlug,
-                                    platformDisplayName = game.platformDisplayName,
-                                    coverPath = com.nendo.argosy.ui.common.rememberResolvedCoverPath(game.id, null),
-                                    details = game.details,
-                                    isDownloaded = game.isDownloaded,
-                                    isFocused = !hasDialogOpen && uiState.focusedIndex == index,
-                                    onClick = { onGameClick(game.id) },
-                                    onLongClick = { viewModel.handleGameLongPress(index) }
-                                )
-                            }
-                        }
-
-                        if (uiState.showSectionSidebar) {
-                            AlphabetSidebar(
-                                availableLetters = uiState.sectionLabels,
-                                currentLetter = uiState.currentSectionLabel,
-                                onLetterClick = { viewModel.jumpToSection(it) },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .fillMaxHeight(),
-                                topPadding = Dimens.spacingSm,
-                                bottomPadding = 80.dp
-                            )
-                        }
-                    }
-                }
-            }
+            GameSetFilterChips(
+                filter = uiState.filter,
+                label = stringResource(R.string.collections_detail_active_filters_label),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.spacingLg, vertical = Dimens.spacingXs)
+            )
+            GameSetGames(
+                listing = uiState.listing,
+                layout = uiState.layout,
+                filter = uiState.filter,
+                focusedIndex = uiState.focusedIndex,
+                isFocusShown = !hasDialogOpen,
+                scrollTrigger = uiState.scrollTrigger,
+                labels = COLLECTION_LABELS,
+                downloadIndicators = downloadIndicators,
+                onScreenWidth = viewModel.browser::updateScreenWidth,
+                onItemClick = { viewModel.handleItemTap(it, onGameClick) },
+                onItemLongClick = { viewModel.handleGameLongPress(it) },
+                onSectionClick = { viewModel.jumpToSection(it) },
+                emptyContent = { EmptyCollectionDetail() }
+            )
         }
 
         val selectSwapMode = com.nendo.argosy.ui.dualscreen.selectSwapModeState()
         val selectSwapsRoles = selectSwapMode == com.nendo.argosy.data.preferences.SelectSwapMode.TAP
         val selectHintSwaps = selectSwapsRoles ||
             (selectSwapMode == com.nendo.argosy.data.preferences.SelectSwapMode.HOLD && uiState.collection == null)
-        val hints = if (uiState.isSearchActive) {
-            listOf(
-                InputButton.A to stringResource(R.string.collections_detail_hint_search_open),
-                InputButton.B to stringResource(R.string.collections_detail_hint_search_close)
-            )
-        } else {
-            val baseHints = listOf(
-                InputButton.DPAD to stringResource(R.string.collections_detail_hint_navigate),
+        val hints = buildList {
+            add(InputButton.DPAD to stringResource(R.string.collections_detail_hint_navigate))
+            add(
                 InputButton.A to stringResource(
                     if (selectSwapsRoles && uiState.collection != null) {
                         R.string.collections_detail_hint_open_hold_options
                     } else {
                         R.string.collections_detail_hint_open
                     }
-                ),
-                InputButton.B to stringResource(R.string.collections_detail_hint_back),
-                InputButton.X to stringResource(R.string.collections_detail_hint_search)
+                )
             )
-            val pinHint = if (uiState.collection != null) {
-                listOf(
+            add(InputButton.B to stringResource(R.string.collections_detail_hint_back))
+            add(InputButton.X to stringResource(R.string.collections_detail_hint_filter))
+            if (uiState.collection != null) {
+                add(
                     InputButton.Y to stringResource(
                         if (uiState.isPinned) R.string.collections_detail_hint_unpin else R.string.collections_detail_hint_pin
                     )
                 )
-            } else {
-                emptyList()
             }
-            val jumpHint = if (uiState.sectionLabels.size > 1) {
-                listOf(InputButton.LT_RT to stringResource(R.string.collections_detail_hint_jump))
-            } else {
-                emptyList()
+            if (uiState.sectionLabels.size > 1) {
+                add(InputButton.LT_RT to stringResource(R.string.collections_detail_hint_jump))
             }
-            val optionsHint = when {
-                selectSwapsRoles -> listOf(InputButton.SELECT to stringResource(R.string.collections_detail_hint_swap_screens))
-                selectHintSwaps -> listOf(InputButton.SELECT to stringResource(R.string.collections_detail_hint_hold_swap_screens))
-                selectSwapMode != null && uiState.collection != null -> listOf(
+            when {
+                selectSwapsRoles ->
+                    add(InputButton.SELECT to stringResource(R.string.collections_detail_hint_swap_screens))
+                selectHintSwaps ->
+                    add(InputButton.SELECT to stringResource(R.string.collections_detail_hint_hold_swap_screens))
+                selectSwapMode != null && uiState.collection != null -> add(
                     InputButton.SELECT to stringResource(R.string.collections_detail_hint_options_hold_swap_screens)
                 )
-                uiState.collection != null -> listOf(InputButton.SELECT to stringResource(R.string.collections_detail_hint_options))
-                else -> emptyList()
+                uiState.collection != null ->
+                    add(InputButton.SELECT to stringResource(R.string.collections_detail_hint_options))
             }
-            val refreshHint = listOf(
-                InputButton.START to stringResource(
-                    if (uiState.isRefreshing) R.string.collections_detail_hint_refreshing else R.string.collections_detail_hint_refresh
-                )
-            )
-            baseHints + pinHint + jumpHint + optionsHint + refreshHint
         }
         FooterHints(
             hints = hints,
@@ -243,38 +170,30 @@ fun CollectionDetailScreen(
                     InputButton.B -> { inputHandler.onBack() }
                     InputButton.X -> { inputHandler.onContextMenu() }
                     InputButton.Y -> { inputHandler.onSecondaryAction() }
+                    InputButton.LT_RT -> { inputHandler.onNextTrigger() }
                     InputButton.SELECT -> if (selectHintSwaps) {
                         com.nendo.argosy.DualScreenManagerHolder.instance?.swapRoles()
                     } else {
                         inputHandler.onSelect()
                     }
-                    InputButton.START -> { inputHandler.onMenu() }
                     else -> Unit
                 }
             }
         )
 
-        uiState.overlayLetter?.let { letter ->
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = letter,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
+        LetterJumpOverlay(letter = uiState.overlayLetter, visible = uiState.showLetterOverlay)
+
+        GameSetFilterHost(
+            filter = uiState.filter,
+            keyboardLabel = stringResource(R.string.collections_detail_search_placeholder, collectionName),
+            keyboardSubmitLabel = stringResource(R.string.collections_detail_keyboard_submit),
+            onDismiss = { viewModel.browser.toggleFilterMenu() },
+            onCategorySelect = { viewModel.browser.setFilterCategory(it) },
+            onOptionSelect = { viewModel.browser.selectFilterOption(it) },
+            onSearchQueryChange = { viewModel.browser.updateSearchQuery(it) },
+            onSearchFieldTap = { viewModel.browser.openSearchKeyboard() },
+            onCloseKeyboard = { viewModel.browser.closeSearchKeyboard() }
+        )
     }
 
     if (uiState.showEditDialog && uiState.collection != null) {
@@ -299,12 +218,14 @@ fun CollectionDetailScreen(
             focusIndex = uiState.optionsModalFocusIndex,
             onOptionSelect = { option -> viewModel.selectOption(option) },
             onDismiss = { viewModel.hideOptionsModal() },
-            showDownloadAll = true,
+            rows = uiState.optionRows,
             downloadableCount = uiState.downloadableGamesCount,
-            showRemoveGame = uiState.focusedGame != null,
-            gameTitle = uiState.focusedGame?.title
+            gameTitle = uiState.focusedGame?.title,
+            onMoveToDisplay = { target -> viewModel.moveRunningGame(target) }
         )
     }
+
+    com.nendo.argosy.ui.screens.running.RunningGameCloseHost(viewModel.runningGameMenu)
 
     if (uiState.showRemoveGameDialog && uiState.gameToRemove != null) {
         RemoveGameDialog(
@@ -320,12 +241,8 @@ fun CollectionDetailScreen(
 private fun CollectionDetailHeader(
     collectionName: String,
     gameCount: Int,
-    isSearchActive: Boolean,
-    searchQuery: String,
     onBack: () -> Unit,
-    onSearchOpen: () -> Unit,
-    onSearchChange: (String) -> Unit,
-    onSearchClose: () -> Unit
+    onSearchOpen: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -343,50 +260,23 @@ private fun CollectionDetailHeader(
 
         Spacer(modifier = Modifier.width(Dimens.spacingSm))
 
-        if (isSearchActive) {
-            val focusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            TextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.collections_detail_search_placeholder, collectionName)) },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = collectionName,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            IconButton(onClick = onSearchClose) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.collections_detail_close_search_description),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        } else {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = collectionName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = pluralStringResource(R.plurals.collections_detail_header_game_count, gameCount, gameCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onSearchOpen) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = stringResource(R.string.collections_detail_search_description),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            Text(
+                text = pluralStringResource(R.plurals.collections_detail_header_game_count, gameCount, gameCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        CollectionSearchButton(
+            isFocused = false,
+            contentDescription = stringResource(R.string.collections_detail_search_description),
+            onClick = onSearchOpen
+        )
     }
 }
 

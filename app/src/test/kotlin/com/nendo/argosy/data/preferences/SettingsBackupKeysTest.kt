@@ -12,14 +12,17 @@ import org.junit.Test
 class SettingsBackupKeysTest {
 
     private val credentialsAndIdentity = setOf(
-        "romm_token", "romm_url", "romm_username", "romm_user_id", "romm_avatar_path",
+        "romm_token", "romm_url", "romm_username", "romm_user_id", "romm_avatar_path", "romm_profile_updated_at",
         "romm_device_id",
-        "romm_device_client_version", "romm_snapshots_server", "romm_snapshots_supported", "ra_token", "ra_web_api_key", "ra_username", "ra_proxy_enabled",
+        "romm_device_client_version", "romm_snapshots_server", "romm_snapshots_supported",
+        "romm_physical_channels_rejected_servers", "ra_token", "ra_web_api_key", "ra_username", "ra_proxy_enabled",
         "ra_proxy_address", "social_session_token", "social_user_id", "social_username",
         "social_display_name", "jellyfin_access_token", "jellyfin_device_id",
-        "jellyfin_server_url", "jellyfin_user_id", "jellyfin_user_name", "quaypass_credential",
+        "jellyfin_server_url", "jellyfin_user_id", "jellyfin_user_name", "navidrome_server_url",
+        "navidrome_username", "navidrome_password", "navidrome_server_version", "quaypass_credential",
         "quaypass_credential_expires_at", "quaypass_client_install_id",
-        "quaypass_install_key_alias", "quaypass_install_social_user_id"
+        "quaypass_install_key_alias", "quaypass_install_social_user_id", "igdb_client_id",
+        "igdb_client_secret"
     )
 
     private val presenceSharingAndServiceAccounts = setOf(
@@ -45,14 +48,16 @@ class SettingsBackupKeysTest {
         "last_integrity_check_time", "romm_play_session_backfill_done",
         "sibling_split_repair_finished", "sibling_pick_seeded_owners", "sibling_full_pass_done",
         "variant_file_cleanup_done", "sibling_config_carry_over_done", "save_migration_notices_shown",
-        "home_app_default_applied", "last_monthly_recap_shown", "pre_launch_recap_baseline"
+        "home_app_default_applied", "last_monthly_recap_shown", "pre_launch_recap_baseline",
+        "ra_sign_in_notice_shown"
     )
 
     private val liveSessionState = setOf(
         "active_session_channel_name", "active_session_core_name", "active_session_emulator",
         "active_session_game_id", "active_session_is_hardcore", "active_session_start_time",
         "active_session_variant_file_id", "active_session_launch_origin", "active_session_netplay_guest",
-        "active_session_recovery_attempts", "active_session_ra_launch_snapshot"
+        "active_session_recovery_attempts", "active_session_ra_launch_snapshot",
+        "active_session_stream_platform", "active_session_stream_container", "active_session_stream_claimed_at"
     )
 
     private val saveAndStateSafetyGates = setOf(
@@ -64,7 +69,7 @@ class SettingsBackupKeysTest {
         "rom_storage_path", "media_storage_path", "music_storage_path", "image_cache_path",
         "custom_bios_path", "custom_background_path", "builtin_custom_save_path",
         "builtin_custom_state_path", "font_body_path", "font_body_name", "font_display_path",
-        "font_display_name", "gamenative_sync_dir", "file_logging_path",
+        "font_display_name", "gamenative_sync_dir", "peanuts_build_path", "file_logging_path",
         "ambient_audio_uri", "steam_install_volume"
     )
 
@@ -74,11 +79,15 @@ class SettingsBackupKeysTest {
         "ambient_led_custom_color", "ambient_led_custom_color_hue", "ambient_led_enabled",
         "ambient_led_screen_enabled", "ambient_led_transition_ms", "display_role_override",
         "dual_screen_enabled", "dual_screen_input_focus", "screen_dimmer_enabled",
-        "screen_dimmer_level", "screen_dimmer_timeout_minutes", "lid_sleep_enabled", "ui_scale",
-        "builtin_architecture_override", "builtin_gpu_driver", "grip_auto_controllers",
+        "screen_dimmer_level", "screen_dimmer_timeout_minutes", "lid_sleep_enabled", "ui_scale", "reduce_animations",
+        "builtin_architecture_override", "builtin_gpu_driver", "grip_auto_controllers", "controller_profiles",
         "screen_layouts", "screen_layouts_unreadable", "lock_screen_art_applied", "live_wallpaper_offered", "home_app_available",
         "games_display_target", "apps_display_target", "performance_saved_mode",
-        "performance_root_granted", "shizuku_access_enabled", "privileged_access_prompt_answered"
+        "performance_tuning", "performance_tuning_applied", "performance_tuning_restore_mode",
+        "performance_tuning_restore_fan_mode", "performance_tuning_restore_fan_duty",
+        "performance_tuning_restore_refresh_hz",
+        "performance_root_granted", "shizuku_access_enabled", "privileged_access_prompt_answered",
+        "builtin_mic_permission_asked"
     )
 
     private val perDeviceScreenChoices = setOf(
@@ -86,7 +95,8 @@ class SettingsBackupKeysTest {
     )
 
     private val localRowIdsAndSets = setOf(
-        "library_default_platform_id", "library_default_regions"
+        "library_default_platform_id", "library_default_regions", "quick_menu_top_new_not_interested",
+        "bios_skipped_firmware_ids"
     )
 
     private val derivedAndGenerated = setOf(
@@ -96,16 +106,30 @@ class SettingsBackupKeysTest {
     )
 
     private val diagnostics = setOf(
-        "file_logging_enabled", "file_log_level", "save_debug_logging_enabled"
+        "file_logging_enabled", "file_log_level", "save_debug_logging_enabled",
+        "debug_update_checks_enabled"
     )
 
     private val installPermissions = setOf("allow_remote_installs")
+
+    private val setupConfirmations = setOf(
+        "romm_library_confirmed", "local_library_confirmed", "rom_storage_path_confirmed", "save_sync_answered",
+        "default_home_declined", "usage_access_declined", "legacy_setup_migrated", "setup_flow_finished",
+        "setup_pages_seen"
+    )
+
+    private val recordedPermissionState = setOf(
+        "permissions_acknowledged", "permissions_revocations_noticed"
+    )
+
+    private val serverFeatureChoices = setOf("romm_not_on_device_action")
 
     private val excluded: Set<String> =
         credentialsAndIdentity + presenceSharingAndServiceAccounts + syncWatermarksAndResume +
             oneShotAndVersionMarkers + liveSessionState + saveAndStateSafetyGates +
             filesystemLocations + hardwareAndUnit + perDeviceScreenChoices + localRowIdsAndSets +
-            derivedAndGenerated + diagnostics + installPermissions
+            derivedAndGenerated + diagnostics + installPermissions + setupConfirmations +
+            recordedPermissionState + serverFeatureChoices
 
     private val credentialShapes = listOf(
         "token", "credential", "password", "api_key", "username", "user_name", "user_id", "device_id",

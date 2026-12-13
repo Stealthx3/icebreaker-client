@@ -118,7 +118,22 @@ actual class AppsRepository @Inject constructor(
             .toList()
     }
 
-    actual fun getLaunchIntent(packageName: String): Intent? {
+    /**
+     * Launcher labels for those of [packageNames] that have a launcher activity, system apps
+     * included. A package without one is absent from the result.
+     */
+    suspend fun getLauncherLabels(packageNames: Set<String>): Map<String, String> = withContext(Dispatchers.IO) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        packageManager.queryIntentActivities(launcherIntent, 0)
+            .asSequence()
+            .filter { it.activityInfo.applicationInfo.packageName in packageNames }
+            .distinctBy { it.activityInfo.applicationInfo.packageName }
+            .associate { it.activityInfo.applicationInfo.packageName to it.loadLabel(packageManager).toString() }
+    }
+
+    fun getLaunchIntent(packageName: String): Intent? {
         return packageManager.getLaunchIntentForPackage(packageName)
     }
 
