@@ -52,4 +52,9 @@
     <string name="firstrun_romm_client_certificate_button">Добавить клиентский сертификат</string>
     <string name="firstrun_romm_client_certificate_button_active">Клиентский сертификат: %1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">Сервер требует клиентский сертификат. Добавьте его, чтобы подключиться.</string>
+
+    <string name="firstrun_emulators_title">Эмуляторы под управлением Argosy</string>
+    <string name="firstrun_emulators_intro">Выберите эмуляторы, которые Argosy должен настроить. Они смогут открывать игры из папки Argosy.</string>
+    <string name="firstrun_permissions_folder_description">Позволяет этому эмулятору открывать игры из %1$s.</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">Эмуляторы во Flatpak не найдены. Эмуляторы, установленные иначе, уже могут открывать ваши игры.</string>
 </resources>

@@ -49,4 +49,9 @@
     <string name="firstrun_romm_client_certificate_button">Añadir certificado de cliente</string>
     <string name="firstrun_romm_client_certificate_button_active">Certificado de cliente: %1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">El servidor exige un certificado de cliente. Añádelo para conectarte.</string>
+
+    <string name="firstrun_emulators_title">Emuladores que Argosy debe gestionar</string>
+    <string name="firstrun_emulators_intro">Elige cada emulador que Argosy debe configurar. Podrá abrir los juegos de tu carpeta de Argosy.</string>
+    <string name="firstrun_permissions_folder_description">Permite que este emulador abra los juegos de %1$s.</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">No se encontraron emuladores Flatpak. Los emuladores instalados de otra forma ya pueden abrir tus juegos.</string>
 </resources>

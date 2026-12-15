@@ -58,4 +58,11 @@
     <string name="firstrun_romm_client_certificate_button">क्लाइंट प्रमाणपत्र जोड़ें</string>
     <string name="firstrun_romm_client_certificate_button_active">क्लाइंट प्रमाणपत्र: %1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">सर्वर को क्लाइंट प्रमाणपत्र चाहिए। कनेक्ट करने के लिए इसे जोड़ें।</string>
+
+    <!-- ===== Step 4: Android permissions ===== -->
+
+    <string name="firstrun_emulators_title">एमुलेटर जिन्हें Argosy संभाले</string>
+    <string name="firstrun_emulators_intro">हर वह एमुलेटर चुनें जिसे Argosy सेट करे। वह आपके Argosy फ़ोल्डर के गेम खोल सकेगा।</string>
+    <string name="firstrun_permissions_folder_description">इस एमुलेटर को %1$s में मौजूद गेम खोलने देता है।</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">कोई एमुलेटर Flatpak नहीं मिला। दूसरे तरीके से इंस्टॉल किए गए एमुलेटर आपके गेम पहले से खोल सकते हैं।</string>
 </resources>

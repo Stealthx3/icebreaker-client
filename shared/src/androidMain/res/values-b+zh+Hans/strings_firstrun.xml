@@ -43,4 +43,9 @@
     <string name="firstrun_romm_client_certificate_button">添加客户端证书</string>
     <string name="firstrun_romm_client_certificate_button_active">客户端证书：%1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">服务器需要客户端证书。请添加后再连接。</string>
+
+    <string name="firstrun_emulators_title">由 Argosy 管理的模拟器</string>
+    <string name="firstrun_emulators_intro">选择 Argosy 要设置的每个模拟器。它将可以打开 Argosy 文件夹中的游戏。</string>
+    <string name="firstrun_permissions_folder_description">允许此模拟器打开 %1$s 中的游戏。</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">未找到 Flatpak 模拟器。以其他方式安装的模拟器已可以打开你的游戏。</string>
 </resources>

@@ -43,4 +43,9 @@
     <string name="firstrun_romm_client_certificate_button">新增用戶端憑證</string>
     <string name="firstrun_romm_client_certificate_button_active">用戶端憑證：%1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">伺服器需要用戶端憑證。請新增後再連線。</string>
+
+    <string name="firstrun_emulators_title">由 Argosy 管理的模擬器</string>
+    <string name="firstrun_emulators_intro">選擇 Argosy 要設定的每個模擬器。它將可以開啟 Argosy 資料夾中的遊戲。</string>
+    <string name="firstrun_permissions_folder_description">允許此模擬器開啟 %1$s 中的遊戲。</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">找不到 Flatpak 模擬器。以其他方式安裝的模擬器已可開啟您的遊戲。</string>
 </resources>

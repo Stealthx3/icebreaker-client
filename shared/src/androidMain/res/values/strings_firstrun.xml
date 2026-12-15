@@ -130,4 +130,30 @@
     <string name="firstrun_romm_client_certificate_button_active">Client Certificate: %1$s</string>
     <!-- Error shown when the server demanded a client certificate. Names the remedy, the Add Client Certificate button. -->
     <string name="firstrun_romm_error_client_certificate_required">The server requires a client certificate. Add it to connect.</string>
+
+    <!-- Heading of the step listing the Android permissions the app asks for. Noun, plural. -->
+    <string name="firstrun_emulators_title">Emulators Argosy should manage</string>
+    <string name="firstrun_emulators_intro">Choose each emulator Argosy should set up. It will be able to open the games in your Argosy folder.</string>
+    <string name="firstrun_permissions_folder_description">Lets this emulator open the games in %1$s.</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">No emulator Flatpaks found. Emulators installed another way can already open your games.</string>
+    <string name="firstrun_footer_move">Move</string>
+    <string name="firstrun_footer_select">Select</string>
+    <string name="firstrun_footer_back">Back</string>
+    <string name="firstrun_footer_cancel">Cancel</string>
+    <string name="firstrun_footer_close">Close</string>
+    <!-- B on the platform list: leaves the list and moves to the next setup step -->
+    <string name="firstrun_footer_continue">Continue</string>
+    <string name="firstrun_footer_toggle_all">Toggle all</string>
+    <!-- Start button: goes to the next setup step -->
+    <string name="firstrun_footer_next">Next</string>
+    <string name="firstrun_display_setup_full_screen_title">Start in Full Screen</string>
+    <string name="firstrun_display_setup_full_screen_subtitle">Open Argosy full screen instead of in a window. F11 switches at any time.</string>
+    <!-- Margin kept clear around the screen edges, for TVs that crop the picture -->
+    <string name="firstrun_display_setup_safe_area_title">Safe Area</string>
+    <string name="firstrun_display_setup_ui_scale_title">UI Scale</string>
+    <string name="firstrun_complete_steam_offer">Add IceBreaker to Steam</string>
+    <string name="firstrun_complete_steam_hint">Quit Steam completely first, including its icon in the system tray.</string>
+    <string name="firstrun_complete_steam_confirm">Steam is closed: add it</string>
+    <string name="firstrun_complete_steam_added">Added to Steam. Start Steam to see it.</string>
+    <string name="firstrun_complete_steam_failed">That did not work. You can try again in Settings.</string>
 </resources>

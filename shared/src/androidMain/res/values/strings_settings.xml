@@ -5992,4 +5992,243 @@
     <string name="settings_search_label_home_layout_selector">Layout</string>
     <!-- Search result for the platform row that picks which emulator app launches its games. Noun. -->
     <string name="settings_search_label_platform_emulator">Emulator</string>
+
+    <!-- Paragraph at the top of the permissions list. "Argosy" is this app's name. -->
+    <string name="settings_permissions_sandbox_intro">Argosy runs in a Flatpak sandbox. These are the permissions it has on this computer, read live from the sandbox (your overrides included).</string>
+    <string name="settings_permissions_sandbox_unsandboxed">Argosy is running outside the Flatpak sandbox, so nothing is restricted.</string>
+    <string name="settings_permissions_sandbox_fix">To grant it, run: %1$s</string>
+    <string name="settings_permissions_sandbox_games_folder_title">Games folder</string>
+    <string name="settings_permissions_sandbox_games_folder_description">Read and write your game library in ~/Games/IceBreaker.</string>
+    <string name="settings_permissions_sandbox_emulator_folders_title">Emulator save folders</string>
+    <string name="settings_permissions_sandbox_emulator_folders_description">Sync saves in the folders where your emulators keep them.</string>
+    <string name="settings_permissions_sandbox_host_title">Launch emulators</string>
+    <string name="settings_permissions_sandbox_host_description">Start emulators on this computer and follow the play session.</string>
+    <string name="settings_permissions_sandbox_notifications_title">Notifications</string>
+    <string name="settings_permissions_sandbox_notifications_description">Show download and sync notices (through the notification portal).</string>
+    <string name="settings_permissions_sandbox_screenshots_title">Screenshots</string>
+    <string name="settings_permissions_sandbox_screenshots_description">Capture screenshots (through the screenshot portal).</string>
+    <string name="settings_permissions_sandbox_controllers_title">Controllers</string>
+    <string name="settings_permissions_sandbox_controllers_description">Read gamepads directly, including rumble.</string>
+    <string name="settings_permissions_sandbox_network_title">Network</string>
+    <string name="settings_permissions_sandbox_network_description">Reach your RomM server and download games.</string>
+    <string name="settings_permissions_sandbox_audio_title">Audio</string>
+    <string name="settings_permissions_sandbox_audio_description">Play sounds and music.</string>
+    <string name="settings_permissions_sandbox_gpu_title">Graphics</string>
+    <string name="settings_permissions_sandbox_gpu_description">Draw the interface with your GPU.</string>
+    <string name="settings_permissions_sandbox_display_title">Display</string>
+    <string name="settings_permissions_sandbox_display_description">Open a window on your desktop session.</string>
+    <string name="settings_permissions_sandbox_grant_title">Allow %1$s?</string>
+    <string name="settings_permissions_sandbox_grant_message">Argosy will run this on your computer:\n%1$s\nThe change applies the next time you start Argosy.</string>
+    <string name="settings_permissions_sandbox_grant_confirm">Allow</string>
+    <string name="settings_permissions_sandbox_restart">Permission granted. Restart Argosy to use it.</string>
+    <string name="settings_permissions_sandbox_grant_failed">The permission could not be granted. Run the command shown on the row in a terminal.</string>
+    <string name="settings_host_gpu_unknown">Not available</string>
+    <string name="settings_host_gpu_gpu">GPU</string>
+    <string name="settings_host_gpu_vendor">Vendor</string>
+    <string name="settings_host_gpu_type">Type</string>
+    <string name="settings_host_gpu_kernel_driver">Kernel driver</string>
+    <string name="settings_host_gpu_driver">Driver</string>
+    <string name="settings_host_gpu_vram">Video memory</string>
+    <string name="settings_host_gpu_vram_value">%1$d MB</string>
+    <string name="settings_host_gpu_vulkan">Vulkan</string>
+    <string name="settings_host_gpu_opengl">OpenGL</string>
+    <string name="settings_host_gpu_displays">Displays</string>
+    <string name="settings_host_gpu_display">Display</string>
+    <string name="settings_host_gpu_display_value">%1$s, %2$d″</string>
+    <string name="settings_host_gpu_type_discrete">Discrete</string>
+    <string name="settings_host_gpu_type_integrated">Integrated</string>
+    <string name="settings_host_gpu_type_virtual">Virtual</string>
+    <string name="settings_host_gpu_type_other">Other</string>
+    <!-- Row title, desktop only. Noun phrase: the screen where each navigation action gets its button. -->
+    <string name="settings_navigation_button_mapping_title">Button Mapping</string>
+    <!-- Second line of that row. -->
+    <string name="settings_navigation_button_mapping_subtitle">Choose the button for each action</string>
+    <!-- Group heading on the Button Mapping screen: rows for the controller in use. -->
+    <string name="settings_button_mapping_section_controller">Controller</string>
+    <!-- Group heading: the A/B, X/Y and Start/Select swaps. -->
+    <string name="settings_button_mapping_section_presets">Presets</string>
+    <!-- Group heading: rows for the keyboard. -->
+    <string name="settings_button_mapping_section_keyboard">Keyboard</string>
+    <!-- Row title: the controller whose buttons the rows below change. -->
+    <string name="settings_button_mapping_controller_title">Controller</string>
+    <!-- Value of that row when no controller is connected. -->
+    <string name="settings_button_mapping_controller_none">No controller connected</string>
+    <!-- Action row title. -->
+    <string name="settings_button_mapping_action_confirm">Confirm</string>
+    <!-- Action row title. -->
+    <string name="settings_button_mapping_action_back">Back</string>
+    <!-- Action row title. -->
+    <string name="settings_button_mapping_action_context">Context Menu</string>
+    <!-- Action row title. -->
+    <string name="settings_button_mapping_action_secondary">Secondary Action</string>
+    <!-- Action row title: what Start does by default. -->
+    <string name="settings_button_mapping_action_menu">Menu</string>
+    <!-- Action row title: what Select does by default. -->
+    <string name="settings_button_mapping_action_select">Select</string>
+    <!-- Action row title: what L1 does by default. -->
+    <string name="settings_button_mapping_action_prev_section">Previous Section</string>
+    <!-- Action row title: what R1 does by default. -->
+    <string name="settings_button_mapping_action_next_section">Next Section</string>
+    <!-- Action row title: what L2 does by default. -->
+    <string name="settings_button_mapping_action_prev_trigger">Previous Group</string>
+    <!-- Action row title: what R2 does by default. -->
+    <string name="settings_button_mapping_action_next_trigger">Next Group</string>
+    <!-- Action row title: pressing the left stick in. -->
+    <string name="settings_button_mapping_action_left_stick">Left Stick Press</string>
+    <!-- Action row title: pressing the right stick in. -->
+    <string name="settings_button_mapping_action_right_stick">Right Stick Press</string>
+    <!-- Action row title: move up. -->
+    <string name="settings_button_mapping_action_up">Up</string>
+    <!-- Action row title: move down. -->
+    <string name="settings_button_mapping_action_down">Down</string>
+    <!-- Action row title: move left. -->
+    <string name="settings_button_mapping_action_left">Left</string>
+    <!-- Action row title: move right. -->
+    <string name="settings_button_mapping_action_right">Right</string>
+    <!-- Second line of an action row. %1$s is a button name such as A or L1. -->
+    <string name="settings_button_mapping_default">Default: %1$s</string>
+    <string name="settings_button_mapping_key_dpad_up">D-pad Up</string>
+    <string name="settings_button_mapping_key_dpad_down">D-pad Down</string>
+    <string name="settings_button_mapping_key_dpad_left">D-pad Left</string>
+    <string name="settings_button_mapping_key_dpad_right">D-pad Right</string>
+    <string name="settings_button_mapping_key_dpad_center">D-pad Center</string>
+    <string name="settings_button_mapping_key_arrow_up">Up Arrow</string>
+    <string name="settings_button_mapping_key_arrow_down">Down Arrow</string>
+    <string name="settings_button_mapping_key_arrow_left">Left Arrow</string>
+    <string name="settings_button_mapping_key_arrow_right">Right Arrow</string>
+    <string name="settings_button_mapping_key_enter">Enter</string>
+    <string name="settings_button_mapping_key_escape">Esc</string>
+    <string name="settings_button_mapping_key_space">Space</string>
+    <string name="settings_button_mapping_key_tab">Tab</string>
+    <string name="settings_button_mapping_key_backspace">Backspace</string>
+    <string name="settings_button_mapping_key_delete">Delete</string>
+    <string name="settings_button_mapping_key_insert">Insert</string>
+    <string name="settings_button_mapping_key_home">Home</string>
+    <string name="settings_button_mapping_key_end">End</string>
+    <string name="settings_button_mapping_key_page_up">Page Up</string>
+    <string name="settings_button_mapping_key_page_down">Page Down</string>
+    <string name="settings_button_mapping_key_shift_left">Left Shift</string>
+    <string name="settings_button_mapping_key_shift_right">Right Shift</string>
+    <string name="settings_button_mapping_key_ctrl_left">Left Ctrl</string>
+    <string name="settings_button_mapping_key_ctrl_right">Right Ctrl</string>
+    <string name="settings_button_mapping_key_alt_left">Left Alt</string>
+    <string name="settings_button_mapping_key_alt_right">Right Alt</string>
+    <!-- Second line of a keyboard action row that has no key unless one is mapped. -->
+    <string name="settings_button_mapping_default_none">No key by default</string>
+    <!-- Value of an action row with no key. -->
+    <string name="settings_button_mapping_unassigned">Not set</string>
+    <!-- Row title: put every button back to its default. -->
+    <string name="settings_button_mapping_reset_title">Reset to Default</string>
+    <!-- Second line of the reset row in the controller group. -->
+    <string name="settings_button_mapping_reset_controller_subtitle">Restore this controller\'s buttons</string>
+    <!-- Second line of the reset row in the keyboard group. -->
+    <string name="settings_button_mapping_reset_keyboard_subtitle">Restore the keyboard keys</string>
+    <!-- Title of the dialog that waits for a press. Imperative. -->
+    <string name="settings_button_mapping_capture_title">Map Button</string>
+    <!-- Dialog prompt. %1$s is the controller's name. -->
+    <string name="settings_button_mapping_capture_prompt_controller">Press a button on %1$s</string>
+    <!-- Dialog prompt for a keyboard row. -->
+    <string name="settings_button_mapping_capture_prompt_keyboard">Press a key on the keyboard</string>
+    <!-- Dialog detail line: how to leave without mapping. -->
+    <string name="settings_button_mapping_capture_cancel">Press on another device, tap outside or wait to cancel</string>
+    <!-- Preset row title on the Button Mapping screen. -->
+    <string name="settings_button_mapping_preset_swap_ab_title">Swap A/B</string>
+    <!-- Second line of that row. -->
+    <string name="settings_button_mapping_preset_swap_ab_subtitle">Swap confirm and back buttons</string>
+    <!-- Preset row title on the Button Mapping screen. -->
+    <string name="settings_button_mapping_preset_swap_xy_title">Swap X/Y</string>
+    <!-- Second line of that row. -->
+    <string name="settings_button_mapping_preset_swap_xy_subtitle">Swap context menu and secondary action</string>
+    <!-- Preset row title on the Button Mapping screen. -->
+    <string name="settings_button_mapping_preset_swap_start_select_title">Swap Start/Select</string>
+    <!-- Second line of that row. -->
+    <string name="settings_button_mapping_preset_swap_start_select_subtitle">Flip the Start and Select button functions</string>
+    <string name="settings_shell_header_emulator_manager">Emulators</string>
+    <string name="settings_emulator_manager_loading">Looking for installed emulators…</string>
+    <string name="settings_emulator_manager_status_installed">Installed · %1$s %2$s</string>
+    <string name="settings_emulator_manager_status_installed_no_version">Installed · %1$s</string>
+    <string name="settings_emulator_manager_status_not_installed">Not installed</string>
+    <string name="settings_emulator_manager_status_emudeck">%1$s · EmuDeck</string>
+    <string name="settings_emulator_manager_package_flatpak">Flatpak</string>
+    <string name="settings_emulator_manager_package_appimage">AppImage</string>
+    <string name="settings_emulator_manager_package_native">System package</string>
+    <string name="settings_emulator_manager_package_none">None</string>
+    <string name="settings_emulator_manager_row_status">Status</string>
+    <string name="settings_emulator_manager_row_package">Package</string>
+    <string name="settings_emulator_manager_row_emudeck">EmuDeck</string>
+    <string name="settings_emulator_manager_emudeck_yes">Installed and managed by EmuDeck</string>
+    <string name="settings_emulator_manager_emudeck_no">Not managed by EmuDeck</string>
+    <string name="settings_emulator_manager_row_platforms">Platforms</string>
+    <string name="settings_emulator_manager_row_logs">Open log folder</string>
+    <string name="settings_emulator_manager_row_data">Open data folder</string>
+    <string name="settings_emulator_manager_row_bios">Assign BIOS</string>
+    <string name="settings_emulator_manager_row_bios_subtitle">Copies a BIOS file into %1$s</string>
+    <string name="settings_emulator_manager_row_bios_unavailable">No known BIOS folder for this install</string>
+    <string name="settings_emulator_manager_row_install">Install</string>
+    <string name="settings_emulator_manager_row_install_none">No install source is known for this emulator</string>
+    <string name="settings_emulator_manager_row_uninstall">Uninstall</string>
+    <string name="settings_emulator_manager_row_uninstall_native">Installed by your system\'s package manager</string>
+    <string name="settings_emulator_manager_github_title">GitHub installers</string>
+    <string name="settings_emulator_manager_github_subtitle">AppImages and apps from GitHub releases</string>
+    <string name="settings_emulator_manager_picker_install_title">Install from</string>
+    <string name="settings_emulator_manager_picker_bios_title">BIOS source</string>
+    <string name="settings_emulator_manager_picker_firmware_title">Downloaded firmware</string>
+    <string name="settings_emulator_manager_install_flatpak">Flathub (Flatpak)</string>
+    <string name="settings_emulator_manager_install_appimage">GitHub release (AppImage)</string>
+    <string name="settings_emulator_manager_bios_from_romm">Firmware downloaded from RomM</string>
+    <string name="settings_emulator_manager_bios_from_file">Pick a file…</string>
+    <string name="settings_emulator_manager_message_no_install">No install source is known for this emulator.</string>
+    <string name="settings_emulator_manager_message_installing">Installing…</string>
+    <string name="settings_emulator_manager_message_installed">Installed.</string>
+    <string name="settings_emulator_manager_message_install_failed">The install did not finish.</string>
+    <string name="settings_emulator_manager_message_uninstalling">Uninstalling…</string>
+    <string name="settings_emulator_manager_message_uninstalled">Uninstalled.</string>
+    <string name="settings_emulator_manager_message_uninstall_failed">The emulator is still installed.</string>
+    <string name="settings_emulator_manager_message_bios_unavailable">There is no known BIOS folder for this install.</string>
+    <string name="settings_emulator_manager_message_no_firmware">No firmware for this emulator\'s platforms has been downloaded from RomM.</string>
+    <string name="settings_emulator_manager_message_bios_copied">BIOS file copied.</string>
+    <string name="settings_emulator_manager_message_bios_failed">The BIOS file could not be copied.</string>
+    <string name="settings_emulator_manager_uninstall_title">Uninstall %1$s?</string>
+    <string name="settings_emulator_manager_uninstall_message">Removes the emulator. Its saves and settings stay in its data folder.</string>
+    <string name="settings_emulator_manager_uninstall_message_emudeck">EmuDeck installed this emulator. EmuDeck may reinstall it, and its EmuDeck shortcuts stop working until it does. Its saves and settings stay.</string>
+    <string name="settings_emulator_manager_uninstall_confirm">Uninstall</string>
+    <string name="settings_emulator_manager_filebrowser_bios_title">BIOS file for %1$s</string>
+    <string name="settings_permissions_sandbox_steam_title">Steam folders</string>
+    <string name="settings_permissions_sandbox_steam_description">Add IceBreaker to Steam with its artwork, only when you ask.</string>
+    <!-- Main settings row that opens the Add to Steam page; "Steam" is the Valve store and launcher. -->
+    <string name="settings_main_steam_shortcut_title">Add to Steam</string>
+    <string name="settings_main_steam_shortcut_subtitle_present">In your Steam library</string>
+    <string name="settings_main_steam_shortcut_subtitle_absent">Not in Steam yet</string>
+    <string name="settings_main_steam_shortcut_subtitle_not_found">Steam not found</string>
+    <string name="settings_steam_shortcut_intro">IceBreaker can add itself to Steam with its library artwork, so you can start it from Steam and from Game Mode.</string>
+    <string name="settings_steam_shortcut_status_checking">Looking for Steam…</string>
+    <string name="settings_steam_shortcut_status_absent">IceBreaker is not in Steam yet.</string>
+    <string name="settings_steam_shortcut_status_not_found">Steam was not found on this computer. Install Steam and sign in once, then come back here.</string>
+    <plurals name="settings_steam_shortcut_status_present">
+        <item quantity="one">IceBreaker is in Steam (%1$d account).</item>
+        <item quantity="other">IceBreaker is in Steam (%1$d accounts).</item>
+    </plurals>
+    <string name="settings_steam_shortcut_add_title">Add to Steam</string>
+    <string name="settings_steam_shortcut_add_description">Adds a shortcut with IceBreaker\'s capsule, banner, logo and icon.</string>
+    <!-- "Art" is the shortcut's library artwork (capsule, banner, logo, icon). -->
+    <string name="settings_steam_shortcut_update_art_title">Update art</string>
+    <string name="settings_steam_shortcut_update_art_description">Copies the current artwork into Steam again. Steam can stay open.</string>
+    <string name="settings_steam_shortcut_remove_title">Remove from Steam</string>
+    <string name="settings_steam_shortcut_remove_description">Removes the shortcut and its artwork. Do this before you uninstall IceBreaker.</string>
+    <string name="settings_steam_shortcut_flatpak_notice">Steam from Flathub needs permission to start other Flatpak apps. Run this once in a terminal: %1$s</string>
+    <string name="settings_steam_shortcut_working">Working…</string>
+    <plurals name="settings_steam_shortcut_result_added">
+        <item quantity="one">Added to Steam for %1$d account. Start Steam to see it.</item>
+        <item quantity="other">Added to Steam for %1$d accounts. Start Steam to see it.</item>
+    </plurals>
+    <plurals name="settings_steam_shortcut_result_removed">
+        <item quantity="one">Removed from Steam for %1$d account. Start Steam to see the change.</item>
+        <item quantity="other">Removed from Steam for %1$d accounts. Start Steam to see the change.</item>
+    </plurals>
+    <string name="settings_steam_shortcut_result_art">Artwork updated in Steam.</string>
+    <string name="settings_steam_shortcut_result_failed">That did not work. Check that Steam is closed and try again.</string>
+    <string name="settings_steam_shortcut_confirm_add_title">Add IceBreaker to Steam?</string>
+    <string name="settings_steam_shortcut_confirm_remove_title">Remove IceBreaker from Steam?</string>
+    <string name="settings_steam_shortcut_confirm_message">Quit Steam completely first, including its icon in the system tray. Steam rewrites its shortcuts when it closes, so a change made while it runs is lost.</string>
+    <string name="settings_steam_shortcut_confirm_button">Steam is closed</string>
 </resources>

@@ -46,4 +46,9 @@
     <string name="firstrun_romm_client_certificate_button">Client-Zertifikat hinzufügen</string>
     <string name="firstrun_romm_client_certificate_button_active">Client-Zertifikat: %1$s</string>
     <string name="firstrun_romm_error_client_certificate_required">Der Server verlangt ein Client-Zertifikat. Füge es hinzu, um dich zu verbinden.</string>
+
+    <string name="firstrun_emulators_title">Emulatoren, die Argosy verwalten soll</string>
+    <string name="firstrun_emulators_intro">Wähle jeden Emulator, den Argosy einrichten soll. Er kann dann die Spiele in deinem Argosy-Ordner öffnen.</string>
+    <string name="firstrun_permissions_folder_description">Erlaubt diesem Emulator, die Spiele in %1$s zu öffnen.</string>
+    <string name="firstrun_permissions_no_flatpak_emulators">Keine Emulator-Flatpaks gefunden. Anders installierte Emulatoren können Ihre Spiele bereits öffnen.</string>
 </resources>
