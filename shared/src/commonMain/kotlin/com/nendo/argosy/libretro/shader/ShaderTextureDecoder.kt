@@ -47,29 +47,18 @@ object ShaderTextureDecoder {
         val key = Key(file.absolutePath, file.lastModified(), file.length())
         synchronized(cache) { cache[key] }?.let { return it }
 
-        val options = BitmapFactory.Options().apply {
-            inPreferredConfig = PlatformBitmapConfig.ARGB_8888
-            inPremultiplied = false
-            inScaled = false
-        }
-        val bitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+        val (argb, width, height) = decodeTextureArgb(file)
             ?: throw IllegalArgumentException("Cannot decode lookup texture: ${file.path}")
-        try {
-            val argb = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            val rgba = ByteArray(argb.size * 4)
-            for (i in argb.indices) {
-                val pixel = argb[i]
-                rgba[i * 4] = (pixel shr 16).toByte()
-                rgba[i * 4 + 1] = (pixel shr 8).toByte()
-                rgba[i * 4 + 2] = pixel.toByte()
-                rgba[i * 4 + 3] = (pixel ushr 24).toByte()
-            }
-            val pixels = Pixels(bitmap.width, bitmap.height, rgba)
-            synchronized(cache) { cache[key] = pixels }
-            return pixels
-        } finally {
-            bitmap.recycle()
+        val rgba = ByteArray(argb.size * 4)
+        for (i in argb.indices) {
+            val pixel = argb[i]
+            rgba[i * 4] = (pixel shr 16).toByte()
+            rgba[i * 4 + 1] = (pixel shr 8).toByte()
+            rgba[i * 4 + 2] = pixel.toByte()
+            rgba[i * 4 + 3] = (pixel ushr 24).toByte()
         }
+        val pixels = Pixels(width, height, rgba)
+        synchronized(cache) { cache[key] = pixels }
+        return pixels
     }
 }

@@ -124,6 +124,10 @@ internal sealed interface SettingsSearchSource {
 
 internal fun settingsSearchSource(section: SettingsSection): SettingsSearchSource = when (section) {
     SettingsSection.MAIN -> SettingsSearchSource.NotSearchable(SettingsSection.MAIN)
+    SettingsSection.BUTTON_MAPPING -> SettingsSearchSource.NotYetIndexed(SettingsSection.BUTTON_MAPPING)
+    SettingsSection.STEAM_SHORTCUT -> SettingsSearchSource.NotYetIndexed(SettingsSection.STEAM_SHORTCUT)
+    SettingsSection.EMULATOR_MANAGER -> SettingsSearchSource.NotYetIndexed(SettingsSection.EMULATOR_MANAGER)
+    SettingsSection.EMULATOR_MANAGER_DETAIL -> SettingsSearchSource.NotYetIndexed(SettingsSection.EMULATOR_MANAGER_DETAIL)
     SettingsSection.ACCOUNTS -> SettingsSearchSource.NotSearchable(SettingsSection.ACCOUNTS)
     SettingsSection.ROMM -> SettingsSearchSource.Rows(
         section = SettingsSection.ROMM,

@@ -61,7 +61,7 @@ object HomeKeys {
         onAynThor: Boolean = AynThor.matches()
     ): Boolean = when (keyCode) {
         AndroidKeyCodes.KEYCODE_HOME -> !(onAynThor && scanCode == THOR_AYN_BUTTON_SCANCODE)
-        AndroidKeyCodes.KEYCODE_MOVE_HOME -> device?.keyboardType != InputDevice.KEYBOARD_TYPE_ALPHABETIC
+        AndroidKeyCodes.KEYCODE_MOVE_HOME -> device?.isAlphabeticKeyboard() != true
         else -> false
     }
 

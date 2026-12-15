@@ -114,7 +114,7 @@ internal fun preferenceModifier(
     return Modifier
         .fillMaxWidth()
         .heightIn(min = Dimens.settingsItemMinHeight)
-        .tvFocusGlow(isFocused, preferenceShape, accent)
+        .tvFocusGlow(isFocused, preferenceShape, preferenceAccent(isDangerous))
         .clip(preferenceShape)
         .background(background)
         .then(

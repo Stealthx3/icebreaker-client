@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.input
 
+import com.nendo.argosy.core.input.ControllerProfile
 import com.nendo.argosy.core.input.AndroidKeyCodes as KeyEvent
 
 data class GamepadInput(

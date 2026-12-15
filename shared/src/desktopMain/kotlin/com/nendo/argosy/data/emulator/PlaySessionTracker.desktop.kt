@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator
 
+import com.nendo.argosy.core.notification.NoticeImage
 import com.nendo.argosy.data.streaming.StreamClaim
 import com.nendo.argosy.core.event.GameUpdateBus
 import com.nendo.argosy.core.notification.NotificationDuration
@@ -154,7 +155,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_uploaded_orphan),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.SUCCESS,
-                imagePath = coverPathFor(orphaned.gameId),
+                images = listOfNotNull(coverPathFor(orphaned.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.MEDIUM,
                 key = "sync-${orphaned.gameId}",
                 immediate = true
@@ -387,7 +388,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_uploaded),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.SUCCESS,
-                imagePath = coverPathFor(session.gameId),
+                images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.MEDIUM,
                 key = "sync-${session.gameId}",
                 immediate = true
@@ -396,7 +397,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_unchanged),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.INFO,
-                imagePath = coverPathFor(session.gameId),
+                images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.SHORT,
                 key = "sync-${session.gameId}",
                 immediate = true
@@ -414,7 +415,7 @@ actual class PlaySessionTracker @Inject constructor(
                         )
                     ),
                     type = NotificationType.ERROR,
-                    imagePath = coverPathFor(session.gameId),
+                    images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                     duration = NotificationDuration.MEDIUM,
                     key = "sync-${session.gameId}",
                     immediate = true

@@ -45,11 +45,7 @@ class PeanutsBiosInstaller @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     fun install(prodKeysPath: String): PeanutsBiosResult {
-        val uid = try {
-            context.packageManager.getApplicationInfo(PeanutsNative.PACKAGE, 0).uid
-        } catch (_: PackageManager.NameNotFoundException) {
-            return PeanutsBiosResult.NOT_INSTALLED
-        }
+        val uid = installedAppUid(context, PeanutsNative.PACKAGE) ?: return PeanutsBiosResult.NOT_INSTALLED
         if (!RootShell.isAvailable) return PeanutsBiosResult.PICK_KEYS_AND_FIRMWARE
         val result = RootShell.run(context, keysScript(prodKeysPath, uid))
         val outcome = outcomeOf(result?.exitCode, result?.output.orEmpty())

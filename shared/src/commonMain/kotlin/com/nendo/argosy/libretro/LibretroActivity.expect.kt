@@ -19,6 +19,7 @@ expect class LibretroActivity {
         val EXTRA_PLATFORM_SLUG: String
 
         val EXTRA_CORE_NAME: String
+        val EXTRA_LAUNCH_BACKDROP: String
 
         val EXTRA_CORE_VAR_KEYS: String
 

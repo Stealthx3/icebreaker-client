@@ -3,7 +3,6 @@ package com.nendo.argosy.libretro
 import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
 import com.nendo.argosy.core.input.AndroidKeyCodes as KeyEvent
 import com.nendo.argosy.platform.keyCodeToString
-import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
 import com.nendo.argosy.platform.name
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.device

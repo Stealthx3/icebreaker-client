@@ -3214,4 +3214,5 @@
     <string name="settings_button_mapping_preset_swap_xy_subtitle">कॉन्टेक्स्ट मेनू और सेकेंडरी एक्शन बदलें</string>
     <string name="settings_button_mapping_preset_swap_start_select_title">Start/Select बदलें</string>
     <string name="settings_button_mapping_preset_swap_start_select_subtitle">Start और Select बटन के काम आपस में बदलें</string>
+    <string name="settings_permissions_status_footer">स्थिति: %1$d/%2$d अनुमतियाँ दी गईं</string>
 </resources>

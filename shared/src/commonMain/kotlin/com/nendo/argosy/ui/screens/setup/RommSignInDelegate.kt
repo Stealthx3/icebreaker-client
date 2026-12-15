@@ -348,8 +348,7 @@ class RommSignInDelegate @Inject constructor(
 
     private fun canOpenInBrowser(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
-        val intent = Intent(PlatformIntent.ACTION_VIEW, PlatformUris.parse(url))
-        return intent.resolveActivity(application.packageManager) != null
+        return com.nendo.argosy.platform.canOpenInBrowser(application, url)
     }
 
     private fun normalized(code: String): String = code.replace("-", "").replace(" ", "")

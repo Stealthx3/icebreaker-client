@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.screens.setup
 
-import android.text.format.Formatter
+import com.nendo.argosy.util.formatBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +89,7 @@ private fun spaceLine(path: String, space: FolderSpace?): String {
     return if (space == null) {
         stringResource(R.string.setup_folders_checking_space)
     } else {
-        stringResource(R.string.setup_folders_path_free, path, Formatter.formatShortFileSize(context, space.freeBytes))
+        stringResource(R.string.setup_folders_path_free, path, formatBytes(space.freeBytes))
     }
 }
 
@@ -193,8 +193,8 @@ private fun FolderContext(choices: FolderChoices, kind: RomFolderKind) {
             Text(
                 stringResource(
                     R.string.setup_folders_free_of_total,
-                    Formatter.formatShortFileSize(context, space.freeBytes),
-                    Formatter.formatShortFileSize(context, space.totalBytes)
+                    formatBytes(space.freeBytes),
+                    formatBytes(space.totalBytes)
                 )
             )
             if (!space.exists) Text(stringResource(R.string.setup_folders_creates))

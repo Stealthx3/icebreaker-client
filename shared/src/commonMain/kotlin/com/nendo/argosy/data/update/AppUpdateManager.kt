@@ -154,7 +154,7 @@ class AppUpdateManager @Inject constructor(
             if (removed.isNotEmpty()) {
                 Logger.info(TAG, "Removed ${removed.size} stale update file(s): ${removed.joinToString { it.name }}")
             }
-            awaitNetwork()
+            awaitNetwork(context)
             when (val result = check()) {
                 is UpdateState.UpdateAvailable -> Logger.info(TAG, "Startup check found ${result.release.tagName}")
                 is UpdateState.Error -> Logger.info(TAG, "Startup check failed: ${result.message}")
@@ -278,21 +278,6 @@ class AppUpdateManager @Inject constructor(
             }
         }
         return files.commit(release).also { Logger.info(TAG, "Stored update ${it.name}") }
-    }
-
-    private suspend fun awaitNetwork() {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val active = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-        if (active?.hasCapability(NET_CAPABILITY_INTERNET) == true) return
-        callbackFlow {
-            val callback = object : PlatformNetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    trySend(Unit)
-                }
-            }
-            connectivity.registerDefaultNetworkCallback(callback)
-            awaitClose { connectivity.unregisterNetworkCallback(callback) }
-        }.first()
     }
 
     private fun UpdateState.UpdateAvailable.toRelease(): AppUpdateRelease = AppUpdateRelease(

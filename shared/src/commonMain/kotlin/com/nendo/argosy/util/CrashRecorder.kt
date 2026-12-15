@@ -1,5 +1,6 @@
 package com.nendo.argosy.util
 
+import com.nendo.argosy.libretro.slot.currentProcessName
 import com.nendo.argosy.platform.PlatformApplication as Application
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
@@ -94,7 +95,7 @@ object CrashRecorder {
     private fun directoryOf(context: Context) = File(context.filesDir, DIRECTORY)
 
     private fun processName(): String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName() else "main"
+        currentProcessName().ifBlank { "main" }
 
     private fun fileSafe(name: String) = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
 

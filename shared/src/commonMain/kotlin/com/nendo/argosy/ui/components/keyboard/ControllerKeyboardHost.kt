@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components.keyboard
 
+import androidx.compose.ui.platform.LocalViewConfiguration
 import com.nendo.argosy.di.sharedEntryPoint
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
@@ -26,7 +27,6 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import android.view.ViewConfiguration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -113,7 +113,7 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
                 enabled = current.props.enabled,
                 maxLength = request.maxLength
             ),
-            doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+            doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis,
             onTextChange = request.onTextChange,
             readClipboard = { clipboard.firstText() }
         )

@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components
 
+import com.nendo.argosy.domain.model.BatteryThresholds
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size

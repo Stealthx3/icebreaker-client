@@ -53,10 +53,13 @@ class PlatformFolderResolver @Inject constructor(
         File(context.getExternalFilesDir(null), "downloads")
     }
 
+    val defaultStorageBase: File by lazy { defaultRomStorageBase() ?: legacyAppDownloadsDir }
+
     suspend fun storageBase(): File? =
         preferencesRepository.userPreferences.first().romStoragePath
             ?.takeIf { it.isNotBlank() }
             ?.let { File(it) }
+            ?: defaultRomStorageBase()
 
     suspend fun usesServerFolderNames(): Boolean =
         preferencesRepository.userPreferences.first().platformFoldersFromServer

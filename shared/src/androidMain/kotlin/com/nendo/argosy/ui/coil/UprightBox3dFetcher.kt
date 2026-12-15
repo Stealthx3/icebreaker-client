@@ -15,7 +15,6 @@ import kotlinx.coroutines.withContext
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
-data class UprightBox3dImage(val file: File)
 
 class UprightBox3dFetcher(private val data: UprightBox3dImage) : Fetcher {
 

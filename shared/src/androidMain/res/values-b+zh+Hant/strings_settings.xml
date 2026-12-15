@@ -2966,4 +2966,5 @@
     <string name="settings_button_mapping_preset_swap_xy_subtitle">交換選單鍵與次要動作鍵</string>
     <string name="settings_button_mapping_preset_swap_start_select_title">交換Start／Select鍵</string>
     <string name="settings_button_mapping_preset_swap_start_select_subtitle">交換Start鍵與Select鍵的功能</string>
+    <string name="settings_permissions_status_footer">狀態：已授予%1$d／%2$d項權限</string>
 </resources>

@@ -333,7 +333,7 @@ actual class PermissionHelper @Inject constructor() {
             awakeMsBetween(lastUsedMs, nowMs, screenEvents.filter { it.first >= lastUsedMs })
 
         private const val SLEEP_STOP_SLACK_MS = 3_000L
-        const val RECENT_USE_WINDOW_MS = 15_000L
+        const val RECENT_USE_WINDOW_MS = com.nendo.argosy.util.RECENT_USE_WINDOW_MS
         private const val SCREEN_INTERACTIVE = 15
         private const val SCREEN_NON_INTERACTIVE = 16
         private val ON_SCREEN_LOOKBACKS_MS = listOf(10 * 60 * 1000L, 12 * 60 * 60 * 1000L)

@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.setup
 
+import com.nendo.argosy.data.platform.defaultRomStorageBase
 import com.nendo.argosy.platform.PlatformEnvironment as Environment
 import com.nendo.argosy.platform.PlatformStatFs as StatFs
 import com.nendo.argosy.core.storage.StorageVolumeType
@@ -20,7 +21,7 @@ class SetupFolderProbe @Inject constructor(
     private val fileAccess: FileAccessLayer
 ) {
     fun internalRomPath(): String =
-        File(Environment.getExternalStorageDirectory(), ROMS_FOLDER).absolutePath
+        (defaultRomStorageBase() ?: File(Environment.getExternalStorageDirectory(), ROMS_FOLDER)).absolutePath
 
     fun sdCardRomPath(): String? = volumes.detectStorageVolumes()
         .firstOrNull { it.type == StorageVolumeType.SD_CARD }
@@ -36,7 +37,7 @@ class SetupFolderProbe @Inject constructor(
             val stat = StatFs(existing.absolutePath)
             FolderSpace(
                 freeBytes = stat.availableBytes,
-                totalBytes = stat.totalBytes,
+                totalBytes = stat.blockCountLong * stat.blockSizeLong,
                 exists = fileAccess.isDirectory(path)
             )
         }.getOrNull()

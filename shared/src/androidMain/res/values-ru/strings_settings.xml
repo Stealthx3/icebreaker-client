@@ -3373,4 +3373,5 @@
     <string name="settings_button_mapping_preset_swap_xy_subtitle">Поменять местами контекстное меню и второе действие</string>
     <string name="settings_button_mapping_preset_swap_start_select_title">Поменять местами Start/Select</string>
     <string name="settings_button_mapping_preset_swap_start_select_subtitle">Поменять местами функции кнопок Start и Select</string>
+    <string name="settings_permissions_status_footer">Статус: предоставлено %1$d/%2$d разрешений</string>
 </resources>

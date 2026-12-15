@@ -18,5 +18,5 @@ expect object GameNativeLauncher : SteamLauncher {
 
     fun createSourcedLaunchIntent(appId: Int, gameSource: String): Intent
 
-    override val registryId: String
+    val registryId: String
 }

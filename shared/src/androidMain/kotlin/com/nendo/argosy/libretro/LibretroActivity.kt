@@ -4825,7 +4825,7 @@ open class LibretroActivity : ComponentActivity() {
         const val EXTRA_NETPLAY_JOIN_SESSION_ID = "netplay_join_session_id"
         const val EXTRA_NETPLAY_JOIN_HOST_USER_ID = "netplay_join_host_user_id"
         const val EXTRA_LAUNCH_CONTROLLER_ID = "launch_controller_id"
-        const val EXTRA_LAUNCH_BACKDROP = "launch_backdrop"
+        actual const val EXTRA_LAUNCH_BACKDROP = "launch_backdrop"
         const val ACTION_SHOW_MENU = "com.nendo.argosy.action.SHOW_MENU"
         const val ACTION_QUIT = "com.nendo.argosy.action.QUIT"
 

@@ -1,5 +1,6 @@
 package com.nendo.argosy.core.input
 
+import com.nendo.argosy.platform.padBattery
 import com.nendo.argosy.platform.PlatformBuild as Build
 import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
 import com.nendo.argosy.platform.controllerNumber
@@ -66,10 +67,7 @@ fun InputDevice.toConnectedPad(): ConnectedPad = ConnectedPad(
  * battery reporting.
  */
 fun controllerBatteryPercent(device: InputDevice): Int? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    val battery = device.batteryState
-    if (!battery.isPresent) return null
-    val capacity = battery.capacity
+    val capacity = device.padBattery()?.capacity ?: return null
     if (capacity.isNaN() || capacity < 0f) return null
     return (capacity * PERCENT).roundToInt().coerceIn(0, PERCENT.toInt())
 }

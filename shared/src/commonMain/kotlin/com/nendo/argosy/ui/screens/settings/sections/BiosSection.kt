@@ -674,7 +674,7 @@ private fun GpuDriverPromptModal(
         color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .clickableSurfaceNoFocus(onClick = onDismiss),
+            .clickableSurfaceNoFocus(enabled = !isInstalling, onClick = onSkip),
         contentAlignment = Alignment.Center
     ) {
         Column(

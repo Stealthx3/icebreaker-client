@@ -8,12 +8,12 @@ import javax.inject.Singleton
 @Singleton
 class ProcessUptime @Inject constructor() {
 
-    fun sinceStartMs(): Long = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+    fun sinceStartMs(): Long = millisSinceProcessStart()
 
     fun startedAtWallClockMs(): Long = System.currentTimeMillis() - sinceStartMs()
 
     companion object {
-        const val VERDICT_GRACE_MS = PermissionHelper.RECENT_USE_WINDOW_MS * 2
+        const val VERDICT_GRACE_MS = RECENT_USE_WINDOW_MS * 2
 
         fun insideVerdictGrace(msSinceStart: Long): Boolean = msSinceStart < VERDICT_GRACE_MS
     }

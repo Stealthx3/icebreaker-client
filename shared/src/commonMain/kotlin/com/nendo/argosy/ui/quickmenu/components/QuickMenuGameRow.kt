@@ -35,8 +35,6 @@ import com.nendo.argosy.platform.image.intrinsicWidth
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.common.rememberFileImageModel
 import com.nendo.argosy.ui.components.GameTitle
-import com.nendo.argosy.ui.quickmenu.GameRowUi
-import com.nendo.argosy.ui.quickmenu.MetadataType
 import com.nendo.argosy.ui.components.parseGameTitle
 import com.nendo.argosy.ui.primitives.ArgosyProgressBar
 import com.nendo.argosy.ui.primitives.FocusIndicators

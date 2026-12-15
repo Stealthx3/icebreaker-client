@@ -36,7 +36,7 @@ import java.io.File
  * Owns the shader chain editor and its picker for one host screen. [canImportFiles] is false on a
  * host that cannot show the file browser, which hides the picker's Import file row.
  */
-class ShaderChainManager(
+actual class ShaderChainManager actual constructor(
     private val shaderRegistry: ShaderRegistry,
     private val shaderDownloader: ShaderDownloader,
     private val previewRenderer: ShaderPreviewRenderer,
@@ -44,7 +44,7 @@ class ShaderChainManager(
     private val previewInputProvider: suspend () -> Bitmap?,
     private val sourceStore: ShaderSourceStore,
     private val canImportFiles: Boolean,
-    private val onChainChanged: ((ShaderChainConfig) -> Unit)? = null
+    private val onChainChanged: ((ShaderChainConfig) -> Unit)?
 ) {
     companion object {
         private const val TAG = "ShaderChainManager"
@@ -77,7 +77,7 @@ class ShaderChainManager(
     private var paramsJob: Job? = null
     private val libraries = mutableMapOf<String, ShaderLibrary>()
 
-    val pickerInputHandler: InputHandler = ShaderPickerInputHandler(this)
+    actual val pickerInputHandler: InputHandler = ShaderPickerInputHandler(this)
 
     actual fun getShaderRegistry(): ShaderRegistry = shaderRegistry
 
@@ -283,7 +283,7 @@ class ShaderChainManager(
      * Back inside the picker: leaves an open library category for the category list, focused on
      * the category it came from, or closes the picker from the top level.
      */
-    fun navigateBackInShaderPicker() {
+    actual fun navigateBackInShaderPicker() {
         if (shaderStack.shaderPickerCategory == null) {
             dismissShaderPicker()
             return
@@ -515,19 +515,19 @@ class ShaderChainManager(
         shaderStack = shaderStack.copy(sourceEntry = entry.copy(draft = text, errorRes = null))
     }
 
-    fun moveSourceEntryRow(row: TextEntryRow) {
+    actual fun moveSourceEntryRow(row: TextEntryRow) {
         val entry = shaderStack.sourceEntry ?: return
         shaderStack = shaderStack.copy(sourceEntry = entry.copy(focus = entry.focus.copy(row = row)))
     }
 
-    fun moveSourceEntryButton(delta: Int) {
+    actual fun moveSourceEntryButton(delta: Int) {
         val entry = shaderStack.sourceEntry ?: return
         if (entry.focus.row != TextEntryRow.BUTTONS) return
         val buttonIndex = (entry.focus.buttonIndex + delta).mod(SOURCE_ENTRY_BUTTONS)
         shaderStack = shaderStack.copy(sourceEntry = entry.copy(focus = entry.focus.copy(buttonIndex = buttonIndex)))
     }
 
-    fun confirmSourceEntry() {
+    actual fun confirmSourceEntry() {
         val entry = shaderStack.sourceEntry ?: return
         when {
             entry.focus.row == TextEntryRow.FIELD ->
@@ -537,7 +537,7 @@ class ShaderChainManager(
         }
     }
 
-    fun closeSourceEntry() {
+    actual fun closeSourceEntry() {
         shaderStack = shaderStack.copy(sourceEntry = null)
     }
 
@@ -587,7 +587,7 @@ class ShaderChainManager(
      * Opens the removal confirm for the focused row when it is a user source. Returns false
      * when the focused row is anything else.
      */
-    fun requestRemoveFocusedSource(): Boolean {
+    actual fun requestRemoveFocusedSource(): Boolean {
         val row = pickerRows().getOrNull(shaderStack.shaderPickerFocusIndex) as? ShaderPickerRow.Category
             ?: return false
         val sourceKey = row.category.sourceKey ?: return false
@@ -595,19 +595,19 @@ class ShaderChainManager(
         return true
     }
 
-    fun moveSourceRemovalFocus(delta: Int) {
+    actual fun moveSourceRemovalFocus(delta: Int) {
         val removal = shaderStack.sourceRemoval ?: return
         shaderStack = shaderStack.copy(
             sourceRemoval = removal.copy(focusIndex = (removal.focusIndex + delta).mod(REMOVAL_BUTTONS))
         )
     }
 
-    fun confirmSourceRemovalSelection() {
+    actual fun confirmSourceRemovalSelection() {
         val removal = shaderStack.sourceRemoval ?: return
         if (removal.focusIndex == REMOVAL_CONFIRM_BUTTON) removeSource(removal.sourceKey) else cancelSourceRemoval()
     }
 
-    fun cancelSourceRemoval() {
+    actual fun cancelSourceRemoval() {
         shaderStack = shaderStack.copy(sourceRemoval = null)
     }
 

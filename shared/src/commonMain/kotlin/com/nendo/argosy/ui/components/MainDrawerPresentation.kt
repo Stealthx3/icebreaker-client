@@ -95,6 +95,7 @@ fun MainDrawerPresentation(
             drawerState = slot.drawerState,
             isOpen = true,
             onNavigate = { route -> drawerFocusIndexOf(slot.items, route)?.let(onTap) },
+            onCloseApp = {},
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()

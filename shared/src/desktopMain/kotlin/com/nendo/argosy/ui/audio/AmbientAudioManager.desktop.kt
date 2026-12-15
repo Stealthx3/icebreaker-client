@@ -54,8 +54,7 @@ actual class AmbientAudioManager @Inject constructor() {
     actual fun pause() {
     }
 
-    actual fun skipNext(): Boolean {
-    }
+    actual fun skipNext(): Boolean = false
 
     actual fun skipPrevious() {
     }

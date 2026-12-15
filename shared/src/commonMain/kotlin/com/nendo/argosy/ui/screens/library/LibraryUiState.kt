@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.library
 
+import com.nendo.argosy.data.model.PlatformSystem
 import com.nendo.argosy.data.preferences.LibraryListStyle
 
 import androidx.annotation.StringRes
@@ -88,7 +89,7 @@ data class ActiveFilterEntry(
  */
 data class PlatformRef(val id: Long, val label: String, val memberIds: Set<Long> = setOf(id))
 
-private fun PlatformSystem.toPlatformRef() = PlatformRef(platform.id, platform.getDisplayName(), memberIds.toSet())
+internal fun PlatformSystem.toPlatformRef() = PlatformRef(platform.id, platform.getDisplayName(), memberIds.toSet())
 
 data class ActiveFilters(
     val searchQuery: String = "",

@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.theme
 
+import com.nendo.argosy.data.preferences.SurfaceMaterial
+import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.data.cache.GradientPreset
 import com.nendo.argosy.data.preferences.BoxArtBorderStyle
 import com.nendo.argosy.data.preferences.BoxArtBorderThickness

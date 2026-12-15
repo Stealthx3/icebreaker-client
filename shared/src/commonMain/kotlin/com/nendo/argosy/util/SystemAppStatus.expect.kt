@@ -1,5 +1,6 @@
 package com.nendo.argosy.util
 
+import com.nendo.argosy.data.model.RootScript
 import com.nendo.argosy.platform.PlatformContext
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo

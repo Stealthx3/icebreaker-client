@@ -1,7 +1,5 @@
 package com.nendo.argosy.data.download
 
-import android.system.ErrnoException
-import android.system.Os
 import com.nendo.argosy.util.Logger
 import java.io.File
 import java.io.FileInputStream
@@ -27,13 +25,6 @@ internal fun planPartial(existingBytes: Long, expectedBytes: Long): PartialPlan 
     else -> PartialPlan.Recreate
 }
 
-internal fun renameInPlace(source: File, target: File): Boolean = try {
-    Os.rename(source.absolutePath, target.absolutePath)
-    true
-} catch (e: ErrnoException) {
-    Logger.info(TAG, "Rename refused, copying | ${source.name} errno=${e.errno}")
-    false
-}
 
 internal class StagedFileMover(
     private val renameFile: (File, File) -> Boolean = ::renameInPlace

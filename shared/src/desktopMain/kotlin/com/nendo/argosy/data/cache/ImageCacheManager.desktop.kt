@@ -226,7 +226,7 @@ actual class ImageCacheManager @Inject constructor(
         private const val TAG = "ImageCacheManager"
     }
 
-    actual val heroFocus: com.nendo.argosy.data.cache.HeroFocusStore = HeroFocusStore(File(context.filesDir, "hero_focus.tsv"))
+    actual val heroFocus: com.nendo.argosy.data.cache.HeroFocusStore = HeroFocusStore(DesktopDirectories.data.resolve("files/hero_focus.tsv"))
 }
 
 private const val ART_MODEL_RELOAD_INTERVAL_MS = 1_000L

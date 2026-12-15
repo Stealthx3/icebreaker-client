@@ -75,7 +75,7 @@ class ResetSettingsDelegate @Inject constructor(
                 return@launch
             }
             databaseAdminRepository.deleteFactoryResetFiles(
-                storageBase = folderResolver.storageBase(),
+                storageBase = folderResolver.storageBase() ?: folderResolver.defaultStorageBase,
                 defaultStorageBase = folderResolver.defaultStorageBase
             )
             installerManager.removeInstalledApps(installerRepository.getAll())

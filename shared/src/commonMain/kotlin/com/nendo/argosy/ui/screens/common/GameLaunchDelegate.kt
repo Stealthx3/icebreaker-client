@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.common
 
+import com.nendo.argosy.platform.targetActivity
 import com.nendo.argosy.platform.PlatformApplication as Application
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.applicationContext
@@ -686,7 +687,7 @@ class GameLaunchDelegate @Inject constructor(
         val platformSlug = intent.getStringExtra(LibretroActivity.EXTRA_PLATFORM_SLUG)
         val slot = slotRegistry.freeSlotFor(platformSlug) ?: return
         val activity = com.nendo.argosy.libretro.slot.GameSlots.activities[slot - 1]
-        intent.setClass(application, activity)
+        intent.targetActivity(application, activity)
         com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Built-in game goes to slot $slot (${activity.simpleName})")
     }
 

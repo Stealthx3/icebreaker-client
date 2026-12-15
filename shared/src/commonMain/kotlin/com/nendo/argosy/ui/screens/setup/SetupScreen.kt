@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.setup
 
+import com.nendo.argosy.platform.isTelevision
 import com.nendo.argosy.platform.PlatformActivityNotFoundException as ActivityNotFoundException
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
@@ -121,9 +122,7 @@ fun SetupScreen(
         onPrivilegedEnable = {},
         onResult = viewModel::refreshAccess
     )
-    val homeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.onHomeRoleReturned()
-    }
+    val homeRole = rememberHomeRoleRequest(viewModel::onHomeRoleReturned)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -134,7 +133,7 @@ fun SetupScreen(
                 SetupEffect.PickCertificate -> picker = SetupPicker.CERTIFICATE
                 SetupEffect.PickClientCertificate -> picker = SetupPicker.CLIENT_CERTIFICATE
                 is SetupEffect.OpenBrowser -> context.openInBrowser(effect.url)
-                SetupEffect.RequestHomeRole -> homeRoleRequest(context)?.let { homeRole.launch(it) }
+                SetupEffect.RequestHomeRole -> homeRole()
                 SetupEffect.Finish -> currentOnComplete()
             }
         }
@@ -163,7 +162,7 @@ fun SetupScreen(
             }
         }
     }
-    val isTv = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val isTv = remember(context) { isTelevision(context) }
 
     val goBack: (() -> Unit)? = if (state.page == SetupPage.WELCOME) null else ({ viewModel.back() })
     Column(modifier = Modifier.fillMaxSize()) {

@@ -1,5 +1,7 @@
 package com.nendo.argosy.libretro.shader
 
+import com.nendo.argosy.ui.input.InputHandler
+import com.nendo.argosy.ui.components.TextEntryRow
 import com.nendo.argosy.platform.PlatformBitmap as Bitmap
 import com.nendo.argosy.platform.asImageBitmap
 import com.nendo.argosy.platform.config
@@ -11,7 +13,36 @@ import com.nendo.argosy.platform.setPixels
 import com.nendo.argosy.platform.width
 import kotlinx.coroutines.CoroutineScope
 
-expect class ShaderChainManager(shaderRegistry: ShaderRegistry, shaderDownloader: ShaderDownloader, previewRenderer: ShaderPreviewRenderer, scope: CoroutineScope, previewInputProvider: suspend () -> Bitmap?, onChainChanged: ((ShaderChainConfig) -> Unit)? = null) {
+expect class ShaderChainManager(
+    shaderRegistry: ShaderRegistry,
+    shaderDownloader: ShaderDownloader,
+    previewRenderer: ShaderPreviewRenderer,
+    scope: CoroutineScope,
+    previewInputProvider: suspend () -> Bitmap?,
+    sourceStore: ShaderSourceStore,
+    canImportFiles: Boolean,
+    onChainChanged: ((ShaderChainConfig) -> Unit)? = null
+) {
+    val pickerInputHandler: InputHandler
+
+    fun navigateBackInShaderPicker()
+
+    fun moveSourceEntryRow(row: TextEntryRow)
+
+    fun moveSourceEntryButton(delta: Int)
+
+    fun confirmSourceEntry()
+
+    fun closeSourceEntry()
+
+    fun requestRemoveFocusedSource(): Boolean
+
+    fun moveSourceRemovalFocus(delta: Int)
+
+    fun confirmSourceRemovalSelection()
+
+    fun cancelSourceRemoval()
+
     companion object {}
 
     fun getShaderRegistry(): ShaderRegistry

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 @Singleton
-actual class BatteryMonitor @Inject constructor(@ApplicationContext context: PlatformContext) {
+actual class BatteryMonitor @Inject actual constructor(@ApplicationContext context: PlatformContext) {
     private val _events = MutableSharedFlow<BatteryStep>()
     actual val events: SharedFlow<BatteryStep> = _events.asSharedFlow()
 

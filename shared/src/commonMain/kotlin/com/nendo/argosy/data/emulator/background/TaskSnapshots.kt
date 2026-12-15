@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator.background
 
+import com.nendo.argosy.platform.writeJpeg
 import com.nendo.argosy.platform.PlatformApplication as Application
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
@@ -133,7 +134,7 @@ class TaskSnapshots @Inject constructor(
             val partial = File(file.parentFile, "${file.name}.part")
             runCatching {
                 file.parentFile?.mkdirs()
-                partial.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, GAME_FRAME_QUALITY, it) }
+                partial.outputStream().use { frame.writeJpeg(it, GAME_FRAME_QUALITY) }
                 if (!partial.renameTo(file)) partial.delete()
             }.onFailure { Logger.debug(TAG, "game frame for task $taskId not written: ${it.message}") }
         }

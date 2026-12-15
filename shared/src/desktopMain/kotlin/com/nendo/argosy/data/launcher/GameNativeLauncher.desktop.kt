@@ -14,5 +14,5 @@ actual object GameNativeLauncher : SteamLauncher {
 
     override val displayName: String = "GameNative"
 
-    actual override val registryId: String = "gamenative"
+    actual val registryId: String = "gamenative"
 }

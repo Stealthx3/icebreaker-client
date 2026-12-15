@@ -3293,4 +3293,5 @@
     <string name="settings_button_mapping_preset_swap_xy_subtitle">Inverser le menu contextuel et l\'action secondaire</string>
     <string name="settings_button_mapping_preset_swap_start_select_title">Inverser Start/Select</string>
     <string name="settings_button_mapping_preset_swap_start_select_subtitle">Inverser les fonctions des boutons Start et Select</string>
+    <string name="settings_permissions_status_footer">État : %1$d/%2$d autorisations accordées</string>
 </resources>

@@ -2010,7 +2010,7 @@ class HomeViewModel @Inject constructor(
     private suspend fun noteStillVideo(path: String) {
         if (!com.nendo.argosy.core.media.VideoFileTypes.isVideoContainer(path)) return
         val reduceAnimations = preferencesRepository.preferences.first().reduceAnimations
-        val animatorsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled()
+        val animatorsEnabled = com.nendo.argosy.platform.PlatformValueAnimator.areAnimatorsEnabled()
         if (!com.nendo.argosy.domain.model.isReducedMotion(reduceAnimations, animatorsEnabled)) return
         notificationManager.show(
             title = NotificationText.Res(R.string.home_tile_file_video_still),

@@ -3135,4 +3135,5 @@
     <string name="settings_button_mapping_preset_swap_xy_subtitle">交换上下文菜单与次要操作</string>
     <string name="settings_button_mapping_preset_swap_start_select_title">交换Start/Select</string>
     <string name="settings_button_mapping_preset_swap_start_select_subtitle">互换Start与Select按钮的功能</string>
+    <string name="settings_permissions_status_footer">状态：已授予%1$d/%2$d项权限</string>
 </resources>

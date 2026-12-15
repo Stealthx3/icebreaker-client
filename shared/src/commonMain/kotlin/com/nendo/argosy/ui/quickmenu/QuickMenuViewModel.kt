@@ -30,7 +30,6 @@ import androidx.lifecycle.viewModelScope
 import com.nendo.argosy.ui.screens.common.DownloadIndicatorSource
 import com.nendo.argosy.ui.screens.common.GameActionsDelegate
 import com.nendo.argosy.ui.screens.common.LibrarySyncBus
-import com.nendo.argosy.util.FuzzySearch
 import com.nendo.argosy.util.formatPlayTime
 import com.nendo.argosy.util.formatRelativeTime
 import com.nendo.argosy.di.HiltViewModel
