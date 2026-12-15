@@ -80,6 +80,7 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
     }
     val scope = rememberCoroutineScope()
     val clipboard = remember(context) { KeyboardClipboard(context) }
+    val doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var engine by remember(request) { mutableStateOf<KeyboardEngine?>(null) }
     var choices by remember(request) { mutableStateOf<List<KeyboardLayoutChoice>>(emptyList()) }
 
@@ -113,7 +114,7 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
                 enabled = current.props.enabled,
                 maxLength = request.maxLength
             ),
-            doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis,
+            doubleTapTimeoutMs = doubleTapTimeoutMs,
             onTextChange = request.onTextChange,
             readClipboard = { clipboard.firstText() }
         )

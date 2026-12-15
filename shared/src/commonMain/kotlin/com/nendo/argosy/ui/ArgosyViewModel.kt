@@ -390,7 +390,7 @@ class ArgosyViewModel @Inject constructor(
             abIconsSwapped = glyphSwaps.ab,
             xyIconsSwapped = glyphSwaps.xy,
             swapStartSelect = glyphSwaps.startSelect,
-            buttonGlyphRemap = prefs.buttonGlyphRemap(activePad.layout, navigationButtonCapture.activeController()?.key),
+            buttonGlyphRemap = prefs.buttonGlyphRemap(activePad, navigationButtonCapture.activeController()?.key),
             menuWrapMode = prefs.menuWrapMode
         )
     }.stateIn(

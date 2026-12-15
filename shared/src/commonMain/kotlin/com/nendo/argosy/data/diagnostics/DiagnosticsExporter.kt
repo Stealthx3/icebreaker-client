@@ -39,7 +39,6 @@ import com.nendo.argosy.data.repository.InputConfigRepository
 import com.nendo.argosy.data.storage.FileAccessLayer
 import com.nendo.argosy.data.storage.FileInfo
 import com.nendo.argosy.data.storage.StoragePathUtils
-import com.nendo.argosy.data.update.BuildChannel
 import com.nendo.argosy.util.CrashRecorder
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.di.ApplicationContext
@@ -114,28 +113,10 @@ class DiagnosticsExporter @Inject constructor(
     private fun versionText(): String = lines(
         "version_name" to BuildConfig.VERSION_NAME,
         "version_code" to BuildConfig.VERSION_CODE,
-        "build_type" to BuildConfig.BUILD_TYPE,
-        "prerelease" to BuildChannel.isPrereleaseBuild
+        *diagnosticsBuildFields().toTypedArray()
     )
 
-    private fun deviceText(): String = lines(
-        "manufacturer" to Build.MANUFACTURER,
-        "brand" to Build.BRAND,
-        "model" to Build.MODEL,
-        "device" to Build.DEVICE,
-        "product" to Build.PRODUCT,
-        "hardware" to Build.HARDWARE,
-        "board" to Build.BOARD,
-        "soc" to socText(),
-        "android_release" to Build.VERSION.RELEASE,
-        "sdk" to Build.VERSION.SDK_INT,
-        "security_patch" to Build.VERSION.SECURITY_PATCH,
-        "build_id" to Build.DISPLAY,
-        "abis" to Build.SUPPORTED_ABIS.joinToString(",")
-    )
-
-    private fun socText(): String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else ""
+    private fun deviceText(): String = lines(*diagnosticsDeviceFields().toTypedArray())
 
     private fun displaysText(displays: List<DisplaySnapshot>): String = displays.joinToString(BLOCK_SEPARATOR) { d ->
         lines(
@@ -217,9 +198,7 @@ class DiagnosticsExporter @Inject constructor(
 
     private fun ZipOutputStream.writeLogcat(secrets: Set<String>) {
         val process = try {
-            ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=${Process.myPid()}")
-                .redirectErrorStream(true)
-                .start()
+            startSystemLogDump() ?: return
         } catch (e: IOException) {
             Logger.warn(TAG, "logcat unavailable for the diagnostics export", e)
             return

@@ -71,13 +71,15 @@ data class ButtonGlyphRemap(
     fun physicalFor(keyCode: Int): Int = controller?.let { maps.physicalFor(it, keyCode) } ?: keyCode
 }
 
-fun UserPreferences.buttonGlyphRemap(detected: DetectedLayout?, controller: String?): ButtonGlyphRemap =
-    ButtonGlyphRemap(
+fun UserPreferences.buttonGlyphRemap(pad: ActivePad, controller: String?): ButtonGlyphRemap {
+    val layout = controllerProfiles.forController(pad.controllerId).controllerLayout
+    return ButtonGlyphRemap(
         controller = controller,
         maps = navigationButtonMaps,
-        nintendo = ControllerDetector.isNintendoLayout(controllerLayout, detected),
-        layout = controllerLayout
+        nintendo = ControllerDetector.isNintendoLayout(layout, pad.layout),
+        layout = layout
     )
+}
 
 val LocalButtonGlyphRemap = staticCompositionLocalOf { ButtonGlyphRemap() }
 

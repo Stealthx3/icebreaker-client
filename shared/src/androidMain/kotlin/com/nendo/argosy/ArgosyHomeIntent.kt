@@ -46,10 +46,10 @@ import com.nendo.argosy.platform.pathSegments
 import com.nendo.argosy.platform.queryParameterNames
 import com.nendo.argosy.platform.scheme
 
-object ArgosyHomeIntent {
+actual object ArgosyHomeIntent {
     const val EXTRA_OPEN_RUNNING = "com.nendo.argosy.extra.OPEN_RUNNING"
-    const val RUNNING_DEEP_LINK_HOST = "running"
-    const val GAME_DEEP_LINK_HOST = "game"
+    actual const val RUNNING_DEEP_LINK_HOST = "running"
+    actual const val GAME_DEEP_LINK_HOST = "game"
 
     fun create(context: Context, openRunning: Boolean = false): Intent =
         Intent(PlatformIntent.ACTION_MAIN)
