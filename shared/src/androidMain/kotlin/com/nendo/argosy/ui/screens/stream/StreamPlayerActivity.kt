@@ -1,8 +1,8 @@
 package com.nendo.argosy.ui.screens.stream
 
-import com.nendo.argosy.platform.PlatformManifest as Manifest
-import com.nendo.argosy.platform.SuppressLint
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,7 +27,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -37,8 +37,8 @@ import com.nendo.argosy.platform.`package`
 import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
-import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
-import com.nendo.argosy.platform.PlatformUri as Uri
+import android.content.pm.PackageManager
+import android.net.Uri
 import com.nendo.argosy.platform.authority
 import com.nendo.argosy.platform.encodedPath
 import com.nendo.argosy.platform.getQueryParameter
@@ -49,9 +49,9 @@ import com.nendo.argosy.platform.pathSegments
 import com.nendo.argosy.platform.queryParameterNames
 import com.nendo.argosy.platform.scheme
 import com.nendo.argosy.platform.PlatformUris
-import com.nendo.argosy.platform.PlatformBundle as Bundle
-import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
-import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import com.nendo.argosy.platform.name
 import com.nendo.argosy.platform.device
 import com.nendo.argosy.platform.deviceId
@@ -64,7 +64,7 @@ import com.nendo.argosy.platform.repeatCount
 import com.nendo.argosy.platform.scanCode
 import com.nendo.argosy.platform.source
 import com.nendo.argosy.core.input.AndroidKeyCodes
-import com.nendo.argosy.platform.PlatformMotionEvent as MotionEvent
+import android.view.MotionEvent
 import com.nendo.argosy.platform.actionMasked
 import com.nendo.argosy.platform.getAxisValue
 import com.nendo.argosy.core.input.AndroidMotionAxes
@@ -80,7 +80,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import com.nendo.argosy.platform.PlatformActivityResultContracts as ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,7 +88,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.annotation.StringRes
-import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
+import androidx.core.content.ContextCompat
 import com.nendo.argosy.platform.displayId
 import androidx.lifecycle.lifecycleScope
 import com.nendo.argosy.DualScreenManager

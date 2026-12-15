@@ -1,8 +1,8 @@
 package com.nendo.argosy.data.emulator.background
 
 import android.app.ActivityManager
-import com.nendo.argosy.platform.PlatformApplication as Application
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.app.Application
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,11 +27,8 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformBuild as Build
-import android.app.Application
-import android.content.Context
-import android.content.Intent
 import android.os.Build
+import android.content.Intent
 import android.os.Process
 import android.view.Display
 import com.nendo.argosy.data.emulator.ActiveSession

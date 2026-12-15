@@ -1,6 +1,6 @@
 package com.nendo.argosy.libretro.slot
 
-import com.nendo.argosy.platform.PlatformBundle as Bundle
+import android.os.Bundle
 
 internal object SlotProtocol {
     const val REGISTER = 1

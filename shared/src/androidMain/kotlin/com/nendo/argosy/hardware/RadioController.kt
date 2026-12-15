@@ -1,13 +1,11 @@
 package com.nendo.argosy.hardware
 
-import com.nendo.argosy.platform.PlatformManifest as Manifest
-import com.nendo.argosy.platform.SuppressLint
-import android.bluetooth.BluetoothClass
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -33,17 +31,17 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
-import com.nendo.argosy.platform.PlatformConnectivityManager as ConnectivityManager
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import com.nendo.argosy.platform.activeNetwork
 import com.nendo.argosy.platform.getNetworkCapabilities
 import com.nendo.argosy.platform.registerDefaultNetworkCallback
 import com.nendo.argosy.platform.unregisterNetworkCallback
 import com.nendo.argosy.platform.hasCapability
-import com.nendo.argosy.platform.PlatformNetworkCapabilities as NetworkCapabilities
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
+import android.os.Build
+import android.view.InputDevice
 import com.nendo.argosy.platform.controllerNumber
 import com.nendo.argosy.platform.descriptor
 import com.nendo.argosy.platform.id
@@ -57,11 +55,8 @@ import com.nendo.argosy.platform.vendorId
 import com.nendo.argosy.platform.SOURCE_GAMEPAD
 import com.nendo.argosy.platform.SOURCE_JOYSTICK
 import com.nendo.argosy.platform.PlatformInputDevices
-import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
-import com.nendo.argosy.platform.displayId
-import android.os.Build
-import android.view.InputDevice
 import androidx.core.content.ContextCompat
+import com.nendo.argosy.platform.displayId
 import com.nendo.argosy.core.input.controllerBatteryPercent
 import com.nendo.argosy.util.RootShell
 import com.nendo.argosy.di.ApplicationContext

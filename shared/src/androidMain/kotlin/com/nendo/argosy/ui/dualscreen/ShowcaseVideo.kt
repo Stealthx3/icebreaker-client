@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.dualscreen
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -40,11 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
-import com.nendo.argosy.platform.cacheDir
-import com.nendo.argosy.platform.filesDir
-import com.nendo.argosy.platform.getQuantityString
-import com.nendo.argosy.platform.getString
-import com.nendo.argosy.platform.resources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState

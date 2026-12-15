@@ -38,7 +38,6 @@ import com.nendo.argosy.platform.PlatformBitmapConfig
 import com.nendo.argosy.platform.PlatformBitmapFactory as BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable

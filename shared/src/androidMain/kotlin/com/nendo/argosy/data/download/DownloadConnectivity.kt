@@ -1,6 +1,6 @@
 package com.nendo.argosy.data.download
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -25,17 +25,17 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformConnectivityManager as ConnectivityManager
+import android.net.ConnectivityManager
 import com.nendo.argosy.platform.activeNetwork
 import com.nendo.argosy.platform.getNetworkCapabilities
 import com.nendo.argosy.platform.registerDefaultNetworkCallback
 import com.nendo.argosy.platform.unregisterNetworkCallback
 import com.nendo.argosy.platform.hasCapability
 import com.nendo.argosy.platform.PlatformNetworkCallback
-import com.nendo.argosy.platform.PlatformNetwork as Network
-import com.nendo.argosy.platform.PlatformNetworkCapabilities as NetworkCapabilities
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import com.nendo.argosy.platform.PlatformBuild as Build
+import android.os.Build
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow

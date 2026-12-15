@@ -1,7 +1,7 @@
 package com.nendo.argosy.libretro.slot
 
 import android.content.ComponentName
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -26,7 +26,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -37,10 +37,10 @@ import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
 import android.content.ServiceConnection
-import com.nendo.argosy.platform.PlatformBundle as Bundle
-import com.nendo.argosy.platform.PlatformHandler as Handler
+import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
-import com.nendo.argosy.platform.PlatformLooper as Looper
+import android.os.Looper
 import com.nendo.argosy.platform.PlatformLoopers
 import android.os.Message
 import android.os.Messenger

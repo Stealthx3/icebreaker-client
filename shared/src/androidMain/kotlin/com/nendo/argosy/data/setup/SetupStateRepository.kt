@@ -1,6 +1,6 @@
 package com.nendo.argosy.data.setup
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -26,8 +26,8 @@ import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import android.hardware.display.DisplayManager
-import com.nendo.argosy.platform.PlatformHandler as Handler
-import com.nendo.argosy.platform.PlatformLooper as Looper
+import android.os.Handler
+import android.os.Looper
 import com.nendo.argosy.platform.PlatformLoopers
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner

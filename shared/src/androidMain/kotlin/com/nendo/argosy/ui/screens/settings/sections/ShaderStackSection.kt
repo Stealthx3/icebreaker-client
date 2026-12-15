@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nendo.argosy.res.ArgosyR as R
 import androidx.compose.ui.text.input.KeyboardType
 import com.nendo.argosy.shared.R
 import com.nendo.argosy.ui.components.FocusedScroll

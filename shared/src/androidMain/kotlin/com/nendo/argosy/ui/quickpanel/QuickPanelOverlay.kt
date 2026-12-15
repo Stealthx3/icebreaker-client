@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.quickpanel
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,10 +27,10 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformSettings as Settings
+import android.os.Build
+import android.provider.Settings
 import com.nendo.argosy.util.PlatformLog as Log
-import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
+import android.view.KeyEvent
 import com.nendo.argosy.platform.name
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.device

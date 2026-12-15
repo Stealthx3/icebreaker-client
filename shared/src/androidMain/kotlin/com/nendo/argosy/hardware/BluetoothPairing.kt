@@ -1,12 +1,12 @@
 package com.nendo.argosy.hardware
 
-import com.nendo.argosy.platform.PlatformManifest as Manifest
-import com.nendo.argosy.platform.SuppressLint
+import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -31,7 +31,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -42,9 +42,9 @@ import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
 import android.content.IntentFilter
-import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.nendo.argosy.platform.displayId
 import androidx.core.content.IntentCompat
 

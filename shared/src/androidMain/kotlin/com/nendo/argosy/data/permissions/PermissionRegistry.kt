@@ -1,7 +1,7 @@
 package com.nendo.argosy.data.permissions
 
 import android.content.ComponentName
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -26,7 +26,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -37,7 +37,7 @@ import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
 import android.content.pm.PackageInstaller
-import com.nendo.argosy.platform.PlatformUri as Uri
+import android.net.Uri
 import com.nendo.argosy.platform.authority
 import com.nendo.argosy.platform.encodedPath
 import com.nendo.argosy.platform.getQueryParameter
@@ -48,9 +48,9 @@ import com.nendo.argosy.platform.pathSegments
 import com.nendo.argosy.platform.queryParameterNames
 import com.nendo.argosy.platform.scheme
 import com.nendo.argosy.platform.PlatformUris
-import com.nendo.argosy.platform.PlatformBuild as Build
+import android.os.Build
 import android.os.PowerManager
-import com.nendo.argosy.platform.PlatformSettings as Settings
+import android.provider.Settings
 import com.nendo.argosy.data.access.PrivilegedAccess
 import com.nendo.argosy.data.emulator.background.KeepAlivePolicy
 import com.nendo.argosy.data.model.PrivilegedReach

@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.notification
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,7 +27,7 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import com.nendo.argosy.platform.PlatformBuild as Build
+import android.os.Build
 import com.nendo.argosy.util.PlatformLog as Log
 import android.view.Display
 import android.view.View

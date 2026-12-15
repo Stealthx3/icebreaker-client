@@ -3,7 +3,7 @@ package com.nendo.argosy.util
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.Display
-import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
+import androidx.core.content.ContextCompat
 import com.nendo.argosy.platform.displayId
 import com.nendo.argosy.data.preferences.ScreenOrientationMode
 import com.nendo.argosy.data.preferences.UserPreferences

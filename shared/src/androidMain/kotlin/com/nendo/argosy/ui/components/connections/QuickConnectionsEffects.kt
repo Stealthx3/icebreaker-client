@@ -2,8 +2,8 @@ package com.nendo.argosy.ui.components.connections
 
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
-import com.nendo.argosy.platform.PlatformActivityNotFoundException as ActivityNotFoundException
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.ActivityNotFoundException
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -28,7 +28,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -38,7 +38,7 @@ import com.nendo.argosy.platform.`package`
 import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
-import com.nendo.argosy.platform.PlatformUri as Uri
+import android.net.Uri
 import com.nendo.argosy.platform.authority
 import com.nendo.argosy.platform.encodedPath
 import com.nendo.argosy.platform.getQueryParameter
@@ -48,11 +48,11 @@ import com.nendo.argosy.platform.path
 import com.nendo.argosy.platform.pathSegments
 import com.nendo.argosy.platform.queryParameterNames
 import com.nendo.argosy.platform.scheme
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformSettings as Settings
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import com.nendo.argosy.platform.rememberLauncherForActivityResult
-import com.nendo.argosy.platform.PlatformActivityResultContracts as ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect

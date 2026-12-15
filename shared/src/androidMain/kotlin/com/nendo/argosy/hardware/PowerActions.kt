@@ -1,8 +1,8 @@
 package com.nendo.argosy.hardware
 
 import android.accessibilityservice.AccessibilityService
-import com.nendo.argosy.platform.PlatformActivityNotFoundException as ActivityNotFoundException
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.ActivityNotFoundException
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,7 +27,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -37,15 +37,15 @@ import com.nendo.argosy.platform.`package`
 import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
-import com.nendo.argosy.platform.PlatformConnectivityManager as ConnectivityManager
+import android.net.ConnectivityManager
 import com.nendo.argosy.platform.activeNetwork
 import com.nendo.argosy.platform.getNetworkCapabilities
 import com.nendo.argosy.platform.registerDefaultNetworkCallback
 import com.nendo.argosy.platform.unregisterNetworkCallback
 import com.nendo.argosy.platform.hasCapability
-import com.nendo.argosy.platform.PlatformNetworkCapabilities as NetworkCapabilities
+import android.net.NetworkCapabilities
 import com.nendo.argosy.platform.NET_CAPABILITY_INTERNET
-import com.nendo.argosy.platform.PlatformBuild as Build
+import android.os.Build
 import androidx.annotation.StringRes
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.notification.NotificationManager

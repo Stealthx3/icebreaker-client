@@ -1,6 +1,6 @@
 package com.nendo.argosy.libretro
 
-import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
+import android.view.InputDevice
 import com.nendo.argosy.platform.controllerNumber
 import com.nendo.argosy.platform.descriptor
 import com.nendo.argosy.platform.id

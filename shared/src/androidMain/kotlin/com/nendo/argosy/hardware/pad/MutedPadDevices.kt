@@ -1,7 +1,7 @@
 package com.nendo.argosy.hardware.pad
 
 import android.os.FileObserver
-import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

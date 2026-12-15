@@ -6,9 +6,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
-import com.nendo.argosy.platform.PlatformBitmap as Bitmap
+import android.graphics.Bitmap
 import com.nendo.argosy.platform.PlatformBitmapConfig
-import com.nendo.argosy.platform.PlatformBitmapFactory as BitmapFactory
+import android.graphics.BitmapFactory
 import com.nendo.argosy.platform.PlatformBitmaps
 import com.nendo.argosy.platform.asImageBitmap
 import com.nendo.argosy.platform.config

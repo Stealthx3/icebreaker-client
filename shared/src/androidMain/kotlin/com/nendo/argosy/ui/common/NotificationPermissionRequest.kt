@@ -1,9 +1,9 @@
 package com.nendo.argosy.ui.common
 
-import com.nendo.argosy.platform.PlatformManifest as Manifest
+import android.Manifest
 import android.app.Activity
-import com.nendo.argosy.platform.PlatformActivityNotFoundException as ActivityNotFoundException
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.ActivityNotFoundException
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -29,7 +29,7 @@ import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import android.content.ContextWrapper
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -39,9 +39,9 @@ import com.nendo.argosy.platform.`package`
 import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
-import com.nendo.argosy.platform.PlatformSettings as Settings
+import android.provider.Settings
 import com.nendo.argosy.platform.rememberLauncherForActivityResult
-import com.nendo.argosy.platform.PlatformActivityResultContracts as ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember

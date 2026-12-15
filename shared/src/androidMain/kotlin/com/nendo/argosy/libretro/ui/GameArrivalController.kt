@@ -1,9 +1,9 @@
 package com.nendo.argosy.libretro.ui
 
 import android.app.Activity
-import com.nendo.argosy.platform.PlatformColor as Color
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import com.nendo.argosy.platform.PlatformBuild as Build
+import android.os.Build
 import com.nendo.argosy.util.PlatformLog as Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

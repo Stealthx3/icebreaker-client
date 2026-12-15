@@ -1,6 +1,6 @@
 package com.nendo.argosy.data.netplay.external
 
-import com.nendo.argosy.platform.PlatformApplication as Application
+import android.app.Application
 import com.nendo.argosy.platform.applicationContext
 import com.nendo.argosy.platform.cacheDir
 import com.nendo.argosy.platform.contentResolver

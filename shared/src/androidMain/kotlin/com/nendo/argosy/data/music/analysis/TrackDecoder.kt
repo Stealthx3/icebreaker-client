@@ -4,7 +4,7 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import com.nendo.argosy.platform.PlatformProcess as Process
+import android.os.Process
 import com.nendo.argosy.domain.model.MusicTrackSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
