@@ -23,13 +23,7 @@ object GameSlots {
 
     const val PROCESS_PREFIX = ":game"
 
-    val activities: List<Class<out com.nendo.argosy.libretro.LibretroActivity>> = listOf(
-        LibretroSlot1Activity::class.java,
-        LibretroSlot2Activity::class.java,
-        LibretroSlot3Activity::class.java,
-        LibretroSlot4Activity::class.java,
-        LibretroSlot5Activity::class.java
-    )
+    val activities: List<Class<*>> = slotActivityClasses()
 
     /**
      * The room the open games share. A game takes [weightOf] its platform: the platforms whose
@@ -46,11 +40,4 @@ object GameSlots {
 
     fun isSlotActivity(className: String?): Boolean =
         className != null && activities.any { it.name == className }
-
-    private fun currentProcessName(): String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName()
-        } else {
-            runCatching { File("/proc/self/cmdline").readText().trimEnd(Char(0)) }.getOrDefault("")
-        }
 }

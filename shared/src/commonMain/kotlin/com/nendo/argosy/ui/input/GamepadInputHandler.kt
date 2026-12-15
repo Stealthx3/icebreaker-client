@@ -71,6 +71,12 @@ interface RawInputInterceptor {
     fun mapKeyToEvent(keyCode: Int, deviceId: Int): GamepadEvent?
 }
 
+/**
+ * A Home key press as Argosy's own screens read it: [TAP] is released before
+ * [SystemHotkeyDetector.GUIDE_HOLD_MS], [HOLD] is still down when that time passes.
+ */
+enum class HomePress { TAP, HOLD }
+
 @Singleton
 class GamepadInputHandler @Inject constructor(
     preferencesRepository: UserPreferencesRepository,

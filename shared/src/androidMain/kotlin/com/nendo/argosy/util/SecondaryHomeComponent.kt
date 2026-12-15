@@ -28,7 +28,7 @@ actual object SecondaryHomeComponent {
         )
     }
 
-    fun isDefaultHome(context: Context): Boolean {
+    actual fun isDefaultHome(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roles = context.getSystemService(RoleManager::class.java)
             if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) {

@@ -1598,7 +1598,7 @@ actual class SocialRepository @Inject constructor(
         }
     }
 
-    suspend fun clearPresenceCovers() = withContext(Dispatchers.IO) {
+    actual suspend fun clearPresenceCovers() = withContext(Dispatchers.IO) {
         val cacheDir = File(context.cacheDir, "presence_covers")
         if (cacheDir.exists()) cacheDir.deleteRecursively()
         attributionRepository.markDirty(StorageCategory.MISC_DOWNLOADS)

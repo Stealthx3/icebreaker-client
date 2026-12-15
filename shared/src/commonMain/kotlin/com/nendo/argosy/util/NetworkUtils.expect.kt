@@ -28,4 +28,6 @@ import com.nendo.argosy.platform.resources
 
 expect object NetworkUtils {
     fun isOnline(context: Context): Boolean
+
+    fun isMetered(context: Context): Boolean
 }

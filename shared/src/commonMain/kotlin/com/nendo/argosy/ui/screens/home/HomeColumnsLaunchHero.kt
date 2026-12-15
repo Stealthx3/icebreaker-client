@@ -41,15 +41,13 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
 import com.nendo.argosy.platform.displayId
-import coil.transition.Transition
 import com.nendo.argosy.data.model.HeroFocusSpec
-import com.nendo.argosy.ui.components.LaunchProgressEntryPoint
+import com.nendo.argosy.ui.components.launchProgressEntryPoint
 import com.nendo.argosy.ui.components.launch.LaunchHeroBackdrop
 import com.nendo.argosy.ui.components.launch.LaunchHeroOrigin
 import com.nendo.argosy.ui.components.launch.LaunchHeroOrigins
 import com.nendo.argosy.ui.components.launch.LaunchHeroTakeover
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import dagger.hilt.android.EntryPointAccessors
 import kotlin.math.roundToInt
 
 @Composable
@@ -103,7 +101,7 @@ internal fun ColumnsLaunchTakeoverArt(
                 isScreenshot = art.origin.artIsScreenshot,
                 requestSizePx = art.origin.bounds.height.roundToInt(),
                 frame = HomeHeroFrame(art.heroSpec, FOCUSED_WIDTH_PROGRESS),
-                transition = Transition.Factory.NONE
+                transition = Any.NONE
             )
         }
     }
@@ -117,7 +115,6 @@ private const val FOCUSED_WIDTH_PROGRESS = 1f
 private fun rememberLaunchHeroOrigins(): LaunchHeroOrigins {
     val context = LocalContext.current
     return remember(context) {
-        EntryPointAccessors.fromApplication(context.applicationContext, LaunchProgressEntryPoint::class.java)
-            .launchHeroOrigins()
+        launchProgressEntryPoint(context).launchHeroOrigins()
     }
 }

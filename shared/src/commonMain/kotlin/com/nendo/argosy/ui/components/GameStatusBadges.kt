@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nendo.argosy.res.stringResource
-import androidx.compose.ui.res.vectorResource
+import com.nendo.argosy.res.vectorResource
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.screens.home.GameDownloadIndicator
 import com.nendo.argosy.ui.screens.home.HomeGameUi

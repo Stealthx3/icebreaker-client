@@ -269,7 +269,7 @@ class ShaderChainManager(
         refreshPickerSources()
     }
 
-    fun dismissShaderPicker() {
+    actual fun dismissShaderPicker() {
         shaderStack = shaderStack.copy(
             showShaderPicker = false,
             shaderPickerCategory = null,
@@ -349,7 +349,7 @@ class ShaderChainManager(
     fun pickerInstalledIds(): Set<String> =
         shaderRegistry.getInstalledIds() + shaderRegistry.getCustomShaders().map { it.id }
 
-    fun moveShaderPickerFocus(delta: Int) {
+    actual fun moveShaderPickerFocus(delta: Int) {
         val maxIndex = (pickerRows().size - 1)
             .coerceAtLeast(0)
         val newIndex = (shaderStack.shaderPickerFocusIndex + delta)
@@ -357,7 +357,7 @@ class ShaderChainManager(
         shaderStack = shaderStack.copy(shaderPickerFocusIndex = newIndex)
     }
 
-    fun jumpShaderPickerSection(direction: Int) {
+    actual fun jumpShaderPickerSection(direction: Int) {
         val sectionStarts = ShaderPickerCatalog.sectionStarts(pickerRows())
         if (sectionStarts.isEmpty()) return
 
@@ -370,7 +370,7 @@ class ShaderChainManager(
         shaderStack = shaderStack.copy(shaderPickerFocusIndex = targetIndex)
     }
 
-    fun confirmShaderPickerSelection() {
+    actual fun confirmShaderPickerSelection() {
         if (shaderStack.downloadingShaderId != null) return
         val row = pickerRows().getOrNull(shaderStack.shaderPickerFocusIndex) ?: return
         val entry = when (row) {

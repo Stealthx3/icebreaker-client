@@ -90,7 +90,7 @@ actual class ControllerInputMapper : KeyMapper {
         return results
     }
 
-    fun hasAnalogMappingForAxis(device: InputDevice, axis: Int): Boolean {
+    actual fun hasAnalogMappingForAxis(device: InputDevice, axis: Int): Boolean {
         val mapping = mappingFor(device) ?: return false
         return mapping.keys.any { it is InputSource.AnalogDirection && it.axis == axis }
     }
@@ -99,7 +99,7 @@ actual class ControllerInputMapper : KeyMapper {
      * The retro button this device's resolved mapping sends [keyCode] to, or null when no mapping
      * was resolved or the key is unbound within it.
      */
-    fun retroButtonFor(device: InputDevice, keyCode: Int): Int? =
+    actual fun retroButtonFor(device: InputDevice, keyCode: Int): Int? =
         mappingFor(device)
             ?.takeIf { it.isNotEmpty() }
             ?.get(InputSource.Button(keyCode))

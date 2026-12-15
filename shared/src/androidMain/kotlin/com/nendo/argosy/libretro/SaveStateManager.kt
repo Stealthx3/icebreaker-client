@@ -63,7 +63,7 @@ actual class SaveStateManager actual constructor(
         val repair: suspend (File) -> Boolean
     )
 
-    fun getRtcFile(): File = File(savesDir, "$romBaseName.rtc")
+    actual fun getRtcFile(): File = File(savesDir, "$romBaseName.rtc")
 
     actual fun withRtcFromDisk(result: RestoreResult): RestoreResult =
         result.copy(rtcData = getRtcFile().takeIf { it.isFile && it.length() > 0 }?.readBytes())
@@ -282,7 +282,7 @@ actual class SaveStateManager actual constructor(
      * casualSaveInHardcore. A save on disk in another emulator's form is rewritten through
      * [formRepair] first, after a rollback copy of it is kept.
      */
-    suspend fun restoreSaveForLaunchMode(launchMode: LaunchMode): RestoreResult =
+    actual suspend fun restoreSaveForLaunchMode(launchMode: LaunchMode): RestoreResult =
         inCoreForm(placeSaveForLaunchMode(launchMode))
 
     private suspend fun inCoreForm(result: RestoreResult): RestoreResult {
@@ -709,7 +709,7 @@ actual class SaveStateManager actual constructor(
      * ever quick-saves would have nothing on the server at all. The auto slot is the one slot sync
      * carries, and it holds what it says: the most recent quick-save.
      */
-    fun performQuickSave(stateData: ByteArray, screenshot: Bitmap? = null, saveMemory: ByteArray? = null): Boolean {
+    actual fun performQuickSave(stateData: ByteArray, screenshot: Bitmap?, saveMemory: ByteArray?): Boolean {
         val emptyIndex = (0 until QUICK_RING_SIZE).firstOrNull {
             !getSlotFile(QUICK_SLOT_BASE + it).exists()
         }
@@ -749,12 +749,11 @@ actual class SaveStateManager actual constructor(
      * Writes [stateData] to [slotNumber]. For the auto slot only, the state is recorded against the
      * file's length and modification time and against [saveMemory]; null records nothing for it.
      */
-    fun performSlotSave(
+    actual fun performSlotSave(
         slotNumber: Int,
         stateData: ByteArray,
-        screenshot: Bitmap? = null,
-        saveMemory: () -> ByteArray? = { null }
-    ): Boolean {
+        screenshot: Bitmap?,
+        saveMemory: () -> ByteArray?): Boolean {
         if (stateData.isEmpty()) {
             Log.e(TAG, "Refusing to save an empty state to slot $slotNumber; the core produced nothing")
             return false
@@ -890,7 +889,7 @@ actual class SaveStateManager actual constructor(
         null
     }
 
-    fun deleteSlot(slotNumber: Int): Boolean {
+    actual fun deleteSlot(slotNumber: Int): Boolean {
         return try {
             val stateFile = getSlotFile(slotNumber)
             val screenshotFile = getSlotScreenshotFile(slotNumber)

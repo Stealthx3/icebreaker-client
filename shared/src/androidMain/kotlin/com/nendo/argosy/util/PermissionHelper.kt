@@ -12,7 +12,6 @@ import com.nendo.argosy.data.emulator.PresenceEventKind
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class UsageStatsAvailability { AVAILABLE, UNAVAILABLE_ON_DEVICE, DENIED }
 
 @Singleton
 actual class PermissionHelper @Inject constructor() {
@@ -30,10 +29,10 @@ actual class PermissionHelper @Inject constructor() {
     fun canRequestUsageStats(context: Context): Boolean =
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).resolveActivity(context.packageManager) != null
 
-    fun usageStatsAvailability(context: Context): UsageStatsAvailability =
+    actual fun usageStatsAvailability(context: Context): UsageStatsAvailability =
         availabilityOf(granted = hasUsageStatsPermission(context), settingsScreenExists = canRequestUsageStats(context))
 
-    fun openUsageStatsSettings(context: Context) {
+    actual fun openUsageStatsSettings(context: Context) {
         val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
@@ -155,8 +154,7 @@ actual class PermissionHelper @Inject constructor() {
     actual fun isPackageOnScreenOrRecent(
         context: Context,
         packageName: String,
-        recencyMs: Long = RECENT_USE_WINDOW_MS
-    ): Boolean? {
+        recencyMs: Long): Boolean? {
         if (usageStatsAvailability(context) != UsageStatsAvailability.AVAILABLE) return null
         val scan = scanLifecycle(context, packageName)
         scan?.onScreen?.let { return it }

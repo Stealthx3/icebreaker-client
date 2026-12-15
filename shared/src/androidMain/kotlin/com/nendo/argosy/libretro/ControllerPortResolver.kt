@@ -63,7 +63,7 @@ actual class ControllerPortResolver : PortResolver {
      * Settings assignments are kept. Returns the seats the disconnected pads held before the
      * release, by controller id.
      */
-    fun releaseDisconnected(connectedControllerIds: Set<String>): Map<String, Int> {
+    actual fun releaseDisconnected(connectedControllerIds: Set<String>): Map<String, Int> {
         val released = (sessionSeats.keys + claimedPorts.keys)
             .filter { it !in connectedControllerIds }
             .mapNotNull { id -> seatOf(id)?.let { id to it } }
@@ -122,7 +122,7 @@ actual class ControllerPortResolver : PortResolver {
      * The seat this pad holds right now, by controller id. A settings assignment whose seat another
      * pad has taken for the session does not count.
      */
-    fun seatOf(controllerId: String): Int? =
+    actual fun seatOf(controllerId: String): Int? =
         sessionSeats[controllerId]
             ?: controllerOrder[controllerId]?.takeIf { port -> seatTakers[port].let { it == null || it == controllerId } }
             ?: claimedPorts[controllerId]

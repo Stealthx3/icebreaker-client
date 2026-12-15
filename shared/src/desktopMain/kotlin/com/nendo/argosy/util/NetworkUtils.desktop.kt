@@ -9,4 +9,6 @@ import com.nendo.argosy.platform.resources
 
 actual object NetworkUtils {
     actual fun isOnline(context: Context): Boolean = false
+
+    actual fun isMetered(context: Context): Boolean = false
 }

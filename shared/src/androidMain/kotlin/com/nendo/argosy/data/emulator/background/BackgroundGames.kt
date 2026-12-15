@@ -97,9 +97,9 @@ actual class BackgroundGames @Inject constructor(
     private var started = false
 
     private val _recorded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val recorded: SharedFlow<Unit> = _recorded.asSharedFlow()
+    actual val recorded: SharedFlow<Unit> = _recorded.asSharedFlow()
 
-    val isSupported: Boolean get() = keepAlivePolicy.isSupported
+    actual val isSupported: Boolean get() = keepAlivePolicy.isSupported
 
     actual suspend fun keepsAlive(emulatorPackage: String): Boolean = keepAlivePolicy.keepsAlive(emulatorPackage)
 
@@ -124,7 +124,7 @@ actual class BackgroundGames @Inject constructor(
      * Every session end is recorded on its own; a caller that needs the record at once can call
      * this directly.
      */
-    suspend fun remember(session: ActiveSession) {
+    actual suspend fun remember(session: ActiveSession) {
         if (session.emulatorPackage == EmulatorRegistry.BUILTIN_PACKAGE || session.isStream) return
         if (!keepsAlive(session.emulatorPackage)) return
         val pid = read()?.processes?.get(session.emulatorPackage)?.pid ?: return
@@ -147,7 +147,7 @@ actual class BackgroundGames @Inject constructor(
      * task and one per game slot. Off root only the built-in games are listed.
      * Records whose emulator process is gone or was restarted are dropped from the store here.
      */
-    suspend fun refresh(): List<RunningApp> = externalApps() + builtInApps()
+    actual suspend fun refresh(): List<RunningApp> = externalApps() + builtInApps()
 
     private suspend fun externalApps(): List<RunningApp> {
         if (!isSupported) return emptyList()
@@ -178,7 +178,7 @@ actual class BackgroundGames @Inject constructor(
             packageManager.getLeanbackLaunchIntentForPackage(packageName) != null
     }
 
-    fun builtInApps(): List<RunningApp> = listOfNotNull(mainProcessGame(), streamApp()) + liveSlots()
+    actual fun builtInApps(): List<RunningApp> = listOfNotNull(mainProcessGame(), streamApp()) + liveSlots()
         .sortedBy { it.slotIndex }
         .map { slot ->
             builtInRunningApp(
@@ -198,7 +198,7 @@ actual class BackgroundGames @Inject constructor(
      * Whether a built-in [platformSlug] game can start without closing another: a slot is free and
      * the games already open leave room for its weight.
      */
-    fun hasRoomFor(platformSlug: String?): Boolean = slotRegistry.freeSlotFor(platformSlug) != null
+    actual fun hasRoomFor(platformSlug: String?): Boolean = slotRegistry.freeSlotFor(platformSlug) != null
 
     private fun liveSlots(): List<com.nendo.argosy.libretro.slot.LiveSlot> {
         val activityManager = application.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -298,7 +298,7 @@ actual class BackgroundGames @Inject constructor(
      * The running app holding [gameId] (and [variantFileId]) in [emulatorPackage], or null when
      * that emulator is not running it.
      */
-    suspend fun liveGame(gameId: Long, variantFileId: Long?, emulatorPackage: String): RunningApp? {
+    actual suspend fun liveGame(gameId: Long, variantFileId: Long?, emulatorPackage: String): RunningApp? {
         val candidates = if (emulatorPackage == EmulatorRegistry.BUILTIN_PACKAGE) {
             builtInApps().filter { it.packageName == EmulatorRegistry.BUILTIN_PACKAGE }
         } else {
@@ -311,7 +311,7 @@ actual class BackgroundGames @Inject constructor(
      * The app [packageName] runs, for an external emulator; built-in games are listed by
      * [builtInApps], one per slot.
      */
-    suspend fun liveApp(packageName: String): RunningApp? =
+    actual suspend fun liveApp(packageName: String): RunningApp? =
         if (packageName == EmulatorRegistry.BUILTIN_PACKAGE || !isSupported) null
         else externalApps().firstOrNull { it.packageName == packageName }
 
@@ -320,7 +320,7 @@ actual class BackgroundGames @Inject constructor(
      * whatever Argosy last drew. Another app's task falls back to the system's transition when the
      * root shell cannot switch transitions off. False when the system refused.
      */
-    suspend fun bringToFront(taskId: Int): Boolean = withContext(Dispatchers.IO) {
+    actual suspend fun bringToFront(taskId: Int): Boolean = withContext(Dispatchers.IO) {
         val activityManager = application.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val own = ownTask(activityManager, taskId)
         if (own != null && startWithoutTransition(own, taskId)) return@withContext true
@@ -380,7 +380,7 @@ actual class BackgroundGames @Inject constructor(
      * Closes [app]. A game slot is asked to save and quit on its own; the built-in game in Argosy's
      * process has its task removed; an external app is force-stopped.
      */
-    suspend fun close(app: RunningApp) {
+    actual suspend fun close(app: RunningApp) {
         if (app.packageName == StreamSessionManager.STREAM_PACKAGE) {
             streamSessions.get().saveAndExit()
             return

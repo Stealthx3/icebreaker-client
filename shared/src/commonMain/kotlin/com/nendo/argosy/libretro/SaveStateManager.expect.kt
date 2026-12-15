@@ -59,9 +59,14 @@ expect class SaveStateManager(savesDir: File, statesDir: File, romPath: String, 
 
     fun getQuickRingInfoList(): List<SlotInfo>
 
-    fun performQuickSave(stateData: ByteArray, screenshot: Bitmap? = null): Boolean
+    fun performQuickSave(stateData: ByteArray, screenshot: Bitmap? = null, saveMemory: ByteArray? = null): Boolean
 
-    fun performSlotSave(slotNumber: Int, stateData: ByteArray, screenshot: Bitmap? = null): Boolean
+    fun performSlotSave(
+        slotNumber: Int,
+        stateData: ByteArray,
+        screenshot: Bitmap? = null,
+        saveMemory: () -> ByteArray? = { null }
+    ): Boolean
 
     fun deleteSlot(slotNumber: Int): Boolean
 }

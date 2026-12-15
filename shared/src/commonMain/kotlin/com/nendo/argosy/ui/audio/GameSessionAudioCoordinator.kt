@@ -27,7 +27,7 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.data.emulator.ActiveSession
 import com.nendo.argosy.data.emulator.EmulatorRegistry
-import com.nendo.argosy.data.emulator.GameSessionService
+import com.nendo.argosy.data.emulator.setGameSessionMusicPlaying
 import com.nendo.argosy.data.emulator.PlaySessionTracker
 import com.nendo.argosy.data.permissions.PermissionRegistry
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
@@ -80,7 +80,7 @@ class GameSessionAudioCoordinator @Inject constructor(
                 ambientAudioManager.playback.map { it.isPlaying }
             ) { inSession, playing -> inSession && playing }
                 .distinctUntilChanged()
-                .collect { GameSessionService.setMusicPlaying(context, it) }
+                .collect { setGameSessionMusicPlaying(context, it) }
         }
     }
 

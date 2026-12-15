@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator
 
+import com.nendo.argosy.data.streaming.StreamClaim
 import com.nendo.argosy.core.event.GameUpdateBus
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
@@ -497,6 +498,14 @@ actual class PlaySessionTracker @Inject constructor(
 
     actual val sessionEnding: kotlinx.coroutines.flow.StateFlow<Boolean> =
         kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual fun endStreamSession(claim: StreamClaim) = Unit
+
+    actual fun onBuiltInGamePaused() = Unit
+
+    actual fun onBuiltInGameResumed() = Unit
+
+    actual fun startStreamSession(gameId: Long, claim: StreamClaim): Boolean = false
 }
 
 private fun ActiveSession.toSaveInput() = SessionSaveInput(

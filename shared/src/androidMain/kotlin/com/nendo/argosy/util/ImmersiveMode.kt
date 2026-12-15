@@ -118,7 +118,7 @@ actual class LauncherSystemBars(private val window: Window) {
         statusHeldHidden.value = hold
     }
 
-    fun follow(scope: CoroutineScope, preferences: Flow<UserPreferences>) {
+    actual fun follow(scope: CoroutineScope, preferences: Flow<UserPreferences>) {
         followJob?.cancel()
         followJob = scope.launch {
             combine(preferences, statusHeldHidden) { prefs, held -> SystemBarVisibility.forLauncher(prefs, held) }

@@ -12,3 +12,7 @@ internal object StagingVolumes {
     fun appDirFor(destinationPath: String, appDirsByVolumeRoot: Map<String, File>): File? =
         matchMountKey(destinationPath, appDirsByVolumeRoot.keys)?.let(appDirsByVolumeRoot::get)
 }
+
+internal const val ARCHIVE_SUBDIR = "archive"
+
+internal const val OUTPUT_SUBDIR = "out"

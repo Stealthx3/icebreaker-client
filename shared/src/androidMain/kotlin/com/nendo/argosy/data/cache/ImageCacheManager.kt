@@ -133,7 +133,7 @@ actual class ImageCacheManager @Inject constructor(
 ) {
     private val artModelScope = SafeCoroutineScope(Dispatchers.IO, "GameArtModel")
 
-    val gameArt: StateFlow<GameArtSnapshot> = flow {
+    actual val gameArt: StateFlow<GameArtSnapshot> = flow {
         var index: GameArtIndex? = null
         gameArtDao.observeRowCount().conflate().collect {
             val previous = index
@@ -258,7 +258,7 @@ actual class ImageCacheManager @Inject constructor(
     private val logoQueue = Channel<PlatformLogoCacheRequest>(256)
     private val missingArt = MissingArtRegistry(File(context.filesDir, "missing_art.tsv"))
 
-    val heroFocus = HeroFocusStore(File(context.filesDir, "hero_focus.tsv"))
+    actual val heroFocus = HeroFocusStore(File(context.filesDir, "hero_focus.tsv"))
 
     private val coverQueue = Channel<ImageCacheRequest>(256)
 

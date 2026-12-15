@@ -20,6 +20,18 @@ actual class RadioController @Inject constructor() {
     actual fun hasBluetoothPermission(): Boolean = false
 
     actual fun pairedDevices(): List<PairedBluetoothDevice> = emptyList()
+
+    actual val bluetooth: BluetoothPairing = BluetoothPairing()
+
+    actual fun hasWifiPermission(): Boolean = false
+
+    actual fun publicWifiConnection(): WifiConnection? = null
+
+    actual fun publicWifiScanResults(): List<WifiScanResult> = emptyList()
+
+    actual fun startPublicWifiScan(): Boolean = false
+
+    actual fun wifiPermissions(): List<String> = emptyList()
 }
 
 /**

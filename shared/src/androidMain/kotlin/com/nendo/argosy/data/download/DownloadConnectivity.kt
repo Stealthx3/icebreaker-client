@@ -41,13 +41,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
 
-internal fun interface DownloadConnectivity {
-    fun availability(): Flow<Boolean>
-
-    companion object {
-        val AlwaysAvailable = DownloadConnectivity { flowOf(true) }
-    }
-}
 
 internal class AndroidDownloadConnectivity(context: Context) : DownloadConnectivity {
     private val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -76,3 +69,5 @@ internal class AndroidDownloadConnectivity(context: Context) : DownloadConnectiv
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }
 }
+
+internal actual fun downloadConnectivity(context: com.nendo.argosy.platform.PlatformContext): DownloadConnectivity = AndroidDownloadConnectivity(context)

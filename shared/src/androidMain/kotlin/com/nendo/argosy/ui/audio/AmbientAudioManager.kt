@@ -162,7 +162,7 @@ actual class AmbientAudioManager @Inject constructor(
      * ducks to the session's level and returns to the full music volume when the session ends; music
      * the launcher faded on its way into this game comes back.
      */
-    fun setGameSession(session: GameSessionAudio?) {
+    actual fun setGameSession(session: GameSessionAudio?) {
         if (session == gameSession) return
         gameSession = session
         Log.d(TAG, "game session audio: $session")
@@ -263,7 +263,7 @@ actual class AmbientAudioManager @Inject constructor(
 
     private var repeat = MusicRepeatMode.ALL
 
-    fun setRepeat(mode: MusicRepeatMode) {
+    actual fun setRepeat(mode: MusicRepeatMode) {
         if (repeat == mode) return
         repeat = mode
         Logger.verbose(TAG) { "setRepeat=$mode" }
@@ -336,20 +336,19 @@ actual class AmbientAudioManager @Inject constructor(
         applyQueueUpdate(tracks)
     }
 
-    fun playSelection(sourceId: String, sourceLabel: String?, tracks: List<MusicQueueTrack>) {
+    actual fun playSelection(sourceId: String, sourceLabel: String?, tracks: List<MusicQueueTrack>) {
         startQueue(sourceId, sourceLabel) { queue.load(tracks) }
         Log.d(TAG, "playSelection: $sourceId, ${tracks.size} tracks")
         queue.current?.let { preparePlayer(it, autoStart = true) }
         publish()
     }
 
-    fun playTracks(
+    actual fun playTracks(
         sourceId: String,
         label: String?,
         tracks: List<MusicQueueTrack>,
         startIndex: Int,
-        startPositionMs: Long = 0L
-    ): Int {
+        startPositionMs: Long): Int {
         startQueue(sourceId, label) { queue.loadAt(tracks, startIndex) }
         Log.d(TAG, "playTracks: $sourceId, ${tracks.size} tracks from $startIndex")
         queue.current?.let { preparePlayer(it, autoStart = true, startPositionMs = startPositionMs) }
@@ -361,7 +360,7 @@ actual class AmbientAudioManager @Inject constructor(
      * Adds [tracks] to the queue started by the [playTracks] call that returned [token]. Ignored
      * once any other queue has replaced it.
      */
-    fun appendTracks(token: Int, tracks: List<MusicQueueTrack>) {
+    actual fun appendTracks(token: Int, tracks: List<MusicQueueTrack>) {
         if (token != generation || tracks.isEmpty()) return
         queue.append(tracks)
         Log.d(TAG, "appendTracks: ${tracks.size} more, ${queue.size} queued")
@@ -408,7 +407,7 @@ actual class AmbientAudioManager @Inject constructor(
         publish()
     }
 
-    fun skipNext(): Boolean {
+    actual fun skipNext(): Boolean {
         if (queue.isEmpty || (!overrideActive && queue.isAtLast)) return false
         gate.suspended = false
         consecutiveFailures = 0
@@ -455,9 +454,9 @@ actual class AmbientAudioManager @Inject constructor(
         restartAtCurrentIndex(resume = true)
     }
 
-    fun seekBy(deltaMs: Long) = seek(SeekRequest.By(deltaMs))
+    actual fun seekBy(deltaMs: Long) = seek(SeekRequest.By(deltaMs))
 
-    fun seekTo(positionMs: Long) = seek(SeekRequest.To(positionMs))
+    actual fun seekTo(positionMs: Long) = seek(SeekRequest.To(positionMs))
 
     private fun seek(request: SeekRequest) {
         val current = slot ?: return
@@ -474,7 +473,7 @@ actual class AmbientAudioManager @Inject constructor(
             .onFailure { target.pendingSeekMs = null }
     }
 
-    fun positionSnapshot(): PlaybackPosition? {
+    actual fun positionSnapshot(): PlaybackPosition? {
         val current = slot ?: return null
         if (!current.prepared) return null
         return runCatching {
@@ -842,7 +841,7 @@ actual class AmbientAudioManager @Inject constructor(
         disposePlayer(stash.player)
     }
 
-    fun suspend() {
+    actual fun suspend() {
         if (keepsPlayingThroughGame()) {
             Log.d(TAG, "suspend skipped: music keeps playing through the game")
             return
@@ -872,7 +871,7 @@ actual class AmbientAudioManager @Inject constructor(
         resumeFromSuspend()
     }
 
-    fun holdSilence() {
+    actual fun holdSilence() {
         gate.silenceHolds++
         Log.d(TAG, "silence hold acquired (${gate.silenceHolds})")
         fadeOut()

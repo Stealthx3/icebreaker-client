@@ -125,7 +125,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.nendo.argosy.res.pluralStringResource
 import com.nendo.argosy.res.stringResource
-import androidx.compose.ui.res.vectorResource
+import com.nendo.argosy.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.di.hiltViewModel

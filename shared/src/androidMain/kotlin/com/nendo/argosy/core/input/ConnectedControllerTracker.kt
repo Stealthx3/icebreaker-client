@@ -32,16 +32,6 @@ private const val CONTROLLER_EVENT_BUFFER = 16
 private const val BATTERY_POLL_MS = 60_000L
 private const val CONNECT_SETTLE_MS = 1_500L
 
-fun controllerIdOf(device: InputDevice): String =
-    "${device.vendorId}:${device.productId}:${device.descriptor}"
-
-/**
- * The profile for the input device [deviceId], or [ControllerProfiles.defaults] when the device is
- * gone or has none. Reads only the in-process device cache and the in-memory profiles.
- */
-fun ControllerProfiles.forDevice(deviceId: Int): ControllerProfile =
-    forController(InputDevice.getDevice(deviceId)?.let(::controllerIdOf))
-
 @Singleton
 actual class ConnectedControllerTracker @Inject constructor(
     @ApplicationContext private val context: Context
@@ -61,10 +51,10 @@ actual class ConnectedControllerTracker @Inject constructor(
      * Every physical pad connected now, with its name and battery level. Battery levels are read
      * again at each device change and once a minute while a non-built-in pad is connected.
      */
-    val controllers: StateFlow<List<ConnectedPad>> = _controllers.asStateFlow()
+    actual val controllers: StateFlow<List<ConnectedPad>> = _controllers.asStateFlow()
 
     private val _connectedControllerIds = MutableStateFlow(idsOf(_controllers.value))
-    val connectedControllerIds: StateFlow<Set<String>> = _connectedControllerIds.asStateFlow()
+    actual val connectedControllerIds: StateFlow<Set<String>> = _connectedControllerIds.asStateFlow()
 
     private val _controllerEvents = MutableSharedFlow<ControllerEvent>(
         extraBufferCapacity = CONTROLLER_EVENT_BUFFER,
@@ -75,16 +65,16 @@ actual class ConnectedControllerTracker @Inject constructor(
      * Pads connecting and disconnecting after this process first read its pads. Pads present at
      * that first read never appear here as connecting.
      */
-    val controllerEvents: SharedFlow<ControllerEvent> = _controllerEvents.asSharedFlow()
+    actual val controllerEvents: SharedFlow<ControllerEvent> = _controllerEvents.asSharedFlow()
 
-    val activeController: StateFlow<ActiveController?> = activeState.active
+    actual val activeController: StateFlow<ActiveController?> = activeState.active
 
     /**
      * [activeController]'s id with its layout, or no id and the first connected pad's layout until
      * a pad has sent input. Re-detected whenever the active pad changes or any input device is
      * added, changed or removed.
      */
-    val activePad: StateFlow<ActivePad> =
+    actual val activePad: StateFlow<ActivePad> =
         combine(activeController, deviceGeneration) { active, _ -> activePadOf(active) }
             .flowOn(Dispatchers.IO)
             .stateIn(scope, SharingStarted.Eagerly, activePadOf(null))
@@ -115,9 +105,9 @@ actual class ConnectedControllerTracker @Inject constructor(
      * Whether the input device [deviceId] has been removed since this process started. Android
      * never reuses a device id within a boot.
      */
-    fun wasRemoved(deviceId: Int): Boolean = deviceId in removedDeviceIds
+    actual fun wasRemoved(deviceId: Int): Boolean = deviceId in removedDeviceIds
 
-    fun noteInput(event: InputEvent) = activeState.noteInput(event)
+    actual fun noteInput(event: InputEvent) = activeState.noteInput(event)
 
     /**
      * Freezes [activeController] against input while a mapping capture waits for its press.
@@ -133,7 +123,7 @@ actual class ConnectedControllerTracker @Inject constructor(
      * refresh. Reading a pad asks the system for its battery, which can stall for seconds on some
      * Bluetooth pads, so the caller's thread never does it.
      */
-    fun refresh(): Job = scope.launch(refreshLane) { refreshNow() }
+    actual fun refresh(): Job = scope.launch(refreshLane) { refreshNow() }
 
     private fun refreshNow() {
         val snapshot = readControllers()

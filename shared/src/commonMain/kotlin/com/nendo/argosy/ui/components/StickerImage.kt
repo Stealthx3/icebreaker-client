@@ -36,8 +36,6 @@ import com.nendo.argosy.platform.width
 import com.nendo.argosy.platform.PlatformBitmaps
 import com.nendo.argosy.platform.PlatformBitmapConfig
 import com.nendo.argosy.platform.PlatformBitmapFactory as BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,10 +73,10 @@ import com.nendo.argosy.platform.image.bitmap
 import com.nendo.argosy.platform.image.intrinsicHeight
 import com.nendo.argosy.platform.image.intrinsicWidth
 
-private const val STICKER_DECODE_MAX_SIDE = 1024
-private const val OUTLINE_DIRECTIONS = 24
-private const val OUTLINE_RINGS = 3
-private const val OUTLINE_CACHE_DIR = "sticker_outlines"
+internal const val STICKER_DECODE_MAX_SIDE = 1024
+internal const val OUTLINE_DIRECTIONS = 24
+internal const val OUTLINE_RINGS = 3
+internal const val OUTLINE_CACHE_DIR = "sticker_outlines"
 
 /**
  * The name an outline mask is cached under. It changes with the source file's path, size or
@@ -100,66 +98,14 @@ val StickerOutlineWidth.ratio: Float
         StickerOutlineWidth.THICK -> ComponentDefaults.CustomGrid.stickerOutlineThickRatio
     }
 
-private class OutlinedSticker(
+internal class OutlinedSticker(
     val sticker: ImageBitmap,
     val outline: ImageBitmap,
     val padPx: Int
 )
 
-private object StickerOutlineStore {
-    private val lock = Mutex()
-
-    suspend fun load(context: Context, path: String, widthRatio: Float): OutlinedSticker? =
-        withContext(Dispatchers.IO) {
-            val source = File(path)
-            if (!source.isFile) return@withContext null
-            val sticker = decodeBounded(path) ?: return@withContext null
-            val padPx = (minOf(sticker.width, sticker.height) * widthRatio).roundToInt().coerceAtLeast(1)
-            val key = stickerOutlineCacheKey(path, source.lastModified(), source.length(), widthRatio)
-            val cached = File(File(context.cacheDir, OUTLINE_CACHE_DIR), "$key.png")
-            val outline = lock.withLock {
-                cached.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
-                    ?: traceOutline(sticker, padPx).also { write(cached, it) }
-            }
-            OutlinedSticker(sticker.asImageBitmap(), outline.asImageBitmap(), padPx)
-        }
-
-    private fun decodeBounded(path: String): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= STICKER_DECODE_MAX_SIDE) sample *= 2
-        return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-    }
-
-    private fun traceOutline(sticker: Bitmap, padPx: Int): Bitmap {
-        val mask = sticker.extractAlpha()
-        val out = PlatformBitmaps.createBitmap(sticker.width + padPx * 2, sticker.height + padPx * 2, PlatformBitmapConfig.ARGB_8888)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = com.nendo.argosy.platform.PlatformColor.WHITE }
-        for (ring in 1..OUTLINE_RINGS) {
-            val radius = padPx * ring / OUTLINE_RINGS.toFloat()
-            for (step in 0 until OUTLINE_DIRECTIONS) {
-                val angle = 2.0 * Math.PI * step / OUTLINE_DIRECTIONS
-                canvas.drawBitmap(
-                    mask,
-                    padPx + (radius * cos(angle)).toFloat(),
-                    padPx + (radius * sin(angle)).toFloat(),
-                    paint
-                )
-            }
-        }
-        mask.recycle()
-        return out
-    }
-
-    private fun write(file: File, bitmap: Bitmap) {
-        runCatching {
-            file.parentFile?.mkdirs()
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+internal expect object StickerOutlineStore {
+    suspend fun load(context: Context, path: String, widthRatio: Float): OutlinedSticker?
 }
 
 /**

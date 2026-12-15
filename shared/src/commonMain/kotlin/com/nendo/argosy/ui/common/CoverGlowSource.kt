@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.common
 
+import com.nendo.argosy.di.sharedEntryPoint
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -38,10 +39,6 @@ import com.nendo.argosy.ui.screens.common.GradientExtractionDelegate
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import com.nendo.argosy.util.SafeCoroutineScope
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -107,14 +104,12 @@ internal fun nextCoverGlowSeeds(
 
 val LocalCoverGlowSource = staticCompositionLocalOf<CoverGlowSource?> { null }
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
 interface CoverGlowSourceEntryPoint {
     fun coverGlowSource(): CoverGlowSource
 }
 
 fun coverGlowSource(context: Context): CoverGlowSource =
-    EntryPointAccessors.fromApplication(context.applicationContext, CoverGlowSourceEntryPoint::class.java)
+    sharedEntryPoint(context)
         .coverGlowSource()
 
 /**

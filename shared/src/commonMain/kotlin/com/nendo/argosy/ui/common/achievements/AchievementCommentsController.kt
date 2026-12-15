@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.common.achievements
 
+import com.nendo.argosy.di.sharedEntryPoint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,10 +30,6 @@ import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.core.game.AchievementUi
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import com.nendo.argosy.data.repository.RAWebApiKeyCheck
 import com.nendo.argosy.data.repository.RAWebApiKeyRepository
 import com.nendo.argosy.data.repository.RaMetadataSource
@@ -48,8 +45,6 @@ import javax.inject.Inject
 
 enum class CommentsKeyStatus { CHECKING, REJECTED, UNREACHABLE }
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
 interface AchievementCommentsEntryPoint {
     fun achievementCommentsFactory(): AchievementCommentsController.Factory
 }
@@ -62,7 +57,7 @@ fun rememberAchievementCommentsController(): AchievementCommentsController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(context, scope) {
-        EntryPointAccessors.fromApplication(context.applicationContext, AchievementCommentsEntryPoint::class.java)
+        sharedEntryPoint(context)
             .achievementCommentsFactory()
             .create(scope)
     }

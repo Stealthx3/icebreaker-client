@@ -1,7 +1,6 @@
 package com.nendo.argosy.ui.components.keyboard
 
-import android.content.ClipDescription
-import android.content.ClipboardManager
+import com.nendo.argosy.di.sharedEntryPoint
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -50,14 +49,8 @@ import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
 import com.nendo.argosy.ui.input.InputHandler
 import com.nendo.argosy.ui.input.ModalInputEffect
 import com.nendo.argosy.ui.input.ModalPresenceEffect
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.launch
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
 interface ControllerKeyboardEntryPoint {
     fun keyboardLayouts(): KeyboardLayoutRepository
 }
@@ -82,11 +75,11 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val repository = remember(context) {
-        EntryPointAccessors.fromApplication(context.applicationContext, ControllerKeyboardEntryPoint::class.java)
+        sharedEntryPoint(context)
             .keyboardLayouts()
     }
     val scope = rememberCoroutineScope()
-    val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    val clipboard = remember(context) { KeyboardClipboard(context) }
     var engine by remember(request) { mutableStateOf<KeyboardEngine?>(null) }
     var choices by remember(request) { mutableStateOf<List<KeyboardLayoutChoice>>(emptyList()) }
 
@@ -122,7 +115,7 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
             ),
             doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
             onTextChange = request.onTextChange,
-            readClipboard = { clipboard.firstText(context) }
+            readClipboard = { clipboard.firstText() }
         )
     }
 
@@ -163,9 +156,8 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
     }
     DisposableEffect(keyboard, clipboard) {
         keyboard.setPasteAvailable(clipboard.holdsText())
-        val listener = ClipboardManager.OnPrimaryClipChangedListener { keyboard.setPasteAvailable(clipboard.holdsText()) }
-        clipboard?.addPrimaryClipChangedListener(listener)
-        onDispose { clipboard?.removePrimaryClipChangedListener(listener) }
+        val watch = clipboard.watch { keyboard.setPasteAvailable(clipboard.holdsText()) }
+        onDispose { watch.close() }
     }
     val handler = remember(keyboard) {
         ControllerKeyboardInputHandler(keyboard, onFeedback, cycleLayout, request.onTopEdge)
@@ -195,12 +187,3 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
         accessory = request.accessory
     )
 }
-
-private fun ClipboardManager?.firstText(context: Context): String? =
-    this?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-
-private fun ClipboardManager?.holdsText(): Boolean =
-    this?.primaryClipDescription?.let {
-        it.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || it.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) ||
-            it.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
-    } == true

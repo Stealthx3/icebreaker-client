@@ -40,4 +40,12 @@ expect object RootShell {
     fun quote(value: String): String
 
     fun run(context: Context, body: String): Result?
+
+    var enabledRoot: RootCommandRunner?
+        private set
+
+    var appDataShell: AppDataShell?
+        private set
 }
+
+expect interface AppDataShell

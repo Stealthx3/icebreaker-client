@@ -100,9 +100,9 @@ class GameStartRouter internal constructor(
                 gameId,
                 overrideDisplayId,
                 intent.component?.packageName ?: intent.`package`,
-                builtInDrawsBothScreens = com.nendo.argosy.libretro.DualScreenOutput.forCore(
+                builtInDrawsBothScreens = com.nendo.argosy.libretro.coreDrawsBothScreens(
                     intent.getStringExtra(com.nendo.argosy.libretro.LibretroActivity.EXTRA_CORE_NAME)
-                ) != null
+                )
             )
             Result.success(GameLaunchRequest(intent, options))
         } catch (e: CancellationException) {

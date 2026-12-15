@@ -236,7 +236,7 @@ actual class SteamSettingsDelegate @Inject constructor(
     private var bindScope: CoroutineScope? = null
     private var pendingSync = false
 
-    fun updateState(newState: SteamSettingsState) {
+    actual fun updateState(newState: SteamSettingsState) {
         _state.value = newState
     }
 
@@ -248,7 +248,7 @@ actual class SteamSettingsDelegate @Inject constructor(
         observeSyncState(scope)
     }
 
-    suspend fun refreshLauncherAvailability(context: Context) = withContext(Dispatchers.IO) {
+    actual suspend fun refreshLauncherAvailability(context: Context) = withContext(Dispatchers.IO) {
         val installed = SteamLaunchers.getInstalled(context)
         val installedRegistryIds = installed.mapNotNull { it.registryId }.toSet()
         val installedLaunchers = installed.map { launcher ->
@@ -464,7 +464,7 @@ actual class SteamSettingsDelegate @Inject constructor(
         steamAuthManager.cancelQrAuth()
     }
 
-    fun syncLibrary(context: Context, scope: CoroutineScope) {
+    actual fun syncLibrary(context: Context, scope: CoroutineScope) {
         observeConnection(scope)
         scope.launch {
             _state.update { it.copy(syncState = LibrarySyncState.SyncingLicenses) }
@@ -473,7 +473,7 @@ actual class SteamSettingsDelegate @Inject constructor(
         }
     }
 
-    fun forceSyncLibraryWithOverwrite(context: Context, scope: CoroutineScope) {
+    actual fun forceSyncLibraryWithOverwrite(context: Context, scope: CoroutineScope) {
         observeConnection(scope)
         scope.launch {
             _state.update { it.copy(syncState = LibrarySyncState.SyncingLicenses) }

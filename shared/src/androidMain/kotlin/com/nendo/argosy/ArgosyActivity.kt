@@ -212,9 +212,9 @@ actual class ArgosyActivity : ComponentActivity() {
 
     actual var isOnHomeScreen = false
 
-    fun holdStatusBarHidden(hold: Boolean) = systemBars.holdStatusBarHidden(hold)
+    actual fun holdStatusBarHidden(hold: Boolean) = systemBars.holdStatusBarHidden(hold)
 
-    var isOverlayFocused: Boolean
+    actual var isOverlayFocused: Boolean
         get() = dualScreenManager.isOverlayFocused
         set(value) {
             dualScreenManager.isOverlayFocused = value

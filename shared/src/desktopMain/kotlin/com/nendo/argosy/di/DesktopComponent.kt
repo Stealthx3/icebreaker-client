@@ -19,7 +19,7 @@ import javax.inject.Singleton
 
 @Singleton
 @Component(modules = [DesktopDataModule::class, DesktopAppModule::class])
-interface DesktopComponent : LaunchProgressEntryPoint {
+interface DesktopComponent : LaunchProgressEntryPoint, SharedEntryPoint {
 
     fun platformDao(): PlatformDao
 

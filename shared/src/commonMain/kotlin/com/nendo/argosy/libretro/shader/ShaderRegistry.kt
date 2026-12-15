@@ -27,7 +27,6 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.util.PlatformLog as Log
 import com.swordfish.libretrodroid.ShaderConfig
-import com.swordfish.libretrodroid.SlangCompilerNative
 import java.io.File
 
 class ShaderRegistry(private val context: Context) {
@@ -480,8 +479,8 @@ class ShaderRegistry(private val context: Context) {
     }
 
     private val slangCompiler: SlangChainCompiler by lazy {
-        val cache = SlangCompileCache(File(context.cacheDir, COMPILED_CACHE_FOLDER), SlangCompilerNative.version) { input ->
-            SlangCompilerNative.compilePass(
+        val cache = SlangCompileCache(File(context.cacheDir, COMPILED_CACHE_FOLDER), SlangCompiler.version) { input ->
+            SlangCompiler.compilePass(
                 vertex = input.vertex,
                 fragment = input.fragment,
                 passNumber = input.passNumber,
@@ -491,7 +490,7 @@ class ShaderRegistry(private val context: Context) {
                 glslVersion = input.glslVersion
             )
         }
-        SlangChainCompiler(cache, SlangCompilerNative::targetGlslVersion)
+        SlangChainCompiler(cache, SlangCompiler::targetGlslVersion)
     }
 
     /**

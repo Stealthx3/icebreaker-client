@@ -26,19 +26,20 @@ actual class PermissionHelper @Inject constructor() {
     actual fun openUsageStatsSettings(context: Context) {
     }
 
-    actual fun isPackageInForeground(context: Context, packageName: String, withinMs: Long): Boolean = false
-
     actual fun lastForegroundTimestamp(context: Context, packageName: String): Long? = null
 
     actual fun lastForegroundTimestamps(context: Context, packageNames: Set<String>, lookbackMs: Long): Map<String, Long> = emptyMap()
 
-    actual fun isPackageOnScreen(context: Context, packageName: String): Boolean? = null
-
-    actual fun isPackageOnScreenOrRecent(context: Context, packageName: String, recencyMs: Long): Boolean = false
+    actual fun isPackageOnScreenOrRecent(
+        context: Context,
+        packageName: String,
+        recencyMs: Long): Boolean? = false
 
     actual fun presenceEvents(context: Context, fromMs: Long, toMs: Long): List<PresenceEvent> = emptyList()
 
     actual fun currentForegroundPackage(context: Context, lookbackMs: Long): String? = null
 
     actual fun getSessionDurations(context: Context, packageName: String, fromMs: Long, toMs: Long): SessionDurations = TODO("desktop: getSessionDurations")
+
+    actual fun usageStatsAvailability(context: Context): UsageStatsAvailability = UsageStatsAvailability.UNAVAILABLE_ON_DEVICE
 }

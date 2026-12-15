@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components.update
 
+import com.nendo.argosy.di.sharedEntryPoint
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -68,20 +69,14 @@ import com.nendo.argosy.ui.primitives.ModalScaffold
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.util.verticalEdgeFade
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.launch
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
 interface UpdatePromptEntryPoint {
     fun updatePromptController(): UpdatePromptController
 }
 
 private fun updatePromptController(context: Context): UpdatePromptController =
-    EntryPointAccessors.fromApplication(context.applicationContext, UpdatePromptEntryPoint::class.java)
+    sharedEntryPoint(context)
         .updatePromptController()
 
 private const val NOTES_HEIGHT_FRACTION = 0.5f

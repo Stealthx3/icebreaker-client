@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components.nowplaying
 
+import com.nendo.argosy.di.sharedEntryPoint
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -82,10 +83,6 @@ import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.theme.loopingFloat
 import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.util.clickableNoFocus
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.ceil
@@ -106,15 +103,13 @@ fun nowPlayingPill(playback: AmbientPlaybackState, suppressed: Boolean): NowPlay
     )
 }
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
 interface NowPlayingPillEntryPoint {
     fun ambientAudioManager(): AmbientAudioManager
     fun nowPlayingPillPolicy(): NowPlayingPillPolicy
 }
 
 private fun pillEntryPoint(context: Context): NowPlayingPillEntryPoint =
-    EntryPointAccessors.fromApplication(context.applicationContext, NowPlayingPillEntryPoint::class.java)
+    sharedEntryPoint(context)
 
 @Composable
 private fun rememberPillEntryPoint(): NowPlayingPillEntryPoint {

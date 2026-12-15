@@ -6,4 +6,6 @@ expect class ArgosyActivity {
     var isOverlayFocused: Boolean
 
     fun requestScreenCapturePermission()
+
+    fun holdStatusBarHidden(hold: Boolean)
 }

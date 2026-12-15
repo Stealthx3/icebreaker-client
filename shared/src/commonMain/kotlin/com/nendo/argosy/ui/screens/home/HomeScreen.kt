@@ -120,7 +120,7 @@ import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
+import com.nendo.argosy.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
@@ -831,7 +831,7 @@ fun HomeScreen(
                                 .apply {
                                     runningFrameKey?.let { key ->
                                         memoryCacheKey(key)
-                                        diskCachePolicy(coil.request.CachePolicy.DISABLED)
+                                        diskCachePolicy(com.nendo.argosy.platform.image.CachePolicy.DISABLED)
                                     }
                                 }
                                 .build()

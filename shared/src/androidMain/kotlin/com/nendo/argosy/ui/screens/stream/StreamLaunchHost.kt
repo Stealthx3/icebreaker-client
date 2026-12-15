@@ -57,7 +57,7 @@ import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.util.clickableNoFocus
 
 @Composable
-fun StreamLaunchHost(controller: StreamLaunchController) {
+actual fun StreamLaunchHost(controller: StreamLaunchController) {
     val state by controller.state.collectAsState()
     val handler = remember(controller) { controller.inputHandler() }
     val current = state

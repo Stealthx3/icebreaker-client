@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.audio
 
+import com.nendo.argosy.data.preferences.MusicRepeatMode
 import com.nendo.argosy.domain.model.MusicQueueTrack
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,7 +54,7 @@ actual class AmbientAudioManager @Inject constructor() {
     actual fun pause() {
     }
 
-    actual fun skipNext() {
+    actual fun skipNext(): Boolean {
     }
 
     actual fun skipPrevious() {
@@ -96,4 +97,21 @@ actual class AmbientAudioManager @Inject constructor() {
 
     actual fun release() {
     }
+
+    actual fun appendTracks(token: Int, tracks: List<MusicQueueTrack>) = Unit
+
+    actual fun playTracks(
+        sourceId: String,
+        label: String?,
+        tracks: List<MusicQueueTrack>,
+        startIndex: Int,
+        startPositionMs: Long): Int = 0
+
+    actual fun seekBy(deltaMs: Long) = Unit
+
+    actual fun seekTo(positionMs: Long) = Unit
+
+    actual fun setGameSession(session: GameSessionAudio?) = Unit
+
+    actual fun setRepeat(mode: MusicRepeatMode) = Unit
 }

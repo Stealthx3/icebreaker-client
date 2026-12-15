@@ -30,5 +30,5 @@ fun alwaysCrossfadeFor(tier: MotionTier, durationMillis: Int): Transition.Factor
 
 @Composable
 @ReadOnlyComposable
-fun alwaysCrossfade(durationMillis: Int): Transition.Factory =
+actual fun alwaysCrossfade(durationMillis: Int): Any =
     alwaysCrossfadeFor(LocalMotionTier.current, durationMillis)

@@ -313,7 +313,7 @@ class StreamLaunchController private constructor(
 
     private suspend fun startPlayer(gameId: Long) {
         val options = deps.launchTargets.launchOptionsFor(gameId)
-        StreamPlayerActivity.start(deps.context, options)
+        startStreamPlayer(deps.context, options)
     }
 
     private fun RomMStreamState.toOption() = StreamOptionUi(

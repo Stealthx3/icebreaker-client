@@ -312,7 +312,7 @@ actual class DualScreenManager(
      */
     val homeVideoGameId: StateFlow<Long?> = _homeVideoGameId
 
-    fun setHomeVideoGameId(gameId: Long?) {
+    actual fun setHomeVideoGameId(gameId: Long?) {
         _homeVideoGameId.value = gameId
     }
 
@@ -492,7 +492,7 @@ actual class DualScreenManager(
     /**
      * The role [displayId] holds in the live arrangement, or null for a display holding none.
      */
-    fun liveRoleOf(displayId: Int): com.nendo.argosy.domain.model.ScreenRole? = when (displayId) {
+    actual fun liveRoleOf(displayId: Int): com.nendo.argosy.domain.model.ScreenRole? = when (displayId) {
         in displayAffinityHelper.offDisplayIds -> com.nendo.argosy.domain.model.ScreenRole.OFF
         displayAffinityHelper.appTargetDisplayId -> com.nendo.argosy.domain.model.ScreenRole.APP_TARGET
         interactiveDisplayId() -> com.nendo.argosy.domain.model.ScreenRole.PRIMARY
@@ -600,7 +600,7 @@ actual class DualScreenManager(
     }
 
     /** Live in-memory session check; unlike SessionStateStore.hasActiveSession this flips false the moment session teardown begins, not after save sync completes. */
-    fun hasLiveSession(): Boolean = playSessionTracker.activeSession.value?.isStream == false
+    actual fun hasLiveSession(): Boolean = playSessionTracker.activeSession.value?.isStream == false
 
     actual fun teardownCompanion() {
         stopStartupGuard()
@@ -1218,7 +1218,7 @@ actual class DualScreenManager(
      * Replaces [owner]'s published slot where it stands, leaving any slot presented after it on
      * top. Does nothing while [owner] has nothing published.
      */
-    fun refreshSlot(
+    actual fun refreshSlot(
         owner: com.nendo.argosy.ui.dualscreen.SlotOwner,
         slot: com.nendo.argosy.ui.dualscreen.PresentationSlot
     ) {
@@ -1234,14 +1234,14 @@ actual class DualScreenManager(
      * owner runs the tap on the control surface, and the launcher window is refocused so the pad
      * keeps driving it.
      */
-    val presentationTap: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?> = _presentationTap
+    actual val presentationTap: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?> = _presentationTap
 
     fun tapPresentation(tap: com.nendo.argosy.ui.dualscreen.PresentationTap) {
         _presentationTap.value = tap
         refocusMain()
     }
 
-    fun consumePresentationTap(tap: com.nendo.argosy.ui.dualscreen.PresentationTap): Boolean =
+    actual fun consumePresentationTap(tap: com.nendo.argosy.ui.dualscreen.PresentationTap): Boolean =
         _presentationTap.compareAndSet(tap, null)
 
     private val _primaryOnHome = MutableStateFlow(true)
@@ -1274,7 +1274,7 @@ actual class DualScreenManager(
      * The Music browser position, handed to the browser the other activity composes after a role
      * swap so it opens where the previous one was left.
      */
-    val musicBrowserCarrier = com.nendo.argosy.ui.screens.music.MusicBrowserCarrier()
+    actual val musicBrowserCarrier = com.nendo.argosy.ui.screens.music.MusicBrowserCarrier()
 
     /**
      * What the player has open, mirrored here so the companion reads playback the same way it reads
@@ -1644,13 +1644,13 @@ actual class DualScreenManager(
      * The grid editor's controls as the editing Home publishes them, and the touches the screen
      * drawing them sends back. A touch other than a slider drag hands the pad back to the launcher.
      */
-    val gridEditorChannel = com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay(
+    actual val gridEditorChannel = com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay(
         onSent = { command ->
             if (command !is com.nendo.argosy.ui.dualscreen.GridEditorCommand.Slide) refocusMain()
         }
     )
 
-    val presentationSlot: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationSlot> =
+    actual val presentationSlot: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationSlot> =
         kotlinx.coroutines.flow.combine(
             kotlinx.coroutines.flow.combine(
                 _presentationSlots,
@@ -1702,7 +1702,7 @@ actual class DualScreenManager(
      * where those controls go: the edited screen leaves them off exactly while this holds, and draws
      * them itself on a single screen, with the second screen off or down, or while a game is live.
      */
-    val gridEditorChromeOnPresentation: StateFlow<Boolean> =
+    actual val gridEditorChromeOnPresentation: StateFlow<Boolean> =
         presentationSlot
             .map { it is com.nendo.argosy.ui.dualscreen.PresentationSlot.GridEditor }
             .distinctUntilChanged()
@@ -1713,7 +1713,7 @@ actual class DualScreenManager(
      * resolves to the screen holding PRESENTATION now, the presentation surface is up and no
      * session is live. False keeps the menu on the control screen.
      */
-    val navigationMenuOnPresentation: StateFlow<Boolean> =
+    actual val navigationMenuOnPresentation: StateFlow<Boolean> =
         kotlinx.coroutines.flow.combine(
             preferencesRepository.userPreferences.map { it.screenLayouts }.distinctUntilChanged(),
             kotlinx.coroutines.flow.combine(_isRolesSwapped, appliedLayoutTick) { swapped, _ -> swapped },
@@ -1730,7 +1730,7 @@ actual class DualScreenManager(
             .distinctUntilChanged()
             .stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
-    val dockOnPresentation: StateFlow<Boolean> =
+    actual val dockOnPresentation: StateFlow<Boolean> =
         kotlinx.coroutines.flow.combine(
             preferencesRepository.userPreferences.map { it.screenLayouts }.distinctUntilChanged(),
             kotlinx.coroutines.flow.combine(_isRolesSwapped, appliedLayoutTick) { swapped, _ -> swapped },
@@ -1833,13 +1833,13 @@ actual class DualScreenManager(
     /**
      * Whether this device can carry a task to another display without relaunching it.
      */
-    val taskMoveAvailable: StateFlow<Boolean> = _taskMoveCapable.asStateFlow()
+    actual val taskMoveAvailable: StateFlow<Boolean> = _taskMoveCapable.asStateFlow()
 
     /**
      * The display a role swap would carry the running built-in game to right now; null when
      * [liveSwapAvailable] is false.
      */
-    fun liveMoveTargetDisplayId(): Int? {
+    actual fun liveMoveTargetDisplayId(): Int? {
         if (!liveSwapAvailable.value) return null
         val swapped = _isRolesSwapped.value
         return liveMoveTarget(emulatorDisplayId, swapped, !swapped)
@@ -1849,7 +1849,7 @@ actual class DualScreenManager(
      * Carries background task [taskId] to [displayId] as it is, for when it next comes forward.
      * False when the device has no task mover or the move was refused.
      */
-    suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean {
+    actual suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean {
         if (!_taskMoveCapable.value) return false
         return gameWindowMover.moveTask(taskId, displayId)
     }
@@ -2480,7 +2480,7 @@ actual class DualScreenManager(
      * Whether setup is incomplete or its wizard is showing on the launcher, for surfaces on the
      * other screen that must stay out of its way.
      */
-    val isWizardActive: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+    actual val isWizardActive: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
         setupStateRepository?.needsSetup ?: kotlinx.coroutines.flow.flowOf(false),
         _primaryRoute.map { it == com.nendo.argosy.ui.navigation.Screen.FirstRun.route }
     ) { incomplete, onWizard -> incomplete || onWizard }

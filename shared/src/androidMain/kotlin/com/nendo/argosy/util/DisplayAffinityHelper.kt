@@ -139,7 +139,7 @@ actual class DisplayAffinityHelper @Inject constructor(
      * when the device shows one screen or the default display is dark, and the game is placed as
      * any other.
      */
-    fun bothScreensDisplayId(): Int? =
+    actual fun bothScreensDisplayId(): Int? =
         if (!hasSecondaryDisplay) null
         else resolveBothScreensDisplayId(
             defaultDisplayLit = !isDockedDark && Display.DEFAULT_DISPLAY !in offDisplayIds

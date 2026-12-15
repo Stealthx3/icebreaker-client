@@ -36,7 +36,7 @@ actual class VideoSettingsManager(
     private val setAudioVolume: (Float) -> Unit
 ) {
     var currentShader by mutableStateOf("None")
-    var resolvedCustomShader: ShaderConfig = ShaderConfig.Default
+    actual var resolvedCustomShader: ShaderConfig = ShaderConfig.Default
     private var requestedCustomChain: ShaderChainConfig? = null
     private val customShaderLoader = CustomShaderLoader(
         scope = scope,
@@ -135,7 +135,7 @@ actual class VideoSettingsManager(
      * Starts the launch chain resolving on I/O: the game opens on the default shader and the chain
      * swaps in when it is ready, which for a cached chain is a frame or two.
      */
-    fun resolveCustomShader(settings: BuiltinEmulatorSettings) {
+    actual fun resolveCustomShader(settings: BuiltinEmulatorSettings) {
         if (settings.shader != "Custom") return
         resolvedCustomShader = ShaderConfig.Default
         applyCustomChain(settings.shaderChainConfig)

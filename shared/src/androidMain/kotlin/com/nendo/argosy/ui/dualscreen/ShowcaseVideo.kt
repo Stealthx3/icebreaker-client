@@ -74,11 +74,11 @@ private fun showcaseVideoEntryPoint(context: Context): ShowcaseVideoEntryPoint =
     EntryPointAccessors.fromApplication(context.applicationContext, ShowcaseVideoEntryPoint::class.java)
 
 @Composable
-internal fun ShowcaseVideo(
+internal actual fun ShowcaseVideo(
     detail: CompanionDetail,
     fadeMs: Int,
     onPlayingChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier
 ) {
     val reportPlaying by rememberUpdatedState(onPlayingChange)
     DisposableEffect(detail.gameId) { onDispose { reportPlaying(false) } }

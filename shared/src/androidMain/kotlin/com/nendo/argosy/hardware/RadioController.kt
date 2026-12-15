@@ -84,9 +84,9 @@ actual class RadioController @Inject constructor(
 
     actual val wifi: WifiNetworks = WifiNetworks { script -> RootShell.run(context, script) }
 
-    val bluetooth: BluetoothPairing = BluetoothPairing(context) { bluetoothManager?.adapter }
+    actual val bluetooth: BluetoothPairing = BluetoothPairing(context) { bluetoothManager?.adapter }
 
-    val canToggle: Boolean
+    actual val canToggle: Boolean
         get() = RootShell.isAvailable
 
     actual fun status(): RadioStatus = RadioStatus(
@@ -106,16 +106,16 @@ actual class RadioController @Inject constructor(
         return runRoot("cmd bluetooth_manager $state || svc bluetooth $state")
     }
 
-    fun hasBluetoothPermission(): Boolean =
+    actual fun hasBluetoothPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isGranted(Manifest.permission.BLUETOOTH_CONNECT)
 
-    fun hasWifiPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+    actual fun hasWifiPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
-    fun wifiPermissions(): List<String> =
+    actual fun wifiPermissions(): List<String> =
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     @Suppress("DEPRECATION")
-    fun publicWifiConnection(): WifiConnection? {
+    actual fun publicWifiConnection(): WifiConnection? {
         if (!isWifiConnected()) return null
         val info = try {
             wifiManager?.connectionInfo
@@ -128,7 +128,7 @@ actual class RadioController @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    fun startPublicWifiScan(): Boolean = try {
+    actual fun startPublicWifiScan(): Boolean = try {
         wifiManager?.startScan() == true
     } catch (_: SecurityException) {
         false
@@ -136,7 +136,7 @@ actual class RadioController @Inject constructor(
 
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")
-    fun publicWifiScanResults(): List<WifiScanResult> {
+    actual fun publicWifiScanResults(): List<WifiScanResult> {
         if (!hasWifiPermission()) return emptyList()
         val results = try {
             wifiManager?.scanResults.orEmpty()

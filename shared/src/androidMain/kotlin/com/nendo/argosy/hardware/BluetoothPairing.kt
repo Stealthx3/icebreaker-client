@@ -48,30 +48,29 @@ import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
 import com.nendo.argosy.platform.displayId
 import androidx.core.content.IntentCompat
 
-data class NearbyBluetoothDevice(val address: String, val name: String)
 
 /**
  * Finding, pairing and forgetting Bluetooth controllers. Discovery reports only devices whose
  * class marks them as a gamepad or joystick. Forgetting goes through the platform's hidden
  * removeBond, so [canForget] is false where it is unreachable.
  */
-class BluetoothPairing(
+actual class BluetoothPairing(
     private val context: Context,
     private val adapter: () -> BluetoothAdapter?
 ) {
-    interface Listener {
-        fun onFound(device: NearbyBluetoothDevice)
-        fun onDiscoveryFinished()
-        fun onBondChanged(address: String, bonded: Boolean, failed: Boolean)
+    actual interface Listener {
+        actual fun onFound(device: NearbyBluetoothDevice)
+        actual fun onDiscoveryFinished()
+        actual fun onBondChanged(address: String, bonded: Boolean, failed: Boolean)
     }
 
-    val canForget: Boolean by lazy { removeBondMethod != null }
+    actual val canForget: Boolean by lazy { removeBondMethod != null }
 
     /**
      * The runtime permissions discovery and pairing need on this Android release, empty when
      * every one is granted.
      */
-    fun missingPermissions(): List<String> = requiredPermissions().filter {
+    actual fun missingPermissions(): List<String> = requiredPermissions().filter {
         ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
     }
 
@@ -79,7 +78,7 @@ class BluetoothPairing(
      * Delivers discovery results and bond changes to [listener] on the main thread until the
      * returned handle is closed.
      */
-    fun watch(listener: Listener): AutoCloseable {
+    actual fun watch(listener: Listener): AutoCloseable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -109,25 +108,25 @@ class BluetoothPairing(
     }
 
     @SuppressLint("MissingPermission")
-    fun startDiscovery(): Boolean = guarded {
+    actual fun startDiscovery(): Boolean = guarded {
         val bluetooth = adapter() ?: return@guarded false
         if (bluetooth.isDiscovering) bluetooth.cancelDiscovery()
         bluetooth.startDiscovery()
     }
 
     @SuppressLint("MissingPermission")
-    fun cancelDiscovery() {
+    actual fun cancelDiscovery() {
         guarded { adapter()?.cancelDiscovery() ?: false }
     }
 
     @SuppressLint("MissingPermission")
-    fun pair(address: String): Boolean = guarded {
+    actual fun pair(address: String): Boolean = guarded {
         val bluetooth = adapter() ?: return@guarded false
         bluetooth.cancelDiscovery()
         bluetooth.getRemoteDevice(address).createBond()
     }
 
-    fun forget(address: String): Boolean = guarded {
+    actual fun forget(address: String): Boolean = guarded {
         val method = removeBondMethod ?: return@guarded false
         val device = adapter()?.getRemoteDevice(address) ?: return@guarded false
         method.invoke(device) as? Boolean ?: false
@@ -166,11 +165,11 @@ class BluetoothPairing(
         runCatching { BluetoothDevice::class.java.getMethod("removeBond") }.getOrNull()
     }
 
-    companion object {
+    actual companion object {
         private const val PERIPHERAL_MINOR_MASK = 0x3C
         private val GAME_PERIPHERAL_MINORS = setOf(0x04, 0x08)
 
-        fun requiredPermissions(): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        actual fun requiredPermissions(): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         } else {
             listOf(Manifest.permission.ACCESS_FINE_LOCATION)

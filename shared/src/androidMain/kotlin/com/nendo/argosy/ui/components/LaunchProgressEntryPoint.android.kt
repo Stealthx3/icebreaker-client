@@ -13,6 +13,7 @@ import dagger.hilt.components.SingletonComponent
 interface LaunchProgressHiltEntryPoint : LaunchProgressEntryPoint {
     override fun launchProgressTracker(): LaunchProgressTracker
     override fun launchRecapCursor(): LaunchRecapCursor
+    override fun launchHeroOrigins(): com.nendo.argosy.ui.components.launch.LaunchHeroOrigins
 }
 
 actual fun launchProgressEntryPoint(context: Context): LaunchProgressEntryPoint =

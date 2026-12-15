@@ -2,6 +2,7 @@ package com.nendo.argosy.res
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.nendo.argosy.shared.resources.AndroidResourceIds
 
 @Composable
@@ -23,3 +24,7 @@ actual fun pluralStringResource(id: Int, count: Int, vararg formatArgs: Any): St
 @Composable
 actual fun painterResource(id: Int): Painter =
     org.jetbrains.compose.resources.painterResource(AndroidResourceIds.drawable(id))
+
+@Composable
+actual fun ImageVector.Companion.vectorResource(id: Int): ImageVector =
+    org.jetbrains.compose.resources.vectorResource(AndroidResourceIds.drawable(id))

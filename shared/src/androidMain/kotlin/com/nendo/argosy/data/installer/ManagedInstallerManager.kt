@@ -172,7 +172,7 @@ actual class ManagedInstallerManager @Inject constructor(
     private suspend fun latestRelease(row: ManagedInstallerEntity): ReleaseLookup =
         releaseClient.latestRelease(row.repoOwner, row.repoName, row.includePrereleases)
 
-    fun install(row: ManagedInstallerEntity, chosenAsset: GitHubAsset? = null) {
+    actual fun install(row: ManagedInstallerEntity, chosenAsset: GitHubAsset?) {
         val current = _job.value
         if (current != null && !current.state.isTerminal()) {
             val resumingVariantChoice = chosenAsset != null &&

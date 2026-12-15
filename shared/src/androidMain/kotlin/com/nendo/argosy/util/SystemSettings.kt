@@ -44,7 +44,7 @@ actual class SystemSettings @Inject constructor(
     val brightnessUsesWriteSettings: Boolean
         get() = !PServerExecutor.isAvailable && !XsuExecutor.isAvailable
 
-    fun screenBrightness(): Float? {
+    actual fun screenBrightness(): Float? {
         val stored = readBrightness() ?: return null
         return (stored.toFloat() / maxBrightness.toFloat()).coerceIn(0f, 1f)
     }

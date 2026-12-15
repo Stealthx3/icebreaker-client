@@ -234,7 +234,12 @@ actual class DualScreenManager @Inject constructor() {
 
     actual val liveSwapAvailable: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    actual suspend fun emulatorLeftScreen(context: Context, onGameDisplay: Boolean, launcherStillInFront: () -> Boolean): Boolean = false
+    actual suspend fun emulatorLeftScreen(
+        context: Context,
+        launcherDisplay: Int,
+        onGameDisplay: Boolean,
+        launcherStillInFront: () -> Boolean
+    ): Boolean = false
 
     actual fun endSessionAfterEmulatorLeft() {
     }
@@ -290,9 +295,6 @@ actual class DualScreenManager @Inject constructor() {
     }
 
     actual val isWizardActive: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
-
-    actual fun recordWizardState(isActive: Boolean) {
-    }
 
     actual fun swapRoles() {
     }
@@ -401,4 +403,33 @@ actual class DualScreenManager @Inject constructor() {
 
     actual val inputFeedback: com.nendo.argosy.ui.input.InputFeedbackPlayer =
         com.nendo.argosy.ui.input.InputFeedbackPlayer()
+
+    actual fun consumePresentationTap(tap: com.nendo.argosy.ui.dualscreen.PresentationTap): Boolean = false
+
+    actual val dockOnPresentation: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual val gridEditorChromeOnPresentation: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual val navigationMenuOnPresentation: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual val presentationTap: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?> = kotlinx.coroutines.flow.MutableStateFlow(null)
+
+    actual val taskMoveAvailable: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual val gridEditorChannel: com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay = com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay(onSent = {})
+
+    actual val musicBrowserCarrier: com.nendo.argosy.ui.screens.music.MusicBrowserCarrier = com.nendo.argosy.ui.screens.music.MusicBrowserCarrier()
+
+    actual fun liveMoveTargetDisplayId(): Int? = null
+
+    actual fun liveRoleOf(displayId: Int): com.nendo.argosy.domain.model.ScreenRole? = null
+
+    actual suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean = false
+
+    actual fun refreshSlot(
+        owner: com.nendo.argosy.ui.dualscreen.SlotOwner,
+        slot: com.nendo.argosy.ui.dualscreen.PresentationSlot
+    ) = Unit
+
+    actual fun setHomeVideoGameId(gameId: Long?) = Unit
 }

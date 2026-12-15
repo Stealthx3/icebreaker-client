@@ -9,18 +9,13 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * An input device as the kernel and Android both name it: the evdev id and name that sysfs shows
- * under /sys/class/input and that [android.view.InputDevice] reports.
- */
-data class PadDeviceIdentity(val vendorId: Int, val productId: Int, val name: String)
 
 /**
  * The input devices the pad driver has muted for the pads it serves now. The driver writes
  * [FILE_NAME] beside the seats file whenever the set changes; every Argosy process reads it back
  * into [devices]. A file written in an earlier boot reads as empty.
  */
-object MutedPadDevices {
+actual object MutedPadDevices {
     const val FILE_NAME = "pad_driver_muted"
 
     private const val BOOT_HEADER = "boot "
@@ -29,7 +24,7 @@ object MutedPadDevices {
         FileObserver.DELETE or FileObserver.CREATE
 
     private val _devices = MutableStateFlow<Set<PadDeviceIdentity>>(emptySet())
-    val devices: StateFlow<Set<PadDeviceIdentity>> = _devices.asStateFlow()
+    actual val devices: StateFlow<Set<PadDeviceIdentity>> = _devices.asStateFlow()
 
     @Volatile
     private var observer: FileObserver? = null
@@ -65,7 +60,7 @@ object MutedPadDevices {
      * Whether [device] is one the pad driver muted. The driver's own virtual pads never count,
      * whatever the file says.
      */
-    fun isDriverMuted(device: PadDeviceIdentity, muted: Set<PadDeviceIdentity>): Boolean =
+    actual fun isDriverMuted(device: PadDeviceIdentity, muted: Set<PadDeviceIdentity>): Boolean =
         device in muted && NsoPadModel.entries.none { it.virtualIdentity == device }
 
     internal fun format(devices: Collection<PadDeviceIdentity>, bootStartedAt: Long): String =

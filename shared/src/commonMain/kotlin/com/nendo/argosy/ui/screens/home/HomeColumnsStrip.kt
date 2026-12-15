@@ -91,7 +91,6 @@ import com.nendo.argosy.platform.image.AsyncImage
 import com.nendo.argosy.platform.image.intrinsicHeight
 import com.nendo.argosy.platform.image.intrinsicWidth
 import com.nendo.argosy.platform.image.ImageRequest
-import coil.transition.Transition
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.social.FriendActivity
 import com.nendo.argosy.domain.model.HomeColumnLabel
@@ -152,7 +151,7 @@ internal fun HomeHeroArt(
     isScreenshot: Boolean,
     requestSizePx: Int,
     frame: HomeHeroFrame,
-    transition: Transition.Factory
+    transition: Any
 ) {
     val sizePx = requestSizePx.coerceAtLeast(1)
     val context = LocalContext.current

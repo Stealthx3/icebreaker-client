@@ -18,14 +18,22 @@ import com.nendo.argosy.platform.eventTime
 import com.nendo.argosy.platform.isFromSource
 import com.nendo.argosy.platform.source
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
 
 expect class ConnectedControllerTracker {
     val connectedControllerIds: StateFlow<Set<String>>
 
     val activeController: StateFlow<ActiveController?>
 
-    val activeLayout: StateFlow<DetectedLayout?>
+    val activePad: StateFlow<ActivePad>
+
+    val controllers: StateFlow<List<ConnectedPad>>
+
+    val controllerEvents: SharedFlow<ControllerEvent>
+
+    fun wasRemoved(deviceId: Int): Boolean
 
     fun noteInput(event: InputEvent)
 
@@ -35,5 +43,5 @@ expect class ConnectedControllerTracker {
 
     fun detectActive(): DetectionResult
 
-    fun refresh()
+    fun refresh(): Job
 }

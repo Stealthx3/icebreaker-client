@@ -379,7 +379,7 @@ actual class LibretroCoreManager @Inject constructor(
         null
     }
 
-    suspend fun resolveNetplayCorePath(coreId: String, hostCoreHash: String): NetplayCoreResolution {
+    actual suspend fun resolveNetplayCorePath(coreId: String, hostCoreHash: String): NetplayCoreResolution {
         val currentPath = getCorePathForCoreId(coreId)
         if (currentPath != null) {
             val currentHash = computeFileHash(File(currentPath))

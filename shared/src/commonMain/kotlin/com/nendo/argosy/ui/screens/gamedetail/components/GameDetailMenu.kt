@@ -89,7 +89,7 @@ import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.res.stringResource
-import androidx.compose.ui.res.vectorResource
+import com.nendo.argosy.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.screens.gamedetail.DownloadWaitStatus

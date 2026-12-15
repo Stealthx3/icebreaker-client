@@ -50,7 +50,7 @@ actual class EmulatorDetector @Inject constructor(
         scope.launch { packageChanges.collect { detectEmulators() } }
     }
 
-    suspend fun detectEmulators(): List<InstalledEmulator> = withContext(Dispatchers.IO) {
+    actual suspend fun detectEmulators(): List<InstalledEmulator> = withContext(Dispatchers.IO) {
         val installed = mutableListOf<InstalledEmulator>()
         val detectedPackages = mutableSetOf<String>()
 

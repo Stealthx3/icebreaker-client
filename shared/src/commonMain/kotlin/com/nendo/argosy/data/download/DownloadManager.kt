@@ -243,7 +243,7 @@ class DownloadManager internal constructor(
         homeTileRepository, homeTilePromptQueue, customGridShapeStore, extContentOrganizer,
         romStagingManager, platformFolderResolver,
         SafeCoroutineScope(Dispatchers.Main, TAG),
-        AndroidDownloadConnectivity(context)
+        downloadConnectivity(context)
     )
 
     private val _state = MutableStateFlow(DownloadQueueState())

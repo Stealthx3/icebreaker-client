@@ -104,7 +104,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nendo.argosy.platform.image.imageLoader
 import com.nendo.argosy.platform.image.ImageRequest
-import coil.request.SuccessResult
 import com.nendo.argosy.DualScreenManagerHolder
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.common.fileImageModel
@@ -639,10 +638,9 @@ private fun rememberLoadedWallTiles(
     LaunchedEffect(tiles) {
         tiles.filter { requested.add(it.gameId) }.forEach { tile ->
             scope.launch {
-                val result = context.imageLoader.execute(wallRequest(context, tile, widthPx, heightPx))
-                val bitmap = (result as? SuccessResult)?.drawable?.let { it as? BitmapDrawable }?.bitmap
+                val bitmap = context.imageLoader.loadBitmap(wallRequest(context, tile, widthPx, heightPx))
                     ?: return@launch
-                waiting.addLast(LoadedWallTile(tile.gameId, bitmap.asImageBitmap()))
+                waiting.addLast(LoadedWallTile(tile.gameId, bitmap))
                 while (waiting.size > ComponentDefaults.BuildingLibrary.wallRevealBacklog) waiting.removeFirst()
                 arrived.trySend(Unit)
             }

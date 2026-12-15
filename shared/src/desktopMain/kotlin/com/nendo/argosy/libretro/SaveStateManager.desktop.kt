@@ -57,9 +57,13 @@ actual class SaveStateManager actual constructor(savesDir: File, statesDir: File
 
     actual fun getQuickRingInfoList(): List<SlotInfo> = emptyList()
 
-    actual fun performQuickSave(stateData: ByteArray, screenshot: Bitmap?): Boolean = false
+    actual fun performQuickSave(stateData: ByteArray, screenshot: Bitmap?, saveMemory: ByteArray?): Boolean = false
 
-    actual fun performSlotSave(slotNumber: Int, stateData: ByteArray, screenshot: Bitmap?): Boolean = false
+    actual fun performSlotSave(
+        slotNumber: Int,
+        stateData: ByteArray,
+        screenshot: Bitmap?,
+        saveMemory: () -> ByteArray?): Boolean = false
 
     actual fun deleteSlot(slotNumber: Int): Boolean = false
 }

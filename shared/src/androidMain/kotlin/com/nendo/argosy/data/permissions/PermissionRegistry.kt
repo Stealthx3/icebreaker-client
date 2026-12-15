@@ -91,7 +91,7 @@ actual class PermissionRegistry @Inject constructor(
 ) {
     private val packageUri: Uri get() = PlatformUris.parse("package:${context.packageName}")
 
-    actual fun snapshot(lockScreenArt: Boolean = true): PermissionSnapshot = PermissionSnapshot(
+    actual fun snapshot(lockScreenArt: Boolean): PermissionSnapshot = PermissionSnapshot(
         availability = ArgosyPermission.entries.associateWith(::availabilityOf),
         relevant = ArgosyPermission.entries.filter { isRelevant(it, lockScreenArt) }.toSet()
     )

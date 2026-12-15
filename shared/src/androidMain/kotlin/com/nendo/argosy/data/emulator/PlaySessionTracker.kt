@@ -224,9 +224,9 @@ actual class PlaySessionTracker @Inject constructor(
 
     private val builtInClock = ForegroundClock()
 
-    fun onBuiltInGameResumed() = builtInClock.resume()
+    actual fun onBuiltInGameResumed() = builtInClock.resume()
 
-    fun onBuiltInGamePaused() = builtInClock.pause()
+    actual fun onBuiltInGamePaused() = builtInClock.pause()
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -634,7 +634,7 @@ actual class PlaySessionTracker @Inject constructor(
      * session records no play time, runs no save or state sync and starts no watcher service.
      * Refused, returning false, while another session is live.
      */
-    fun startStreamSession(gameId: Long, claim: StreamClaim): Boolean {
+    actual fun startStreamSession(gameId: Long, claim: StreamClaim): Boolean {
         val running = _activeSession.value
         if (running != null) {
             Logger.warn(
@@ -668,7 +668,7 @@ actual class PlaySessionTracker @Inject constructor(
         return true
     }
 
-    fun endStreamSession(claim: StreamClaim) {
+    actual fun endStreamSession(claim: StreamClaim) {
         val session = _activeSession.value?.takeIf { it.streamClaim == claim } ?: return
         dropStreamSession(session)
     }
@@ -804,7 +804,7 @@ actual class PlaySessionTracker @Inject constructor(
         sessionServiceStarted.set(true)
     }
 
-    suspend fun endSession(stopService: Boolean = true, skipSaveSync: Boolean = false): SessionEndResult =
+    actual suspend fun endSession(stopService: Boolean, skipSaveSync: Boolean): SessionEndResult =
         withContext(Dispatchers.IO) { endSessionOffMain(stopService, skipSaveSync) }
 
     private suspend fun endSessionOffMain(stopService: Boolean, skipSaveSync: Boolean): SessionEndResult {
@@ -1188,7 +1188,7 @@ actual class PlaySessionTracker @Inject constructor(
         Logger.debug(TAG, "[SaveSync] SESSION | Force stopped service (no active session)")
     }
 
-    suspend fun canResumeSession(gameId: Long, variantFileId: Long? = null): Boolean = withContext(Dispatchers.IO) {
+    actual suspend fun canResumeSession(gameId: Long, variantFileId: Long?): Boolean = withContext(Dispatchers.IO) {
         resumableOnScreen(gameId, variantFileId)
     }
 
