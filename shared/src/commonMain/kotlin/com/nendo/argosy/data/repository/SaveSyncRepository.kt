@@ -130,6 +130,7 @@ class SaveSyncRepository @Inject constructor(
     private val saveRecoveryGate: com.nendo.argosy.data.sync.SaveRecoveryGate,
     private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>
 ) {
+    private val DESCRIBE_TIMEOUT_MS = 5_000L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
@@ -514,6 +515,7 @@ class SaveSyncRepository @Inject constructor(
         val flaggedConflict = existing?.syncStatus == SaveSyncEntity.STATUS_CONFLICT
         val replaces = op?.action == ReconcileAction.DOWNLOAD || op?.action == ReconcileAction.CONFLICT
         if (replaces && op?.saveId?.let { syncPreferencesRepository.isServerSaveDeclined(gameId, it) } == true) {
+            existing?.localSavePath?.let { orchestrator.queueUpload(gameId, emulatorId, it, slot) }
             Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId slot=$slot | the player already kept this device's save over ${op.saveId} | decision=LocalIsNewer")
             return PreLaunchSyncResult.LocalIsNewer
         }
@@ -619,7 +621,10 @@ class SaveSyncRepository @Inject constructor(
                 sizeBytes = files.sumOf { it.length() },
                 isFromThisDevice = true
             )
-            choice.serverSaveId?.let { apiClient.describeServerSave(it) }?.let { local to it }
+            val other = choice.serverSaveId?.let { id ->
+                kotlinx.coroutines.withTimeoutOrNull(DESCRIBE_TIMEOUT_MS) { apiClient.describeServerSave(id) }
+            }
+            other?.let { local to it }
         }
 
     suspend fun markUserSelectedRestorePoint(gameId: Long, emulatorId: String, channelName: String?) =
@@ -633,6 +638,7 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ConflictInfo? = conflictResolver.checkForConflict(gameId, emulatorId, channelName)
+        ?.takeUnless { info -> info.serverSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(gameId, it) } == true }
 
 
     suspend fun analyzeChannel(

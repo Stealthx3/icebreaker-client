@@ -661,4 +661,13 @@ class SaveCacheManagerCachingTest {
 
         assertFalse(before == manager.calculateLocalSaveHash(first.absolutePath, 1L, "builtin"))
     }
+
+    @Test
+    fun `an empty file a crashed emulator left is not kept as a version`() = runTest {
+        val save = File(tempDir, "game.srm").apply { createNewFile() }
+
+        assertEquals(SaveCacheManager.CacheResult.Failed, manager.cacheCurrentSave(1L, "retroarch", save.path, "autosave"))
+
+        coVerify(exactly = 0) { saveCacheDao.insert(any()) }
+    }
 }

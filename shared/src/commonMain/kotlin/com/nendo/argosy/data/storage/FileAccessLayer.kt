@@ -128,3 +128,8 @@ interface FileAccessLayer {
      */
     fun commitSaveAccess(vararg paths: String?): Boolean
 }
+
+/**
+ * Whether [path] is a file without a single byte. False for a folder and for a missing file.
+ */
+fun FileAccessLayer.isEmptyFile(path: String): Boolean = exists(path) && !isDirectory(path) && length(path) == 0L

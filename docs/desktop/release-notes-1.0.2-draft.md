@@ -32,7 +32,10 @@ If your progress is only on one computer, IceBreaker 1.0.2 does not replace it b
 
 ## What changed
 
-- **The right folder for every core.** Played in the lab with Gambatte; the other names come from the cores' own answers. IceBreaker uses the name each installed RetroArch core reports. For 65 of the 107 cores we could check, 1.0.1 used a different name.
+- **The right folder for every core.** The other names come from the cores' own answers. IceBreaker uses the name each installed RetroArch core reports. For 65 of the 107 cores we could check, 1.0.1 used a different name.
+- **The folder always follows the core the game starts on.** 1.0.1 could place saves for another core on PC Engine, PC Engine CD and MAME, or for the core RetroArch used last, and found no save at all after playing on a core that is unusual for the system. Played in the lab with Gambatte, mGBA and bsnes 2014 Accuracy; a test covers every system.
+- **Short sessions count when the save changed.** 1.0.1 ignored a session under 30 seconds unless it noticed the save being written.
+- **An empty file left by a crashed emulator is no longer taken for a save.**
 - **Saves and save states in the old folders are copied** to the folder RetroArch reads, once, at the first start. Nothing is moved, replaced or deleted. Where the two differ, both are kept and IceBreaker asks.
 - **IceBreaker asks before replacing a save that was never uploaded**, also when you played in the emulator directly.
 - **If a game did not use the save IceBreaker put in place, nothing is uploaded** and you are told. This covers emulators other than RetroArch too.

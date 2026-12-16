@@ -10,6 +10,7 @@ import com.nendo.argosy.platform.PlatformIntentType as Intent
 object LinuxLaunch {
     const val EXTRA_HOST_COMMAND = "argosy.desktop.host_command"
     const val EXTRA_HOST_DIRECTORY = "argosy.desktop.host_directory"
+    private const val EXTRA_CORE = "LIBRETRO"
 
     private const val RETROARCH_FLATPAK = "org.libretro.RetroArch"
 
@@ -68,10 +69,19 @@ object LinuxLaunch {
             ?.let { if (it.startsWith("~/")) home + it.substring(1) else it }
             ?.trimEnd('/')
 
-    fun intent(packageName: String, command: List<String>, workingDirectory: String? = null): Intent = Intent().apply {
+    /**
+     * [corePath] goes along under the name Android uses, which is where the session reads its core.
+     */
+    fun intent(
+        packageName: String,
+        command: List<String>,
+        workingDirectory: String? = null,
+        corePath: String? = null
+    ): Intent = Intent().apply {
         intentPackage = packageName
         extras[EXTRA_HOST_COMMAND] = command
         workingDirectory?.let { extras[EXTRA_HOST_DIRECTORY] = it }
+        corePath?.let { extras[EXTRA_CORE] = it }
     }
 
     @Suppress("UNCHECKED_CAST")

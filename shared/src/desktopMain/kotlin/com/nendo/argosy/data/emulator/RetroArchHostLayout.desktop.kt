@@ -47,6 +47,8 @@ actual object RetroArchHostLayout {
      */
     actual val sortsSavesByCoreByDefault: Boolean = true
 
+    actual val savesFollowLaunchedCore: Boolean = true
+
     actual fun coreFolderName(coreId: String): String? =
         RetroArchCoreNames.nameOf(coreId) ?: RetroArchCoreFolders.byCoreId[coreId]
 

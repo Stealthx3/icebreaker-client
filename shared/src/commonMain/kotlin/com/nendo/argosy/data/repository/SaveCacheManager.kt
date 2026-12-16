@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.repository
 
+import com.nendo.argosy.data.storage.isEmptyFile
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -159,6 +160,10 @@ class SaveCacheManager @Inject constructor(
         }
         if (sigil == null && !fal.exists(savePath)) {
             Logger.warn(TAG,"Save file does not exist: $savePath")
+            return@withContext CacheResult.Failed
+        }
+        if (sigil == null && fal.isEmptyFile(savePath)) {
+            Logger.warn(TAG, "Save file is empty, not a version worth keeping: $savePath")
             return@withContext CacheResult.Failed
         }
 

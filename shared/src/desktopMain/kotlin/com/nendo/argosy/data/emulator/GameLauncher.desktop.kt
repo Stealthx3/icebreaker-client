@@ -85,11 +85,13 @@ actual class GameLauncher @Inject constructor(
             return LaunchResult.NoEmulator(game.platformSlug)
         }
 
+        var launchedCore: String? = null
         val command = when (emulator.launchConfig) {
             is LaunchConfig.RetroArch -> {
-                val coreName = resolveCoreName(game) ?: return LaunchResult.NoCore(game.platformSlug)
+                val coreName = emulatorConfigDao.launchedCoreFor(game) ?: return LaunchResult.NoCore(game.platformSlug)
                 val corePath = findRetroArchCore(install, coreName)
                     ?: return LaunchResult.NoCore(game.platformSlug, "${coreName}_libretro.so is not installed in RetroArch")
+                launchedCore = corePath
                 LinuxLaunch.retroArch(install, corePath, romFile.absolutePath)
             }
             else -> LinuxLaunch.standalone(emulator.id, install, romFile.absolutePath)
@@ -101,7 +103,7 @@ actual class GameLauncher @Inject constructor(
             overlayWriter.recordPlayStart(gameId, Instant.now())
         }
         Logger.info(TAG, "[Launch] ${romFile.name} via ${emulator.displayName} | gameId=$gameId | platform=${game.platformSlug} | ${install.kind} ${install.target}")
-        return LaunchResult.Success(LinuxLaunch.intent(emulator.packageName, command))
+        return LaunchResult.Success(LinuxLaunch.intent(emulator.packageName, command, corePath = launchedCore))
     }
 
     private suspend fun launchHostApp(game: GameEntity): LaunchResult {
@@ -127,25 +129,6 @@ actual class GameLauncher @Inject constructor(
             candidates
         )
         return found?.takeIf { it.isNotBlank() }
-    }
-
-    private suspend fun resolveCoreName(game: GameEntity): String? {
-        val configured = emulatorConfigDao.getByGameId(game.id)?.coreName
-            ?: emulatorConfigDao.getDefaultForPlatform(game.platformId)?.coreName
-        if (configured != null) return normalizeLegacyCoreName(configured, game.platformSlug)
-        return EmulatorRegistry.getDefaultCore(game.platformSlug)?.id
-            ?: EmulatorRegistry.getPreferredCore(game.platformSlug)
-    }
-
-    private fun normalizeLegacyCoreName(coreName: String, platformSlug: String): String {
-        val externalCores = EmulatorRegistry.getSelectableCores(platformSlug, isBuiltIn = false)
-        if (externalCores.any { it.id == coreName }) return coreName
-        val isBuiltinCore = com.nendo.argosy.libretro.LibretroCoreRegistry
-            .getCoresForPlatform(platformSlug).any { it.coreId == coreName }
-        if (isBuiltinCore) {
-            EmulatorRegistry.getDefaultSelectableCore(platformSlug, isBuiltIn = false)?.id?.let { return it }
-        }
-        return externalCores.find { it.id.startsWith(coreName) }?.id ?: coreName
     }
 
     actual suspend fun buildInstallIntent(game: GameEntity, file: File): Intent? = null

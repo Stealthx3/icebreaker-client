@@ -559,7 +559,8 @@ class SaveSyncOrchestrator @Inject constructor(
             }
             val serverSaveId = entity.rommSaveId
             if (serverSaveId != null && syncPreferencesRepository.isServerSaveDeclined(entity.gameId, serverSaveId)) {
-                saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED))
+                saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD))
+                entity.localSavePath?.let { queueUpload(entity.gameId, entity.emulatorId, it, entity.channelName) }
                 return@mapNotNull null
             }
             if (localMovedSinceUpload(entity, entity.gameId, entity.emulatorId)) {

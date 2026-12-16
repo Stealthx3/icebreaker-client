@@ -55,6 +55,7 @@ class SaveUploaderTest {
     private val platformHandler = mockk<PlatformSaveHandler>(relaxed = true)
     private val apiClient = mockk<SaveSyncApiClient>(relaxed = true)
 
+    private val syncPreferences = mockk<com.nendo.argosy.data.preferences.SyncPreferencesRepository>(relaxed = true)
     private lateinit var uploader: SaveUploader
 
     private val gameId = 7L
@@ -122,7 +123,7 @@ class SaveUploaderTest {
             apiClient = dagger.Lazy { apiClient },
             conflictDetector = conflictDetector,
             saveCacheManager = dagger.Lazy { saveCacheManager },
-            syncPreferencesRepository = mockk(relaxed = true),
+            syncPreferencesRepository = syncPreferences,
             emulatorSaveConfigRepository = mockk(relaxed = true)
         )
     }
@@ -682,5 +683,51 @@ class SaveUploaderTest {
         val result = uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true)
 
         assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+    }
+
+    @Test
+    fun `a later upload still replaces the server save the player turned down`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 60L) } returns true
+        coEvery { apiClient.checkSavesForGame(any(), any()) } returns listOf(serverSave(60L, "other"))
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), false, any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns retrofit2.Response.error(409, okhttp3.ResponseBody.create(null, "{}"))
+
+        val result = uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+    }
+
+    @Test
+    fun `a server save the player never saw still stops the upload`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 60L) } returns true
+        coEvery { apiClient.checkSavesForGame(any(), any()) } returns listOf(serverSave(61L, "other"))
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), false, any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns retrofit2.Response.error(409, okhttp3.ResponseBody.create(null, "{}"))
+
+        val result = uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        assertEquals(61L, (result as SaveSyncResult.Conflict).serverSaveId)
+    }
+
+    @Test
+    fun `a save uploaded straight from disk becomes the recorded active version`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } returns emptyList()
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+        coEvery {
+            saveCacheManager.cacheCurrentSave(gameId, emulatorId, preparedFile.absolutePath, "autosave", any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns SaveCacheManager.CacheResult.Created(timestamp = 0L, cacheId = 44L)
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        coVerify { saveCacheDao.setActiveRow(gameId, any(), 44L) }
+        coVerify { saveCacheDao.updateServerCurrentAtSync(44L, true) }
     }
 }

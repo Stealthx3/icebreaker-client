@@ -3,6 +3,8 @@ package com.nendo.argosy.data.repository
 import com.nendo.argosy.platform.PlatformStatFs as StatFs
 import com.nendo.argosy.data.emulator.BuiltinCoreResolver
 import com.nendo.argosy.data.emulator.EmulatorRegistry
+import com.nendo.argosy.data.emulator.chosenCoreFor
+import com.nendo.argosy.data.emulator.saveCoreFor
 import com.nendo.argosy.data.emulator.EmulatorResolver
 import com.nendo.argosy.data.emulator.SavePathConfig
 import com.nendo.argosy.data.local.dao.EmulatorConfigDao
@@ -178,10 +180,8 @@ class SaveSyncApiClient @Inject constructor(
         if (resolvedEmulator == EmulatorRegistry.BUILTIN_ID) {
             return builtinCoreResolver.resolveCoreId(game.id, game.platformId, game.platformSlug)
         }
-        val gameConfig = emulatorConfigDao.getByGameId(game.id)
-        if (gameConfig?.coreName != null) return gameConfig.coreName
-        val platformConfig = emulatorConfigDao.getDefaultForPlatform(game.platformId)
-        return platformConfig?.coreName
+        val isRetroArch = resolvedEmulator?.startsWith("retroarch") == true
+        return if (isRetroArch) emulatorConfigDao.saveCoreFor(game) else emulatorConfigDao.chosenCoreFor(game)
     }
 
     suspend fun resolveCoreForGame(gameId: Long): String? {

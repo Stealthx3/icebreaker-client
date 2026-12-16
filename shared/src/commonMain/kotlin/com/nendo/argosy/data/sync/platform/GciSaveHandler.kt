@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.sync.platform
 
+import com.nendo.argosy.data.emulator.GciSaveInfo
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -386,7 +387,8 @@ class GciSaveHandler @Inject constructor(
             ?: basePaths.firstOrNull()
             ?: return@withContext null
 
-        val targetPath = GameCubeHeaderParser.buildGciPath(baseDir, romInfo.region, gciFilename)
+        val ownPath = GameCubeHeaderParser.buildGciPath(baseDir, romInfo.region, gciFilename)
+        val targetPath = existingCopyOf(gciInfo, baseDir, File(ownPath).parent) ?: ownPath
         val parentDir = File(targetPath).parent
         if (parentDir != null) fal.mkdirs(parentDir)
         fal.prepareSaveAccess(targetPath)
@@ -399,6 +401,16 @@ class GciSaveHandler @Inject constructor(
             null
         }
     }
+
+    /**
+     * The file that already holds this save, which may carry another name: the emulator goes by the
+     * header, so a second file beside it would leave the old save in use.
+     */
+    private fun existingCopyOf(save: GciSaveInfo, baseDir: String, cardDir: String?): String? =
+        findGciFilesInPath(baseDir, save.gameId).filter { File(it).parent == cardDir }.firstOrNull { path ->
+            val held = GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(path))
+            held?.internalFilename == save.internalFilename && held.makerCode == save.makerCode
+        }
 
     private fun removeSupersededGcis(existing: List<String>, placed: List<String>, expected: Int) {
         if (expected == 0 || placed.size < expected) {

@@ -23,6 +23,11 @@ expect object RetroArchHostLayout {
     val sortsSavesByCoreByDefault: Boolean
 
     /**
+     * Whether a game always starts on the core Argosy passes, so only that core's folder counts.
+     */
+    val savesFollowLaunchedCore: Boolean
+
+    /**
      * The exact per-core folder name for [coreId] on a host whose file names are case sensitive, or
      * null where [EmulatorRegistry]'s names are close enough.
      */

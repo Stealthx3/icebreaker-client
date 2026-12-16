@@ -322,6 +322,7 @@ class SaveUploader @Inject constructor(
             if (replacesMissingFile) {
                 Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Server save id=${latestServerSave?.id} has no file, sending it again")
             }
+            val overwrites = forceOverwrite || replacesMissingFile || wasDeclined(gameId, latestServerSave?.id)
             if (!forceOverwrite && latestServerSave != null && serverHoldsThis && syncEntity != null) {
                 Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Skipped - bytes match the server's current save id=${latestServerSave.id}")
                 saveSyncDao.upsert(
@@ -341,7 +342,7 @@ class SaveUploader @Inject constructor(
             val conflictDecision = conflictDetector.detectUploadConflict(
                 gameId = gameId,
                 channelName = channelName,
-                forceOverwrite = forceOverwrite || replacesMissingFile,
+                forceOverwrite = overwrites,
                 currentDeviceId = deviceId,
                 latestServerSave = latestServerSave,
                 localModified = localModified
@@ -375,7 +376,7 @@ class SaveUploader @Inject constructor(
             val slotForUpload = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
             val isAutosaveSlot = SaveSyncApiClient.isAutosaveChannel(channelName)
             val response = if (deviceId != null) {
-                api.uploadSaveWithDevice(rommId, serverEmulator, deviceId, overwrite = forceOverwrite || replacesMissingFile, slot = slotForUpload, saveFile = filePart)
+                api.uploadSaveWithDevice(rommId, serverEmulator, deviceId, overwrite = overwrites, slot = slotForUpload, saveFile = filePart)
             } else {
                 api.uploadSave(rommId, serverEmulator, slot = slotForUpload, saveFile = filePart)
             }
@@ -433,11 +434,14 @@ class SaveUploader @Inject constructor(
                     Logger.warn(TAG, "[SaveSync] HASH-MISMATCH gameId=$gameId | localHash=$contentHash serverHash=${serverSave.contentHash} file=${uploadFile.name} size=${uploadFile.length()} - client zip-hash algorithm has drifted from server _compute_zip_hash")
                 }
 
+                val recordedId = if (asksBeforeReplacing && uploadedCacheId == null) {
+                    recordUploadedDisk(gameId, ownerUserId, resolvedEmulatorId, channelName, localPath, contentHash)
+                } else null
                 reconcileCacheRowsAfterUpload(
                     gameId = gameId,
                     ownerUserId = ownerUserId,
                     channelName = channelName,
-                    uploadedCacheId = uploadedCacheId,
+                    uploadedCacheId = uploadedCacheId ?: recordedId,
                     serverSave = serverSave
                 )
 
@@ -571,6 +575,12 @@ class SaveUploader @Inject constructor(
                 val conflictSlotSave = conflictSaves
                     .filter { it.slot != null && SaveSyncApiClient.equalsNormalized(it.slot, channelName) }
                     .maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
+                if (!overwrite && wasDeclined(gameId, conflictSlotSave?.id)) {
+                    return@withContext uploadCacheEntry(
+                        gameId, rommId, emulatorId, channelName, cacheFile, contentHash,
+                        overwrite = true, uploadedCacheId = uploadedCacheId, ownerApi = ownerApi
+                    )
+                }
                 val serverTime = conflictSlotSave?.let { SaveSyncApiClient.parseTimestamp(it.updatedAt) } ?: Instant.now()
                 val conflictLocalTime = saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)?.lastSyncedAt
                     ?: Instant.ofEpochMilli(cacheFile.lastModified())
@@ -685,7 +695,10 @@ class SaveUploader @Inject constructor(
 
     private suspend fun awaitsChoice(row: SaveSyncEntity?): Boolean =
         asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
-            row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
+            !wasDeclined(row.gameId, row.rommSaveId)
+
+    private suspend fun wasDeclined(gameId: Long, serverSaveId: Long?): Boolean =
+        asksBeforeReplacing && serverSaveId != null && syncPreferencesRepository.isServerSaveDeclined(gameId, serverSaveId)
 
     private suspend fun pruneSlot(
         api: RomMApi,
@@ -712,6 +725,32 @@ class SaveUploader @Inject constructor(
         } catch (e: Exception) {
             Logger.warn(TAG, "[SaveSync] PRUNE gameId=$gameId slot=$slot | skipped: ${e.message}")
         }
+    }
+
+    /**
+     * A save uploaded straight from disk that no version records would look like one that never
+     * reached the server. Returns the id of the version made for it, now the active one.
+     */
+    private suspend fun recordUploadedDisk(
+        gameId: Long,
+        ownerUserId: Long?,
+        emulatorId: String,
+        channelName: String?,
+        localPath: String,
+        contentHash: String
+    ): Long? {
+        if (saveCacheDao.getAllByGameAndHash(gameId, ownerUserId, contentHash).isNotEmpty()) return null
+        val active = saveCacheDao.getActive(gameId, ownerUserId)
+        val isActiveSlot = active == null || SaveSyncApiClient.syncKeyOf(active.channelName) == SaveSyncApiClient.syncKeyOf(channelName)
+        val created = saveCacheManager.get().cacheCurrentSave(
+            gameId = gameId,
+            emulatorId = emulatorId,
+            savePath = localPath,
+            channelName = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
+        ) as? SaveCacheManager.CacheResult.Created ?: return null
+        if (created.cacheId <= 0L) return null
+        if (isActiveSlot) saveCacheDao.setActiveRow(gameId, ownerUserId, created.cacheId)
+        return created.cacheId
     }
 
     private suspend fun reconcileCacheRowsAfterUpload(
