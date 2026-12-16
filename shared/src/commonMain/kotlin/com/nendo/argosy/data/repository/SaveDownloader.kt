@@ -348,7 +348,7 @@ class SaveDownloader @Inject constructor(
             }
         }
 
-        if (preDownloadTargetPath != null && !fal.reachesStorage(preDownloadTargetPath)) {
+        if (preDownloadTargetPath != null && fal.losesFiles(preDownloadTargetPath)) {
             Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The save folder does not exist on the device yet, writing nothing | path=$preDownloadTargetPath")
             com.nendo.argosy.data.sync.SaveFolderEvents.report(com.nendo.argosy.data.sync.SaveFolderEvent.NotPlaced(game.title))
             return@withContext SaveSyncResult.Error("The emulator's save folder does not exist yet")

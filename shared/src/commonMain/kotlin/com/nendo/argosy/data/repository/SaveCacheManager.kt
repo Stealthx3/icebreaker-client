@@ -729,7 +729,7 @@ class SaveCacheManager @Inject constructor(
             return@withContext false
         }
 
-        if (!fal.reachesStorage(targetPath)) {
+        if (fal.losesFiles(targetPath)) {
             Logger.warn(TAG, "Restore of cache $cacheId refused: the save folder does not exist on the device yet | target=$targetPath")
             gameDao.getById(entity.gameId)?.let {
                 com.nendo.argosy.data.sync.SaveFolderEvents.report(com.nendo.argosy.data.sync.SaveFolderEvent.NotPlaced(it.title))

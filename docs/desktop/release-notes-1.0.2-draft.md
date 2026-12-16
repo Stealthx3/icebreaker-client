@@ -11,9 +11,14 @@ In 1.0.1, IceBreaker could put your save from RomM into a folder RetroArch does 
 **What could happen.**
 
 - The game starts without your progress, with no warning.
-- The new, nearly empty save can be uploaded as the newest one. Your other devices can then take it over when IceBreaker starts there.
+- The new, nearly empty save can be uploaded as the newest one. Your other devices can then take it over as soon as IceBreaker starts there.
+- From reading its code, the Argosy app on Android can take that save too, even in the background. **[read, not tested on a phone]**
 - In another form of the same problem, IceBreaker says "Save already in sync" while your real progress stays only on that computer.
 - RomM and IceBreaker each keep about ten versions of a save, so an older good save can be removed after about ten more sessions.
+
+## Update every computer
+
+A computer still on 1.0.1 can keep uploading such a save. After updating one computer, IceBreaker 1.0.2 there does not take a newer save from an older IceBreaker by itself: it keeps yours and asks when you start the game. The Android app cannot do this, so update all your computers before you play on your phone again. **[to confirm]**
 
 ## Getting a save back
 

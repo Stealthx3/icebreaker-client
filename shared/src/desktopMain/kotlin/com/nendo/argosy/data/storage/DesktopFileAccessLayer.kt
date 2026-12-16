@@ -91,10 +91,10 @@ class DesktopFileAccessLayer @Inject constructor() : FileAccessLayer {
      * Flatpak backs a home folder it was not given with memory: a file there is gone when the app
      * closes, and the emulator never sees it.
      */
-    override fun reachesStorage(path: String): Boolean {
-        if (!HostShell.isSandboxed) return true
-        val existing = generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return false
-        return runCatching { Files.getFileStore(existing.toPath()).type() != "tmpfs" }.getOrDefault(true)
+    override fun losesFiles(path: String): Boolean {
+        if (!HostShell.isSandboxed) return false
+        val existing = generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return true
+        return runCatching { Files.getFileStore(existing.toPath()).type() == "tmpfs" }.getOrDefault(false)
     }
 
     override fun commitSaveAccess(vararg paths: String?): Boolean = true
