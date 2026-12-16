@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.gamedetail.components
 
+import androidx.media3.exoplayer.ExoPlayer
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -108,7 +109,7 @@ internal actual fun ViewerVideo(
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         if (url != null && !failed) {
-            val player = remember(url) {
+            val player = remember<ExoPlayer>(url) {
                 source.createPlayer(context).apply {
                     repeatMode = Player.REPEAT_MODE_ONE
                     setMediaItem(MediaItem.fromUri(url))

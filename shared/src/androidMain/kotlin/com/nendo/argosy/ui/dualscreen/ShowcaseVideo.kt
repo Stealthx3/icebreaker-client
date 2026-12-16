@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.dualscreen
 
+import com.nendo.argosy.ui.components.GameVideoClip
 import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -94,7 +95,7 @@ internal actual fun ShowcaseVideo(
     if (!allowed) return
 
     val source = entryPoint.romMVideoSource()
-    val clip = remember(detail.videoPath, detail.youtubeVideoId) {
+    val clip = remember<GameVideoClip?>(detail.videoPath, detail.youtubeVideoId) {
         gameVideoClip(source.urlFor(detail.videoPath), detail.youtubeVideoId)
     } ?: return
 

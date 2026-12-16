@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.notification
 
+import com.nendo.argosy.ui.common.OverlayPlacement
 import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -234,7 +235,7 @@ class LaunchCoverWindow @Inject constructor(
             animationSpec = tween(launchOverlayFadeMs()),
             label = "launchCoverFade"
         )
-        val placement = remember {
+        val placement = remember<Map<OverlayKind, OverlayPlacement>> {
             placeOverlays(listOf(OverlayRequest(OverlayKind.LAUNCH_STATUS, NoticeCorner.BOTTOM_START)))
         }[OverlayKind.LAUNCH_STATUS]
         LaunchedEffect(shown.sampling) { if (!shown.sampling) onSamplePoints(emptyList()) }

@@ -1610,10 +1610,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Resolves the covers of every card the engaged stack can draw from where it now rests, plus the
-     * preload margin either side.
-     */
     private fun preloadEngagedStackCovers() {
         val state = _uiState.value
         val tileId = state.customGrid.engagedTileId ?: return

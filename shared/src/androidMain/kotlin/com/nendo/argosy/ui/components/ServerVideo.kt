@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components
 
+import androidx.media3.exoplayer.ExoPlayer
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -72,7 +73,7 @@ internal actual fun ServerVideo(
     val context = LocalContext.current
     val currentOnReady by rememberUpdatedState(onReady)
     val currentOnError by rememberUpdatedState(onError)
-    val player = remember(url) {
+    val player = remember<ExoPlayer>(url) {
         gameVideoEntryPoint(context).romMVideoSource().createPlayer(context).apply {
             repeatMode = Player.REPEAT_MODE_ONE
             setMediaItem(MediaItem.fromUri(url))

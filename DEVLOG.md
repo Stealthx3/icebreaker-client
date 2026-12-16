@@ -2275,3 +2275,8 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 
 - A zero-length crossfade would have crashed Android when a game launched from the Columns home (Coil refuses a duration of 0). The desktop client-certificate vault lost its certificates at exit; it is now a PKCS#12 file with mode 600 in the app's data folder, which delivers most of owner decision 4 (the Secret portal is still open). `StagingLocations` and the vault have desktop tests. The rest: one helper reused, six KDocs removed, one silent failure logged.
 - The review covers our work after the conflict merge (`d5b7cde80..HEAD`), not the conflict resolutions.
+
+### 2026-12-16: PR #8's CI failures (in progress, stopped for a reboot)
+
+- *rules*: 30 findings, all upstream's own comments that the merge moved; tightened instead of using the `rules-exempt` label. *lint*: 8 errors that upstream does not see, since lint resolves types and permissions less well in the multiplatform module; fixed in code, not added to the baseline. *build*: KSP ran out of the Gradle heap; the build job now uses the lint job's single 12 GB JVM.
+- Compile, lint and tests on these fixes are still to run.

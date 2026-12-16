@@ -3,13 +3,10 @@ package com.nendo.argosy.libretro
 import java.io.File
 
 /**
- * The fixed header a libretro core writes at the start of every save state, for the cores whose
- * header is fixed upstream: FCEUmm's `FCS` (libretro-fceumm `src/state.c`, FCEUSS_SaveMS) and
- * Nestopia's `NST` 0x1A (libretro/nestopia `source/core/NstMachine.cpp`, Machine::SaveState).
- *
- * Only a state carrying a known core's header is judged, and it is refused only by a different
- * known core. An empty state, an unrecognised layout and a container such as RetroArch's RZIP
- * compression are always readable.
+ * The save state headers fixed upstream: FCEUmm's `FCS` (libretro-fceumm `src/state.c`) and
+ * Nestopia's `NST` 0x1A (libretro/nestopia `source/core/NstMachine.cpp`). A state is refused only
+ * when it carries another known core's header; empty, unrecognised and container states (RZIP) are
+ * always readable.
  */
 object LibretroStateFormat {
 

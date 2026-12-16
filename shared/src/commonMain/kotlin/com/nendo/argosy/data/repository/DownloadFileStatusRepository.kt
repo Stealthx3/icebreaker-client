@@ -11,10 +11,8 @@ import javax.inject.Singleton
 private const val DOWNLOAD_COMPLETE_MARKER = ".download_complete"
 
 /**
- * Single source of truth for "is this game's payload present on disk." Routes every
- * filesystem probe through [FileAccessLayer] and forces the IO onto [Dispatchers.IO]
- * so callers can invoke from arbitrary contexts (ViewModels, observers) without
- * blocking the main thread. Every answer is one-shot rather than a hot stream.
+ * Single source of truth for "is this game's payload present on disk". Probes go through
+ * [FileAccessLayer] on [Dispatchers.IO], callable from any context; every answer is one-shot.
  */
 @Singleton
 class DownloadFileStatusRepository @Inject constructor(

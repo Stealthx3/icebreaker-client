@@ -127,10 +127,6 @@ internal fun Friend.noticeAvatar(): NoticeAvatar = NoticeAvatar(
     pngBase64 = quayPassAvatar
 )
 
-/**
- * The copy for [events] of one [kind], given in arrival order. [platformName] is the library
- * platform of the shared game, used only when every event names the same game.
- */
 internal fun presenceNotice(
     kind: PresenceNoticeKind,
     events: List<PresenceEvent>,

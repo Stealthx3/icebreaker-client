@@ -14,14 +14,10 @@ data class BiosRequirement(
 )
 
 /**
- * Where an emulator reads BIOS files from, and which platforms it will accept them for.
- *
- * [acceptsAnyPlatform] marks emulators with a flat system directory that take whatever is put in
- * it: the built-in core host and RetroArch. [supports] is true for every platform on either.
- * [actsUnprompted] is true for every platform on the built-in host alone, whose [defaultPaths]
- * are empty and whose directory BiosRepository.getLibretroSystemDir resolves at runtime.
- * RetroArch declares [defaultPaths], so cleanup never touches it and Distribute writes to it only
- * for the platforms that launch with it.
+ * Where an emulator reads BIOS files from, and which platforms it accepts them for.
+ * [acceptsAnyPlatform] marks a flat system directory (the built-in host and RetroArch).
+ * [actsUnprompted] is true for every platform on the built-in host alone, whose [defaultPaths] are
+ * empty and whose directory BiosRepository.getLibretroSystemDir resolves at runtime.
  */
 data class BiosPathConfig(
     val emulatorId: String,

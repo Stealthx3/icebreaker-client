@@ -109,10 +109,6 @@ fun Modifier.coverGlow(palette: CoverGlowPalette, intensity: Float = 1f): Modifi
     }
 }
 
-/**
- * Where orb [index] of [count] sits [elapsedMs] into the drift. Each orb loops a closed path around
- * its anchor once per its own period, starting a share of a turn apart from its neighbours.
- */
 internal fun coverGlowOrbCenter(index: Int, count: Int, elapsedMs: Long, size: Size): Offset {
     val periodMs = (Defaults.orbPeriodsSeconds.coverGlowCyclic(index) * MILLIS_PER_SECOND).toLong()
         .coerceAtLeast(1L)

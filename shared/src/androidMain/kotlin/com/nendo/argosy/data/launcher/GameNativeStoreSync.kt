@@ -51,9 +51,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * GameNative's storefronts whose markers create and delete library rows. Steam is deliberately
- * absent: its markers only flip install state on rows that already exist, so adding it here would
- * change how games launch.
+ * GameNative's storefronts whose markers create and delete library rows. Steam is not one: its
+ * markers only flip install state on rows that already exist.
  */
 enum class GameNativeStore(
     val platform: StorePlatform,
@@ -71,8 +70,8 @@ enum class GameNativeStore(
 }
 
 /**
- * Per-folder outcome of one scan pass. Only folders the user configured get an entry, so an
- * absent key means "not set up" rather than "scanned and found nothing".
+ * Per-folder outcome of one scan pass. Only folders the user configured get an entry; an absent
+ * key means "not set up".
  */
 sealed interface StoreScanResult {
     val markers: Int
@@ -95,14 +94,10 @@ sealed interface StoreScanResult {
 }
 
 /**
- * Reads the Frontend Sync folders of GameNative and DroidDeck. Store markers own one library row
- * per game per store platform: a row stores the id of the launcher that owns it, and another
- * launcher's marker with the same title key joins that row instead of adding a second one (see
- * [StoreInstallMatching]). A launcher whose folder was not read this pass keeps its rows; when the
- * owner drops a game another launcher still reports, the row passes to that launcher, and it is
- * deleted only when no read launcher reports it. Steam markers only set install state for their
- * launcher on existing Steam rows, leaving hand-pinned rows and rows another launcher already
- * claimed untouched.
+ * Reads the Frontend Sync folders of GameNative and DroidDeck into one library row per game per
+ * store platform, owned by one launcher ([StoreInstallMatching]). A launcher whose folder was not
+ * read keeps its rows; a row is deleted only when no read launcher reports it. Steam markers only
+ * set install state on existing rows.
  */
 @Singleton
 class GameNativeStoreSync @Inject constructor(

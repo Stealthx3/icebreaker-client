@@ -945,12 +945,10 @@ class BiosRepository @Inject constructor(
     private data class LaunchPlacement(val configuredDir: String?)
 
     /**
-     * Places [platformSlug]'s downloaded BIOS that is missing from [emulatorId]'s BIOS folder, before
-     * [emulatorId] launches a game of that platform. Only missing files are written: a file already
-     * at a target name is kept whatever its contents, and no folder is made unless the folder above
-     * it exists. [configuredDir], the folder the emulator's own settings name, is tried before its
-     * registered folders. Switch firmware is installed by [installSwitchFirmware] instead. Returns
-     * how many files were placed.
+     * Places [platformSlug]'s downloaded BIOS that is missing from [emulatorId]'s BIOS folder and returns
+     * how many files were placed. An existing file is kept whatever its contents, and no folder is made
+     * unless its parent exists. [configuredDir] is tried before the registered folders. Switch firmware
+     * goes through [installSwitchFirmware].
      */
     suspend fun placeMissingBiosForLaunch(
         platformSlug: String,

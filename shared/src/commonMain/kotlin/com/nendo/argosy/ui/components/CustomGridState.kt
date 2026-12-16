@@ -200,10 +200,8 @@ data class PageChooserState(
 }
 
 /**
- * What a page shows behind its tiles and what it does about sound. Held per page rather than per
- * position, so an arrangement keeps its look when the pages around it move.
- *
- * [blurPercent] null follows the launcher's background blur; [dimPercent] null draws no dim.
+ * What one page shows behind its tiles and what it does about sound. [blurPercent] null follows the
+ * launcher's background blur; [dimPercent] null draws no dim.
  */
 data class GridPageSettings(
     val backgroundKind: PageBackgroundKind = PageBackgroundKind.NONE,

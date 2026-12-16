@@ -578,7 +578,7 @@ class StreamPlayerActivity : ComponentActivity() {
 
     private fun onBackHeld() {
         if (uiState.value.capturesInput) return
-        val displayId = (if (com.nendo.argosy.platform.PlatformBuild.VERSION.SDK_INT >= com.nendo.argosy.platform.PlatformBuild.VERSION_CODES.R) display else null)
+        val displayId = (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) display else null)
             ?.displayId ?: com.nendo.argosy.platform.DEFAULT_DISPLAY
         if (!quickPanelOverlay.show(displayId, resultOwner = this)) openControls()
     }

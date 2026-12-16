@@ -50,12 +50,10 @@ import com.nendo.argosy.platform.image.intrinsicWidth
 private val LIFTED_MEMBER_INDICATORS = FocusIndicators(ring = true, fill = true)
 
 /**
- * A folder opened over the grid. It takes the input stack for as long as it is composed, so the
- * pad drives [inputHandler] and nothing behind it. A tap on a member focuses it, and a tap on the
- * focused member activates it, the way a tap works on the grid. [onRemoveFocused] is null for an
- * auto-folder, whose members come from its rule, and in edit mode, where a card takes a member out. [backdropPath] fills the screen behind the panel,
- * blurred when [blurBackdrop]; [accent] tints the title and the focus ring. [isFocusLifted] marks the
- * focused member as lifted by the editor.
+ * A folder opened over the grid, holding the input stack while composed. A tap focuses a member and a
+ * tap on the focused one activates it. [onRemoveFocused] is null for an auto-folder and in edit mode.
+ * [backdropPath] fills the screen behind, blurred when [blurBackdrop]; [accent] tints the title and
+ * focus ring; [isFocusLifted] marks the focused member as lifted by the editor.
  */
 @Composable
 fun FolderOverlay(

@@ -46,10 +46,6 @@ enum class ReleaseYearPreset(val from: Int?, val to: Int?) {
 val RECENTLY_ADDED_DAYS: List<Int?> = listOf(null, 7, 30, 90)
 
 /**
- * A platform a tile can be limited to. The id is what gets stored; [label] names it in the row
- * that offers it and [shortLabel] on the tile, where several names share one cell.
- */
-/**
  * A choice in a tile's setup. For a platform, [memberIds] are the platform rows the choice stands
  * for, [id] among them.
  */

@@ -5,16 +5,6 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/**
- * Where a curated grid page's own settings live. A page is a thing rather than a position, so a
- * background or a sound stays with the page it was set on when the pages around it are moved or
- * removed.
- *
- * [gridKind] is the token of the grid the row belongs to. A PAGED row is a page keyed by
- * [sortOrder] with [startLine] 0; a SCROLL row is a section of the scrolling grid keyed by [startLine]
- * with [sortOrder] 0, covering the lines from [startLine] up to the next section's. [blurPercent] null
- * follows the launcher's background blur and [dimPercent] null draws no dim.
- */
 @Entity(
     tableName = "home_grid_pages",
     indices = [Index(value = ["ownerUserId", "gridKind", "sortOrder", "startLine"], unique = true)]

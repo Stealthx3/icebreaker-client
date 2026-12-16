@@ -29,10 +29,9 @@ class ResolveGameEmulatorContextUseCase @Inject constructor(
 ) {
 
     /**
-     * [memcardCanonicalId] is what a memory-card selection is stored against. It is the canonical
-     * id rather than the raw emulator id: a card chosen under one and read under the other is a
-     * selection that silently does not apply. [memcardCardsDir] is the folder save sync reads and
-     * writes the emulator's cards in, and [memcards] the folder cards found there.
+     * [memcardCanonicalId] is the canonical emulator id a memory-card selection is stored and read
+     * under, never the raw one. [memcardCardsDir] is the folder save sync reads and writes the
+     * emulator's cards in, and [memcards] the folder cards found there.
      */
     data class Context(
         val effectivePackage: String?,

@@ -639,9 +639,6 @@ object PlatformDefinitions {
         PlatformDef("pico8", "PICO-8", "PICO-8", setOf("p8", "png", "zip", "7z"), 893),
         PlatformDef("lowresnx", "LowRes NX", "LowRes NX", setOf("nx", "zip", "7z"), 894),
 
-        // =====================================================================
-        // STREAMING / LAUNCHER (1-13) - Before console platforms
-        // =====================================================================
         PlatformDef("android", "Android", "Android", setOf("apk", "xapk"), 1),
         PlatformDef("steam", "Steam", "Steam", emptySet(), 2),
         PlatformDef("ios", "iOS", "iOS", emptySet(), 3),

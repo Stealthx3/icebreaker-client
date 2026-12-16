@@ -58,9 +58,9 @@ private class BackdropLayer(val shader: Shader, val brush: ShaderBrush, val tile
 actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
     val base = materialColor(SurfaceRole.CANVAS)
     val config = LocalSurfaceBackdrop.current
-    if (!config.enabled) return background(base)
+    if (!config.enabled) return this.background(base)
     if (!config.preset.drawsLattice) {
-        return coverGlow(rememberCoverGlowPalette(), coverGlowIntensity(config.strength, role))
+        return this.coverGlow(rememberCoverGlowPalette(), coverGlowIntensity(config.strength, role))
     }
     val tint = LocalArgosyTheme.current.focusAccent
     val cellSizePx = with(LocalDensity.current) {
@@ -71,14 +71,14 @@ actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
         BackdropRole.WALLPAPER -> ComponentDefaults.SurfaceBackdrop.wallpaperMaxAlpha
     }
     val alpha = ((config.strength / 100f) * cap).coerceIn(0f, cap)
-    val stamps = rememberBackdropStamps(config, tint, alpha, cellSizePx) ?: return background(base)
+    val stamps = rememberBackdropStamps(config, tint, alpha, cellSizePx) ?: return this.background(base)
     val motionActive = config.motion != BackdropMotion.OFF && !reducedMotion()
     val layer = remember(config, tint, cellSizePx, alpha, motionActive, stamps) {
         val tile = renderBackdropTile(config, tint, alpha, cellSizePx, stamps)
         val shader = ImageShader(tile, TileMode.Repeated, TileMode.Repeated)
         BackdropLayer(shader, ShaderBrush(shader), tile.width.toFloat())
     }
-    if (!motionActive) return background(base).drawBehind { drawRect(layer.brush) }
+    if (!motionActive) return this.background(base).drawBehind { drawRect(layer.brush) }
     val matrix = remember(layer) { Matrix() }
     val speedMultiplier = config.motionSpeed / MOTION_SPEED_BASE
     return when (config.motion) {
@@ -91,7 +91,7 @@ actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
                 )
             )
             val offset = integrateDriftOffset(speed, layer.tileSizePx)
-            background(base).drawBehind {
+            this.background(base).drawBehind {
                 matrix.setTranslate(offset.value.x, offset.value.y)
                 layer.shader.setLocalMatrix(matrix)
                 drawRect(layer.brush)
@@ -103,7 +103,7 @@ actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
                 speedMultiplier / (ComponentDefaults.SurfaceBackdrop.swayPeriodSeconds * SWAY_X_CYCLES_PER_LOOP)
             )
             val phase = integratePhase(phaseVelocity)
-            background(base).drawBehind {
+            this.background(base).drawBehind {
                 val t = phase.value
                 matrix.setTranslate(
                     swayAmplitudePx * sin(TWO_PI * t * SWAY_X_CYCLES_PER_LOOP),
@@ -113,7 +113,7 @@ actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
                 drawRect(layer.brush)
             }
         }
-        BackdropMotion.OFF -> background(base).drawBehind { drawRect(layer.brush) }
+        BackdropMotion.OFF -> this.background(base).drawBehind { drawRect(layer.brush) }
     }
 }
 

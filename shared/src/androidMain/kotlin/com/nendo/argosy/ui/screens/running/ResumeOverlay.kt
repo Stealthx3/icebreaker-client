@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.running
 
+import com.nendo.argosy.ui.input.ButtonGlyphSwaps
 import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -358,7 +359,7 @@ class ResumeOverlay @Inject constructor(
         private fun OverlayContent() {
             val preferences by prefs.collectAsState()
             val activePad by controllerTracker.activePad.collectAsState()
-            val swaps = remember(preferences, activePad) { preferences.buttonGlyphSwaps(activePad) }
+            val swaps = remember<ButtonGlyphSwaps>(preferences, activePad) { preferences.buttonGlyphSwaps(activePad) }
             val isShown by shown.collectAsState()
             val isLeaving by leaving.collectAsState()
             val behind by screenBehind.collectAsState()

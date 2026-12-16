@@ -42,12 +42,10 @@ val CUSTOMIZATION_PAGES: List<SetupPage> = listOf(SetupPage.THEME, SetupPage.HOM
 private val CONTROLLER_PAGES: List<SetupPage> = listOf(SetupPage.CONTROLLER, SetupPage.BUTTON_CHECK)
 
 /**
- * The optional pages one run offers. A page added to setup gets its flag here and its place in
- * [setupPlan]. [localLibrary] is the library choice: games on this device, with no RomM sign-in,
- * save sync or platform pages. [dualScreen] adds the default-home page unless Argosy already holds
- * the home role ([homeHeld]) and, unless the person declined home, the Screens page; [buttonCheck]
- * holds while a gamepad is connected. [desktop] switches to the desktop pages ([desktopSetupPlan]);
- * [sandboxGrants] holds there while the Flatpak sandbox lacks a permission.
+ * The optional pages one run offers; [setupPlan] gives each its place. [localLibrary] is the library
+ * choice without RomM. [dualScreen] adds the default-home page unless [homeHeld], and the Screens page
+ * unless home was declined. [buttonCheck] holds while a gamepad is connected. [desktop] switches to
+ * [desktopSetupPlan], where [sandboxGrants] holds while the Flatpak sandbox lacks a permission.
  */
 data class SetupOffers(
     val localLibrary: Boolean = false,

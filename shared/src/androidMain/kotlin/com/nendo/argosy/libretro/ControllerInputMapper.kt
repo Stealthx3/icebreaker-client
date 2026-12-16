@@ -114,14 +114,9 @@ actual class ControllerInputMapper : KeyMapper {
 
     actual companion object {
         /**
-         * A resolved mapping is the complete binding set for that controller, so a bindable button
-         * the user left unbound must reach the core as nothing at all; the raw keycode would hand
-         * the core the button's default meaning and make every cleared binding a no-op. Two cases
-         * keep their defaults instead: a null or empty mapping, which means no binding set was
-         * resolved at all rather than an empty one, and a keycode outside
-         * [InputPresets.BINDABLE_KEYCODES], which the editor never offered the user any control
-         * over. A six-button pad's C and Z have no default binding, so unbound they reach the
-         * button [platformSlug] labels C or Z ([InputPresets.sixButtonTarget]) rather than nothing.
+         * The core button [keyCode] sends, or nothing for a bindable button the user left unbound. Defaults
+         * apply only with a null or empty [mapping] and to keycodes outside [InputPresets.BINDABLE_KEYCODES].
+         * An unbound C or Z goes to the button [platformSlug] labels so ([InputPresets.sixButtonTarget]).
          */
         actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String?): Int {
             val bound = mapping?.get(InputSource.Button(keyCode))

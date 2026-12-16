@@ -77,29 +77,9 @@ private const val MINUTES_PER_HOUR = 60L
 private const val SEEK_STEP_MS = 10_000L
 
 /**
- * A grid tile that plays a local video file in place: muted and looping while it is only a preview,
- * audible and captioned with a transport readout once the caller says the tile is engaged.
- *
- * Draws into a `TextureView`, not a `SurfaceView`: a punched-through surface ignores the grid's
- * focus-scale `graphicsLayer` and would paint in the wrong place.
- *
- * The player is released, never paused, on every exit path. Hardware decoders are finite and shared
- * with the emulator and the fullscreen player.
- *
- * Until the player draws, or while motion is reduced, the file's first frame stands in for it. An
- * animated image goes to the image loader, held on its first frame while motion is reduced.
- *
- * @param filePath an already resolved local path; nothing here opens a network stream.
- * @param isPlaying the caller's decision to spend a decoder on this tile.
- * @param isEngaged sound on, audio focus taken, transport readout visible.
- * @param isPaused holds the file where it is; a preview that is not engaged is never paused.
- * @param seekTicks a running count of seek presses, signed by direction. Each new tick moves the
- *   file by one step; the caller never has to know where it had reached.
- * @param startPositionMs where to open the file, for a tile returning to something it was already
- *   part way through.
- * @param onPositionChanged reports where the file reached, as it plays and once more as it closes.
- * @param onTakeAudio raised when this tile starts sounding, for the caller to hush its own audio.
- * @param onReleaseAudio raised when it stops.
+ * A grid tile that plays the local file at [filePath]: muted and looping as a preview, audible with a
+ * readout once [isEngaged]. The player is released, never paused, on every exit path. [seekTicks] is
+ * a running count of seek presses, signed by direction. [onPositionChanged] also reports once on close.
  */
 @OptIn(UnstableApi::class)
 @Composable

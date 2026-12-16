@@ -13,12 +13,9 @@ sealed class LibretroSettingDef(
 ) {
     sealed class SettingType {
         /**
-         * [options] are values, not copy. They are what gets written to DataStore and to
-         * `platform_libretro_settings`, they are parsed back by the video pipeline, and the
-         * shader entries are upstream `ShaderConfig` names. They must never be translated or
-         * tidied. [labels] is the parallel display list, one resource id per option in the same
-         * order, and is the half that is translatable. A cycle with [clampsAtEnds] stops at its
-         * first and last option; one without it wraps around.
+         * [options] are stored values, parsed back by the video pipeline and, for shaders, upstream
+         * `ShaderConfig` names: never translate or tidy them. [labels] is the parallel display list, in the
+         * same order. With [clampsAtEnds] the cycle stops at its first and last option.
          */
         data class Cycle(
             val options: List<String>,

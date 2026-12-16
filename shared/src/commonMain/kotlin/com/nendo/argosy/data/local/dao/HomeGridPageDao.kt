@@ -39,10 +39,6 @@ interface HomeGridPageDao {
     @Delete
     suspend fun delete(page: HomeGridPageEntity)
 
-    /**
-     * Closes the gap left by a removed page among the [gridKind] rows. Run inside the same
-     * transaction as the delete so the stored order never has a hole in it.
-     */
     @Query(
         """
         UPDATE home_grid_pages SET sortOrder = sortOrder - 1

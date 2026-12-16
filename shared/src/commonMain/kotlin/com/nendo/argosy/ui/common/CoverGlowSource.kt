@@ -88,10 +88,6 @@ class CoverGlowSource @Inject constructor(
     }
 }
 
-/**
- * The seed colours to show next. A sampled pair replaces [held]; a game with no cover to sample
- * yields none, which selects the theme fallback; a cover still being sampled keeps [held].
- */
 internal fun nextCoverGlowSeeds(
     held: List<Color>,
     gradient: Pair<Color, Color>?,

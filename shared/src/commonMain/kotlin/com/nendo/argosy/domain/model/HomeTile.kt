@@ -370,13 +370,9 @@ enum class TileCoverScale {
 }
 
 /**
- * [playlist] is the run a media tile was told to play, in the order it was chosen. It is empty for
- * every other kind and for every play mode that works out its own run.
- *
- * [parentTileId] names the folder holding this tile, or null for a tile on the grid itself. A
- * folder member is never placed on a page; its [rect] column is its position inside the folder.
- *
- * [fillRow] makes the tile's width derived rather than chosen: see [measureFillRows].
+ * [playlist] is the run a media tile was told to play, in order; empty for every other kind.
+ * [parentTileId] names the folder holding this tile, or null on the grid itself; a member's [rect]
+ * column is its position inside the folder. [fillRow] derives the width ([measureFillRows]).
  */
 data class HomeTile(
     val id: Long,
@@ -511,12 +507,10 @@ fun placeScrollTiles(tiles: List<HomeTile>, lanes: Int, axis: HomeScrollAxis): L
 }
 
 /**
- * [tiles] repacked onto the scrolling canvas [to] describes, read in [from]'s order: along its
- * scroll axis first, then across it. Each tile keeps its spans, the one across the lanes cut to
- * [to]'s lanes but never below the tile's minimum span unless the lanes themselves are narrower.
- * On a vertical [to] a fill-row tile is packed at its claimed size ([claimedRect]) and measured
- * afterwards ([measureFillRows]).
- * [tiles] come back unchanged when [from] and [to] are not both scrolling or share axis and lanes.
+ * [tiles] repacked onto the scrolling canvas [to], read in [from]'s order: along its scroll axis,
+ * then across it. A tile keeps its spans, cut to [to]'s lanes; on a vertical [to] a fill-row tile is
+ * packed at its [claimedRect] and measured afterwards ([measureFillRows]). Unchanged when [from] and
+ * [to] are not both scrolling or share axis and lanes.
  */
 fun reflowScrollTiles(
     tiles: List<HomeTile>,
