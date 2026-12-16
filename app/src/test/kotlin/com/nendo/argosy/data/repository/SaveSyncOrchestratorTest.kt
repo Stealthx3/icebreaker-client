@@ -533,4 +533,97 @@ class SaveSyncOrchestratorTest {
         }
         coVerify(exactly = 0) { pendingSyncQueueDao.insert(any()) }
     }
+
+    private fun savedIn(folder: String, hash: String): String {
+        val file = java.io.File(kotlin.io.path.createTempDirectory(folder).toFile(), "game.srm").apply { writeText(hash) }
+        coEvery { saveCacheManager.calculateLocalSaveHash(file.path, any(), any()) } returns hash
+        every { fileAccessLayer.exists(file.path) } returns true
+        return file.path
+    }
+
+    private fun theGameUses(path: String) {
+        orchestrator.asksBeforeReplacing = true
+        coEvery { savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } returns SaveLookup.Found(path)
+        coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } returns emptyList()
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+    }
+
+    @Test
+    fun `a background download asks when the game saved in another core's folder than the row names`() = runTest {
+        val old = savedIn("pce-fast", "placed")
+        val used = savedIn("pce", "progress")
+        theGameUses(used)
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(
+            makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = old, lastUploadedHash = "placed", localContentHash = "placed")
+        )
+
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+
+        coVerify(exactly = 0) { mockApiClient.downloadSave(any(), any(), any(), any(), any()) }
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == used && it.rommSaveId == 1L }) }
+    }
+
+    @Test
+    fun `a background download still replaces a save the server has`() = runTest {
+        val used = savedIn("pce", "placed")
+        theGameUses(used)
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(
+            makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = used, lastUploadedHash = "placed", localContentHash = "placed")
+        )
+
+        assertEquals(1, orchestrator.downloadPendingServerSaves())
+    }
+
+    @Test
+    fun `progress in the folder the emulator uses now is seen although sync remembers another`() = runTest {
+        val old = savedIn("before", "placed")
+        val used = savedIn("now", "progress")
+        theGameUses(used)
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(
+            makeSyncEntity(id = 1L).copy(localSavePath = old, lastUploadedHash = "placed", localContentHash = "placed")
+        )
+
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == used }) }
+    }
+
+    private suspend fun launchWithOpenQuestion(stored: String): SaveSyncOrchestrator.DiskCheck {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = stored, syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+        coEvery { saveOwnershipTracker.claim(any(), any()) } returns com.nendo.argosy.data.sync.SaveClaim.Unowned
+        return orchestrator.checkDiskAgainstActive(testGame, "retroarch", null, secureSaves = true, ownerUserId = null)
+    }
+
+    @Test
+    fun `an open question shows the save the game uses when the stored one is a copy of the server's`() = runTest {
+        val old = savedIn("pce-fast", "placed")
+        val used = savedIn("pce", "progress")
+        theGameUses(used)
+        coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), "placed") } returns listOf(activeAutosave("2025-01-01T00:00:00Z").copy(rommSaveId = 8L))
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(used), launchWithOpenQuestion(old))
+    }
+
+    @Test
+    fun `an open question stays with the save the game wrote when it never reached the server`() = runTest {
+        val written = savedIn("override", "progress")
+        val core = savedIn("core", "other")
+        theGameUses(core)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written), launchWithOpenQuestion(written))
+    }
+
+    @Test
+    fun `a newly downloaded game does not lose a save the server never had`() = runTest {
+        val used = savedIn("core", "progress")
+        theGameUses(used)
+        coEvery { mockApiClient.checkSavesForGame(1L, 200L) } returns listOf(makeServerSave(id = 2L, fileName = "Pokemon Violet.srm"))
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
+
+        orchestrator.syncSavesForNewDownload(1L, 200L, "retroarch")
+
+        coVerify(exactly = 0) { mockApiClient.downloadSave(any(), any(), any(), any(), any()) }
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == used && it.rommSaveId == 2L }) }
+    }
 }

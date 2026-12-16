@@ -466,7 +466,7 @@ class GameLaunchDelegate @Inject constructor(
                                 } else if (!backedUp) {
                                     SaveSyncResult.Error("The save on this computer could not be backed up")
                                 } else if (unsentActive != null) {
-                                    if (saveCacheManager.restoreSave(unsentActive.id, info.localSavePath, emulatorId)) SaveSyncResult.Success()
+                                    if (saveSyncRepository.placeVersion(game, emulatorId, unsentActive, info.localSavePath)) SaveSyncResult.Success()
                                     else SaveSyncResult.Error("The kept save could not be put in place")
                                 } else {
                                     saveSyncRepository.downloadSave(

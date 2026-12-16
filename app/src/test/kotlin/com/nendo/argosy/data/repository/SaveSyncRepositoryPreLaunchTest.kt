@@ -521,7 +521,7 @@ class SaveSyncRepositoryPreLaunchTest {
             every { rommId } returns this@SaveSyncRepositoryPreLaunchTest.rommId
         }
         coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 60L) } returns listOf(kept.copy(id = 4L, isRollback = true), kept)
-        every { orchestrator.holdsFile(any()) } returns true
+        coEvery { orchestrator.canPlace(any()) } returns true
         coEvery { orchestrator.placeVersion(game, emulatorId, kept, "/saves/save.srm") } returns true
 
         assertTrue(repo.useKeptCopy(game, emulatorId, "autosave", "/saves/save.srm", 60L))
@@ -565,11 +565,11 @@ class SaveSyncRepositoryPreLaunchTest {
         }
         coEvery { saveCacheDao.getActive(gameId, any()) } returns active
         coEvery { orchestrator.lookupSystemSave(game, emulatorId, any()) } returns com.nendo.argosy.data.sync.SaveLookup.Found("/saves/core/save.srm")
-        coEvery { orchestrator.replaceDisk(any(), any(), any(), any()) } returns true
+        coEvery { orchestrator.replaceDisk(any(), any(), any(), any(), locksUnsent = true) } returns true
 
         repo.alignCoreFolder(game, emulatorId, "/saves/save.srm")
         repo.alignCoreFolder(game, emulatorId, "/saves/core/save.srm")
 
-        coVerify(exactly = 1) { orchestrator.replaceDisk(game, emulatorId, active, "/saves/core/save.srm") }
+        coVerify(exactly = 1) { orchestrator.replaceDisk(game, emulatorId, active, "/saves/core/save.srm", locksUnsent = true) }
     }
 }

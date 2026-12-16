@@ -199,6 +199,12 @@ interface SaveCacheDao {
     @Query("DELETE FROM save_cache WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
+    @Query("SELECT COUNT(*) FROM save_cache WHERE cachePath = :cachePath")
+    suspend fun countByCachePath(cachePath: String): Int
+
+    @Query("SELECT COUNT(*) FROM save_cache WHERE substr(cachePath, 1, length(:folder)) = :folder")
+    suspend fun countInCacheFolder(folder: String): Int
+
     @Query("""
         SELECT * FROM save_cache
         WHERE gameId = :gameId

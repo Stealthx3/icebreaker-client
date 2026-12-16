@@ -70,8 +70,13 @@ class RestoreCachedSaveUseCase @Inject constructor(
 
         val restoredCacheId = when (entry.source) {
             UnifiedSaveEntry.Source.LOCAL,
-            UnifiedSaveEntry.Source.BOTH -> entry.localCacheId
-                ?: return Result.Error(RestoreCachedSaveFailureReason.NoLocalCacheId)
+            UnifiedSaveEntry.Source.BOTH -> {
+                val localId = entry.localCacheId
+                    ?: return Result.Error(RestoreCachedSaveFailureReason.NoLocalCacheId)
+                localId.takeIf { canRestore(it) }
+                    ?: entry.serverSaveId?.let { saveSyncRepository.downloadToCache(it, gameId, entry.channelName) }
+                    ?: return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
+            }
             UnifiedSaveEntry.Source.SERVER -> {
                 val serverSaveId = entry.serverSaveId
                     ?: return Result.Error(RestoreCachedSaveFailureReason.NoServerSaveId)
@@ -80,16 +85,24 @@ class RestoreCachedSaveUseCase @Inject constructor(
             }
         }
 
+        if (!canRestore(restoredCacheId)) {
+            Log.w(TAG, "Version $restoredCacheId of game $gameId has no file of its own any more; leaving the save on disk")
+            return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
+        }
+
+        val hashBefore = saveCacheManager.calculateLocalSaveHash(targetPath, gameId, emulatorId)
         if (!saveCacheManager.protectBeforeOverwrite(gameId, emulatorId, targetPath)) {
             return Result.Error(RestoreCachedSaveFailureReason.ClearExistingSaveFailed)
         }
 
         val archiveRoots = saveCacheManager.archiveRootNames(restoredCacheId)
         if (!saveSyncRepository.clearSavesBeforeRestore(targetPath, game.platformSlug, game.saveId ?: game.titleId, archiveRoots)) {
+            hashBefore?.let { saveSyncRepository.putBack(game, emulatorId, targetPath, it) }
             return Result.Error(RestoreCachedSaveFailureReason.ClearExistingSaveFailed)
         }
 
         if (!saveCacheManager.restoreSave(restoredCacheId, targetPath, emulatorId)) {
+            hashBefore?.let { saveSyncRepository.putBack(game, emulatorId, targetPath, it) }
             return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
         }
 
@@ -131,6 +144,9 @@ class RestoreCachedSaveUseCase @Inject constructor(
         return Result.Restored
     }
 
+    private suspend fun canRestore(cacheId: Long): Boolean =
+        saveCacheManager.getCacheById(cacheId)?.let { saveCacheManager.isRestorable(it) } == true
+
     suspend fun clearActiveSave(gameId: Long, emulatorId: String): Boolean {
         val game = gameDao.getById(gameId) ?: return true
         if (game.localPath == null) return true
@@ -148,6 +164,7 @@ class RestoreCachedSaveUseCase @Inject constructor(
             emulatorPackage = emulatorPackage,
             gameId = gameId
         ) ?: return true
+        if (!saveCacheManager.protectBeforeOverwrite(gameId, emulatorId, targetPath)) return false
         return saveSyncRepository.clearSavesForTitle(targetPath, game.platformSlug, game.saveId ?: game.titleId)
     }
 }

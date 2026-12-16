@@ -95,6 +95,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         coEvery { saveCacheManager.calculateLocalSaveHash(savePath, gameId, emulatorId) } returns "disk"
         coEvery { saveCacheManager.cacheAsRollback(any(), any(), any()) } returns SaveCacheManager.CacheResult.Created(0L, ROLLBACK_ID)
         coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns true
+        coEvery { saveCacheManager.isRestorable(any()) } returns true
         coEvery { apiClient.clearSavesBeforeRestore(any(), any(), any(), any()) } returns true
         coEvery { saveCacheDao.getAllByGameChannelAndHash(any(), any(), any(), any()) } returns emptyList()
         coEvery { ownership.claim(any(), any()) } returns SaveClaim.Unowned

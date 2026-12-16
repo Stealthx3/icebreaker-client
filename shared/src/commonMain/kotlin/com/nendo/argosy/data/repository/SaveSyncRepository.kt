@@ -133,6 +133,7 @@ class SaveSyncRepository @Inject constructor(
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
     private val DESCRIBE_TIMEOUT_MS = 5_000L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
+    private val MOVED_SAVE_MESSAGE = "This game has two different saves on this computer. Start it to choose one."
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
     fun setApi(api: RomMApi?) = apiClient.setApi(api)
@@ -584,7 +585,7 @@ class SaveSyncRepository @Inject constructor(
         val rommId = game.rommId ?: return false
         val owner = syncPreferencesRepository.getRommUserId()
         val kept = saveCacheDao.getAllByServerSave(game.id, owner, serverSaveId)
-            .firstOrNull { !it.isRollback && orchestrator.holdsFile(it) } ?: return false
+            .firstOrNull { !it.isRollback && orchestrator.canPlace(it) } ?: return false
         if (!orchestrator.placeVersion(game, emulatorId, kept, localSavePath)) return false
         saveCacheDao.setActiveRow(game.id, owner, kept.id)
         val row = entityManager.createOrUpdateSyncEntity(game.id, rommId, emulatorId, localSavePath, null, channelName)
@@ -641,10 +642,29 @@ class SaveSyncRepository @Inject constructor(
         val resolved = (orchestrator.lookupSystemSave(game, emulatorId) as? com.nendo.argosy.data.sync.SaveLookup.Found)?.path ?: return
         val active = saveCacheDao.getActive(game.id, syncPreferencesRepository.getRommUserId()) ?: return
         if (resolved == usedPath || active.emulatorId != emulatorId) return
-        if (!orchestrator.replaceDisk(game, emulatorId, active, resolved)) {
+        if (!orchestrator.replaceDisk(game, emulatorId, active, resolved, locksUnsent = true)) {
             Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] gameId=${game.id} | could not bring $resolved in line with $usedPath")
         }
     }
+
+    /**
+     * Places [version] at [localSavePath]; what was there is backed up and returns if that fails.
+     */
+    suspend fun placeVersion(
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        version: com.nendo.argosy.data.local.entity.SaveCacheEntity,
+        localSavePath: String
+    ): Boolean = orchestrator.placeVersion(game, emulatorId, version, localSavePath)
+
+    /**
+     * Puts the save that hashed to [hashBefore] back after its replacement failed.
+     */
+    suspend fun putBack(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, path: String, hashBefore: String): Boolean =
+        orchestrator.putBack(game, emulatorId, path, hashBefore)
+
+    suspend fun asksAboutMovedSave(gameId: Long, emulatorId: String, channelName: String?): Boolean =
+        orchestrator.asksAboutMovedSave(gameId, emulatorId, channelName)
 
     /**
      * The save the player chose could not be put in place: the choice stays open and nothing else
@@ -733,6 +753,9 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ForceSyncResult = withContext(Dispatchers.IO) {
+        if (asksAboutMovedSave(gameId, emulatorId, channelName)) {
+            return@withContext ForceSyncResult.Error(MOVED_SAVE_MESSAGE)
+        }
         when (val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)) {
             SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")
             SyncAnalysis.NoLocalSave,

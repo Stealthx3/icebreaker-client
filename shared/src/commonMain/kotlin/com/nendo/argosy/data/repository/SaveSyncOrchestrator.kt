@@ -1,6 +1,7 @@
 package com.nendo.argosy.data.repository
 
 import com.nendo.argosy.data.sync.movedAndDiffers
+import com.nendo.argosy.data.sync.putBack
 import com.nendo.argosy.data.emulator.EmulatorResolver
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.getByIdsChunked
@@ -177,7 +178,7 @@ class SaveSyncOrchestrator @Inject constructor(
             val syncEntity = saveSyncDao.getByGameEmulatorAndChannel(
                 game.id, emulatorId, SaveSyncApiClient.syncKeyOf(activeChannel), ownerUserId
             )
-            if (hasOpenChoice(syncEntity) || asksAboutMovedSave(syncEntity, savePath, ownerUserId)) continue
+            if (hasOpenChoice(syncEntity) || movedSaveToAskAbout(syncEntity, savePath, ownerUserId) != null) continue
             val lastSynced = syncEntity?.lastSyncedAt
 
             if (lastSynced == null || localModified.isAfter(lastSynced)) {
@@ -265,7 +266,7 @@ class SaveSyncOrchestrator @Inject constructor(
         }
 
         val tracked = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channel), ownerUserId)
-        if (hasOpenChoice(tracked) || asksAboutMovedSave(tracked, savePath, ownerUserId)) return@withContext RefreshOutcome.Unchanged
+        if (hasOpenChoice(tracked) || movedSaveToAskAbout(tracked, savePath, ownerUserId) != null) return@withContext RefreshOutcome.Unchanged
 
         val latest = saveCacheDao.getMostRecentInChannel(game.id, syncPreferencesRepository.getRommUserId(), channel)
         if (latest == null) {
@@ -427,18 +428,21 @@ class SaveSyncOrchestrator @Inject constructor(
 
         if (active == null) {
             if (saveOwnershipTracker.claim(savePath, emulatorId) is SaveClaim.Foreign) return@withContext DiskCheck.Untouched
+            val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channel), ownerUserId)
+            if (mayAsk) openChoicePath(row, savePath, ownerUserId)?.let { return@withContext DiskCheck.Undecided(it) }
+            followTo(row, savePath)
             Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | no active version, adopting the disk save | path=$savePath")
             return@withContext if (cacheSystemSave(game.id, emulatorId, savePath, channelName)) DiskCheck.Adopted else DiskCheck.Untouched
         }
 
         val judgement = diskJudge.judge(game.id, emulatorId, channel, savePath, diskHash, active, secureSaves, ownerUserId)
         val syncRow = judgement.syncRow
-        if (asksBeforeReplacing && syncRow?.syncStatus == SaveSyncEntity.STATUS_CONFLICT) {
-            Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | conflict still open, leaving the save on disk | path=$savePath")
-            return@withContext DiskCheck.Undecided(syncRow.localSavePath?.takeIf { File(it).isFile } ?: savePath)
-        }
-        if (mayAsk && judgement.verdict != DiskVerdict.Matches && asksAboutMovedSave(syncRow, savePath, ownerUserId)) {
-            return@withContext DiskCheck.Undecided(savePath)
+        val isOpen = syncRow?.syncStatus == SaveSyncEntity.STATUS_CONFLICT
+        if (isOpen || mayAsk && judgement.verdict != DiskVerdict.Matches) {
+            openChoicePath(syncRow, savePath, ownerUserId)?.let {
+                Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | two saves to choose between, leaving the one on disk | path=$it")
+                return@withContext DiskCheck.Undecided(it)
+            }
         }
         when (val verdict = judgement.verdict) {
             DiskVerdict.Matches -> {
@@ -448,12 +452,14 @@ class SaveSyncOrchestrator @Inject constructor(
             }
             is DiskVerdict.Progress -> {
                 Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | disk matches unsynced cache id=${verdict.cacheId}, keeping it as the active version")
+                followTo(syncRow, savePath)
                 activeSaveRepository.activateCache(game.id, verdict.cacheId)
                 return@withContext DiskCheck.Adopted
             }
             DiskVerdict.Foreign -> return@withContext DiskCheck.Untouched
             DiskVerdict.Adopt -> {
                 Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | disk differs from active cache id=${active.id}, adopting it (Secure Saves off) | path=$savePath")
+                followTo(syncRow, savePath)
                 cacheSystemSave(game.id, emulatorId, savePath, channelName)
                 return@withContext DiskCheck.Adopted
             }
@@ -467,8 +473,8 @@ class SaveSyncOrchestrator @Inject constructor(
         if (!hasExtension(savePath, expectedExtension)) return@withContext DiskCheck.Failed
         Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | disk differs from active cache id=${active.id}, restoring it (Secure Saves on) | path=$savePath")
         withContext(NonCancellable) {
-            if (!replaceDisk(game, emulatorId, active, savePath)) return@withContext DiskCheck.Failed
             followTo(syncRow, savePath)
+            if (!replaceDisk(game, emulatorId, active, savePath)) return@withContext DiskCheck.Failed
             val placedHash = cacheManager.calculateLocalSaveHash(savePath, game.id, emulatorId)
             if (syncRow != null && placedHash != null && syncRow.rommSaveId != null && syncRow.rommSaveId == active.rommSaveId) {
                 saveSyncDao.updateLocalContentHash(syncRow.id, placedHash)
@@ -494,13 +500,42 @@ class SaveSyncOrchestrator @Inject constructor(
         }
     }
 
-    private suspend fun asksAboutMovedSave(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): Boolean {
-        if (!asksBeforeReplacing || row == null) return false
+    /**
+     * Opens the question when sync last kept this save in another core's folder and the file at
+     * [savePath], the one the game uses, differs. Returns the file to ask about, or null. An open
+     * question stays with a file that never reached the server.
+     */
+    private suspend fun movedSaveToAskAbout(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {
+        if (!asksBeforeReplacing || row == null) return null
         val activeHash = saveCacheDao.getActive(row.gameId, ownerUserId)?.contentHash
-        if (!saveCacheManager.get().movedAndDiffers(row, savePath, activeHash)) return false
+        if (!saveCacheManager.get().movedAndDiffers(row, savePath, activeHash)) return null
+        val stored = row.localSavePath
+        if (row.syncStatus == SaveSyncEntity.STATUS_CONFLICT && stored != null) {
+            val storedHash = saveCacheManager.get().calculateLocalSaveHash(stored, row.gameId, row.emulatorId)
+            if (storedHash != null && awaitsChoice(row.gameId, ownerUserId, setOf(storedHash))) return stored
+        }
         Logger.warn(TAG, "[SaveSync] MOVED gameId=${row.gameId} | $savePath differs from the save in ${row.localSavePath}; asking before either is used")
         saveSyncDao.upsert(row.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
-        return true
+        return savePath
+    }
+
+    /**
+     * Whether a question about two RetroArch saves is open for this game, or opens now because sync
+     * was last working in another core's folder.
+     */
+    suspend fun asksAboutMovedSave(gameId: Long, emulatorId: String, channelName: String?): Boolean {
+        if (!asksBeforeReplacing) return false
+        val game = gameDao.getById(gameId) ?: return false
+        val owner = syncPreferencesRepository.getRommUserId()
+        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner) ?: return false
+        val path = (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path ?: return false
+        return movedSaveToAskAbout(row, path, owner) != null
+    }
+
+    private suspend fun openChoicePath(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {
+        if (!asksBeforeReplacing || row == null) return null
+        return movedSaveToAskAbout(row, savePath, ownerUserId)
+            ?: if (row.syncStatus == SaveSyncEntity.STATUS_CONFLICT) row.localSavePath?.takeIf { File(it).isFile } ?: savePath else null
     }
 
     private suspend fun hasOpenChoice(row: SaveSyncEntity?): Boolean =
@@ -527,18 +562,35 @@ class SaveSyncOrchestrator @Inject constructor(
         if (File(savePath).exists()) replaceDisk(game, emulatorId, version, savePath)
         else saveCacheManager.get().restoreSave(version.id, savePath, emulatorId)
 
-    fun holdsFile(version: SaveCacheEntity): Boolean = saveCacheManager.get().getCacheFile(version).exists()
+    suspend fun canPlace(version: SaveCacheEntity): Boolean = saveCacheManager.get().isRestorable(version)
+
+    suspend fun putBack(game: GameEntity, emulatorId: String, path: String, hashBefore: String): Boolean =
+        saveCacheManager.get().putBack(apiClient.get(), game, emulatorId, path, hashBefore)
 
     /**
      * Puts [version] at [savePath], after backing up what is there. The backup is put back when that
-     * fails, and nothing is written without one.
+     * fails, and nothing is written without one. With [locksUnsent] the backup of a save that never
+     * reached the server is kept for good.
      */
-    suspend fun replaceDisk(game: GameEntity, emulatorId: String, version: SaveCacheEntity, savePath: String): Boolean {
+    suspend fun replaceDisk(
+        game: GameEntity,
+        emulatorId: String,
+        version: SaveCacheEntity,
+        savePath: String,
+        locksUnsent: Boolean = false
+    ): Boolean {
         val cacheManager = saveCacheManager.get()
+        if (asksBeforeReplacing && !cacheManager.isRestorable(version)) return false
         val rollbackId = when (val rollback = cacheManager.cacheAsRollback(game.id, emulatorId, savePath)) {
             is SaveCacheManager.CacheResult.Created -> rollback.cacheId
             is SaveCacheManager.CacheResult.Duplicate -> rollback.cacheId
             SaveCacheManager.CacheResult.Failed -> return false
+        }
+        if (locksUnsent) {
+            val replaced = cacheManager.contentHashOf(rollbackId)
+            if (replaced != null && awaitsChoice(game.id, syncPreferencesRepository.getRommUserId(), setOf(replaced))) {
+                saveCacheDao.setLocked(rollbackId, true)
+            }
         }
         val roots = cacheManager.archiveRootNames(version.id)
         val placed = apiClient.get().clearSavesBeforeRestore(savePath, game.platformSlug, game.saveId ?: game.titleId, roots) &&
@@ -580,7 +632,8 @@ class SaveSyncOrchestrator @Inject constructor(
             Logger.info(TAG, "[SaveSync] DOWNLOAD | account switch in progress, not writing save files")
             return@withContext 0
         }
-        val pendingDownloads = saveSyncDao.getPendingDownloads(syncPreferencesRepository.getRommUserId())
+        val ownerUserId = syncPreferencesRepository.getRommUserId()
+        val pendingDownloads = saveSyncDao.getPendingDownloads(ownerUserId)
         if (pendingDownloads.isEmpty()) {
             return@withContext 0
         }
@@ -598,15 +651,22 @@ class SaveSyncOrchestrator @Inject constructor(
                 }
                 return@mapNotNull null
             }
+            val currentPath = if (asksBeforeReplacing) (lookupSystemSave(game, entity.emulatorId) as? SaveLookup.Found)?.path else null
+            if (currentPath != null && movedSaveToAskAbout(entity, currentPath, ownerUserId) != null) {
+                Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=${entity.gameId} channel=${entity.channelName} | Two saves for this game on this computer; downloading nothing until the player chooses")
+                return@mapNotNull null
+            }
             val serverSaveId = entity.rommSaveId
             if (serverSaveId != null && syncPreferencesRepository.isServerSaveDeclined(entity.gameId, serverSaveId)) {
                 saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD))
-                entity.localSavePath?.let { queueUpload(entity.gameId, entity.emulatorId, it, entity.channelName) }
+                (currentPath ?: entity.localSavePath)?.let { queueUpload(entity.gameId, entity.emulatorId, it, entity.channelName) }
                 return@mapNotNull null
             }
-            if (localMovedSinceUpload(entity, entity.gameId, entity.emulatorId)) {
-                if (entity.syncStatus != SaveSyncEntity.STATUS_CONFLICT) {
-                    saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT))
+            val unsentPath = listOfNotNull(currentPath, entity.localSavePath).distinct()
+                .firstOrNull { holdsUnsentChange(entity, it, ownerUserId) }
+            if (unsentPath != null) {
+                if (entity.syncStatus != SaveSyncEntity.STATUS_CONFLICT || entity.localSavePath != unsentPath) {
+                    saveSyncDao.upsert(entity.copy(localSavePath = unsentPath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
                 }
                 Logger.warn(
                     TAG,
@@ -624,10 +684,11 @@ class SaveSyncOrchestrator @Inject constructor(
                 )
                 return@mapNotNull null
             }
-            if (serverSaveId != null && entity.localSavePath?.let(fileAccessLayer::exists) == true &&
+            val heldPath = currentPath ?: entity.localSavePath?.takeIf(fileAccessLayer::exists)
+            if (serverSaveId != null && heldPath != null &&
                 apiClient.get().distrustsServerSave(serverSaveId, activeSaveRepository.getActiveRow(entity.gameId)?.rommSaveId)
             ) {
-                saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT))
+                saveSyncDao.upsert(entity.copy(localSavePath = heldPath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
                 val kept = apiClient.get().downloadAndCacheSave(serverSaveId, entity.gameId, entity.channelName, activate = false)
                 Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=${entity.gameId} channel=${entity.channelName} | Save $serverSaveId comes from, or follows one from, an older IceBreaker; keeping the local one until the player chooses | storedBeside=$kept")
                 return@mapNotNull null
@@ -722,11 +783,42 @@ class SaveSyncOrchestrator @Inject constructor(
         }
 
         val headSlot = slotOf[head]
+        unknownSaveOnDisk(game, canonicalEmulatorId, serverSaves)?.let { path ->
+            val owner = syncPreferencesRepository.getRommUserId()
+            val existing = saveSyncDao.getByGameEmulatorAndChannel(gameId, canonicalEmulatorId, SaveSyncApiClient.syncKeyOf(headSlot), owner)
+            val row = existing ?: SaveSyncEntity(
+                gameId = gameId,
+                rommId = rommId,
+                emulatorId = canonicalEmulatorId,
+                channelName = SaveSyncApiClient.syncKeyOf(headSlot),
+                syncStatus = SaveSyncEntity.STATUS_CONFLICT,
+                ownerUserId = owner
+            )
+            saveSyncDao.upsert(
+                row.copy(
+                    rommSaveId = head.id,
+                    localSavePath = path,
+                    serverUpdatedAt = SaveSyncApiClient.parseTimestamp(head.updatedAt),
+                    syncStatus = SaveSyncEntity.STATUS_CONFLICT
+                )
+            )
+            client.downloadToCache(head.id, gameId, headSlot)
+            Logger.warn(TAG, "syncSavesForNewDownload: gameId=$gameId | a save the server does not have is already on disk; keeping it until the player chooses | path=$path, saveId=${head.id}")
+            return@withContext
+        }
         val result = client.downloadSave(gameId, canonicalEmulatorId, headSlot, skipBackup = false, knownServerSaveId = head.id)
         Logger.info(TAG, "syncSavesForNewDownload: gameId=$gameId | history cached=$cached of ${serverSaves.size - 1}, head saveId=${head.id} slot=$headSlot placed=${result::class.simpleName}")
         if (result is SaveSyncResult.Error) {
             Logger.error(TAG, "syncSavesForNewDownload: failed to place head '${head.fileName}': ${result.message}")
         }
+    }
+
+    private suspend fun unknownSaveOnDisk(game: GameEntity, emulatorId: String, serverSaves: List<com.nendo.argosy.data.remote.romm.RomMSave>): String? {
+        if (!asksBeforeReplacing) return null
+        val path = (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path ?: return null
+        val hash = saveCacheManager.get().calculateLocalSaveHash(path, game.id, emulatorId) ?: return null
+        val isKnown = apiClient.get().getCapabilities().trustsServerHash && serverSaves.any { it.contentHash == hash }
+        return path.takeIf { !isKnown && awaitsChoice(game.id, syncPreferencesRepository.getRommUserId(), setOf(hash)) }
     }
 
     private suspend fun holdsUntrackedLocalSave(entity: SaveSyncEntity, game: GameEntity): Boolean {
@@ -740,16 +832,12 @@ class SaveSyncOrchestrator @Inject constructor(
         return saveCacheManager.get().probeLocalSave(path, entity.gameId, entity.emulatorId) !is SaveCacheManager.LocalSaveProbe.Absent
     }
 
-    private suspend fun localMovedSinceUpload(
-        existing: SaveSyncEntity?,
-        gameId: Long,
-        emulatorId: String
-    ): Boolean {
-        val path = existing?.localSavePath ?: return false
-        val transferredForms = setOfNotNull(existing.lastUploadedHash, existing.localContentHash)
-        if (transferredForms.isEmpty() || !fileAccessLayer.exists(path)) return false
-        val liveHash = saveCacheManager.get().calculateLocalSaveHash(path, gameId, emulatorId) ?: return false
-        return liveHash !in transferredForms
+    private suspend fun holdsUnsentChange(row: SaveSyncEntity, path: String, ownerUserId: Long?): Boolean {
+        val transferredForms = setOfNotNull(row.lastUploadedHash, row.localContentHash)
+        if (transferredForms.isEmpty() && !asksBeforeReplacing || !fileAccessLayer.exists(path)) return false
+        val liveHash = saveCacheManager.get().calculateLocalSaveHash(path, row.gameId, row.emulatorId) ?: return false
+        if (liveHash in transferredForms) return false
+        return transferredForms.isNotEmpty() || awaitsChoice(row.gameId, ownerUserId, setOf(liveHash))
     }
 
     suspend fun forceSaveCheck(): ForceSaveCheckResult = withContext(Dispatchers.IO) {
@@ -809,7 +897,12 @@ class SaveSyncOrchestrator @Inject constructor(
                     channelName.equals(SaveSyncApiClient.AUTOSAVE_SLOT_NAME, ignoreCase = true) ||
                     channelName.equals(SaveSyncApiClient.DEFAULT_SAVE_NAME, ignoreCase = true)
                 val wouldDownload = firstTimeForGame || isActiveChannel
-                val localMoved = wouldDownload && localMovedSinceUpload(existing, game.id, emulatorId)
+                val currentPath = if (wouldDownload && asksBeforeReplacing) (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path else null
+                val unsentPath = existing?.takeIf { wouldDownload }?.let { row ->
+                    currentPath?.let { movedSaveToAskAbout(row, it, ownerUserId) }
+                        ?: listOfNotNull(currentPath, row.localSavePath).distinct().firstOrNull { holdsUnsentChange(row, it, ownerUserId) }
+                }
+                val localMoved = unsentPath != null
                 val status = when {
                     localMoved -> SaveSyncEntity.STATUS_CONFLICT
                     wouldDownload -> SaveSyncEntity.STATUS_SERVER_NEWER
@@ -830,7 +923,7 @@ class SaveSyncOrchestrator @Inject constructor(
                         emulatorId = emulatorId,
                         channelName = syncKey,
                         rommSaveId = latest.id,
-                        localSavePath = existing?.localSavePath,
+                        localSavePath = unsentPath ?: existing?.localSavePath,
                         localUpdatedAt = existing?.localUpdatedAt,
                         serverUpdatedAt = serverTime,
                         lastSyncedAt = existing?.lastSyncedAt,
