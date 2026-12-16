@@ -753,4 +753,28 @@ class SaveUploaderTest {
             romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
         }
     }
+
+    @Test
+    fun `the chosen file is uploaded even when it is outside the core's folder`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val written = File(tempDir, "elsewhere/smw.srm").apply { parentFile?.mkdirs(); writeText("played on") }
+        coEvery { savePathResolver.isOutsideCoreFolder(any(), any(), any(), any(), any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns preparedFile.path
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true, savePath = written.path)
+
+        coVerify(exactly = 1) { platformHandler.prepareForUpload(written.path, any()) }
+        coVerify(exactly = 0) { platformHandler.prepareForUpload(preparedFile.path, any()) }
+    }
+
+    @Test
+    fun `a chosen file that is gone uploads nothing in its stead`() = runTest {
+        pendingUpload()
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true, savePath = "/gone/smw.srm")
+
+        assertEquals(SaveSyncResult.NoSaveFound, result)
+        coVerify(exactly = 0) { platformHandler.prepareForUpload(any(), any()) }
+    }
 }

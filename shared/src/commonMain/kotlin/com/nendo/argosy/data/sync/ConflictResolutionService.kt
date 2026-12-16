@@ -65,12 +65,16 @@ class ConflictResolutionService @Inject constructor(
             ConflictResolution.KEEP_SERVER -> {
                 val emulatorId = resolveEmulator(conflict)
                     ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
-                val result = saveSyncRepository.downloadSave(
-                    gameId = conflict.gameId,
-                    emulatorId = emulatorId,
-                    channelName = conflict.slot,
-                    knownServerSaveId = conflict.rommSaveId
-                )
+                val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
+                    misplacedSaveGuard.get().replaceWritten(conflict, emulatorId)
+                } else {
+                    saveSyncRepository.downloadSave(
+                        gameId = conflict.gameId,
+                        emulatorId = emulatorId,
+                        channelName = conflict.slot,
+                        knownServerSaveId = conflict.rommSaveId
+                    )
+                }
                 Logger.info(TAG, "[Resolve] KEEP_SERVER gameId=${conflict.gameId} channel=${conflict.slot} emulator=$emulatorId -> $result")
                 settle(conflict, result)
             }

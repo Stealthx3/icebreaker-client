@@ -28,6 +28,7 @@ import javax.inject.Singleton
 class MisplacedSaveGuard @Inject constructor(
     private val saveSyncDao: SaveSyncDao,
     private val saveCacheDao: SaveCacheDao,
+    private val gameDao: com.nendo.argosy.data.local.dao.GameDao,
     private val activeSaveRepository: ActiveSaveRepository,
     private val fal: FileAccessLayer,
     private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
@@ -121,14 +122,13 @@ class MisplacedSaveGuard @Inject constructor(
      */
     suspend fun continueFromWritten(conflict: PendingConflictEntity, emulatorId: String): SaveSyncResult {
         val cache = saveCacheManager.get()
-        val path = saveSyncDao.getByGameEmulatorAndChannel(
-            conflict.gameId, emulatorId, SaveSyncApiClient.syncKeyOf(conflict.slot), activeSaveRepository.activeOwnerId()
-        )?.localSavePath ?: return SaveSyncResult.Error("No save path is known")
+        val path = writtenPath(conflict, emulatorId) ?: return SaveSyncResult.Error("No save path is known")
         val result = saveSyncRepository.get().uploadSave(
             gameId = conflict.gameId,
             emulatorId = emulatorId,
             channelName = conflict.slot,
-            forceOverwrite = true
+            forceOverwrite = true,
+            savePath = path
         )
         if (result is SaveSyncResult.Success) {
             val stored = cache.cacheCurrentSave(
@@ -146,9 +146,35 @@ class MisplacedSaveGuard @Inject constructor(
             if (id != null) {
                 result.rommSaveId?.let { saveCacheDao.updateRommSaveId(id, it) }
                 activeSaveRepository.activateCache(conflict.gameId, id)
+                alignCoreFolder(conflict.gameId, emulatorId, path)
             }
         }
         return result
+    }
+
+    /**
+     * The player chose the save from the server: it goes where the game really keeps its save.
+     */
+    suspend fun replaceWritten(conflict: PendingConflictEntity, emulatorId: String): SaveSyncResult {
+        val path = writtenPath(conflict, emulatorId)
+        val result = saveSyncRepository.get().downloadSave(
+            gameId = conflict.gameId,
+            emulatorId = emulatorId,
+            channelName = conflict.slot,
+            knownServerSaveId = conflict.rommSaveId,
+            targetPath = path
+        )
+        if (result is SaveSyncResult.Success && path != null) alignCoreFolder(conflict.gameId, emulatorId, path)
+        return result
+    }
+
+    private suspend fun writtenPath(conflict: PendingConflictEntity, emulatorId: String): String? =
+        saveSyncDao.getByGameEmulatorAndChannel(
+            conflict.gameId, emulatorId, SaveSyncApiClient.syncKeyOf(conflict.slot), activeSaveRepository.activeOwnerId()
+        )?.localSavePath
+
+    private suspend fun alignCoreFolder(gameId: Long, emulatorId: String, path: String) {
+        gameDao.getById(gameId)?.let { saveSyncRepository.get().alignCoreFolder(it, emulatorId, path) }
     }
 
     private fun writtenNear(savePath: String, sessionStart: Instant): String? {

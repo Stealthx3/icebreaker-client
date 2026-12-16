@@ -88,7 +88,8 @@ class SaveUploader @Inject constructor(
         channelName: String? = null,
         forceOverwrite: Boolean = false,
         isHardcore: Boolean = false,
-        uploadedCacheId: Long? = null
+        uploadedCacheId: Long? = null,
+        savePath: String? = null
     ): SaveSyncResult = withContext(Dispatchers.IO) {
         com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting upload")
@@ -137,7 +138,11 @@ class SaveUploader @Inject constructor(
         val preferredCore = client.resolveCoreForGame(game, resolvedEmulatorId)
         val serverEmulator = EmulatorRegistry.toServerEmulator(resolvedEmulatorId, preferredCore)
 
-        val cachedPath = syncEntity?.localSavePath?.takeIf { path ->
+        if (savePath != null && !fal.exists(savePath)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | The chosen save is gone | path=$savePath")
+            return@withContext SaveSyncResult.NoSaveFound
+        }
+        val cachedPath = savePath ?: syncEntity?.localSavePath?.takeIf { path ->
             saveHandlerRegistry.isValidCachedSavePath(game.platformSlug, path) && fal.exists(path)
         }?.takeUnless { path ->
             asksBeforeReplacing && savePathResolver.isOutsideCoreFolder(path, game, resolvedEmulatorId, preferredCore, emulatorPackage)
@@ -182,7 +187,7 @@ class SaveUploader @Inject constructor(
             return@withContext SaveSyncResult.NoSaveFound
         }
 
-        if (asksBeforeReplacing && !forceOverwrite && syncEntity != null &&
+        if (asksBeforeReplacing && !forceOverwrite && savePath == null && syncEntity != null &&
             saveCacheManager.get().movedAndDiffers(syncEntity, localPath, saveCacheDao.getActive(gameId, ownerUserId)?.contentHash)
         ) {
             Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Another save for this game is in ${syncEntity.localSavePath}, asking before uploading $localPath")

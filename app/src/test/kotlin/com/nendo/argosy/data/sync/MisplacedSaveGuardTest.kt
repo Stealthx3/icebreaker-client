@@ -33,11 +33,12 @@ class MisplacedSaveGuardTest {
 
     private val saveSyncDao: SaveSyncDao = mockk(relaxed = true)
     private val saveCacheDao: SaveCacheDao = mockk(relaxed = true)
+    private val gameDao: com.nendo.argosy.data.local.dao.GameDao = mockk(relaxed = true)
     private val activeSaves: ActiveSaveRepository = mockk(relaxed = true)
     private val fal: FileAccessLayer = mockk(relaxed = true)
     private val cache: SaveCacheManager = mockk(relaxed = true)
     private val sync: SaveSyncRepository = mockk(relaxed = true)
-    private val guard = MisplacedSaveGuard(saveSyncDao, saveCacheDao, activeSaves, fal, { cache }, { sync })
+    private val guard = MisplacedSaveGuard(saveSyncDao, saveCacheDao, gameDao, activeSaves, fal, { cache }, { sync })
 
     private val start = Instant.now().minusSeconds(60)
     private val game = GameEntity(
@@ -55,6 +56,7 @@ class MisplacedSaveGuardTest {
         every { fal.lastModified(any()) } answers { File(firstArg<String>()).lastModified() }
         coEvery { cache.calculateLocalSaveHash(any(), any(), any()) } answers { File(firstArg<String>()).readText() }
         coEvery { activeSaves.getActiveRow(7L) } returns active
+        coEvery { gameDao.getById(7L) } returns game
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
     }
 
@@ -114,7 +116,7 @@ class MisplacedSaveGuardTest {
         assertEquals("blank", conflict.localContentHash)
         coVerify { saveCacheDao.setLocked(40L, true) }
         coVerify(exactly = 0) { cache.restoreSave(any(), any(), any()) }
-        coVerify(exactly = 0) { sync.uploadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { sync.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -127,7 +129,7 @@ class MisplacedSaveGuardTest {
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns mockk {
             every { localSavePath } returns "/w/x.srm"
         }
-        coEvery { sync.uploadSave(7L, "retroarch", "autosave", true, any(), any()) } returns SaveSyncResult.Success(rommSaveId = 61L)
+        coEvery { sync.uploadSave(7L, "retroarch", "autosave", true, any(), any(), "/w/x.srm") } returns SaveSyncResult.Success(rommSaveId = 61L)
         coEvery {
             cache.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveCacheManager.CacheResult.Created(1L, 42L)
@@ -135,8 +137,25 @@ class MisplacedSaveGuardTest {
         guard.continueFromWritten(conflict, "retroarch")
 
         coVerifyOrder {
-            sync.uploadSave(7L, "retroarch", "autosave", true, any(), any())
+            sync.uploadSave(7L, "retroarch", "autosave", true, any(), any(), "/w/x.srm")
             activeSaves.activateCache(7L, 42L)
+            sync.alignCoreFolder(game, "retroarch", "/w/x.srm")
         }
+    }
+
+    @Test
+    fun `choosing the server's save writes it where the game keeps its save`() = runTest {
+        val conflict = SaveSyncResult.Conflict(
+            gameId = 7L, localTimestamp = start, serverTimestamp = start, serverSaveId = 60L, isMisplaced = true
+        ).toPendingConflict("autosave", "autosave", "retroarch", start, 3L)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns mockk {
+            every { localSavePath } returns "/w/x.srm"
+        }
+        coEvery { sync.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        guard.replaceWritten(conflict, "retroarch")
+
+        coVerify(exactly = 1) { sync.downloadSave(7L, "retroarch", "autosave", any(), 60L, "/w/x.srm") }
+        coVerify(exactly = 1) { sync.alignCoreFolder(game, "retroarch", "/w/x.srm") }
     }
 }

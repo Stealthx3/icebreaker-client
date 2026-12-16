@@ -435,7 +435,7 @@ class SaveSyncOrchestrator @Inject constructor(
         val syncRow = judgement.syncRow
         if (asksBeforeReplacing && syncRow?.syncStatus == SaveSyncEntity.STATUS_CONFLICT) {
             Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | conflict still open, leaving the save on disk | path=$savePath")
-            return@withContext DiskCheck.Undecided(savePath)
+            return@withContext DiskCheck.Undecided(syncRow.localSavePath?.takeIf { File(it).isFile } ?: savePath)
         }
         if (mayAsk && judgement.verdict != DiskVerdict.Matches && asksAboutMovedSave(syncRow, savePath, ownerUserId)) {
             return@withContext DiskCheck.Undecided(savePath)

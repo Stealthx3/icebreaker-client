@@ -395,9 +395,10 @@ class SaveSyncApiClient @Inject constructor(
         channelName: String? = null,
         forceOverwrite: Boolean = false,
         isHardcore: Boolean = false,
-        uploadedCacheId: Long? = null
+        uploadedCacheId: Long? = null,
+        savePath: String? = null
     ): SaveSyncResult = snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
-        ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId)
+        ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
 
     suspend fun uploadCacheEntry(
         gameId: Long,
@@ -425,9 +426,10 @@ class SaveSyncApiClient @Inject constructor(
         emulatorId: String,
         channelName: String? = null,
         skipBackup: Boolean = false,
-        knownServerSaveId: Long? = null
+        knownServerSaveId: Long? = null,
+        targetPath: String? = null
     ): SaveSyncResult = snapshotRouter.get().download(gameId, emulatorId, channelName)
-        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId)
+        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath)
 
     suspend fun downloadToCache(
         serverSaveId: Long,

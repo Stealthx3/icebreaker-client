@@ -484,7 +484,7 @@ class SaveSyncRepositoryPreLaunchTest {
     private fun newestOnServer(id: Long, device: String?) {
         repo.asksBeforeReplacing = true
         coEvery { apiClient.checkSavesForGame(gameId, rommId) } returns listOf(makeServerSave(id).copy(originDeviceId = device))
-        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 80L)
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 80L)
     }
 
     private suspend fun choose(id: Long) = repo.makeChosenNewest(gameId, rommId, emulatorId, "autosave", "/saves/save.srm", id)
@@ -496,7 +496,7 @@ class SaveSyncRepositoryPreLaunchTest {
         choose(60L)
 
         coVerify(exactly = 1) { syncPreferences.declineServerSave(gameId, 70L) }
-        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any()) }
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/save.srm") }
     }
 
     @Test
@@ -506,7 +506,7 @@ class SaveSyncRepositoryPreLaunchTest {
         newestOnServer(70L, device = "phone")
         choose(60L)
 
-        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { syncPreferences.declineServerSave(any(), any()) }
     }
 
@@ -528,5 +528,48 @@ class SaveSyncRepositoryPreLaunchTest {
         assertEquals(false, repo.useKeptCopy(game, emulatorId, "autosave", "/saves/save.srm", 61L))
 
         coVerify(exactly = 1) { saveCacheDao.setActiveRow(gameId, any(), 5L) }
+    }
+
+    @Test
+    fun `the server is told when this device holds the newest save, at once or later`() = runTest {
+        newestOnServer(60L, device = "other")
+        choose(60L)
+        coVerify(exactly = 1) { apiClient.confirmOrQueueDeviceSync(gameId, 60L) }
+
+        coEvery { apiClient.checkSavesForGame(gameId, rommId) } throws java.io.IOException("offline")
+        choose(60L)
+        coVerify(exactly = 2) { apiClient.confirmOrQueueDeviceSync(gameId, 60L) }
+        coVerify(exactly = 1) { orchestrator.queueUpload(gameId, emulatorId, "/saves/save.srm", "autosave") }
+    }
+
+    @Test
+    fun `a question without a tracking row offers the server save the active version came from`() = runTest {
+        coEvery { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) } returns
+            SaveSyncOrchestrator.DiskCheck.Undecided("/saves/save.srm")
+        coEvery { saveCacheDao.getActive(gameId, any()) } returns com.nendo.argosy.data.local.entity.SaveCacheEntity(
+            id = 5L, gameId = gameId, emulatorId = emulatorId, cachedAt = java.time.Instant.EPOCH, saveSize = 8L, cachePath = "a/b",
+            channelName = "autosave", rommSaveId = 60L, contentHash = "good"
+        )
+
+        val result = repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+
+        assertEquals(60L, (result as PreLaunchSyncResult.LocalModified).serverSaveId)
+    }
+
+    @Test
+    fun `the core's folder gets the save the player settled on elsewhere`() = runTest {
+        repo.asksBeforeReplacing = true
+        val game = mockk<com.nendo.argosy.data.local.entity.GameEntity> { every { id } returns gameId }
+        val active = mockk<com.nendo.argosy.data.local.entity.SaveCacheEntity> {
+            every { emulatorId } returns this@SaveSyncRepositoryPreLaunchTest.emulatorId
+        }
+        coEvery { saveCacheDao.getActive(gameId, any()) } returns active
+        coEvery { orchestrator.lookupSystemSave(game, emulatorId, any()) } returns com.nendo.argosy.data.sync.SaveLookup.Found("/saves/core/save.srm")
+        coEvery { orchestrator.replaceDisk(any(), any(), any(), any()) } returns true
+
+        repo.alignCoreFolder(game, emulatorId, "/saves/save.srm")
+        repo.alignCoreFolder(game, emulatorId, "/saves/core/save.srm")
+
+        coVerify(exactly = 1) { orchestrator.replaceDisk(game, emulatorId, active, "/saves/core/save.srm") }
     }
 }

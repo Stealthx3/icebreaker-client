@@ -148,9 +148,10 @@ class SaveDownloader @Inject constructor(
         channelName: String? = null,
         skipBackup: Boolean = false,
         knownServerSaveId: Long? = null,
-        fromSnapshot: Boolean = false
+        fromSnapshot: Boolean = false,
+        targetPath: String? = null
     ): SaveSyncResult = downloadMutexes.computeIfAbsent(gameId) { kotlinx.coroutines.sync.Mutex() }.withLock {
-        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot)
+        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot, targetPath)
     }
 
     private suspend fun downloadSaveLocked(
@@ -159,7 +160,8 @@ class SaveDownloader @Inject constructor(
         channelName: String?,
         skipBackup: Boolean,
         knownServerSaveId: Long?,
-        fromSnapshot: Boolean
+        fromSnapshot: Boolean,
+        targetPath: String?
     ): SaveSyncResult = withContext(Dispatchers.IO) {
         com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting download")
@@ -309,7 +311,7 @@ class SaveDownloader @Inject constructor(
                     fal.exists(it)
             }
             strandedCardToMigrate = strandedCard
-            val cachedFilePath = syncEntity.localSavePath
+            val cachedFilePath = targetPath?.takeIf { strandedCard == null && !fal.isDirectory(it) } ?: syncEntity.localSavePath
                 ?.takeIf { strandedCard == null }
                 ?.takeIf { fal.exists(it) }
                 ?.takeUnless { stored ->

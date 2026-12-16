@@ -363,4 +363,14 @@ class SaveSyncOrchestratorDiskCheckTest {
         assertEquals(SaveSyncOrchestrator.DiskCheck.Restored, check)
         coVerify(exactly = 1) { saveCacheManager.cacheAsRollback(gameId, emulatorId, savePath) }
     }
+
+    @Test
+    fun `an open choice offers the save the game wrote, not the one left in the core's folder`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        val written = java.io.File.createTempFile("game", ".srm").apply { deleteOnExit() }
+        givenRow(written.path, SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = true))
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = false))
+    }
 }

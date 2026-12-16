@@ -420,6 +420,9 @@ class GameLaunchDelegate @Inject constructor(
 
                 if (localModifiedInfo != null && localModifiedChoice != null) {
                     val info = localModifiedInfo!!
+                    val chosenPath = info.localSavePath.takeIf {
+                        com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves && it.isNotEmpty()
+                    }
                     when (localModifiedChoice!!) {
                         LocalModifiedChoice.KEEP_LOCAL -> {
                             com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to keep local save - caching and uploading as new authoritative version")
@@ -441,10 +444,12 @@ class GameLaunchDelegate @Inject constructor(
                                     gameId = gameId,
                                     emulatorId = emulatorId,
                                     channelName = info.channelName,
-                                    forceOverwrite = true
+                                    forceOverwrite = true,
+                                    savePath = chosenPath
                                 )
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Upload after LocalModified keep: $uploadResult")
                                 saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId)
+                                chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
                             }
                         }
                         LocalModifiedChoice.RESTORE_SELECTED -> {
@@ -466,7 +471,8 @@ class GameLaunchDelegate @Inject constructor(
                                 } else {
                                     saveSyncRepository.downloadSave(
                                         gameId, emulatorId, info.channelName,
-                                        knownServerSaveId = info.serverSaveId
+                                        knownServerSaveId = info.serverSaveId,
+                                        targetPath = chosenPath
                                     )
                                 }
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Download result after LocalModified restore: $downloadResult")
@@ -488,6 +494,7 @@ class GameLaunchDelegate @Inject constructor(
                                         gameId, rommId, emulatorId, info.channelName, info.localSavePath, offeredId
                                     )
                                 }
+                                chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
                                 activeSaveRepository.setActiveSaveApplied(gameId, true)
                             }
                         }

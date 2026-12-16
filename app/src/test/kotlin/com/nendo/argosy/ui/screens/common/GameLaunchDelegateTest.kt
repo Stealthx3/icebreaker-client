@@ -533,7 +533,7 @@ class GameLaunchDelegateTest {
 
     @Test
     fun `the game does not start when the chosen server save cannot be fetched`() = runTest {
-        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any()) } returns
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
             com.nendo.argosy.data.repository.SaveSyncResult.Error("no network")
 
         assertTrue(launchChoosingTheServerSave())
@@ -544,7 +544,7 @@ class GameLaunchDelegateTest {
 
     @Test
     fun `the game starts on the chosen server save once it is in place`() = runTest {
-        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any()) } returns
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
             com.nendo.argosy.data.repository.SaveSyncResult.Success()
 
         assertEquals(false, launchChoosingTheServerSave())
@@ -558,13 +558,13 @@ class GameLaunchDelegateTest {
 
         assertEquals(false, launchChoosingTheServerSave())
 
-        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 1) { manager.startGame(any()) }
     }
 
     @Test
     fun `a save gone from the server stays on offer`() = runTest {
-        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any()) } returns
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
             com.nendo.argosy.data.repository.SaveSyncResult.NoSaveFound
 
         assertTrue(launchChoosingTheServerSave())

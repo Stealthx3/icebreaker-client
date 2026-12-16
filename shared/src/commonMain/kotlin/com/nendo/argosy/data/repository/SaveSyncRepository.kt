@@ -268,9 +268,10 @@ class SaveSyncRepository @Inject constructor(
         channelName: String? = null,
         forceOverwrite: Boolean = false,
         isHardcore: Boolean = false,
-        uploadedCacheId: Long? = null
+        uploadedCacheId: Long? = null,
+        savePath: String? = null
     ): SaveSyncResult = uploadMutexes.computeIfAbsent(gameId to channelName) { Mutex() }.withLock {
-        apiClient.uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId)
+        apiClient.uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
     }
 
     suspend fun approveHardcoreDowngrade(gameId: Long, emulatorId: String, channelName: String?): SaveSyncResult =
@@ -299,8 +300,9 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String? = null,
         skipBackup: Boolean = false,
-        knownServerSaveId: Long? = null
-    ): SaveSyncResult = apiClient.downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId)
+        knownServerSaveId: Long? = null,
+        targetPath: String? = null
+    ): SaveSyncResult = apiClient.downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath)
 
     suspend fun downloadToCache(serverSaveId: Long, gameId: Long, channelName: String?): Long? =
         apiClient.downloadToCache(serverSaveId, gameId, channelName)
@@ -415,7 +417,7 @@ class SaveSyncRepository @Inject constructor(
                 localSavePath = disk.savePath,
                 serverTimestamp = existing?.serverUpdatedAt ?: Instant.now(),
                 channelName = effectiveChannel,
-                serverSaveId = existing?.rommSaveId,
+                serverSaveId = existing?.rommSaveId ?: saveCacheDao.getActive(gameId, ownerUserId)?.rommSaveId,
                 hasTwoSaves = true
             )
         }
@@ -604,20 +606,43 @@ class SaveSyncRepository @Inject constructor(
     /**
      * The player chose server save [serverSaveId]. When the server lost it, or this device uploaded
      * another one since, the chosen one is uploaded again, so that neither comes back at the next sync.
-     * A newer save from another device is left to the usual rules.
+     * A newer save from another device is left to the usual rules. The server is told when this device
+     * now holds its newest save, or it would refuse what is played on from it.
      */
     suspend fun makeChosenNewest(gameId: Long, rommId: Long, emulatorId: String, channelName: String?, localSavePath: String, serverSaveId: Long) {
         if (!asksBeforeReplacing) return
         val slot = SaveSyncApiClient.syncKeyOf(channelName)
         val newest = runCatching { apiClient.checkSavesForGame(gameId, rommId) }
-            .onFailure { orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot) }
+            .onFailure {
+                orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
+                apiClient.confirmOrQueueDeviceSync(gameId, serverSaveId)
+                return
+            }
             .getOrNull()
             ?.filter { it.slot != null && SaveSyncApiClient.equalsNormalized(it.slot, slot) && !SaveSyncApiClient.isStateShapedSave(it) }
             ?.maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
-        if (newest?.id == serverSaveId || newest != null && newest.originDeviceId != apiClient.getDeviceId()) return
+        if (newest?.id == serverSaveId) {
+            apiClient.confirmOrQueueDeviceSync(gameId, serverSaveId)
+            return
+        }
+        if (newest != null && newest.originDeviceId != apiClient.getDeviceId()) return
         newest?.let { syncPreferencesRepository.declineServerSave(gameId, it.id) }
-        if (uploadSave(gameId, emulatorId, channelName, forceOverwrite = true) !is SaveSyncResult.Success) {
+        if (uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = localSavePath) !is SaveSyncResult.Success) {
             orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
+        }
+    }
+
+    /**
+     * The player settled on the save at [usedPath], which the emulator keeps outside the folder sync
+     * resolves. That folder gets the same save, so its old one is not taken for progress later.
+     */
+    suspend fun alignCoreFolder(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, usedPath: String) {
+        if (!asksBeforeReplacing) return
+        val resolved = (orchestrator.lookupSystemSave(game, emulatorId) as? com.nendo.argosy.data.sync.SaveLookup.Found)?.path ?: return
+        val active = saveCacheDao.getActive(game.id, syncPreferencesRepository.getRommUserId()) ?: return
+        if (resolved == usedPath || active.emulatorId != emulatorId) return
+        if (!orchestrator.replaceDisk(game, emulatorId, active, resolved)) {
+            Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] gameId=${game.id} | could not bring $resolved in line with $usedPath")
         }
     }
 
