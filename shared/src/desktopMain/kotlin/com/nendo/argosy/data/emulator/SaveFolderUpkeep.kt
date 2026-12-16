@@ -52,10 +52,10 @@ class SaveFolderUpkeep @Inject constructor(
         SaveFolderGate.close()
         scope.launch { SaveFolderEvents.events.collect(::tell) }
         scope.launch {
-            val firstCheck = DONE !in handledBefore()
-            if (!firstCheck) SaveFolderGate.open()
             try {
                 guarded {
+                    val firstCheck = DONE !in handledBefore()
+                    if (!firstCheck) SaveFolderGate.open()
                     val before = coreNames()
                     RetroArchCoreNames.refresh(RetroArchHostLayout.coreDirectories())
                     if (firstCheck || coreNames() != before) repair()
@@ -88,7 +88,6 @@ class SaveFolderUpkeep @Inject constructor(
         val states = File(stateConfig?.savestateDirectory ?: RetroArchHostLayout.defaultDirectory("", "states"))
         val savesSorted = saveConfig == null || (saveConfig.sortByCore && !saveConfig.sortByContentDirectory && !saveConfig.savefilesInContentDir)
         val statesSorted = stateConfig == null || (stateConfig.sortByCore && !stateConfig.sortByContentDirectory && !stateConfig.savestatesInContentDir)
-        if (!saves.isDirectory && !states.isDirectory) return
         val gamesByContent = gameDao.getGamesWithLocalPathInfo()
             .mapNotNull { game -> game.localPath?.let { File(it).nameWithoutExtension to game } }
             .groupBy({ it.first }, { it.second })
@@ -106,7 +105,8 @@ class SaveFolderUpkeep @Inject constructor(
             handled = handled
         )
         val settled = (report.copied + report.same + report.differing).map { it.old.path }
-        val complete = report.failed == 0 && (saves.isDirectory || !savesSorted) && (states.isDirectory || !statesSorted)
+        val savesMayAppear = !saves.isDirectory && savesSorted && saveConfig?.savefileDirectory != null && saves.parentFile?.isDirectory != true
+        val complete = report.failed == 0 && !savesMayAppear
         (report.copied + report.same).forEach { repoint(it) }
         report.differing.filter { it.old.extension.lowercase() in PRIMARY_SAVES }.forEach { pair ->
             gamesByContent[pair.old.nameWithoutExtension]?.singleOrNull()?.let { askAtLaunch(it.id, pair) }

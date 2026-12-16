@@ -90,7 +90,7 @@ class LaunchWithSyncUseCaseTest {
         )
 
         every { preferencesRepository.userPreferences } returns MutableStateFlow(UserPreferences(saveSyncEnabled = true))
-        coEvery { saveSyncRepository.describeChoice(any()) } returns null
+        coEvery { saveSyncRepository.describeChoice(any(), any()) } returns null
         coEvery { gameDao.getById(gameId) } returns game
         coEvery {
             emulatorResolver.getEmulatorPackageForGame(gameId, game.platformId, game.platformSlug)
@@ -432,7 +432,8 @@ class LaunchWithSyncUseCaseTest {
         useCase.invokeWithProgress(gameId).toList()
         useCase.invokeWithProgress(gameId, skipPreLaunchSync = true).toList()
 
-        io.mockk.coVerify(exactly = 4) { migrator.migrateBeforeLaunch(gameId) }
+        io.mockk.coVerify(exactly = 2) { migrator.migrateBeforeLaunch(gameId, mayAsk = true) }
+        io.mockk.coVerify(exactly = 2) { migrator.migrateBeforeLaunch(gameId, mayAsk = false) }
         io.mockk.coVerify(exactly = 0) { saveSyncRepository.preLaunchSyncForGame(any(), any(), any(), any(), any()) }
     }
 }

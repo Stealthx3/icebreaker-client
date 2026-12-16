@@ -147,10 +147,10 @@ class SaveSyncApiClient @Inject constructor(
      * Whether taking server save [saveId] needs the player's word: it, or a version of its slot
      * uploaded since [ownServerSaveId], comes from an IceBreaker that could upload a save started
      * without the player's progress. Another device may have played on from such a save. A version
-     * that names no device RomM still lists counts as one.
+     * whose device RomM no longer lists counts as one; one without a device comes from another client.
      */
     suspend fun distrustsServerSave(saveId: Long, ownServerSaveId: Long?): Boolean {
-        if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves) return false
+        if (!asksBeforeReplacing) return false
         val api = getApi() ?: return true
         return try {
             val save = api.getSave(saveId).takeIf { it.isSuccessful }?.body() ?: return true
@@ -162,7 +162,7 @@ class SaveSyncApiClient @Inject constructor(
                 Instant.now()
             )
             DeviceSaveTrust.leadingTo(save, siblings, ownServerSaveId)
-                .filter { it.originDeviceId != getDeviceId() }
+                .filter { it.originDeviceId != null && it.originDeviceId != getDeviceId() }
                 .any { version ->
                     val device = devices.firstOrNull { it.id == version.originDeviceId }
                     device == null || DeviceSaveTrust.distrusts(device, parseTimestamp(version.updatedAt), known[device.id])
@@ -335,6 +335,7 @@ class SaveSyncApiClient @Inject constructor(
 
             val existing = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, syncKeyOf(channelName), ownerUserId)
 
+            if (keepsOpenChoice(existing)) continue
             val serverTime = parseTimestamp(serverSave.updatedAt)
 
             val knownServerTime = existing?.serverUpdatedAt
@@ -369,6 +370,12 @@ class SaveSyncApiClient @Inject constructor(
 
         updatedEntities
     }
+
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    private suspend fun keepsOpenChoice(row: SaveSyncEntity?): Boolean =
+        asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
+            row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
 
     suspend fun checkForAllServerUpdates(): List<SaveSyncEntity> = withContext(Dispatchers.IO) {
         if (api == null) return@withContext emptyList()

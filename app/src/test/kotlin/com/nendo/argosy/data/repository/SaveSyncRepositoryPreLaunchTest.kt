@@ -480,4 +480,53 @@ class SaveSyncRepositoryPreLaunchTest {
             repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true) is PreLaunchSyncResult.LocalModified
         )
     }
+
+    private fun newestOnServer(id: Long, device: String?) {
+        repo.asksBeforeReplacing = true
+        coEvery { apiClient.checkSavesForGame(gameId, rommId) } returns listOf(makeServerSave(id).copy(originDeviceId = device))
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 80L)
+    }
+
+    private suspend fun choose(id: Long) = repo.makeChosenNewest(gameId, rommId, emulatorId, "autosave", "/saves/save.srm", id)
+
+    @Test
+    fun `a chosen save this device had uploaded over is sent again as the newest`() = runTest {
+        newestOnServer(70L, device = "device-1")
+
+        choose(60L)
+
+        coVerify(exactly = 1) { syncPreferences.declineServerSave(gameId, 70L) }
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any()) }
+    }
+
+    @Test
+    fun `choosing the newest save, or an older one than another device's, uploads nothing`() = runTest {
+        newestOnServer(60L, device = "device-1")
+        choose(60L)
+        newestOnServer(70L, device = "phone")
+        choose(60L)
+
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { syncPreferences.declineServerSave(any(), any()) }
+    }
+
+    @Test
+    fun `the kept copy of a save the server lost can still be chosen`() = runTest {
+        val kept = com.nendo.argosy.data.local.entity.SaveCacheEntity(
+            id = 5L, gameId = gameId, emulatorId = emulatorId, cachedAt = java.time.Instant.EPOCH, saveSize = 8L, cachePath = "a/b",
+            channelName = "autosave", rommSaveId = 60L, contentHash = "good"
+        )
+        val game = mockk<com.nendo.argosy.data.local.entity.GameEntity> {
+            every { id } returns gameId
+            every { rommId } returns this@SaveSyncRepositoryPreLaunchTest.rommId
+        }
+        coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 60L) } returns listOf(kept.copy(id = 4L, isRollback = true), kept)
+        every { orchestrator.holdsFile(any()) } returns true
+        coEvery { orchestrator.placeVersion(game, emulatorId, kept, "/saves/save.srm") } returns true
+
+        assertTrue(repo.useKeptCopy(game, emulatorId, "autosave", "/saves/save.srm", 60L))
+        assertEquals(false, repo.useKeptCopy(game, emulatorId, "autosave", "/saves/save.srm", 61L))
+
+        coVerify(exactly = 1) { saveCacheDao.setActiveRow(gameId, any(), 5L) }
+    }
 }

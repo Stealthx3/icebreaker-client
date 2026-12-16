@@ -313,11 +313,8 @@ class SaveDownloader @Inject constructor(
                 ?.takeIf { strandedCard == null }
                 ?.takeIf { fal.exists(it) }
                 ?.takeUnless { stored ->
-                    com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves && resolvedEmulatorId.startsWith("retroarch") &&
-                        savePathResolver.constructSavePath(
-                            resolvedEmulatorId, game.title, game.platformSlug, game.localPath, preferredCore,
-                            game.saveId ?: game.titleId, gameId, folderShaped = false, emulatorPackage = emulatorPackage
-                        )?.let { File(it).parent != File(stored).parent } == true
+                    com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves &&
+                        savePathResolver.isOutsideCoreFolder(stored, game, resolvedEmulatorId, preferredCore, emulatorPackage)
                 }
             if (strandedCard != null) {
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | DuckStation-named card cached for a libretro save, re-resolving | stalePath=$strandedCard")

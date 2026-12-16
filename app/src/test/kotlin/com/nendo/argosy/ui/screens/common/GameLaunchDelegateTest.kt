@@ -551,4 +551,24 @@ class GameLaunchDelegateTest {
 
         verify(exactly = 1) { manager.startGame(any()) }
     }
+
+    @Test
+    fun `the game starts on the copy kept here when the server lost the chosen save`() = runTest {
+        coEvery { saveSync.useKeptCopy(game, any(), "autosave", "/saves/game.srm", 60L) } returns true
+
+        assertEquals(false, launchChoosingTheServerSave())
+
+        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `a save gone from the server stays on offer`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.NoSaveFound
+
+        assertTrue(launchChoosingTheServerSave())
+
+        coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, any(), "autosave", "/saves/game.srm", 60L) }
+    }
 }

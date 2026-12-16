@@ -730,4 +730,27 @@ class SaveUploaderTest {
         coVerify { saveCacheDao.setActiveRow(gameId, any(), 44L) }
         coVerify { saveCacheDao.updateServerCurrentAtSync(44L, true) }
     }
+
+    @Test
+    fun `a save in another core's folder is neither uploaded nor replaced unasked`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val old = File(tempDir, "old/smw.srm").apply { parentFile?.mkdirs(); writeText("good") }
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, any(), any(), any()) } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = "retroarch", channelName = "autosave",
+            rommSaveId = 60L, localSavePath = old.path, syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+        coEvery { savePathResolver.isOutsideCoreFolder(old.path, any(), any(), any(), any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns preparedFile.path
+        coEvery { saveCacheManager.calculateLocalSaveHash(old.path, any(), any()) } returns "good"
+        coEvery { saveCacheManager.calculateLocalSaveHash(preparedFile.path, any(), any()) } returns "blank"
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+
+        assertEquals(SaveSyncResult.NoSaveFound, uploader.uploadSave(gameId, "retroarch", channelName = null))
+
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == preparedFile.path }) }
+        coVerify(exactly = 0) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        }
+    }
 }

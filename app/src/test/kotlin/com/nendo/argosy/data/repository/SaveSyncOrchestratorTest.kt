@@ -505,4 +505,32 @@ class SaveSyncOrchestratorTest {
         coVerify(exactly = 0) { pendingSyncQueueDao.insert(any()) }
         coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `a scan asks when the save moved to another core's folder and differs`() = runTest {
+        val disk = java.io.File(kotlin.io.path.createTempDirectory("new").toFile(), "game.srm").apply { writeText("blank") }
+        val old = java.io.File(kotlin.io.path.createTempDirectory("old").toFile(), "game.srm").apply { writeText("good") }
+        coEvery { gameDao.getDownloadedRommGameIds() } returns listOf(1L)
+        coEvery { gameDao.getByIds(any()) } returns listOf(testGame)
+        coEvery { mockApiClient.resolveEmulatorForGame(any()) } returns "retroarch"
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns disk.path
+        coEvery { savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            SaveLookup.Found(disk.path)
+        coEvery { saveCacheManager.calculateLocalSaveHash(disk.path, any(), any()) } returns "blank"
+        coEvery { saveCacheManager.calculateLocalSaveHash(old.path, any(), any()) } returns "good"
+        coEvery { saveOwnershipTracker.claim(any(), any()) } returns com.nendo.argosy.data.sync.SaveClaim.Unowned
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns SaveSyncEntity(
+            id = 1L, gameId = 1L, rommId = 200L, emulatorId = "retroarch", channelName = "autosave", rommSaveId = 60L,
+            localSavePath = old.path, syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+        orchestrator.asksBeforeReplacing = true
+
+        assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves = true))
+        assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves = false))
+        coVerify(exactly = 2) {
+            saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.rommSaveId == 60L && it.localSavePath == disk.path })
+        }
+        coVerify(exactly = 0) { pendingSyncQueueDao.insert(any()) }
+    }
 }

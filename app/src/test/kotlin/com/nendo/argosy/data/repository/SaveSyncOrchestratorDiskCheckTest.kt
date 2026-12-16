@@ -313,4 +313,54 @@ class SaveSyncOrchestratorDiskCheckTest {
     private companion object {
         const val ROLLBACK_ID = 99L
     }
+
+    /**
+     * PC Engine and MAME under 1.0.1: the good save is in one core's folder, the game's blank one in
+     * another's.
+     */
+    private fun goodSaveInAnotherFolder(diskHash: String = "disk"): String {
+        val old = java.io.File.createTempFile("game", ".srm").apply { deleteOnExit() }
+        coEvery { saveCacheManager.calculateLocalSaveHash(old.path, gameId, emulatorId) } returns "server-form"
+        coEvery { saveCacheManager.calculateLocalSaveHash(savePath, gameId, emulatorId) } returns diskHash
+        coEvery { saveCacheDao.getActive(gameId, owner) } returns active
+        givenRow(old.path, SaveSyncEntity.STATUS_SYNCED)
+        orchestrator.asksBeforeReplacing = true
+        return old.path
+    }
+
+    @Test
+    fun `a blank save beside a good one in another core's folder asks under either Secure Saves setting`() = runTest {
+        goodSaveInAnotherFolder()
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, owner, "disk") } returns listOf(active.copy(id = 49L, rommSaveId = 8L))
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = false))
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
+        coVerify(exactly = 2) {
+            saveSyncDao.upsert(match { it.localSavePath == savePath && it.rommSaveId == 9L && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT })
+        }
+        coVerify(exactly = 0) {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `the active version already in the new core's folder only updates the known path`() = runTest {
+        goodSaveInAnotherFolder(diskHash = "server-form")
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Matches, check(secureSaves = true))
+        coVerify(exactly = 1) { saveSyncDao.updateLocalSavePath(4L, savePath) }
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `where nobody can be asked an unsent save is backed up and replaced`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+
+        val check = orchestrator.reconcileDisk(
+            gameDao.getById(gameId)!!, emulatorId, "autosave", active.copy(emulatorId = "snes9x_standalone"), true, owner, null, mayAsk = false
+        )
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Restored, check)
+        coVerify(exactly = 1) { saveCacheManager.cacheAsRollback(gameId, emulatorId, savePath) }
+    }
 }

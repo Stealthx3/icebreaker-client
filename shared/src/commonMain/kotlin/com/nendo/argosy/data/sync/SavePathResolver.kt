@@ -158,6 +158,21 @@ class SavePathResolver @Inject constructor(
     }
 
     /**
+     * Whether [storedPath] is outside the folder RetroArch reads for [coreName]. False for other
+     * emulators.
+     */
+    suspend fun isOutsideCoreFolder(
+        storedPath: String,
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        coreName: String?,
+        emulatorPackage: String?
+    ): Boolean = emulatorId.startsWith("retroarch") && constructSavePath(
+        emulatorId, game.title, game.platformSlug, game.localPath, coreName, game.saveId ?: game.titleId, game.id,
+        folderShaped = false, emulatorPackage = emulatorPackage
+    )?.let { File(it).parent != File(storedPath).parent } == true
+
+    /**
      * Three-state variant of [discoverSavePath]: distinguishes a genuinely absent save from a
      * candidate save directory that exists but cannot be listed (e.g. an emulator-locked dir).
      */

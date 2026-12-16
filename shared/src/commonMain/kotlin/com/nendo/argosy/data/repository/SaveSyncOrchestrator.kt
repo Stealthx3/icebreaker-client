@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.repository
 
+import com.nendo.argosy.data.sync.movedAndDiffers
 import com.nendo.argosy.data.emulator.EmulatorResolver
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.getByIdsChunked
@@ -176,7 +177,7 @@ class SaveSyncOrchestrator @Inject constructor(
             val syncEntity = saveSyncDao.getByGameEmulatorAndChannel(
                 game.id, emulatorId, SaveSyncApiClient.syncKeyOf(activeChannel), ownerUserId
             )
-            if (hasOpenChoice(syncEntity)) continue
+            if (hasOpenChoice(syncEntity) || asksAboutMovedSave(syncEntity, savePath, ownerUserId)) continue
             val lastSynced = syncEntity?.lastSyncedAt
 
             if (lastSynced == null || localModified.isAfter(lastSynced)) {
@@ -263,14 +264,15 @@ class SaveSyncOrchestrator @Inject constructor(
             return@withContext RefreshOutcome.Unchanged
         }
 
+        val tracked = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channel), ownerUserId)
+        if (hasOpenChoice(tracked) || asksAboutMovedSave(tracked, savePath, ownerUserId)) return@withContext RefreshOutcome.Unchanged
+
         val latest = saveCacheDao.getMostRecentInChannel(game.id, syncPreferencesRepository.getRommUserId(), channel)
         if (latest == null) {
             Logger.debug(TAG, "[SaveSync] REFRESH gameId=${game.id} channel=$channel | no cache entry, adopting on-system save")
             return@withContext if (cacheSystemSave(game.id, emulatorId, savePath, channelName)) RefreshOutcome.Dirtied else RefreshOutcome.Unchanged
         }
 
-        val tracked = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channel), ownerUserId)
-        if (hasOpenChoice(tracked)) return@withContext RefreshOutcome.Unchanged
         val anchor = tracked?.localUpdatedAt ?: latest.cachedAt
         val anchorMillis = anchor.toEpochMilli()
         val dirty = if (localFile.isDirectory) {
@@ -377,7 +379,8 @@ class SaveSyncOrchestrator @Inject constructor(
 
     /**
      * The disk check against [active] for [emulatorId], whichever emulator wrote [active]. A
-     * non-null [expectedExtension] writes nothing to a save path with another extension.
+     * non-null [expectedExtension] writes nothing to a save path with another extension. Without
+     * [mayAsk] a save that never reached the server is backed up and replaced.
      */
     suspend fun reconcileDisk(
         game: GameEntity,
@@ -386,7 +389,8 @@ class SaveSyncOrchestrator @Inject constructor(
         active: SaveCacheEntity?,
         secureSaves: Boolean,
         ownerUserId: Long?,
-        expectedExtension: String?
+        expectedExtension: String?,
+        mayAsk: Boolean = true
     ): DiskCheck = withContext(Dispatchers.IO) {
         val channel = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
         val client = apiClient.get()
@@ -408,7 +412,9 @@ class SaveSyncOrchestrator @Inject constructor(
                 ) ?: return@withContext DiskCheck.Untouched
                 if (!hasExtension(target, expectedExtension)) return@withContext DiskCheck.Failed
                 Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | no save on disk for emulator=$emulatorId, placing active cache id=${active.id} | path=$target")
-                return@withContext if (cacheManager.restoreSave(active.id, target, emulatorId)) DiskCheck.Restored else DiskCheck.Failed
+                if (!cacheManager.restoreSave(active.id, target, emulatorId)) return@withContext DiskCheck.Failed
+                followTo(saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channel), ownerUserId), target)
+                return@withContext DiskCheck.Restored
             }
             is SaveLookup.Unreadable -> {
                 saveAccessNotices.record(lookup.dirPath, emulatorId)
@@ -431,9 +437,13 @@ class SaveSyncOrchestrator @Inject constructor(
             Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | conflict still open, leaving the save on disk | path=$savePath")
             return@withContext DiskCheck.Undecided(savePath)
         }
+        if (mayAsk && judgement.verdict != DiskVerdict.Matches && asksAboutMovedSave(syncRow, savePath, ownerUserId)) {
+            return@withContext DiskCheck.Undecided(savePath)
+        }
         when (val verdict = judgement.verdict) {
             DiskVerdict.Matches -> {
                 com.nendo.argosy.data.sync.PlacedSaves.note(game.id, savePath)
+                followTo(syncRow, savePath)
                 return@withContext DiskCheck.Matches
             }
             is DiskVerdict.Progress -> {
@@ -449,7 +459,7 @@ class SaveSyncOrchestrator @Inject constructor(
             }
             DiskVerdict.ProtectThenRestore -> Unit
         }
-        if (awaitsChoice(game.id, ownerUserId, syncRow, savePath, diskHash)) {
+        if (mayAsk && awaitsChoice(game.id, ownerUserId, syncRow, savePath, diskHash)) {
             Logger.warn(TAG, "[SaveSync] DISK gameId=${game.id} | leaving the save on disk until the player chooses | path=$savePath, knownPath=${syncRow?.localSavePath}, status=${syncRow?.syncStatus}")
             return@withContext DiskCheck.Undecided(savePath)
         }
@@ -457,19 +467,8 @@ class SaveSyncOrchestrator @Inject constructor(
         if (!hasExtension(savePath, expectedExtension)) return@withContext DiskCheck.Failed
         Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | disk differs from active cache id=${active.id}, restoring it (Secure Saves on) | path=$savePath")
         withContext(NonCancellable) {
-            val rollbackId = when (val rollback = cacheManager.cacheAsRollback(game.id, emulatorId, savePath)) {
-                is SaveCacheManager.CacheResult.Created -> rollback.cacheId
-                is SaveCacheManager.CacheResult.Duplicate -> rollback.cacheId
-                SaveCacheManager.CacheResult.Failed -> return@withContext DiskCheck.Failed
-            }
-            val roots = cacheManager.archiveRootNames(active.id)
-            val placed = client.clearSavesBeforeRestore(savePath, game.platformSlug, game.saveId ?: game.titleId, roots) &&
-                cacheManager.restoreSave(active.id, savePath, emulatorId)
-            if (!placed) {
-                val putBack = cacheManager.restoreSave(rollbackId, savePath, emulatorId)
-                Logger.error(TAG, "[SaveSync] DISK gameId=${game.id} | restore of cache id=${active.id} failed; disk save put back from rollback id=$rollbackId ok=$putBack")
-                return@withContext DiskCheck.Failed
-            }
+            if (!replaceDisk(game, emulatorId, active, savePath)) return@withContext DiskCheck.Failed
+            followTo(syncRow, savePath)
             val placedHash = cacheManager.calculateLocalSaveHash(savePath, game.id, emulatorId)
             if (syncRow != null && placedHash != null && syncRow.rommSaveId != null && syncRow.rommSaveId == active.rommSaveId) {
                 saveSyncDao.updateLocalContentHash(syncRow.id, placedHash)
@@ -489,6 +488,21 @@ class SaveSyncOrchestrator @Inject constructor(
             saveCacheDao.getAllByGameAndHash(gameId, ownerUserId, hash).any { it.rommSaveId != null }
         }
 
+    private suspend fun followTo(row: SaveSyncEntity?, savePath: String) {
+        if (asksBeforeReplacing && row?.localSavePath != null && row.localSavePath != savePath) {
+            saveSyncDao.updateLocalSavePath(row.id, savePath)
+        }
+    }
+
+    private suspend fun asksAboutMovedSave(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): Boolean {
+        if (!asksBeforeReplacing || row == null) return false
+        val activeHash = saveCacheDao.getActive(row.gameId, ownerUserId)?.contentHash
+        if (!saveCacheManager.get().movedAndDiffers(row, savePath, activeHash)) return false
+        Logger.warn(TAG, "[SaveSync] MOVED gameId=${row.gameId} | $savePath differs from the save in ${row.localSavePath}; asking before either is used")
+        saveSyncDao.upsert(row.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
+        return true
+    }
+
     private suspend fun hasOpenChoice(row: SaveSyncEntity?): Boolean =
         asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
             row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
@@ -507,6 +521,33 @@ class SaveSyncOrchestrator @Inject constructor(
         if (!awaitsChoice(gameId, ownerUserId, setOf(diskHash))) return false
         syncRow?.let { saveSyncDao.upsert(it.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT)) }
         return true
+    }
+
+    suspend fun placeVersion(game: GameEntity, emulatorId: String, version: SaveCacheEntity, savePath: String): Boolean =
+        if (File(savePath).exists()) replaceDisk(game, emulatorId, version, savePath)
+        else saveCacheManager.get().restoreSave(version.id, savePath, emulatorId)
+
+    fun holdsFile(version: SaveCacheEntity): Boolean = saveCacheManager.get().getCacheFile(version).exists()
+
+    /**
+     * Puts [version] at [savePath], after backing up what is there. The backup is put back when that
+     * fails, and nothing is written without one.
+     */
+    suspend fun replaceDisk(game: GameEntity, emulatorId: String, version: SaveCacheEntity, savePath: String): Boolean {
+        val cacheManager = saveCacheManager.get()
+        val rollbackId = when (val rollback = cacheManager.cacheAsRollback(game.id, emulatorId, savePath)) {
+            is SaveCacheManager.CacheResult.Created -> rollback.cacheId
+            is SaveCacheManager.CacheResult.Duplicate -> rollback.cacheId
+            SaveCacheManager.CacheResult.Failed -> return false
+        }
+        val roots = cacheManager.archiveRootNames(version.id)
+        val placed = apiClient.get().clearSavesBeforeRestore(savePath, game.platformSlug, game.saveId ?: game.titleId, roots) &&
+            cacheManager.restoreSave(version.id, savePath, emulatorId)
+        if (!placed) {
+            val putBack = cacheManager.restoreSave(rollbackId, savePath, emulatorId)
+            Logger.error(TAG, "[SaveSync] DISK gameId=${game.id} | restore of cache id=${version.id} failed; disk save put back from rollback id=$rollbackId ok=$putBack")
+        }
+        return placed
     }
 
     private fun hasExtension(path: String, expectedExtension: String?): Boolean {
@@ -751,6 +792,7 @@ class SaveSyncOrchestrator @Inject constructor(
                 val channelName = SaveSyncApiClient.resolveServerChannelName(latest, romBaseName)
                 val syncKey = SaveSyncApiClient.syncKeyOf(channelName)
                 val existing = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, syncKey, ownerUserId)
+                if (hasOpenChoice(existing)) continue
                 val serverTime = SaveSyncApiClient.parseTimestamp(latest.updatedAt)
                 val localPresent = existing?.localSavePath?.let { File(it).exists() } == true
                 if (existing != null && localPresent) {

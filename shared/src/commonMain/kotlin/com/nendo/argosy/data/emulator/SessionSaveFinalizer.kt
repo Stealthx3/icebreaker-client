@@ -63,7 +63,9 @@ class SessionSaveFinalizer @Inject constructor(
     private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
     private val misplacedSaveGuard: MisplacedSaveGuard
 ) {
-    suspend fun finalize(input: SessionSaveInput): SessionSaveOutcome {
+    suspend fun finalize(session: SessionSaveInput): SessionSaveOutcome {
+        val knowsCore = session.coreName != null || !RetroArchHostLayout.savesFollowLaunchedCore
+        val input = if (knowsCore) session else session.copy(coreName = saveSyncRepository.get().resolveCoreForGame(session.gameId))
         if (input.variantFileId != null || input.isNetplayGuest) return SessionSaveOutcome.Exempt
         val game = gameDao.getById(input.gameId) ?: return SessionSaveOutcome.NothingToSave
         val emulatorId = emulatorResolver.resolveSessionEmulator(

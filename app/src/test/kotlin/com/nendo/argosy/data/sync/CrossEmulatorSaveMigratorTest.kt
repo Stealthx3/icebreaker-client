@@ -751,4 +751,16 @@ class CrossEmulatorSaveMigratorTest {
             migrator.migrateBeforeLaunch(GAME_ID)
         )
     }
+
+    @Test
+    fun `with sync off the save is carried over an unsent one, which is backed up`() = runTest {
+        launching(BUILTIN)
+        activeRow(from = STANDALONE, format = SaveCacheEntity.FORMAT_NEUTRAL)
+        targetHolds(BUILTIN, anchored = true, changed = false)
+        coEvery { orchestrator.awaitsChoice(any(), any(), any()) } returns true
+
+        assertEquals(CrossEmulatorSaveMigrator.Outcome.Placed, migrator.migrateBeforeLaunch(GAME_ID, mayAsk = false))
+
+        assertEquals(1, rollbacks().size)
+    }
 }

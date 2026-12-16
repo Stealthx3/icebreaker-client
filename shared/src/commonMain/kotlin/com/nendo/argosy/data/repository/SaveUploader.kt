@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.repository
 
+import com.nendo.argosy.data.sync.movedAndDiffers
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -138,6 +139,8 @@ class SaveUploader @Inject constructor(
 
         val cachedPath = syncEntity?.localSavePath?.takeIf { path ->
             saveHandlerRegistry.isValidCachedSavePath(game.platformSlug, path) && fal.exists(path)
+        }?.takeUnless { path ->
+            asksBeforeReplacing && savePathResolver.isOutsideCoreFolder(path, game, resolvedEmulatorId, preferredCore, emulatorPackage)
         }
         if (syncEntity?.localSavePath != null && cachedPath == null) {
             Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Cached path no longer valid on disk, re-discovering | stalePath=${syncEntity.localSavePath}")
@@ -176,6 +179,14 @@ class SaveUploader @Inject constructor(
 
         if (!fal.exists(localPath)) {
             Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Save file does not exist | path=$localPath")
+            return@withContext SaveSyncResult.NoSaveFound
+        }
+
+        if (asksBeforeReplacing && !forceOverwrite && syncEntity != null &&
+            saveCacheManager.get().movedAndDiffers(syncEntity, localPath, saveCacheDao.getActive(gameId, ownerUserId)?.contentHash)
+        ) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Another save for this game is in ${syncEntity.localSavePath}, asking before uploading $localPath")
+            saveSyncDao.upsert(syncEntity.copy(localSavePath = localPath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
             return@withContext SaveSyncResult.NoSaveFound
         }
 

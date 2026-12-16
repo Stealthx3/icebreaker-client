@@ -201,14 +201,14 @@ class LaunchWithSyncUseCase @Inject constructor(
         }
 
         com.nendo.argosy.data.sync.SaveFolderGate.await()
-        val migration = crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId)
+        val prefs = preferencesRepository.userPreferences.first()
+        val migration = crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId, mayAsk = !skipPreLaunchSync && prefs.saveSyncEnabled)
 
         if (skipPreLaunchSync) {
             emit(SyncProgress.Skipped)
             return@flow
         }
 
-        val prefs = preferencesRepository.userPreferences.first()
         if (!prefs.saveSyncEnabled) {
             emit(SyncProgress.Skipped)
             return@flow
@@ -222,7 +222,7 @@ class LaunchWithSyncUseCase @Inject constructor(
                 serverSaveId = migration.active.rommSaveId,
                 hasTwoSaves = true
             )
-            val described = saveSyncRepository.describeChoice(choice)
+            val described = saveSyncRepository.describeChoice(gameId, choice)
             emit(
                 SyncProgress.LocalModified(
                     gameId, choice.localSavePath, choice.channelName, choice.serverSaveId,
@@ -314,7 +314,7 @@ class LaunchWithSyncUseCase @Inject constructor(
                 emit(SyncProgress.PreLaunch.Launching(channelName))
             }
             is PreLaunchSyncResult.LocalModified -> {
-                val described = saveSyncRepository.describeChoice(syncResult)
+                val described = saveSyncRepository.describeChoice(gameId, syncResult)
                 emit(
                     SyncProgress.LocalModified(
                         gameId, syncResult.localSavePath, syncResult.channelName, syncResult.serverSaveId,
