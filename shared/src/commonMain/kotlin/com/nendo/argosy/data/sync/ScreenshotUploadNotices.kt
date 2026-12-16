@@ -28,7 +28,6 @@ import com.nendo.argosy.platform.resources
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.locale.LocaleHelper
 import com.nendo.argosy.data.preferences.SessionStateStore
-import com.nendo.argosy.platform.TransientNotice
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.core.notification.NotificationType

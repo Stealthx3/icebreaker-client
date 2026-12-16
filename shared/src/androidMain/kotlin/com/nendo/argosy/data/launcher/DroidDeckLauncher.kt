@@ -7,7 +7,7 @@ import android.content.Intent
  * is a launcher-icon alias DroidDeck turns off when the user picks the other icon, so it is never
  * a launch target. `app_id` always travels as a String.
  */
-object DroidDeckLauncher : SteamLauncher {
+actual object DroidDeckLauncher : SteamLauncher {
     override val packageName = "com.droiddeck.launcher"
     override val displayName = "DroidDeck"
 

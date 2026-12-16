@@ -25,7 +25,7 @@ import com.nendo.argosy.data.repository.InputSource
 
 expect class ControllerInputMapper {
     companion object {
-        fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int): Int
+        fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String? = null): Int
 
         fun retroButtonToAndroidKeyCode(retroButton: Int): Int
     }

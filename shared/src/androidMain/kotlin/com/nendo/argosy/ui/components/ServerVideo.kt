@@ -43,7 +43,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.shared.R
 import com.nendo.argosy.data.remote.romm.RomMVideoSource
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn

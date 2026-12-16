@@ -21,7 +21,7 @@ actual class BackgroundGames @Inject constructor() {
 
     actual suspend fun liveApp(packageName: String): RunningApp? = null
 
-    actual fun bringToFront(taskId: Int): Boolean = false
+    actual suspend fun bringToFront(taskId: Int): Boolean = false
 
     actual suspend fun close(app: RunningApp) = Unit
 

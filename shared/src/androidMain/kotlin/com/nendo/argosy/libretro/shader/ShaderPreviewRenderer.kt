@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  * read the input frame and FrameCount stays 0. A chain with any slang pass renders through the native
  * pipeline itself, so OriginalHistory and PassFeedback read black there.
  */
-class ShaderPreviewRenderer {
+actual class ShaderPreviewRenderer {
 
     private val glDispatcher = Executors.newSingleThreadExecutor { r ->
         Thread(r, "ShaderPreviewGL").apply { isDaemon = true }

@@ -115,9 +115,9 @@ actual class SteamService : Service() {
         nm.notify(NOTIFICATION_ID, notification)
     }
 
-    companion object {
-        const val EXTRA_FORCE_CONNECT = "force_connect"
-        const val EXTRA_CONNECT_FOR_AUTH = "connect_for_auth"
+    actual companion object {
+        actual const val EXTRA_FORCE_CONNECT = "force_connect"
+        actual const val EXTRA_CONNECT_FOR_AUTH = "connect_for_auth"
         const val FORCE_CONNECT_TIMEOUT_MS = 30_000L
         private const val NOTIFICATION_ID = ServiceNotificationIds.STEAM
     }

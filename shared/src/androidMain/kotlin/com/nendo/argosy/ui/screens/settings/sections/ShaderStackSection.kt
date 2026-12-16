@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.screens.settings.sections
 
+import com.nendo.argosy.ui.screens.settings.ShaderStackState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut

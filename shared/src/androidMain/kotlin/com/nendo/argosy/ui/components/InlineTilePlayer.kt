@@ -107,13 +107,13 @@ actual fun InlineTilePlayer(
     filePath: String,
     isPlaying: Boolean,
     isEngaged: Boolean,
-    modifier: Modifier = Modifier,
-    isPaused: Boolean = false,
-    seekTicks: Int = 0,
-    startPositionMs: Long = 0L,
-    onPositionChanged: (Long) -> Unit = {},
-    onTakeAudio: () -> Unit = {},
-    onReleaseAudio: () -> Unit = {}
+    modifier: Modifier,
+    isPaused: Boolean,
+    seekTicks: Int,
+    startPositionMs: Long,
+    onPositionChanged: (Long) -> Unit,
+    onTakeAudio: () -> Unit,
+    onReleaseAudio: () -> Unit
 ) {
     if (VideoFileTypes.isAnimatedImage(filePath)) {
         AnimatedTileImage(filePath = filePath, modifier = modifier)

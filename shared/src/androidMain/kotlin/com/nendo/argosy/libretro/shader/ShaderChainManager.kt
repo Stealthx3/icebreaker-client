@@ -46,7 +46,7 @@ actual class ShaderChainManager actual constructor(
     private val canImportFiles: Boolean,
     private val onChainChanged: ((ShaderChainConfig) -> Unit)?
 ) {
-    companion object {
+    actual companion object {
         private const val TAG = "ShaderChainManager"
         private const val PREVIEW_SIM_HEIGHT = 224
         private const val PREVIEW_UPSCALE = 3

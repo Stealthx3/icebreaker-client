@@ -65,7 +65,7 @@ private const val EVENT_BUFFER = 8
  * its own.
  */
 @Singleton
-actual class BatteryMonitor @Inject constructor(
+actual class BatteryMonitor @Inject actual constructor(
     @ApplicationContext private val context: Context
 ) {
     private val _sample = MutableStateFlow<BatterySample?>(null)

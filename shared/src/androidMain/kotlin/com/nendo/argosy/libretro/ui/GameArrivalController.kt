@@ -10,9 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.view.OneShotPreDrawListener
-import com.nendo.argosy.platform.image.imageLoader
+import coil.imageLoader
 import coil.request.ErrorResult
-import com.nendo.argosy.platform.image.ImageRequest
+import coil.request.ImageRequest
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.ui.common.fileImageModel
 import kotlinx.coroutines.CoroutineScope

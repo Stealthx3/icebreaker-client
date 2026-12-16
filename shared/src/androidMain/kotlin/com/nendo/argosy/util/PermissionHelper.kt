@@ -309,7 +309,7 @@ actual class PermissionHelper @Inject constructor() {
         return SessionDurations(foregroundMs, finalScreenOn)
     }
 
-    companion object {
+    actual companion object {
         internal fun activityHoldsScreen(type: Int, at: Long, screenOffAt: Long?): Boolean {
             if (type != UsageEvents.Event.ACTIVITY_STOPPED) return true
             return screenOffAt != null && kotlin.math.abs(at - screenOffAt) <= SLEEP_STOP_SLACK_MS

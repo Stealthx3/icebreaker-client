@@ -29,8 +29,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Display
 import com.nendo.argosy.DualScreenManagerHolder
-import com.nendo.argosy.platform.image.imageLoader
-import com.nendo.argosy.platform.image.ImageRequest
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.nendo.argosy.data.emulator.PresenceEventKind
 import com.nendo.argosy.ui.common.fileImageModel
 import com.nendo.argosy.data.repository.GameRepository

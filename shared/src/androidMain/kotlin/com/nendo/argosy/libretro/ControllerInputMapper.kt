@@ -123,7 +123,7 @@ actual class ControllerInputMapper : KeyMapper {
          * over. A six-button pad's C and Z have no default binding, so unbound they reach the
          * button [platformSlug] labels C or Z ([InputPresets.sixButtonTarget]) rather than nothing.
          */
-        fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String? = null): Int {
+        actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String?): Int {
             val bound = mapping?.get(InputSource.Button(keyCode))
             if (bound != null) return retroButtonToAndroidKeyCode(bound)
             InputPresets.sixButtonTarget(keyCode, platformSlug)?.let { return retroButtonToAndroidKeyCode(it) }

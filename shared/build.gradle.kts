@@ -480,6 +480,8 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.coil.compose)
             implementation(libs.coil.svg)
+            implementation(libs.coil.gif)
+            implementation(libs.coil.video)
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.exoplayer.hls)
             implementation(libs.media3.ui)

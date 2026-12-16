@@ -18,7 +18,7 @@ expect class BackgroundGames {
 
     suspend fun liveApp(packageName: String): RunningApp?
 
-    fun bringToFront(taskId: Int): Boolean
+    suspend fun bringToFront(taskId: Int): Boolean
 
     suspend fun close(app: RunningApp)
 

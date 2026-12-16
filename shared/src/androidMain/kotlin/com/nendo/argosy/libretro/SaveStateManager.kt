@@ -31,13 +31,13 @@ actual class SaveStateManager actual constructor(
     private val diskJudge: ActiveSaveDiskJudge,
     private val secureSaves: Boolean,
     private val ownerUserId: Long?,
-    private val usesExternalMemcard: Boolean = false,
-    private val channelName: String? = null,
-    private val isVariant: Boolean = false,
-    primarySavePath: String? = null,
-    private val formRepair: FormRepair? = null,
-    private val onLiveStateWritten: ((Int, File) -> Unit)? = null,
-    private val onLiveStateRemoved: ((Int, File) -> Unit)? = null
+    private val usesExternalMemcard: Boolean,
+    private val channelName: String?,
+    private val isVariant: Boolean,
+    primarySavePath: String?,
+    private val formRepair: FormRepair?,
+    private val onLiveStateWritten: ((Int, File) -> Unit)?,
+    private val onLiveStateRemoved: ((Int, File) -> Unit)?
 ) {
     private var lastSramHash: String? = null
     var hasQuickSave by mutableStateOf(false)
@@ -58,7 +58,7 @@ actual class SaveStateManager actual constructor(
      * Rewrites a save on disk that is in another emulator's form. [needed] takes the save's length;
      * [repair] rewrites the file in place and is true when it did.
      */
-    class FormRepair(
+    actual class FormRepair(
         val needed: (Long) -> Boolean,
         val repair: suspend (File) -> Boolean
     )
@@ -983,7 +983,7 @@ actual class SaveStateManager actual constructor(
 
     enum class AutoStateVerdict { LOAD, SKIP, COMPARE_AFTER_LOAD }
 
-    companion object {
+    actual companion object {
         private const val TAG = "SaveStateManager"
         private const val SAVE_MEMORY_RECORD_SUFFIX = ".sram"
         private const val RECORD_STATE_LENGTH_KEY = "stateLength"

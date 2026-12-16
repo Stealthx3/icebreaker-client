@@ -8,7 +8,7 @@ import com.nendo.argosy.core.input.AndroidMotionAxes
 
 actual class ControllerInputMapper @Inject constructor() {
     actual companion object {
-        actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int): Int = 0
+        actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String?): Int = 0
 
         actual fun retroButtonToAndroidKeyCode(retroButton: Int): Int = 0
     }

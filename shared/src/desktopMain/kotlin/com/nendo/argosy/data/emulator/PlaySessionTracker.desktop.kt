@@ -491,7 +491,7 @@ actual class PlaySessionTracker @Inject constructor(
     actual fun forceStopService() {
     }
 
-    actual fun canResumeSession(gameId: Long, variantFileId: Long?): Boolean {
+    actual suspend fun canResumeSession(gameId: Long, variantFileId: Long?): Boolean {
         val session = _activeSession.value ?: return false
         if (session.gameId != gameId || session.variantFileId != variantFileId) return false
         return HostGameProcess.running.value?.packageName == session.emulatorPackage

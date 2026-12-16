@@ -51,7 +51,7 @@ import com.nendo.argosy.platform.scheme
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import com.nendo.argosy.platform.rememberLauncherForActivityResult
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect

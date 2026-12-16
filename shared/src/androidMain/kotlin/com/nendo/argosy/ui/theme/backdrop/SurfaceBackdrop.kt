@@ -55,7 +55,7 @@ private const val PERCENT = 100f
 private class BackdropLayer(val shader: Shader, val brush: ShaderBrush, val tileSizePx: Float)
 
 @Composable
-fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
+actual fun Modifier.surfaceBackdrop(role: BackdropRole): Modifier {
     val base = materialColor(SurfaceRole.CANVAS)
     val config = LocalSurfaceBackdrop.current
     if (!config.enabled) return background(base)
