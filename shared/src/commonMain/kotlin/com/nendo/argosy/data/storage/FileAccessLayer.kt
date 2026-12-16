@@ -116,6 +116,11 @@ interface FileAccessLayer {
     fun prepareSaveAccess(vararg paths: String?): Boolean
 
     /**
+     * Whether a file written at [path] would reach the device's own storage.
+     */
+    fun reachesStorage(path: String): Boolean = true
+
+    /**
      * Carries what an operation wrote under [paths] out to the real folders, where the device
      * keeps a mirrored copy of Android/data, and reports whether every write landed. True and a
      * no-op everywhere else. Every save operation, and anything else that writes into another

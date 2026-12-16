@@ -359,6 +359,7 @@ private fun PromptContent(
             )
         } else LocalModifiedContent(
             gameTitle = gameTitle ?: stringResource(R.string.ui_sync_overlay_unknown_game),
+            hasTwoSaves = conflict.hasTwoSaves,
             focusIndex = focusIndex,
             onKeepLocal = { onAnswer(LaunchPromptOption.APPLY_LOCAL) },
             onRestoreSelected = { onAnswer(LaunchPromptOption.RESTORE_SERVER) },

@@ -266,6 +266,7 @@
     <string name="ui_save_conflict_title">Конфликт сохранений</string>
     <string name="ui_save_conflict_default_slot">Сохранение по умолчанию</string>
     <string name="ui_save_conflict_message">На сервере есть более новое сохранение. При отправке на сервер ваше локальное сохранение станет самым новым, а копия на сервере сохранится.</string>
+    <string name="ui_save_conflict_misplaced_message">Игра не загрузила сохранение, подготовленное IceBreaker, поэтому могла начаться без вашего прогресса. На сервер ничего не отправлено, оба сохранения остались на месте. Загружайте на сервер, только если хотите продолжить с нового сохранения. Иначе IceBreaker спросит снова при следующем запуске игры.</string>
     <string name="ui_save_conflict_source_local">Локальное</string>
     <string name="ui_save_conflict_source_server">Сервер</string>
     <string name="ui_save_conflict_skip">Пропустить синхронизацию</string>
@@ -808,6 +809,7 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">Играть с сохранением на этом устройстве. Сейчас ничего не загружается.</string>
     <string name="ui_sync_overlay_local_modified_title">Локальное сохранение изменено</string>
     <string name="ui_sync_overlay_local_modified_message">Ваше локальное сохранение для \"%1$s\" содержит изменения, которые не были сохранены в резервную копию.</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker нашёл два разных сохранения для «%1$s» и оставил оба: с этого компьютера и из RomM.</string>
     <string name="ui_sync_overlay_local_modified_question">Оставить локальный прогресс или восстановить ранее выбранное сохранение?</string>
     <string name="ui_sync_overlay_local_modified_apply">Применить локальное</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Сделать локальное сохранение последней версией</string>
@@ -1141,4 +1143,10 @@
     <string name="ui_launch_overlay_running_open_message">Запуск другой игры закроет её.</string>
     <string name="ui_launch_overlay_running_close_label">Закрыть и запустить</string>
     <string name="ui_launch_overlay_running_close_subtitle">Несохранённый прогресс в запущенной игре будет потерян</string>
+    <string name="notif_save_folders_checked_title">Папки сохранений проверены</string>
+    <string name="notif_save_folders_checked_message">Скопировано в папку, которую использует RetroArch: %1$d. Отличаются, поэтому IceBreaker спросит при запуске игры: %2$d. Старые папки остались на месте.</string>
+    <string name="notif_save_not_placed_title">Сохранение не размещено</string>
+    <string name="notif_save_not_placed_message">%1$s: папка сохранений эмулятора ещё не существует. Запустите эмулятор один раз, затем перезапустите IceBreaker.</string>
+    <string name="notif_save_elsewhere_title">Сохранение не отправлено</string>
+    <string name="notif_save_elsewhere_message">%1$s: игра сохранилась в папке, которую IceBreaker не синхронизирует. Ничего не отправлено, прежнее сохранение осталось на месте.</string>
 </resources>

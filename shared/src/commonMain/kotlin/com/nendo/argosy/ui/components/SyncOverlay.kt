@@ -442,6 +442,7 @@ internal fun HardcoreConflictContent(
 @Composable
 internal fun LocalModifiedContent(
     gameTitle: String,
+    hasTwoSaves: Boolean,
     focusIndex: Int,
     onKeepLocal: (() -> Unit)?,
     onRestoreSelected: (() -> Unit)?,
@@ -453,7 +454,7 @@ internal fun LocalModifiedContent(
     val restoreDescription = stringResource(R.string.ui_sync_overlay_local_modified_restore_subtitle)
     LaunchQuestionCard(
         title = stringResource(R.string.ui_sync_overlay_local_modified_title),
-        message = stringResource(R.string.ui_sync_overlay_local_modified_message, gameTitle),
+        message = stringResource(if (hasTwoSaves) R.string.ui_sync_overlay_two_saves_message else R.string.ui_sync_overlay_local_modified_message, gameTitle),
         note = stringResource(R.string.ui_sync_overlay_local_modified_question),
         choices = buildList<LaunchQuestionChoice> {
             if (onKeepLocal != null) add(LaunchQuestionChoice(applyLabel, applyDescription, onKeepLocal))

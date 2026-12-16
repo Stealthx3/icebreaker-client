@@ -279,7 +279,8 @@ class PreLaunchStateSyncUseCase @Inject constructor(
             platformId = platformSlug,
             romPath = romPath,
             currentCoreId = coreId,
-            currentCoreVersion = coreVersion
+            currentCoreVersion = coreVersion,
+            keepExisting = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
         )) {
             is RestoreStateResult.Success ->
                 Log.d(TAG, "Restored downloaded state slot ${cached.slotNumber} to live dir")

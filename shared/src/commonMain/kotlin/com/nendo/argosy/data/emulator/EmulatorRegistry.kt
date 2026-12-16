@@ -1826,7 +1826,12 @@ object EmulatorRegistry {
      * Falls back to the id for cores whose folder differs by no more than case (case-insensitive FS).
      */
     fun getRetroArchSaveDirName(coreId: String): String =
-        retroArchSaveDirByCore[coreId] ?: coreId
+        RetroArchHostLayout.coreFolderName(coreId) ?: sharedCoreFolderName(coreId)
+
+    /**
+     * The name every host used before [RetroArchHostLayout.coreFolderName] existed.
+     */
+    internal fun sharedCoreFolderName(coreId: String): String = retroArchSaveDirByCore[coreId] ?: coreId
 
     private val libretroHostEmulators = setOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32")
 

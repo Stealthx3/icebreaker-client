@@ -333,6 +333,7 @@ class SaveSyncOrchestrator @Inject constructor(
         data object Adopted : DiskCheck
         data object Restored : DiskCheck
         data object Untouched : DiskCheck
+        data class Undecided(val savePath: String) : DiskCheck
         data object Failed : DiskCheck
         data class Unreadable(val dirPath: String) : DiskCheck
     }
@@ -423,8 +424,15 @@ class SaveSyncOrchestrator @Inject constructor(
 
         val judgement = diskJudge.judge(game.id, emulatorId, channel, savePath, diskHash, active, secureSaves, ownerUserId)
         val syncRow = judgement.syncRow
+        if (asksBeforeReplacing && syncRow?.syncStatus == SaveSyncEntity.STATUS_CONFLICT) {
+            Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | conflict still open, leaving the save on disk | path=$savePath")
+            return@withContext DiskCheck.Undecided(savePath)
+        }
         when (val verdict = judgement.verdict) {
-            DiskVerdict.Matches -> return@withContext DiskCheck.Matches
+            DiskVerdict.Matches -> {
+                com.nendo.argosy.data.sync.PlacedSaves.note(game.id, savePath)
+                return@withContext DiskCheck.Matches
+            }
             is DiskVerdict.Progress -> {
                 Logger.info(TAG, "[SaveSync] DISK gameId=${game.id} | disk matches unsynced cache id=${verdict.cacheId}, keeping it as the active version")
                 activeSaveRepository.activateCache(game.id, verdict.cacheId)
@@ -437,6 +445,10 @@ class SaveSyncOrchestrator @Inject constructor(
                 return@withContext DiskCheck.Adopted
             }
             DiskVerdict.ProtectThenRestore -> Unit
+        }
+        if (awaitsChoice(game.id, ownerUserId, syncRow, savePath, diskHash)) {
+            Logger.warn(TAG, "[SaveSync] DISK gameId=${game.id} | leaving the save on disk until the player chooses | path=$savePath, knownPath=${syncRow?.localSavePath}, status=${syncRow?.syncStatus}")
+            return@withContext DiskCheck.Undecided(savePath)
         }
 
         if (!hasExtension(savePath, expectedExtension)) return@withContext DiskCheck.Failed
@@ -461,6 +473,25 @@ class SaveSyncOrchestrator @Inject constructor(
             }
             DiskCheck.Restored
         }
+    }
+
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    /**
+     * True while only the player can say whether the save at [savePath] gives way to the active
+     * version, because these bytes never reached the server.
+     */
+    private suspend fun awaitsChoice(
+        gameId: Long,
+        ownerUserId: Long?,
+        syncRow: SaveSyncEntity?,
+        savePath: String,
+        diskHash: String
+    ): Boolean {
+        if (!asksBeforeReplacing) return false
+        if (saveCacheDao.getAllByGameAndHash(gameId, ownerUserId, diskHash).any { it.rommSaveId != null }) return false
+        syncRow?.let { saveSyncDao.upsert(it.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT)) }
+        return true
     }
 
     private fun hasExtension(path: String, expectedExtension: String?): Boolean {
@@ -529,6 +560,15 @@ class SaveSyncOrchestrator @Inject constructor(
                     TAG,
                     "downloadPendingServerSaves: gameId=${entity.gameId} channel=${entity.channelName} has a save on disk with no sync record proving it older than the server's; leaving it as a conflict rather than overwriting"
                 )
+                return@mapNotNull null
+            }
+            val serverSaveId = entity.rommSaveId
+            if (serverSaveId != null && entity.localSavePath?.let(fileAccessLayer::exists) == true &&
+                apiClient.get().distrustsServerSave(serverSaveId)
+            ) {
+                saveSyncDao.upsert(entity.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT))
+                val kept = apiClient.get().downloadAndCacheSave(serverSaveId, entity.gameId, entity.channelName, activate = false)
+                Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=${entity.gameId} channel=${entity.channelName} | Save $serverSaveId comes from an older IceBreaker; keeping the local one until the player chooses | storedBeside=$kept")
                 return@mapNotNull null
             }
             entity to game

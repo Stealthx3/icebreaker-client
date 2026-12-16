@@ -247,6 +247,7 @@
     <string name="ui_save_conflict_title">Conflito de save</string>
     <string name="ui_save_conflict_default_slot">Save padrão</string>
     <string name="ui_save_conflict_message">O servidor tem um save mais novo. Enviar torna seu save local o mais novo e a cópia no servidor é mantida.</string>
+    <string name="ui_save_conflict_misplaced_message">Este jogo não carregou o save que o IceBreaker havia colocado, então pode ter começado sem o seu progresso. Nada foi enviado e os dois saves foram mantidos. Envie somente se quiser continuar a partir do novo save. Caso contrário, o IceBreaker perguntará de novo na próxima vez que você iniciar o jogo.</string>
     <string name="ui_save_conflict_source_local">Local</string>
     <string name="ui_save_conflict_source_server">Servidor</string>
     <string name="ui_save_conflict_skip">Ignorar sincronização</string>
@@ -808,6 +809,7 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">Jogar com o save neste dispositivo. Nada é enviado agora.</string>
     <string name="ui_sync_overlay_local_modified_title">Save local modificado</string>
     <string name="ui_sync_overlay_local_modified_message">O seu save local de \"%1$s\" tem alterações que não possuem backup.</string>
+    <string name="ui_sync_overlay_two_saves_message">O IceBreaker encontrou dois saves diferentes de “%1$s” e manteve os dois: o deste computador e um do RomM.</string>
     <string name="ui_sync_overlay_local_modified_question">Deseja manter o seu progresso local ou restaurar o save anteriormente selecionado?</string>
     <string name="ui_sync_overlay_local_modified_apply">Aplicar o local</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Definir o save local como a versão mais recente</string>
@@ -1086,4 +1088,10 @@
     <string name="ui_quick_settings_orientation_portrait">Retrato</string>
     <string name="ui_volume_meter_unknown_location">%1$s dos jogos estão em um local desconhecido</string>
 
+    <string name="notif_save_folders_checked_title">Pastas de saves verificadas</string>
+    <string name="notif_save_folders_checked_message">Copiados para a pasta que o RetroArch usa: %1$d. Diferentes lá, então o IceBreaker pergunta ao iniciar o jogo: %2$d. As pastas antigas foram mantidas.</string>
+    <string name="notif_save_not_placed_title">Save não colocado</string>
+    <string name="notif_save_not_placed_message">%1$s: a pasta de saves do emulador ainda não existe. Inicie o emulador uma vez e depois reinicie o IceBreaker.</string>
+    <string name="notif_save_elsewhere_title">Save não enviado</string>
+    <string name="notif_save_elsewhere_message">%1$s salvou em uma pasta que o IceBreaker não sincroniza. Nada foi enviado e o seu save anterior foi mantido.</string>
 </resources>

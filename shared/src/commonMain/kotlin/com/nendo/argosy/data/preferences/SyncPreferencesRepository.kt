@@ -85,6 +85,7 @@ class SyncPreferencesRepository @Inject constructor(
         val ROMM_TOKEN = stringPreferencesKey("romm_token")
         val ROMM_DEVICE_ID = stringPreferencesKey("romm_device_id")
         val ROMM_DEVICE_CLIENT_VERSION = stringPreferencesKey("romm_device_client_version")
+        val FIXED_DEVICES_SINCE = androidx.datastore.preferences.core.stringSetPreferencesKey("romm_fixed_devices_since")
         val ROMM_SNAPSHOTS_SERVER = stringPreferencesKey("romm_snapshots_server")
         val ROMM_SNAPSHOTS_SUPPORTED = booleanPreferencesKey("romm_snapshots_supported")
         val RA_USERNAME = stringPreferencesKey("ra_username")
@@ -423,6 +424,21 @@ class SyncPreferencesRepository @Inject constructor(
         dataStore.edit { prefs ->
             val trimmed = path?.trim().orEmpty()
             if (trimmed.isEmpty()) prefs.remove(Keys.ROMM_AVATAR_PATH) else prefs[Keys.ROMM_AVATAR_PATH] = trimmed
+        }
+    }
+
+    /**
+     * When each other device was first seen on a version whose uploads are trusted, by device id.
+     */
+    suspend fun getFixedDevicesSince(): Map<String, java.time.Instant> =
+        dataStore.data.first()[Keys.FIXED_DEVICES_SINCE].orEmpty().associate { entry ->
+            entry.substringBeforeLast('=') to java.time.Instant.ofEpochMilli(entry.substringAfterLast('=').toLongOrNull() ?: Long.MAX_VALUE)
+        }
+
+    suspend fun addFixedDevices(deviceIds: Set<String>, since: java.time.Instant) {
+        if (deviceIds.isEmpty()) return
+        dataStore.edit { prefs ->
+            prefs[Keys.FIXED_DEVICES_SINCE] = prefs[Keys.FIXED_DEVICES_SINCE].orEmpty() + deviceIds.map { "$it=${since.toEpochMilli()}" }
         }
     }
 

@@ -48,7 +48,8 @@ class RestoreStateUseCase @Inject constructor(
         romPath: String,
         currentCoreId: String? = null,
         currentCoreVersion: String? = null,
-        forceRestore: Boolean = false
+        forceRestore: Boolean = false,
+        keepExisting: Boolean = false
     ): RestoreStateResult {
         val cache = stateCacheManager.getStateById(cacheId)
             ?: return RestoreStateResult.NotFound
@@ -89,6 +90,8 @@ class RestoreStateUseCase @Inject constructor(
             romPath = romPath,
             gameId = cache.gameId,
         ) ?: return RestoreStateResult.Error(RestoreStateFailureReason.TargetPathUnresolved)
+
+        if (keepExisting && File(targetPath).exists()) return RestoreStateResult.Success
 
         val success = stateCacheManager.restoreState(cacheId, targetPath)
         return if (success) {

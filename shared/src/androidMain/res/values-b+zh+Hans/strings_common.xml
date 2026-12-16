@@ -242,6 +242,7 @@
     <string name="ui_save_conflict_title">存档冲突</string>
     <string name="ui_save_conflict_default_slot">默认存档</string>
     <string name="ui_save_conflict_message">服务器上有更新的存档。上传后，你的本地存档将成为最新存档，服务器上的副本会保留。</string>
+    <string name="ui_save_conflict_misplaced_message">此游戏没有读取 IceBreaker 放置的存档，因此可能是在没有您的进度的情况下开始的。没有上传任何内容，两个存档都已保留。仅当您想从新存档继续时才上传。否则，下次启动该游戏时 IceBreaker 会再次询问。</string>
     <string name="ui_save_conflict_source_local">本地</string>
     <string name="ui_save_conflict_source_server">服务器</string>
     <string name="ui_save_conflict_skip">跳过同步</string>
@@ -745,6 +746,7 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">使用此设备上的存档游玩，现在不会上传任何内容。</string>
     <string name="ui_sync_overlay_local_modified_title">本地存档已修改</string>
     <string name="ui_sync_overlay_local_modified_message">“%1$s”的本地存档有尚未备份的更改。</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker 发现“%1$s”有两个不同的存档，并已全部保留：一个在此电脑上，一个来自 RomM。</string>
     <string name="ui_sync_overlay_local_modified_question">你想保留本地进度，还是恢复之前选择的存档？</string>
     <string name="ui_sync_overlay_local_modified_apply">应用本地存档</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">将本地存档设为最新版本</string>
@@ -1030,4 +1032,10 @@
     <string name="ui_launch_overlay_running_open_message">启动其他游戏会将其关闭。</string>
     <string name="ui_launch_overlay_running_close_label">关闭并启动</string>
     <string name="ui_launch_overlay_running_close_subtitle">正在运行的游戏中未保存的进度将会丢失</string>
+    <string name="notif_save_folders_checked_title">已检查存档文件夹</string>
+    <string name="notif_save_folders_checked_message">已复制到 RetroArch 使用的文件夹：%1$d。该处内容不同，启动游戏时 IceBreaker 会询问：%2$d。旧文件夹已保留。</string>
+    <string name="notif_save_not_placed_title">存档未放置</string>
+    <string name="notif_save_not_placed_message">%1$s：模拟器的存档文件夹尚不存在。请先启动一次模拟器，然后重新启动 IceBreaker。</string>
+    <string name="notif_save_elsewhere_title">存档未上传</string>
+    <string name="notif_save_elsewhere_message">%1$s 保存到了 IceBreaker 不同步的文件夹。没有上传任何内容，您之前的存档已保留。</string>
 </resources>

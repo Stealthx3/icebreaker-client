@@ -254,6 +254,7 @@
     <string name="ui_save_conflict_title">Spielstandkonflikt</string>
     <string name="ui_save_conflict_default_slot">Standard-Spielstand</string>
     <string name="ui_save_conflict_message">Der Server hat einen neueren Spielstand. Beim Hochladen wird Ihr lokaler Spielstand zum neuesten, und die Kopie auf dem Server bleibt erhalten.</string>
+    <string name="ui_save_conflict_misplaced_message">Dieses Spiel hat den von IceBreaker bereitgelegten Spielstand nicht geladen und ist daher möglicherweise ohne Ihren Fortschritt gestartet. Es wurde nichts hochgeladen, und beide Spielstände bleiben erhalten. Laden Sie nur hoch, wenn Sie mit dem neuen Spielstand weiterspielen möchten. Andernfalls fragt IceBreaker beim nächsten Start des Spiels erneut.</string>
     <string name="ui_save_conflict_source_local">Lokal</string>
     <string name="ui_save_conflict_source_server">Server</string>
     <string name="ui_save_conflict_skip">Sync überspringen</string>
@@ -780,6 +781,7 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">Mit dem Spielstand auf diesem Gerät spielen. Jetzt wird nichts hochgeladen.</string>
     <string name="ui_sync_overlay_local_modified_title">Lokaler Spielstand geändert</string>
     <string name="ui_sync_overlay_local_modified_message">Ihr lokaler Spielstand für \"%1$s\" enthält Änderungen, die noch nicht gesichert wurden.</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker hat zwei verschiedene Spielstände für „%1$s“ gefunden und beide behalten: den auf diesem Computer und einen von RomM.</string>
     <string name="ui_sync_overlay_local_modified_question">Möchten Sie Ihren lokalen Fortschritt behalten oder den zuvor gewählten Spielstand wiederherstellen?</string>
     <string name="ui_sync_overlay_local_modified_apply">Lokalen Spielstand übernehmen</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Lokalen Spielstand als neueste Version festlegen</string>
@@ -1091,4 +1093,10 @@
     <string name="ui_launch_overlay_running_open_message">Wenn du ein anderes Spiel startest, wird es geschlossen.</string>
     <string name="ui_launch_overlay_running_close_label">Schließen und starten</string>
     <string name="ui_launch_overlay_running_close_subtitle">Nicht gespeicherter Fortschritt im laufenden Spiel geht verloren</string>
+    <string name="notif_save_folders_checked_title">Spielstandordner geprüft</string>
+    <string name="notif_save_folders_checked_message">In den von RetroArch verwendeten Ordner kopiert: %1$d. Dort abweichend, daher fragt IceBreaker beim Spielstart: %2$d. Die alten Ordner bleiben erhalten.</string>
+    <string name="notif_save_not_placed_title">Spielstand nicht bereitgelegt</string>
+    <string name="notif_save_not_placed_message">%1$s: Der Spielstandordner des Emulators existiert noch nicht. Starten Sie den Emulator einmal und starten Sie danach IceBreaker neu.</string>
+    <string name="notif_save_elsewhere_title">Spielstand nicht hochgeladen</string>
+    <string name="notif_save_elsewhere_message">%1$s hat in einem Ordner gespeichert, den IceBreaker nicht synchronisiert. Es wurde nichts hochgeladen, und Ihr früherer Spielstand bleibt erhalten.</string>
 </resources>

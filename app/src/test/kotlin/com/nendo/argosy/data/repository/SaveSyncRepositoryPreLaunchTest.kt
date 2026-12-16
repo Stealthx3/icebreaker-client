@@ -70,6 +70,7 @@ class SaveSyncRepositoryPreLaunchTest {
         coEvery { apiClient.checkSavesForGame(any(), any()) } returns emptyList()
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
         coEvery { saveCacheDao.hasNeedingRemoteSync(any(), any()) } returns false
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
     }
 
     private fun makeServerSave(
@@ -133,6 +134,22 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     @Test
+    fun `a save on disk that only the player can judge asks before anything is replaced`() = runTest {
+        negotiateAnswers(op(ReconcileAction.NO_OP, "autosave"))
+        coEvery { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) } returns
+            SaveSyncOrchestrator.DiskCheck.Undecided("/saves/Core/save.srm")
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            storedRow(SaveSyncEntity.STATUS_CONFLICT)
+
+        val result = repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+
+        val prompt = result as PreLaunchSyncResult.LocalModified
+        assertEquals(60L, prompt.serverSaveId)
+        assertEquals("/saves/Core/save.srm", prompt.localSavePath)
+        org.junit.Assert.assertFalse(prompt.restoreFailed)
+    }
+
+    @Test
     fun `an unreadable save folder launches without touching sync`() = runTest {
         coEvery { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) } returns
             SaveSyncOrchestrator.DiskCheck.Unreadable("/saves")
@@ -151,6 +168,38 @@ class SaveSyncRepositoryPreLaunchTest {
         val result = repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
 
         assertEquals(72L, (result as PreLaunchSyncResult.LocalModified).serverSaveId)
+    }
+
+    private fun activeRow(rommSaveId: Long?, contentHash: String = "local", channelName: String = "autosave") =
+        mockk<com.nendo.argosy.data.local.entity.SaveCacheEntity> {
+            every { this@mockk.rommSaveId } returns rommSaveId
+            every { this@mockk.contentHash } returns contentHash
+            every { this@mockk.channelName } returns channelName
+        }
+
+    @Test
+    fun `a newer server save never replaces progress that was not uploaded without asking`() = runTest {
+        negotiateAnswers(op(ReconcileAction.DOWNLOAD, "autosave", 73L))
+        coEvery { saveCacheDao.getActive(any(), any()) } returns activeRow(rommSaveId = null)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            storedRow(SaveSyncEntity.STATUS_SYNCED)
+
+        val result = repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+
+        assertEquals(73L, (result as PreLaunchSyncResult.LocalModified).serverSaveId)
+    }
+
+    @Test
+    fun `a newer server save is pulled when the local version came from or reached the server`() = runTest {
+        negotiateAnswers(op(ReconcileAction.DOWNLOAD, "autosave", 74L))
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            storedRow(SaveSyncEntity.STATUS_SYNCED).copy(lastUploadedHash = "sent")
+
+        listOf(activeRow(rommSaveId = 60L), activeRow(null, "sent"), activeRow(null, channelName = "slot1")).forEach { row ->
+            coEvery { saveCacheDao.getActive(any(), any()) } returns row
+            val result = repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+            assertEquals(74L, (result as PreLaunchSyncResult.ServerIsNewer).serverSaveId)
+        }
     }
 
     @Test

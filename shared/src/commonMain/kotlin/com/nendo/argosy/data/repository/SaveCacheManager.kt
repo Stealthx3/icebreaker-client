@@ -729,6 +729,13 @@ class SaveCacheManager @Inject constructor(
             return@withContext false
         }
 
+        if (!fal.reachesStorage(targetPath)) {
+            Logger.warn(TAG, "Restore of cache $cacheId refused: the save folder does not exist on the device yet | target=$targetPath")
+            gameDao.getById(entity.gameId)?.let {
+                com.nendo.argosy.data.sync.SaveFolderEvents.report(com.nendo.argosy.data.sync.SaveFolderEvent.NotPlaced(it.title))
+            }
+            return@withContext false
+        }
         fal.prepareSaveAccess(targetPath)
         var placedGciMembers: List<String>? = null
         try {
@@ -876,6 +883,7 @@ class SaveCacheManager @Inject constructor(
         targetEmulatorId: String,
         secureSaves: Boolean
     ) {
+        com.nendo.argosy.data.sync.PlacedSaves.note(entity.gameId, targetPath)
         if (!secureSaves && !entity.isHardcore) {
             recordLocalWriteAnchor(
                 entity.gameId,

@@ -36,6 +36,8 @@ import com.nendo.argosy.data.local.dao.SaveSyncDao
 import com.nendo.argosy.data.local.entity.SaveSyncEntity
 import com.nendo.argosy.data.preferences.SyncPreferencesRepository
 import com.nendo.argosy.data.remote.romm.AccountApi
+import com.nendo.argosy.data.remote.romm.RomMApi
+import com.nendo.argosy.data.remote.romm.RomMDeleteSavesRequest
 import com.nendo.argosy.data.remote.romm.RomMSave
 import com.nendo.argosy.data.remote.romm.originDeviceName
 import com.nendo.argosy.data.storage.FileAccessLayer
@@ -57,6 +59,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import javax.inject.Singleton
 
 @Singleton
@@ -307,7 +310,13 @@ class SaveUploader @Inject constructor(
             val latestServerSave = conflictDetector.pickLatestServerSave(serverSaves, channelName, romBaseName, isGciBundle)
 
             val headHash = latestServerSave?.contentHash?.takeIf { client.getCapabilities().trustsServerHash }
-            if (!forceOverwrite && latestServerSave != null && headHash == contentHash && syncEntity != null) {
+            val serverHoldsThis = latestServerSave != null && headHash == contentHash &&
+                StoredSaveCheck.isStored(api, latestServerSave.id, deviceId, uploadFile)
+            val replacesMissingFile = latestServerSave != null && headHash == contentHash && !serverHoldsThis
+            if (replacesMissingFile) {
+                Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Server save id=${latestServerSave?.id} has no file, sending it again")
+            }
+            if (!forceOverwrite && latestServerSave != null && serverHoldsThis && syncEntity != null) {
                 Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Skipped - bytes match the server's current save id=${latestServerSave.id}")
                 saveSyncDao.upsert(
                     syncEntity.copy(
@@ -326,7 +335,7 @@ class SaveUploader @Inject constructor(
             val conflictDecision = conflictDetector.detectUploadConflict(
                 gameId = gameId,
                 channelName = channelName,
-                forceOverwrite = forceOverwrite,
+                forceOverwrite = forceOverwrite || replacesMissingFile,
                 currentDeviceId = deviceId,
                 latestServerSave = latestServerSave,
                 localModified = localModified
@@ -359,12 +368,10 @@ class SaveUploader @Inject constructor(
 
             val slotForUpload = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
             val isAutosaveSlot = SaveSyncApiClient.isAutosaveChannel(channelName)
-            val autocleanupEnabled = isAutosaveSlot
-            val autocleanupLimit = if (isAutosaveSlot) SaveSyncApiClient.AUTOCLEANUP_LIMIT else null
             val response = if (deviceId != null) {
-                api.uploadSaveWithDevice(rommId, serverEmulator, deviceId, overwrite = forceOverwrite, slot = slotForUpload, autocleanup = autocleanupEnabled, autocleanupLimit = autocleanupLimit, saveFile = filePart)
+                api.uploadSaveWithDevice(rommId, serverEmulator, deviceId, overwrite = forceOverwrite || replacesMissingFile, slot = slotForUpload, saveFile = filePart)
             } else {
-                api.uploadSave(rommId, serverEmulator, slot = slotForUpload, autocleanup = autocleanupEnabled, autocleanupLimit = autocleanupLimit, filePart)
+                api.uploadSave(rommId, serverEmulator, slot = slotForUpload, saveFile = filePart)
             }
 
             if (response.code() == 409) {
@@ -385,6 +392,10 @@ class SaveUploader @Inject constructor(
             if (response.isSuccessful) {
                 val serverSave = response.body()
                     ?: return@withContext SaveSyncResult.Error("Empty response from server")
+                if (!StoredSaveCheck.isStored(api, serverSave.id, deviceId, uploadFile)) {
+                    Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Server accepted save id=${serverSave.id} but holds no matching file")
+                    return@withContext SaveSyncResult.Error("The server did not keep the save")
+                }
                 Logger.info(TAG, "[SaveSync] UPLOAD gameId=$gameId | Complete | serverSaveId=${serverSave.id}, fileName=$uploadFileName")
                 val serverTimestamp = SaveSyncApiClient.parseTimestamp(serverSave.updatedAt)
                 val currentDeviceSync = serverSave.deviceSyncs?.firstOrNull { it.isCurrent }
@@ -432,6 +443,7 @@ class SaveUploader @Inject constructor(
                     durationMs = System.currentTimeMillis() - uploadStartTime
                 )
 
+                if (isAutosaveSlot) pruneSlot(api, gameId, rommId, slotForUpload, deviceId, ownerUserId, ownerApi = null)
                 SaveSyncResult.Success(rommSaveId = serverSave.id, serverTimestamp = serverTimestamp)
             } else {
                 val errorBody = response.errorBody()?.string()
@@ -531,8 +543,6 @@ class SaveUploader @Inject constructor(
                     deviceId = deviceId,
                     overwrite = overwrite,
                     slot = channelName,
-                    autocleanup = true,
-                    autocleanupLimit = SaveSyncApiClient.AUTOCLEANUP_LIMIT,
                     saveFile = filePart
                 )
             } else {
@@ -540,8 +550,6 @@ class SaveUploader @Inject constructor(
                     romId = rommId,
                     emulator = serverEmulator,
                     slot = channelName,
-                    autocleanup = true,
-                    autocleanupLimit = SaveSyncApiClient.AUTOCLEANUP_LIMIT,
                     saveFile = filePart
                 )
             }
@@ -569,6 +577,10 @@ class SaveUploader @Inject constructor(
             if (response.isSuccessful) {
                 val serverSave = response.body()
                     ?: return@withContext SaveSyncResult.Error("Empty response from server")
+                if (!StoredSaveCheck.isStored(api, serverSave.id, deviceId, cacheFile)) {
+                    Logger.warn(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId | Server accepted save id=${serverSave.id} but holds no matching file")
+                    return@withContext SaveSyncResult.Error("The server did not keep the save")
+                }
                 val serverTime = SaveSyncApiClient.parseTimestamp(serverSave.updatedAt)
                 Logger.info(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId | Complete | serverSaveId=${serverSave.id}, channel=$channelName, serverTime=$serverTime")
                 reconcileCacheRowsAfterUpload(
@@ -585,6 +597,7 @@ class SaveUploader @Inject constructor(
                     }
                 }
                 clearUserSelectedRestorePointIfSet(gameId, resolvedEmulatorId, channelName, ownerUserId)
+                pruneSlot(api, gameId, rommId, channelName, deviceId, ownerUserId, ownerApi)
                 SaveSyncResult.Success(rommSaveId = serverSave.id, serverTimestamp = serverTime)
             } else {
                 val errorBody = response.errorBody()?.string()
@@ -652,6 +665,33 @@ class SaveUploader @Inject constructor(
         )
         if (row?.userSelectedRestorePoint == true) {
             saveSyncDao.clearUserSelectedRestorePoint(row.id)
+        }
+    }
+
+    private suspend fun pruneSlot(
+        api: RomMApi,
+        gameId: Long,
+        rommId: Long,
+        slot: String,
+        deviceId: String?,
+        ownerUserId: Long?,
+        ownerApi: AccountApi?
+    ) {
+        try {
+            val slotSaves = serverSavesFor(gameId, rommId, ownerApi)
+                .filter { it.slot != null && SaveSyncApiClient.equalsNormalized(it.slot, slot) }
+            if (slotSaves.size <= SaveSyncApiClient.AUTOCLEANUP_LIMIT) return
+            val locked = saveCacheDao.getByGame(gameId)
+                .filter { it.isLocked && (it.ownerUserId == null || it.ownerUserId == ownerUserId) }
+                .mapNotNullTo(mutableSetOf()) { it.rommSaveId }
+            val removable = ServerSaveRetention.removable(slotSaves, deviceId, SaveSyncApiClient.AUTOCLEANUP_LIMIT, locked)
+            if (removable.isEmpty()) return
+            val response = api.deleteSaves(RomMDeleteSavesRequest(removable))
+            Logger.info(TAG, "[SaveSync] PRUNE gameId=$gameId slot=$slot | removed=$removable | status=${response.code()}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.warn(TAG, "[SaveSync] PRUNE gameId=$gameId slot=$slot | skipped: ${e.message}")
         }
     }
 

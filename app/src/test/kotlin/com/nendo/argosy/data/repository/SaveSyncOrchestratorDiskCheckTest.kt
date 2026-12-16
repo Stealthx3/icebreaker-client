@@ -148,6 +148,42 @@ class SaveSyncOrchestratorDiskCheckTest {
         coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
     }
 
+    private fun givenRow(path: String, status: String) {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } returns SaveSyncEntity(
+            id = 4L, gameId = gameId, rommId = 100L, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 9L, localSavePath = path, syncStatus = status
+        )
+    }
+
+    @Test
+    fun `a save that never reached the server is left for the player to decide`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow("/old/folder/game.srm", SaveSyncEntity.STATUS_SYNCED)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
+        coVerify { saveSyncDao.upsert(match { it.localSavePath == savePath && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT }) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheManager.cacheAsRollback(any(), any(), any()) }
+    }
+
+    @Test
+    fun `an older save the server also holds still gives way`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow(savePath, SaveSyncEntity.STATUS_SYNCED)
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, owner, "disk") } returns listOf(active.copy(id = 49L, rommSaveId = 8L))
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Restored, check(secureSaves = true))
+    }
+
+    @Test
+    fun `an open conflict keeps the disk untouched until it is answered`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow(savePath, SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
     @Test
     fun `a disk holding the local form of the last transferred version matches`() = runTest {
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } returns SaveSyncEntity(

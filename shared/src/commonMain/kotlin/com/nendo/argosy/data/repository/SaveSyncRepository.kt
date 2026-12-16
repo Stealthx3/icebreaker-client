@@ -44,7 +44,8 @@ sealed class SaveSyncResult {
         val serverSaveId: Long? = null,
         val localContentHash: String? = null,
         val serverContentHash: String? = null,
-        val isHardcoreDowngrade: Boolean = false
+        val isHardcoreDowngrade: Boolean = false,
+        val isMisplaced: Boolean = false
     ) : SaveSyncResult()
     data class NeedsHardcoreResolution(
         val tempFilePath: String,
@@ -76,7 +77,8 @@ sealed class PreLaunchSyncResult {
         val channelName: String?,
         val serverSaveId: Long? = null,
         val restoreFailed: Boolean = false,
-        val snapshotConflict: Boolean = false
+        val snapshotConflict: Boolean = false,
+        val hasTwoSaves: Boolean = false
     ) : PreLaunchSyncResult()
 }
 
@@ -404,6 +406,16 @@ class SaveSyncRepository @Inject constructor(
                 restoreFailed = true
             )
         }
+        if (disk is SaveSyncOrchestrator.DiskCheck.Undecided) {
+            Logger.info(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId channel=$effectiveChannel | save on disk needs the player's choice | decision=LocalModified")
+            return@withContext PreLaunchSyncResult.LocalModified(
+                localSavePath = disk.savePath,
+                serverTimestamp = existing?.serverUpdatedAt ?: Instant.now(),
+                channelName = effectiveChannel,
+                serverSaveId = existing?.rommSaveId,
+                hasTwoSaves = true
+            )
+        }
         if (existing?.userSelectedRestorePoint == true) {
             Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId channel=$effectiveChannel | userSelectedRestorePoint=true | decision=LocalIsNewer")
             return@withContext PreLaunchSyncResult.LocalIsNewer
@@ -418,7 +430,7 @@ class SaveSyncRepository @Inject constructor(
 
         val negotiator = strategySelector.current() as? NegotiatorSaveSyncStrategy
         if (negotiator != null) {
-            return@withContext negotiatePreLaunch(negotiator, gameId, rommId, emulatorId, effectiveChannel, secureSaves, existing)
+            return@withContext negotiatePreLaunch(negotiator, gameId, rommId, emulatorId, effectiveChannel, secureSaves, existing, ownerUserId)
         }
 
         val serverSaves = try {
@@ -474,7 +486,8 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         slot: String,
         secureSaves: Boolean,
-        existing: SaveSyncEntity?
+        existing: SaveSyncEntity?,
+        ownerUserId: Long?
     ): PreLaunchSyncResult {
         val inventory = negotiateInventory.build(secureSaves, gameId)
         val plan = negotiator.planForGame(inventory, rommId) ?: run {
@@ -484,13 +497,16 @@ class SaveSyncRepository @Inject constructor(
         val op = plan.operations.firstOrNull { SaveSyncApiClient.syncKeyOf(it.slot) == slot }
         val serverTimestamp = op?.serverUpdatedAt?.let { SaveSyncApiClient.parseTimestamp(it) } ?: Instant.now()
         val flaggedConflict = existing?.syncStatus == SaveSyncEntity.STATUS_CONFLICT
+        val distrusted = op?.action == ReconcileAction.DOWNLOAD && existing?.localSavePath != null &&
+            op.saveId?.let { apiClient.distrustsServerSave(it) } == true
         val decision = when (op?.action) {
-            ReconcileAction.DOWNLOAD -> if (flaggedConflict) {
+            ReconcileAction.DOWNLOAD -> if (flaggedConflict || distrusted || holdsUnsentProgress(gameId, slot, existing, ownerUserId)) {
                 PreLaunchSyncResult.LocalModified(
                     localSavePath = existing?.localSavePath.orEmpty(),
                     serverTimestamp = serverTimestamp,
                     channelName = slot,
-                    serverSaveId = op.saveId
+                    serverSaveId = op.saveId,
+                    hasTwoSaves = distrusted
                 )
             } else {
                 PreLaunchSyncResult.ServerIsNewer(serverTimestamp, slot, op.saveId)
@@ -509,6 +525,17 @@ class SaveSyncRepository @Inject constructor(
         }
         Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId slot=$slot | negotiate session=${plan.sessionId} action=${op?.action} reason=${op?.reason} saveId=${op?.saveId} | decision=${decision::class.simpleName}")
         return decision
+    }
+
+    private suspend fun holdsUnsentProgress(
+        gameId: Long,
+        slot: String,
+        existing: SaveSyncEntity?,
+        ownerUserId: Long?
+    ): Boolean {
+        val active = saveCacheDao.getActive(gameId, ownerUserId)?.takeIf { SaveSyncApiClient.syncKeyOf(it.channelName) == slot }
+            ?: return false
+        return active.rommSaveId == null && active.contentHash != existing?.lastUploadedHash
     }
 
     suspend fun markUserSelectedRestorePoint(gameId: Long, emulatorId: String, channelName: String?) =

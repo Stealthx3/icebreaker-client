@@ -643,7 +643,7 @@ class RomMConnectionManager @Inject constructor(
                 val request = RomMDeviceAuthInitRequest(
                     clientDeviceIdentifier = clientDeviceIdentifier(),
                     name = deviceDisplayName(),
-                    clientVersion = BuildConfig.VERSION_NAME,
+                    clientVersion = com.nendo.argosy.platform.syncClientVersion(BuildConfig.VERSION_NAME),
                     requestedScopes = deviceAuthScopesFor(capabilities),
                 )
                 val initResponse = tempApi.deviceAuthInit(request)
@@ -963,7 +963,7 @@ class RomMConnectionManager @Inject constructor(
 
     private suspend fun registerDeviceIfNeeded(trustStoredRegistration: Boolean = true) {
         val currentApi = api ?: return
-        val clientVersion = BuildConfig.VERSION_NAME
+        val clientVersion = com.nendo.argosy.platform.syncClientVersion(BuildConfig.VERSION_NAME)
 
         val prefs = userPreferencesRepository.preferences.first()
         val existingDeviceId = prefs.rommDeviceId

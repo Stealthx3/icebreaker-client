@@ -348,6 +348,11 @@ class SaveDownloader @Inject constructor(
             }
         }
 
+        if (preDownloadTargetPath != null && !fal.reachesStorage(preDownloadTargetPath)) {
+            Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The save folder does not exist on the device yet, writing nothing | path=$preDownloadTargetPath")
+            com.nendo.argosy.data.sync.SaveFolderEvents.report(com.nendo.argosy.data.sync.SaveFolderEvent.NotPlaced(game.title))
+            return@withContext SaveSyncResult.Error("The emulator's save folder does not exist yet")
+        }
         fal.prepareSaveAccess(preDownloadTargetPath, strandedCardToMigrate)
 
         if (strandedCardToMigrate != null && preDownloadTargetPath != null && !fal.exists(preDownloadTargetPath)) {
@@ -835,6 +840,7 @@ class SaveDownloader @Inject constructor(
             )
             confirmOrQueueDeviceSync(gameId, serverSave.id)
 
+            com.nendo.argosy.data.sync.PlacedSaves.note(gameId, targetPath)
             Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Complete | path=$targetPath, channel=$effectiveChannelName")
 
             SaveDebugLogger.logSyncDownloadCompleted(

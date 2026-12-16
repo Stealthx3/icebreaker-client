@@ -86,7 +86,8 @@ class SaveConflictPrompts @Inject constructor(
                     serverDeviceName = event.serverDeviceName,
                     conflictId = event.conflictId,
                     isHardcoreDowngrade = event.isHardcoreDowngrade,
-                    snapshotConflict = offersSnapshotChoices(
+                    isMisplaced = event.isMisplaced,
+                    snapshotConflict = !event.isMisplaced && offersSnapshotChoices(
                         parkedDowngrade = event.isHardcoreDowngrade,
                         snapshotServer = resolveSnapshotConflict.appliesTo(event.gameId)
                     )

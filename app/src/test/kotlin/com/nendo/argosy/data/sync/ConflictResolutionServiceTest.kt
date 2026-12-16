@@ -16,7 +16,8 @@ class ConflictResolutionServiceTest {
     private val saveSyncRepository: SaveSyncRepository = mockk(relaxed = true)
     private val gameDao: com.nendo.argosy.data.local.dao.GameDao = mockk(relaxed = true)
     private val saveCacheManager: com.nendo.argosy.data.repository.SaveCacheManager = mockk(relaxed = true)
-    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao) { saveCacheManager }
+    private val guard: MisplacedSaveGuard = mockk(relaxed = true)
+    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard })
 
     private fun version(id: Long, day: Int, hash: String, rommSaveId: Long? = null, channel: String = "Before boss") =
         com.nendo.argosy.data.local.entity.SaveCacheEntity(

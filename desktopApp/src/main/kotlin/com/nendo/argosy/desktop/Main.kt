@@ -88,6 +88,7 @@ fun main(args: Array<String>) {
     gamepadDispatcher.start()
     Runtime.getRuntime().addShutdownHook(Thread({ shutDown(gamepadDispatcher) }, "argosy-shutdown"))
     app.component.hostSessionWatcher().start()
+    app.component.saveFolderUpkeep().start()
     app.component.backgroundJobs().start()
     com.nendo.argosy.platform.SteamShortcuts().refreshArtInBackground()
     val fontFamilyResolver = robotoFontFamilyResolver()

@@ -254,6 +254,7 @@
     <string name="ui_save_conflict_title">सेव कॉन्फ्लिक्ट</string>
     <string name="ui_save_conflict_default_slot">डिफ़ॉल्ट सेव</string>
     <string name="ui_save_conflict_message">सर्वर पर एक नई सेव मौजूद है। अपलोड करने पर आपकी लोकल सेव सबसे नई बन जाएगी, और सर्वर की कॉपी बनी रहेगी।</string>
+    <string name="ui_save_conflict_misplaced_message">इस गेम ने IceBreaker द्वारा रखा गया सेव लोड नहीं किया, इसलिए हो सकता है कि यह आपकी प्रगति के बिना शुरू हुआ हो। कुछ भी अपलोड नहीं किया गया और दोनों सेव सुरक्षित हैं। केवल तभी अपलोड करें जब आप नए सेव से आगे खेलना चाहते हों। अन्यथा अगली बार गेम शुरू करने पर IceBreaker फिर से पूछेगा।</string>
     <string name="ui_save_conflict_source_local">लोकल</string>
     <string name="ui_save_conflict_source_server">सर्वर</string>
     <string name="ui_save_conflict_skip">सिंक छोड़ें</string>
@@ -780,6 +781,7 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">इस डिवाइस के सेव से खेलें। अभी कुछ भी अपलोड नहीं होगा।</string>
     <string name="ui_sync_overlay_local_modified_title">लोकल सेव में बदलाव</string>
     <string name="ui_sync_overlay_local_modified_message">\"%1$s\" के लिए आपकी लोकल सेव में ऐसे बदलाव हैं जिनका बैकअप नहीं लिया गया है।</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker को “%1$s” के दो अलग सेव मिले और उसने दोनों रखे: इस कंप्यूटर वाला और RomM का एक सेव।</string>
     <string name="ui_sync_overlay_local_modified_question">क्या आप अपनी लोकल प्रगति रखना चाहेंगे या पहले चुनी गई सेव रीस्टोर करना चाहेंगे?</string>
     <string name="ui_sync_overlay_local_modified_apply">लोकल लागू करें</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">लोकल सेव को नवीनतम वर्शन के रूप में सेट करें</string>
@@ -1091,4 +1093,10 @@
     <string name="ui_launch_overlay_running_open_message">दूसरा गेम शुरू करने पर यह बंद हो जाएगा।</string>
     <string name="ui_launch_overlay_running_close_label">बंद करें और लॉन्च करें</string>
     <string name="ui_launch_overlay_running_close_subtitle">चल रहे गेम में बिना सेव की गई प्रगति खो जाएगी</string>
+    <string name="notif_save_folders_checked_title">सेव फ़ोल्डर जाँचे गए</string>
+    <string name="notif_save_folders_checked_message">RetroArch द्वारा उपयोग किए जाने वाले फ़ोल्डर में कॉपी किए गए: %1$d. वहाँ अलग हैं, इसलिए गेम शुरू करने पर IceBreaker पूछेगा: %2$d. पुराने फ़ोल्डर रखे गए हैं।</string>
+    <string name="notif_save_not_placed_title">सेव नहीं रखा गया</string>
+    <string name="notif_save_not_placed_message">%1$s: एमुलेटर का सेव फ़ोल्डर अभी मौजूद नहीं है। एमुलेटर को एक बार शुरू करें, फिर IceBreaker को दोबारा शुरू करें।</string>
+    <string name="notif_save_elsewhere_title">सेव अपलोड नहीं हुआ</string>
+    <string name="notif_save_elsewhere_message">%1$s ने ऐसे फ़ोल्डर में सेव किया जिसे IceBreaker सिंक नहीं करता। कुछ भी अपलोड नहीं किया गया और आपका पिछला सेव सुरक्षित है।</string>
 </resources>

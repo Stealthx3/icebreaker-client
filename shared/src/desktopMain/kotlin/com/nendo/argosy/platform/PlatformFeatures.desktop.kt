@@ -12,4 +12,5 @@ actual object PlatformFeatures {
     actual val desktopWindow: Boolean = true
     actual val steamShortcut: Boolean by lazy { SteamShortcuts().isSupported }
     actual val darkThemeByDefault: Boolean = true
+    actual val asksBeforeReplacingSaves: Boolean = true
 }

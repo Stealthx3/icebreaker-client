@@ -4,12 +4,16 @@ import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.PendingConflictDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.PendingConflictEntity
 import com.nendo.argosy.data.local.entity.SyncType
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
+import com.nendo.argosy.data.sync.MisplacedSaveGuard
 import com.nendo.argosy.data.sync.SaveAccessNotices
+import com.nendo.argosy.data.sync.SaveFolderEvent
+import com.nendo.argosy.data.sync.SaveFolderEvents
 import com.nendo.argosy.data.sync.SaveLookup
 import com.nendo.argosy.data.sync.record
 import com.nendo.argosy.data.sync.toPendingConflict
@@ -56,7 +60,8 @@ class SessionSaveFinalizer @Inject constructor(
     private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
     private val saveSyncRepository: dagger.Lazy<SaveSyncRepository>,
     private val syncSaveOnSessionEnd: dagger.Lazy<SyncSaveOnSessionEndUseCase>,
-    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>
+    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
+    private val misplacedSaveGuard: MisplacedSaveGuard
 ) {
     suspend fun finalize(input: SessionSaveInput): SessionSaveOutcome {
         if (input.variantFileId != null || input.isNetplayGuest) return SessionSaveOutcome.Exempt
@@ -89,6 +94,9 @@ class SessionSaveFinalizer @Inject constructor(
         }
 
         val activeChannel = snapshotRouter.get().sessionChannel(input.gameId, input.isHardcore, input.channelName)
+        misplacedSaveGuard.find(game, emulatorId, activeChannel, savePath, input.startTime)?.let { misplaced ->
+            settleMisplaced(game, emulatorId, activeChannel, misplaced)?.let { return it }
+        }
         val cache = saveCacheManager.get().cacheCurrentSave(
             gameId = input.gameId,
             emulatorId = emulatorId,
@@ -145,6 +153,34 @@ class SessionSaveFinalizer @Inject constructor(
             is SyncSaveOnSessionEndUseCase.Result.Error -> Unit
         }
         return SessionSaveOutcome.Synced(cache, sync, conflictId)
+    }
+
+    private suspend fun settleMisplaced(
+        game: GameEntity,
+        emulatorId: String,
+        channelName: String?,
+        misplaced: MisplacedSaveGuard.Misplaced
+    ): SessionSaveOutcome? {
+        if (!misplaced.isSyncable) {
+            saveCacheDao.setLocked(misplaced.active.id, true)
+            SaveFolderEvents.report(SaveFolderEvent.SavedElsewhere(game.title))
+            return SessionSaveOutcome.NothingToSave
+        }
+        val conflict = misplacedSaveGuard.settle(game, emulatorId, channelName, misplaced) ?: return null
+        val conflictId = pendingConflictDao.record(
+            conflict.toPendingConflict(
+                fileName = channelName ?: game.title,
+                slot = channelName,
+                emulatorId = emulatorId,
+                localUpdatedAt = conflict.localTimestamp,
+                ownerUserId = activeSaveRepository.activeOwnerId() ?: PendingConflictEntity.UNATTRIBUTED
+            )
+        )
+        return SessionSaveOutcome.Synced(
+            cache = SaveCacheManager.CacheResult.Duplicate(misplaced.active.id, misplaced.active.contentHash.orEmpty()),
+            sync = SyncSaveOnSessionEndUseCase.Result.Conflict(game.id, emulatorId, channelName, conflict),
+            conflictId = conflictId
+        )
     }
 
     private suspend fun linkCacheToServer(

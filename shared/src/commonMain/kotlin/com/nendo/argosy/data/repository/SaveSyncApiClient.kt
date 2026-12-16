@@ -36,6 +36,7 @@ import java.io.File
 import java.io.IOException
 import java.text.Normalizer
 import java.time.Instant
+import com.nendo.argosy.data.sync.DeviceSaveTrust
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -114,6 +115,33 @@ class SaveSyncApiClient @Inject constructor(
 
         Logger.warn(TAG, "[SaveSync] DISCOVER gameId=${game.id} | Cannot resolve emulator | platform=${game.platformSlug}, no config and no installed emulators")
         return null
+    }
+
+    /**
+     * Whether server save [saveId] comes from an IceBreaker that could upload a save started without
+     * the player's progress. Unknown counts as yes: the caller then asks instead of replacing.
+     */
+    suspend fun distrustsServerSave(saveId: Long): Boolean {
+        if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves) return false
+        val api = getApi() ?: return true
+        return try {
+            val save = api.getSave(saveId).takeIf { it.isSuccessful }?.body() ?: return true
+            val origin = save.originDeviceId?.takeIf { it != getDeviceId() } ?: return false
+            val devices = api.getDevices().takeIf { it.isSuccessful }?.body() ?: return true
+            val known = syncPreferencesRepository.getFixedDevicesSince()
+            val device = devices.firstOrNull { it.id == origin } ?: return false
+            val distrusted = DeviceSaveTrust.distrusts(device, parseTimestamp(save.updatedAt), known[origin])
+            syncPreferencesRepository.addFixedDevices(
+                devices.filter { DeviceSaveTrust.isFixed(it) && it.id !in known }.mapTo(mutableSetOf()) { it.id },
+                Instant.now()
+            )
+            distrusted
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.warn(TAG, "[SaveSync] Could not tell which device uploaded save $saveId; asking: ${e.message}")
+            true
+        }
     }
 
     internal suspend fun resolveCoreForGame(game: GameEntity, emulatorId: String? = null): String? {

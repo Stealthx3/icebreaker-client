@@ -28,7 +28,8 @@ class ConflictResolutionService @Inject constructor(
     private val pendingConflictDao: PendingConflictDao,
     private val saveSyncRepository: SaveSyncRepository,
     private val gameDao: GameDao,
-    private val saveCacheManager: dagger.Lazy<SaveCacheManager>
+    private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
+    private val misplacedSaveGuard: dagger.Lazy<MisplacedSaveGuard>
 ) {
     fun observeOpenConflicts(rommUserId: Long?): Flow<List<PendingConflictEntity>> =
         pendingConflictDao.observeOpenConflicts(PendingConflictEntity.ownerScope(rommUserId))
@@ -51,7 +52,9 @@ class ConflictResolutionService @Inject constructor(
             ConflictResolution.KEEP_LOCAL -> {
                 val emulatorId = resolveEmulator(conflict)
                     ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
-                val result = if (conflict.isHardcoreDowngrade) {
+                val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
+                    misplacedSaveGuard.get().continueFromWritten(conflict, emulatorId)
+                } else if (conflict.isHardcoreDowngrade) {
                     uploadChain(conflict, emulatorId, SaveSyncApiClient.namedChannelOrNull(conflict.slot), approveHardcoreDowngrade = true)
                 } else {
                     uploadLocal(conflict, emulatorId)

@@ -43,6 +43,8 @@ class SessionSaveFinalizerTest {
     private val saveSyncRepository: SaveSyncRepository = mockk(relaxed = true)
     private val useCase: SyncSaveOnSessionEndUseCase = mockk(relaxed = true)
 
+    private val guard: com.nendo.argosy.data.sync.MisplacedSaveGuard = mockk(relaxed = true)
+
     private val finalizer = SessionSaveFinalizer(
         gameDao = gameDao,
         saveCacheDao = saveCacheDao,
@@ -54,7 +56,8 @@ class SessionSaveFinalizerTest {
         saveCacheManager = { saveCacheManager },
         saveSyncRepository = { saveSyncRepository },
         syncSaveOnSessionEnd = { useCase },
-        snapshotRouter = com.nendo.argosy.data.sync.fixtures.legacySnapshotRouter()
+        snapshotRouter = com.nendo.argosy.data.sync.fixtures.legacySnapshotRouter(),
+        misplacedSaveGuard = guard
     )
 
     private val input = SessionSaveInput(
@@ -90,6 +93,22 @@ class SessionSaveFinalizerTest {
             saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveCacheManager.CacheResult.Created(timestamp = 1L, cacheId = cacheId)
         coEvery { activeSaveRepository.activeOwnerId() } returns owner
+        coEvery { guard.find(any(), any(), any(), any(), any()) } returns null
+    }
+
+    @Test
+    fun `a session that never read its placed save asks and uploads nothing`() = runTest {
+        val misplaced = com.nendo.argosy.data.sync.MisplacedSaveGuard.Misplaced(mockk(relaxed = true), "/saves/Core/test.srm")
+        coEvery { guard.find(any(), any(), any(), any(), any()) } returns misplaced
+        coEvery { guard.settle(any(), any(), any(), misplaced) } returns com.nendo.argosy.data.repository.SaveSyncResult.Conflict(
+            gameId = gameId, localTimestamp = Instant.EPOCH, serverTimestamp = Instant.EPOCH, isMisplaced = true
+        )
+
+        val outcome = finalizer.finalize(input) as SessionSaveOutcome.Synced
+
+        assertTrue((outcome.sync as SyncSaveOnSessionEndUseCase.Result.Conflict).upload.isMisplaced)
+        coVerify(exactly = 0) { useCase(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { activeSaveRepository.activateCache(any(), any()) }
     }
 
     private fun syncReturns(result: SyncSaveOnSessionEndUseCase.Result) {
