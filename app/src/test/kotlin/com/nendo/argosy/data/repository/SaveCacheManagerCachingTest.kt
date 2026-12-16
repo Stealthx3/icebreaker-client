@@ -670,4 +670,36 @@ class SaveCacheManagerCachingTest {
 
         coVerify(exactly = 0) { saveCacheDao.insert(any()) }
     }
+
+    @Test
+    fun `versions made within the same second keep files of their own`() = runTest {
+        val stored = mutableListOf<com.nendo.argosy.data.local.entity.SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(stored)) } answers { stored.size.toLong() }
+        val save = File(tempDir, "game.srm")
+
+        listOf("first", "second", "third").forEach {
+            save.writeText(it)
+            manager.cacheAsRollback(1L, "retroarch", save.path)
+        }
+
+        assertEquals(listOf("first", "second", "third"), stored.map { manager.getCacheFile(it).readText() })
+    }
+
+    @Test
+    fun `a version whose file another one replaced is not restored in its name`() = runTest {
+        val stored = mutableListOf<com.nendo.argosy.data.local.entity.SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(stored)) } returns 1L
+        val save = File(tempDir, "game.srm").apply { writeText("mine") }
+        manager.cacheAsRollback(1L, "retroarch", save.path)
+        coEvery { saveCacheDao.getById(any()) } answers { stored.single() }
+        manager.checksKeptFiles = true
+        val target = File(tempDir, "target.srm")
+
+        assertTrue(manager.restoreSave(1L, target.path, "retroarch"))
+        target.writeText("on disk")
+        manager.getCacheFile(stored.single()).writeText("another version")
+
+        assertEquals(false, manager.restoreSave(1L, target.path, "retroarch"))
+        assertEquals("on disk", target.readText())
+    }
 }

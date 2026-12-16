@@ -89,6 +89,7 @@ class SaveCacheManager @Inject constructor(
     private val gciSaveHandler: GciSaveHandler,
     private val sigilSaveHandler: SigilSaveHandler
 ) {
+    private val MAX_VERSIONS_PER_SECOND = 100
     private val TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
         .withZone(ZoneId.systemDefault())
 
@@ -124,8 +125,28 @@ class SaveCacheManager @Inject constructor(
     private val cacheBaseDir: File
         get() = com.nendo.argosy.util.AppPaths.saveCacheDir(context.filesDir)
 
-    private fun cacheRelativeDir(ownerUserId: Long?, gameId: Long, timestamp: String): String =
-        "${com.nendo.argosy.util.AppPaths.ownerCacheSegment(ownerUserId)}$gameId/$timestamp"
+    /**
+     * Claims a folder for one version. Two versions of a game made within a second would otherwise
+     * share one, and the later file would replace the earlier one's.
+     */
+    private fun cacheRelativeDir(ownerUserId: Long?, gameId: Long, timestamp: String): String {
+        val base = "${com.nendo.argosy.util.AppPaths.ownerCacheSegment(ownerUserId)}$gameId/$timestamp"
+        File(cacheBaseDir, base).parentFile?.mkdirs()
+        return generateSequence(1) { it + 1 }.take(MAX_VERSIONS_PER_SECOND)
+            .map { if (it == 1) base else "${base}_$it" }
+            .firstOrNull { File(cacheBaseDir, it).mkdir() }
+            ?: "${base}_${java.util.UUID.randomUUID()}"
+    }
+
+    internal var checksKeptFiles = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    /**
+     * Whether another version's file took the place of [entity]'s, which versions before 1.0.2 let
+     * happen. Only single files can be told; anything else counts as intact.
+     */
+    private suspend fun wasOverwritten(entity: SaveCacheEntity): Boolean =
+        checksKeptFiles && entity.saveFormat != SaveCacheEntity.FORMAT_NEUTRAL && !entity.contentHash.isNullOrBlank() &&
+            !entity.cachePath.endsWith(".zip") && !verifyCachedArchive(entity.id)
 
     suspend fun cacheCurrentSave(
         gameId: Long,
@@ -731,6 +752,10 @@ class SaveCacheManager @Inject constructor(
         val cacheFile = File(cacheBaseDir, entity.cachePath)
         if (!cacheFile.exists()) {
             Logger.error(TAG,"Cache file not found: ${entity.cachePath}")
+            return@withContext false
+        }
+        if (wasOverwritten(entity)) {
+            Logger.error(TAG, "Restore of cache $cacheId refused: its file holds another version | path=${entity.cachePath}")
             return@withContext false
         }
 
