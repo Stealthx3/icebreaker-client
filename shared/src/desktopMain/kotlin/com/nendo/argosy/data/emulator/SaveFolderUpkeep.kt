@@ -70,13 +70,15 @@ class SaveFolderUpkeep @Inject constructor(
         val statesSorted = stateConfig == null || (stateConfig.sortByCore && !stateConfig.sortByContentDirectory && !stateConfig.savestatesInContentDir)
         if (!saves.isDirectory && !states.isDirectory) return
         val gamesByContent = gameDao.getGamesWithLocalPathInfo()
-            .mapNotNull { game -> game.localPath?.let { File(it).nameWithoutExtension to game.id } }
+            .mapNotNull { game -> game.localPath?.let { File(it).nameWithoutExtension to game } }
             .groupBy({ it.first }, { it.second })
         val report = RetroArchFolderRepair(
             coreFolderName = RetroArchHostLayout::coreFolderName,
             coreIds = RetroArchCoreFolders.byCoreId.keys,
             coreOfContent = { content ->
-                gamesByContent[content]?.singleOrNull()?.let { saveSyncRepository.get().resolveCoreForGame(it) }
+                gamesByContent[content]?.singleOrNull()?.let { game ->
+                    saveSyncRepository.get().resolveCoreForGame(game.id) ?: SavePathRegistry.getRetroArchCore(game.platformSlug)
+                }
             }
         ).repair(
             saves = if (savesSorted) saves else NOWHERE,
@@ -85,7 +87,7 @@ class SaveFolderUpkeep @Inject constructor(
         marker.writeText("copied=${report.copied} differing=${report.differing.size}\n")
         Logger.info(TAG, "RetroArch folders checked | copied=${report.copied}, differing=${report.differing.size}")
         report.differing.forEach { pair ->
-            gamesByContent[pair.old.nameWithoutExtension]?.singleOrNull()?.let { askAtLaunch(it, pair) }
+            gamesByContent[pair.old.nameWithoutExtension]?.singleOrNull()?.let { askAtLaunch(it.id, pair) }
         }
         if (report.copied + report.differing.size > 0) {
             notificationManager.show(

@@ -2159,3 +2159,12 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **`main` pushed normally** at the close (no new PII: every new commit passed the staged scan).
 - **Found:** Flathub already has `org.mattdm.icebreaker`, a game named "icebreaker". Guide checklist row now ⚠️; owner decides the store name.
 
+
+### 2026-12-16: 1.0.2, saves in folders the emulator does not read (branch release/1.0.2)
+
+- **Fault in 1.0.1:** without a `retroarch.cfg` saves went to the plain folder, and with one to a folder named after the core id (`gambatte`), while RetroArch on Linux reads `Gambatte`. The table was made for Android's case-insensitive storage. 65 of 107 Linux cores report another name than the one used. A blank save could become the newest on RomM, and a second 1.0.1 device took it over at app start.
+- **Sources for the name:** the installed core itself (`retro_get_system_info` in a process on the host), then the measured table. Not the `.info` files, whose `corename` is wrong for 16 of 107. Not a case-insensitive match: the lowercase folder is usually the one this fault made.
+- **Rules now:** no local save that never reached RomM gives way unasked (`asksBeforeReplacingSaves`, desktop only); a newer save from an IceBreaker before 1.0.2 is kept beside the local one, told apart by the client version the app now reports (`+icebreaker.<version>`); a session that did not use its placed save uploads nothing (`MisplacedSaveGuard`); uploads go out once and count only when RomM returns the same bytes; IceBreaker prunes, not RomM; nothing is written to a folder Flatpak keeps in memory.
+- **Lab replays on 1.0.2 (Fedora KDE guest, RomM 5.1 testbed, two paired installs run in turn):** old A with new B; affected A upgraded; RetroArch never started, and started once without the core; unsent progress kept through an upgrade, both answers; missing emulator folder; a Dolphin stand-in that saves in its own folder; an upload whose answer was lost; unsent progress against a newer save. All passed after one fix: the one-time repair missed plain-folder saves of games without a set core.
+- **Tests:** `:shared:desktopTest` 199/199 on the final code; `:app:testDebugUnitTest` 5,543/5,543 before that last fix, which is desktop-only code.
+- **Not covered:** a real Dolphin game, the other emulators in `save-folder-audit.md`, save states beyond the copy rules' unit tests, Android.

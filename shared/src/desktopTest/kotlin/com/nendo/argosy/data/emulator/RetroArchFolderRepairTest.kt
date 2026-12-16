@@ -58,6 +58,14 @@ class RetroArchFolderRepairTest {
     }
 
     @Test
+    fun aPlainSaveMeetsTheFolderRetroArchAlreadyUsesForThatGame() {
+        file("saves/Stranger.srm", "server")
+        file("saves/Gambatte/Stranger.srm", "blank")
+
+        assertEquals(listOf(File(saves, "Gambatte/Stranger.srm")), repair().differing.map { it.current })
+    }
+
+    @Test
     fun equalCopiesAndUnknownFilesAreNothingToDo() {
         file("saves/gambatte/Game.srm", "same")
         file("saves/Gambatte/Game.srm", "same")

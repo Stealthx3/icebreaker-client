@@ -46,7 +46,8 @@ class RetroArchFolderRepair(
                 .map { it to folder }
         }
         val plain = root.listFiles().orEmpty().filter(File::isFile).mapNotNull { file ->
-            coreOfContent(file.contentName())?.let(coreFolderName)?.let { file to it }
+            val inUse = exact.filter { File(root, "$it/${file.name}").isFile }
+            (inUse.singleOrNull() ?: coreOfContent(file.contentName())?.let(coreFolderName))?.let { file to it }
         }
         return (misnamed + plain).filter { (file, folder) -> wanted(file, folder) }
             .map { (file, folder) -> bring(file, File(root, "$folder/${file.name}")) }
