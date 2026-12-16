@@ -50,7 +50,7 @@ class AndroidResourceIdsTest {
     fun pluralIdsPickTheLocaleQuantity() {
         assertEquals("%,d game", plural(R.plurals.firstrun_romm_success_game_count, 1, Locale.ENGLISH))
         assertEquals("%,d games", plural(R.plurals.firstrun_romm_success_game_count, 4, Locale.ENGLISH))
-        assertEquals("%d Spiele", plural(R.plurals.firstrun_romm_success_game_count, 4, Locale.GERMAN))
+        assertEquals("%,d Spiele", plural(R.plurals.firstrun_romm_success_game_count, 4, Locale.GERMAN))
     }
 
     @OptIn(ExperimentalResourceApi::class)

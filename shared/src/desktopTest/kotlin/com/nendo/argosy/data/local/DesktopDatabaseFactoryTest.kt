@@ -44,7 +44,7 @@ class DesktopDatabaseFactoryTest {
     }
 
     @Test
-    fun createdDatabaseIsAtSchemaVersion222() = runBlocking {
+    fun createdDatabaseIsAtTheCurrentSchemaVersion() = runBlocking {
         db.platformDao().getAllPlatforms()
         val version = db.useReaderConnection { conn ->
             conn.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) }

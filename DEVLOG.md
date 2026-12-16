@@ -2262,3 +2262,11 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
   - `ConnectedControllerTracker` has a full desktop version (pads, events, profiles). Pad ids stay `vendor:product:descriptor`; upstream's same-model fallback covers a pad on another USB port.
   - Hidden or inert on desktop for now: gameplay videos (falls back to art), RomM streaming, music playback, store markers, Bluetooth pairing, shader compiler.
 - **Tests:** `:app:testDebugUnitTest` 9,588 of 9,593. `scripts/desktop/test-causes.py` groups failures by root cause.
+
+### 2026-12-15: step 8 unit 4, desktop setup rebuilt; both test suites green
+
+- **Tests:** `:shared:desktopTest` 232/232 (a 214 database opens at 245 with every change-stamp trigger; a dropped trigger is recreated on open), `:app:testDebugUnitTest` 9,593/9,593. `PlaySessionTrackerNoticesTest`'s recheck case waits 5 real seconds and can miss them when the machine is busy; it passes alone and on a quiet full run.
+- **Setup:** our first-run steps are pages of upstream's Setup now (`SetupDesktop*.kt`): Display profile, missing Flatpak grants only, library folder, per-emulator access, the Steam shortcut offer; Start runs Next. No accessibility, metadata provider, default home, second screen or local-library choice. Installs that finished the old wizard stay out of Setup (`LegacySetupMigration`); one signed out of RomM is sent there, upstream's rule.
+- **Correction to unit 1:** upstream's play-session pull does not cover our issue #3 fix (it reads back to last month and drops sessions whose device was removed). Our daily whole-account pass runs inside it again.
+- **Owner decisions applied:** `PlatformFeatures.music`, `streaming`, `gridEditing`, `emulatorConfigEditing` are off on desktop; Columns home is seeded only on Handheld and TV; Auto material is solid on Desktop. Open question to the owner: 1.0.1 already lets desktop users edit a custom grid, so decision 8 (hide the editor) removes something.
+- **Known gaps on desktop, not new:** manuals (PDF reader) are a stub.
