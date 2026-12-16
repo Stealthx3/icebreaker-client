@@ -8,7 +8,4 @@ class TextureArgb(val pixels: IntArray, val width: Int, val height: Int) {
     operator fun component3(): Int = height
 }
 
-/**
- * The unscaled, unpremultiplied ARGB pixels of an image [file], or null when it does not decode.
- */
 internal expect fun decodeTextureArgb(file: File): TextureArgb?

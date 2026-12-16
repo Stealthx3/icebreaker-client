@@ -182,9 +182,6 @@ private fun SandboxCommand(flags: List<String>) {
     )
 }
 
-/**
- * Asks before Argosy runs the override command that grants a Flatpak permission.
- */
 @Composable
 internal fun SandboxGrantModal(state: SetupUiState, viewModel: SetupViewModel) {
     val sandbox = state.desktop.sandbox
@@ -253,10 +250,6 @@ internal fun SteamOfferNote(steam: SetupSteamState) {
     }
 }
 
-/**
- * The hint bar every desktop setup page shows. Hints are clickable and run the same actions as
- * the buttons; the bar is gone while a button test or the keyboard owns the input.
- */
 @Composable
 internal fun SetupDesktopFooter(state: SetupUiState, viewModel: SetupViewModel) {
     val testing = state.page == SetupPage.BUTTON_CHECK && state.buttonCheck.testing

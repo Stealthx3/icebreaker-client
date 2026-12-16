@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.screens.home
 
-import com.nendo.argosy.ui.common.AlwaysCrossfadeFactory
+import com.nendo.argosy.ui.common.alwaysCrossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -102,7 +102,7 @@ internal fun ColumnsLaunchTakeoverArt(
                 isScreenshot = art.origin.artIsScreenshot,
                 requestSizePx = art.origin.bounds.height.roundToInt(),
                 frame = HomeHeroFrame(art.heroSpec, FOCUSED_WIDTH_PROGRESS),
-                transition = AlwaysCrossfadeFactory(0)
+                transition = alwaysCrossfade(0)
             )
         }
     }

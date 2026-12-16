@@ -2270,3 +2270,8 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Correction to unit 1:** upstream's play-session pull does not cover our issue #3 fix (it reads back to last month and drops sessions whose device was removed). Our daily whole-account pass runs inside it again.
 - **Owner decisions applied:** `PlatformFeatures.music`, `streaming`, `gridEditing`, `emulatorConfigEditing` are off on desktop; Columns home is seeded only on Handheld and TV; Auto material is solid on Desktop. Open question to the owner: 1.0.1 already lets desktop users edit a custom grid, so decision 8 (hide the editor) removes something.
 - **Known gaps on desktop, not new:** manuals (PDF reader) are a stub.
+
+### 2026-12-15: takt review of the merge, six findings fixed
+
+- A zero-length crossfade would have crashed Android when a game launched from the Columns home (Coil refuses a duration of 0). The desktop client-certificate vault lost its certificates at exit; it is now a PKCS#12 file with mode 600 in the app's data folder, which delivers most of owner decision 4 (the Secret portal is still open). `StagingLocations` and the vault have desktop tests. The rest: one helper reused, six KDocs removed, one silent failure logged.
+- The review covers our work after the conflict merge (`d5b7cde80..HEAD`), not the conflict resolutions.

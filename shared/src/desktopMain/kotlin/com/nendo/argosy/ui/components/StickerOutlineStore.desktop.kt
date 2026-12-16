@@ -3,6 +3,7 @@ package com.nendo.argosy.ui.components
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.nendo.argosy.platform.PlatformContext
 import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.util.Logger
 import java.io.File
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -70,6 +71,6 @@ internal actual object StickerOutlineStore {
         runCatching {
             file.parentFile?.mkdirs()
             image.encodeToData(EncodedImageFormat.PNG)?.let { file.writeBytes(it.bytes) }
-        }
+        }.onFailure { Logger.warn("StickerOutline", "Sticker outline cache write failed", it) }
     }
 }

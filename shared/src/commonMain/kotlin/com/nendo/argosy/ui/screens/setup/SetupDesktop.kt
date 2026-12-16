@@ -97,10 +97,6 @@ data class SetupDesktopState(
     val steam: SetupSteamState = SetupSteamState()
 )
 
-/**
- * The pages of a desktop run. Games always come from a RomM server there, and no page covers a
- * permission, launcher role or second screen that only Android has.
- */
 internal fun desktopSetupPlan(offers: SetupOffers): List<SetupPage> = buildList {
     add(SetupPage.WELCOME)
     add(SetupPage.DISPLAY_PROFILE)
@@ -126,10 +122,6 @@ internal fun sandboxTargets(state: SetupUiState): List<SetupTarget>? =
 internal fun emulatorTargets(state: SetupUiState): List<SetupTarget> =
     state.desktop.emulators.emulators.map { SetupTarget.EmulatorAccess(it.appId) }
 
-/**
- * The first Flatpak permission still to grant, or null when nothing is missing or Argosy cannot
- * grant it from inside the sandbox.
- */
 internal fun sandboxFocus(state: SetupUiState): SetupTarget? {
     val sandbox = state.desktop.sandbox
     if (!state.offers.desktop || !sandbox.canGrant) return null
@@ -150,11 +142,6 @@ internal fun steamActions(state: SetupUiState): List<SetupActionSpec> {
     )
 }
 
-/**
- * Where [move] takes focus on the Display page, or null at a boundary. The cards are one row,
- * entered on the selected card; the options run under it. Left and right on an option change its
- * value and never reach this.
- */
 internal fun moveDisplayFocus(state: SetupUiState, move: SetupMove): SetupTarget? {
     val display = state.desktop.display
     return when (val current = focusedTarget(state)) {
@@ -174,10 +161,6 @@ internal fun moveDisplayFocus(state: SetupUiState, move: SetupMove): SetupTarget
     }
 }
 
-/**
- * What Start activates on a desktop page, whatever is focused: the page's forward action, or null
- * while the page has nothing to continue with.
- */
 internal fun setupNextTarget(state: SetupUiState): SetupTarget? {
     val ready = when (state.page) {
         SetupPage.LIBRARY -> librarySubmits(state.signIn)
