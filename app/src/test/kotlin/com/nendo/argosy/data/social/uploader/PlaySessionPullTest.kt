@@ -42,7 +42,7 @@ class PlaySessionPullTest {
     private val syncPreferencesRepository: SyncPreferencesRepository = mockk {
         coEvery { getRommUserId() } returns 7L
         coEvery { setRommPlaySessionLastPull(any()) } returns Unit
-        coEvery { getRommPlaySessionFullPull() } returns Instant.now()
+        coEvery { getRommPlaySessionFullPull() } returns Instant.parse("2026-12-05T11:00:00Z")
         coEvery { setRommPlaySessionFullPull(any()) } returns Unit
         coEvery { getRommPlaySessionLastPull() } returns null
     }
@@ -395,6 +395,10 @@ class PlaySessionPullTest {
 
     @Test
     fun `without a completed full pass the whole account is paged, removed-device sessions included`() = runTest {
+        every { connectionManager.getCapabilities() } returns mockk<RomMCapabilities> {
+            every { supportsPlaySessionIngest } returns true
+            every { supportsStreaming } returns false
+        }
         coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns null
         coEvery { api.getDevices() } returns Response.success(listOf(otherDevice.copy(id = "dev-this"), otherDevice))
         val firstPage = (1L..199L).map { remote(it) } + remote(200L).copy(deviceId = "dev-this")
@@ -439,7 +443,7 @@ class PlaySessionPullTest {
 
     @Test
     fun `a full pass older than a day runs again`() = runTest {
-        coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns Instant.now().minusSeconds(25 * 3600)
+        coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns now.minusSeconds(25 * 3600)
         coEvery { api.getDevices() } returns Response.success(listOf(otherDevice))
         coEvery { api.getPlaySessions(null, null, null, null, 200, 0) } returns Response.success(emptyList())
 

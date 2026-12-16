@@ -47,7 +47,10 @@ import com.nendo.argosy.ui.theme.LocalArgosyTheme
 internal sealed class PermissionsItem(val key: String, val section: String? = null) {
     data object Intro : PermissionsItem("intro")
     data class Header(val tier: PermissionTier) : PermissionsItem("header_${tier.name}", tier.name)
-    class Sandbox(val permission: SandboxPermission) : PermissionsItem("sandbox_${permission.name}")
+    class Sandbox(val permission: SandboxPermission) : PermissionsItem("sandbox_${permission.name}"), SearchableSetting {
+        @get:StringRes
+        override val labelRes: Int get() = permission.titleRes
+    }
     data object StatusFooter : PermissionsItem("statusFooter")
     data class Row(val permission: ArgosyPermission) :
         PermissionsItem("row_${permission.token}", permission.tier.name), SearchableSetting {
@@ -68,7 +71,7 @@ private val permissionsItems: List<PermissionsItem> =
 
 internal val permissionsLayout = SettingsLayout<PermissionsItem, PermissionsState>(
     allItems = permissionsItems,
-    isFocusable = { it is SearchableSetting || it is PermissionsItem.Sandbox },
+    isFocusable = { it is SearchableSetting },
     visibleWhen = { item, state ->
         when (item) {
             is PermissionsItem.Row -> !state.sandboxSupported && item.permission in state.snapshot.relevant

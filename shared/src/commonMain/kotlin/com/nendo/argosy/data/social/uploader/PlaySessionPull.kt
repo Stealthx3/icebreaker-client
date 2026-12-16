@@ -14,6 +14,7 @@ import com.nendo.argosy.util.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -25,11 +26,22 @@ private const val TAG = "PlaySessionPull"
 private const val PAGE_SIZE = 200
 
 const val UNASSIGNED_PLAY_DEVICE_ID = "romm-unassigned"
+
+private val WHOLE_ACCOUNT_INTERVAL: Duration = Duration.ofHours(24)
+
+private val UNASSIGNED_DEVICE = RomMDevice(
+    id = UNASSIGNED_PLAY_DEVICE_ID,
+    name = "",
+    platform = null,
+    client = null,
+    clientVersion = null
+)
 /**
  * Copies other devices' play sessions and RomM's streamed sessions from the server back to the
  * start of last month, reading a device seen for the first time from its first session. A full
  * pull, the first after Argosy starts or one asked for with `full`, lists every device; other
- * pulls ask each known device only for sessions after the newest one held for it.
+ * pulls ask each known device only for sessions after the newest one held for it. Once a day a
+ * pull lists the whole account instead, which also brings sessions whose device was removed.
  */
 @Singleton
 class PlaySessionPull internal constructor(
@@ -108,21 +120,24 @@ class PlaySessionPull internal constructor(
         val romCache = HashMap<Long, PulledGameRef>()
         val resolve: suspend (Long) -> PulledGameRef = { romId -> romCache.getOrPut(romId) { resolveGame(api, romId) } }
         val tally = Tally()
+        val lastWhole = syncPreferencesRepository.getRommPlaySessionFullPull()
+        val whole = lastWhole == null || Duration.between(lastWhole, clock()) >= WHOLE_ACCOUNT_INTERVAL
         try {
-            if (full) {
-                pullEverything(api, thisDeviceId, ownerUserId, cutoffs, floor, resolve, tally)
+            if (full || whole) {
+                pullEverything(api, thisDeviceId, ownerUserId, cutoffs, floor.takeUnless { whole }, resolve, tally)
             } else {
                 pullKnownDevices(api, ownerUserId, cutoffs, floor, resolve, tally)
             }
         } catch (e: Stopped) {
             return Summary(tally.added, tally.devices, e.reason)
         }
+        if (whole) syncPreferencesRepository.setRommPlaySessionFullPull(clock())
         syncPreferencesRepository.setRommPlaySessionLastPull(clock())
-        if (full) {
+        if (full || whole) {
             startupPullDone = true
             lastFullPullAt = clock()
         }
-        Logger.info(TAG, "run: full=$full added=${tally.added} devices=${tally.devices} floor=$floor")
+        Logger.info(TAG, "run: full=$full whole=$whole added=${tally.added} devices=${tally.devices} floor=$floor")
         return Summary(tally.added, tally.devices)
     }
 
@@ -133,7 +148,7 @@ class PlaySessionPull internal constructor(
         thisDeviceId: String?,
         ownerUserId: Long,
         cutoffs: PlayRecordCutoffs,
-        floor: Instant,
+        floor: Instant?,
         resolve: suspend (Long) -> PulledGameRef,
         tally: Tally
     ) {
@@ -143,10 +158,15 @@ class PlaySessionPull internal constructor(
         readPages(api, deviceId = null, since = floor) { page ->
             page.filter { it.deviceId != thisDeviceId }.groupBy { it.deviceId }.forEach { (deviceId, rows) ->
                 if (deviceId == null) {
-                    if (keepsStreams) tally.added += insertMissing(rows, STREAMING_DEVICE, ownerUserId, cutoffs, resolve)
+                    val device = when {
+                        keepsStreams -> STREAMING_DEVICE
+                        floor == null -> UNASSIGNED_DEVICE
+                        else -> return@forEach
+                    }
+                    tally.added += insertMissing(rows, device, ownerUserId, cutoffs, resolve)
                     return@forEach
                 }
-                if (found.add(deviceId) &&
+                if (found.add(deviceId) && floor != null &&
                     playSessionDao.getLatestRommStartForDevice(deviceId, ownerUserId) == null
                 ) {
                     firstSeen += deviceId

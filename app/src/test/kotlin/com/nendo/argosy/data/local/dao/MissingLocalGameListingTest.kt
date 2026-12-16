@@ -39,7 +39,7 @@ class MissingLocalGameListingTest {
     }
 
     private companion object {
-        const val GAME_DAO_SOURCE = "src/main/kotlin/com/nendo/argosy/data/local/dao/GameDao.kt"
+        const val GAME_DAO_SOURCE = "../shared/src/commonMain/kotlin/com/nendo/argosy/data/local/dao/GameDao.kt"
         const val INLINE_NOT_HIDDEN =
             "NOT EXISTS (SELECT 1 FROM user_roms_hidden h WHERE h.gameId = games.id"
     }
