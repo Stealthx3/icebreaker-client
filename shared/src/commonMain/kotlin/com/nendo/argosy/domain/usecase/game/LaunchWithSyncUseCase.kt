@@ -200,7 +200,8 @@ class LaunchWithSyncUseCase @Inject constructor(
             }
         }
 
-        crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId)
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
+        val migration = crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId)
 
         if (skipPreLaunchSync) {
             emit(SyncProgress.Skipped)
@@ -210,6 +211,26 @@ class LaunchWithSyncUseCase @Inject constructor(
         val prefs = preferencesRepository.userPreferences.first()
         if (!prefs.saveSyncEnabled) {
             emit(SyncProgress.Skipped)
+            return@flow
+        }
+
+        if (migration is CrossEmulatorSaveMigrator.Outcome.Undecided) {
+            val choice = PreLaunchSyncResult.LocalModified(
+                localSavePath = migration.savePath,
+                serverTimestamp = migration.active.cachedAt,
+                channelName = migration.active.channelName,
+                serverSaveId = migration.active.rommSaveId,
+                hasTwoSaves = true
+            )
+            val described = saveSyncRepository.describeChoice(choice)
+            emit(
+                SyncProgress.LocalModified(
+                    gameId, choice.localSavePath, choice.channelName, choice.serverSaveId,
+                    hasTwoSaves = true,
+                    localSave = described?.first,
+                    otherSave = described?.second
+                )
+            )
             return@flow
         }
 
@@ -293,12 +314,15 @@ class LaunchWithSyncUseCase @Inject constructor(
                 emit(SyncProgress.PreLaunch.Launching(channelName))
             }
             is PreLaunchSyncResult.LocalModified -> {
+                val described = saveSyncRepository.describeChoice(syncResult)
                 emit(
                     SyncProgress.LocalModified(
                         gameId, syncResult.localSavePath, syncResult.channelName, syncResult.serverSaveId,
                         restoreFailed = syncResult.restoreFailed,
                         snapshotConflict = syncResult.snapshotConflict,
-                        hasTwoSaves = syncResult.hasTwoSaves
+                        hasTwoSaves = syncResult.hasTwoSaves,
+                        localSave = described?.first,
+                        otherSave = described?.second
                     )
                 )
             }

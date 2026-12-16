@@ -1,6 +1,8 @@
 package com.nendo.argosy.data.sync
 
 import com.nendo.argosy.data.remote.romm.RomMDevice
+import com.nendo.argosy.data.remote.romm.RomMSave
+import com.nendo.argosy.data.repository.SaveSyncApiClient
 import java.time.Instant
 
 /**
@@ -13,6 +15,17 @@ object DeviceSaveTrust {
     private const val DESKTOP_NAME_PREFIX = "desktop "
 
     fun isFixed(device: RomMDevice): Boolean = MARKER in device.clientVersion.orEmpty()
+
+    /**
+     * [save] and the versions of its slot uploaded after [ownServerSaveId] and before it. Every listed
+     * version up to [save] counts when that one is gone from the server; only [save] without one.
+     */
+    fun leadingTo(save: RomMSave, siblings: List<RomMSave>, ownServerSaveId: Long?): List<RomMSave> {
+        fun at(version: RomMSave) = SaveSyncApiClient.parseTimestamp(version.updatedAt)
+        if (ownServerSaveId == null) return listOf(save)
+        val own = siblings.firstOrNull { it.id == ownServerSaveId }
+        return siblings.filter { it.id != save.id && it.slot == save.slot && (own == null || at(it) > at(own)) && at(it) <= at(save) } + save
+    }
 
     /**
      * [fixedSince] is when this device first saw [device] on a fixed version, or null. What it

@@ -44,6 +44,11 @@ class CrossEmulatorSaveMigrator @Inject constructor(
     private val notificationManager: NotificationManager
 ) {
     sealed interface Outcome {
+        /**
+         * The save at [savePath] never reached the server and stays until the player decides.
+         */
+        data class Undecided(val savePath: String, val active: SaveCacheEntity) : Outcome
+
         data object Untouched : Outcome
         data object AlreadyPlaced : Outcome
         data object Placed : Outcome
@@ -155,6 +160,11 @@ class CrossEmulatorSaveMigrator @Inject constructor(
             return Outcome.AlreadyPlaced
         }
         if (!migration.launch.secureSaves && changedOffArgosy(probe, recordedHash)) return adopt(migration)
+        val found = setOfNotNull(probe.unit.contentHash, probe.unit.identityHash).filterTo(HashSet()) { it.isNotEmpty() }
+        if (orchestrator.awaitsChoice(migration.game.id, migration.launch.ownerUserId, found)) {
+            val lookup = orchestrator.lookupSystemSave(migration.game, migration.targetEmulatorId)
+            if (lookup is SaveLookup.Found) return Outcome.Undecided(lookup.path, active)
+        }
         return withContext(NonCancellable) { protectAndPlace(migration) }
     }
 
@@ -253,8 +263,8 @@ class CrossEmulatorSaveMigrator @Inject constructor(
             SaveSyncOrchestrator.DiskCheck.Restored -> Outcome.Placed
             SaveSyncOrchestrator.DiskCheck.Matches -> Outcome.AlreadyPlaced
             SaveSyncOrchestrator.DiskCheck.Adopted -> Outcome.Adopted
-            SaveSyncOrchestrator.DiskCheck.Untouched,
-            is SaveSyncOrchestrator.DiskCheck.Undecided -> Outcome.Untouched
+            SaveSyncOrchestrator.DiskCheck.Untouched -> Outcome.Untouched
+            is SaveSyncOrchestrator.DiskCheck.Undecided -> Outcome.Undecided(check.savePath, launch.active)
             SaveSyncOrchestrator.DiskCheck.Failed -> refuse(launch, onFailure)
             is SaveSyncOrchestrator.DiskCheck.Unreadable -> refuse(launch, Refusal.UNREADABLE)
         }

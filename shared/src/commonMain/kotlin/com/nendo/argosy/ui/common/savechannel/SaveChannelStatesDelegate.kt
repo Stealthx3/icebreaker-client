@@ -198,6 +198,7 @@ class SaveChannelStatesDelegate @Inject constructor(
             )
 
             when (result) {
+                RestoreStateResult.KeptExisting -> Unit
                 is RestoreStateResult.Success -> {
                     val slotLabel = if (stateEntry.slotNumber == -1) {
                         context.getString(R.string.ui_save_channel_notice_restore_target_auto)

@@ -38,6 +38,7 @@ class SaveSyncRepositoryPreLaunchTest {
     private val negotiator = mockk<NegotiatorSaveSyncStrategy>()
 
     private lateinit var repo: SaveSyncRepository
+    private val syncPreferences = mockk<com.nendo.argosy.data.preferences.SyncPreferencesRepository>(relaxed = true)
 
     private val gameId = 1L
     private val rommId = 100L
@@ -62,7 +63,7 @@ class SaveSyncRepositoryPreLaunchTest {
         repo = SaveSyncRepository(
             apiClient, conflictResolver, orchestrator, entityManager,
             stateCacheManager, syncQueueManager, saveSyncDao, saveCacheDao,
-            mockk(relaxed = true), strategySelector, mockk(relaxed = true), recoveryGate,
+            syncPreferences, strategySelector, mockk(relaxed = true), recoveryGate,
             com.nendo.argosy.data.sync.fixtures.legacySnapshotRouter(),
         )
         every { strategySelector.current() } returns mockk<LegacySaveSyncStrategy>(relaxed = true)
@@ -462,5 +463,21 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertTrue(result is PreLaunchSyncResult.LocalModified)
         assertEquals("/persisted/save.srm", (result as PreLaunchSyncResult.LocalModified).localSavePath)
+    }
+
+    @Test
+    fun `a server save the player already turned down is not asked about again`() = runTest {
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 70L) } returns true
+        for (action in listOf(ReconcileAction.DOWNLOAD, ReconcileAction.CONFLICT)) {
+            negotiateAnswers(op(action, "autosave", 70L))
+            assertEquals(
+                PreLaunchSyncResult.LocalIsNewer,
+                repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+            )
+        }
+        negotiateAnswers(op(ReconcileAction.CONFLICT, "autosave", 71L))
+        assertTrue(
+            repo.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true) is PreLaunchSyncResult.LocalModified
+        )
     }
 }

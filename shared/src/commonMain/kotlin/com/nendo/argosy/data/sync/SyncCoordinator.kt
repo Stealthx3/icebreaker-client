@@ -142,6 +142,7 @@ class SyncCoordinator @Inject constructor(
     }
 
     suspend fun reconcileAll(bypassCooldown: Boolean = false): ReconcileSummary = withContext(Dispatchers.IO) {
+        SaveFolderGate.await()
         if (accountSwitchMarkerStore.isSwitching()) {
             Logger.info(TAG, "reconcileAll: account switch in progress, not touching save files")
             return@withContext ReconcileSummary(ProcessResult.NotConnected, planConflicts = 0, planApplied = 0)
@@ -264,6 +265,7 @@ class SyncCoordinator @Inject constructor(
     )
 
     suspend fun processQueue(): ProcessResult = withContext(Dispatchers.IO) {
+        SaveFolderGate.await()
         if (accountSwitchMarkerStore.isSwitching()) {
             Logger.info(TAG, "processQueue: account switch in progress, not touching save files")
             return@withContext ProcessResult.NotConnected

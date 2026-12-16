@@ -1034,6 +1034,21 @@ class StateCacheManager @Inject constructor(
         data class Error(val message: String) : StateCloudResult()
     }
 
+    internal var createsOwnStates = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    /**
+     * A server state another device made, or changed since this one last saw it, is never written
+     * over: the upload becomes a state of its own.
+     */
+    private suspend fun mayUpdateInPlace(state: StateCacheEntity, serverStateId: Long, api: RomMApi): Boolean {
+        if (!createsOwnStates) return true
+        if (!syncPreferencesRepository.isOwnServerState(serverStateId)) return false
+        val response = api.getState(serverStateId)
+        if (response.code() == HTTP_NOT_FOUND) return false
+        val changed = SaveSyncApiClient.parseTimestampOrNull(response.body()?.updatedAt.orEmpty()) ?: return false
+        return state.serverUpdatedAt != null && changed.toEpochMilli() <= state.serverUpdatedAt.toEpochMilli()
+    }
+
     suspend fun uploadStateToRomM(
         state: StateCacheEntity,
         rommId: Long,
@@ -1067,14 +1082,15 @@ class StateCacheManager @Inject constructor(
                 MultipartBody.Part.createFormData("screenshotFile", "$stateName.png", ssBody)
             }
 
-            val firstResponse = if (state.rommSaveId != null) {
+            val linkedId = state.rommSaveId?.takeIf { mayUpdateInPlace(state, it, api) }
+            val firstResponse = if (linkedId != null) {
                 val serverName = if (getScreenshotFile(state) != null) {
-                    runCatching { api.getState(state.rommSaveId).body()?.fileName }.getOrNull()
+                    runCatching { api.getState(linkedId).body()?.fileName }.getOrNull()
                 } else {
                     null
                 }
                 api.updateState(
-                    state.rommSaveId,
+                    linkedId,
                     stateFile = buildStatePart(),
                     screenshotFile = buildScreenshotPart(serverName ?: uploadFileName)
                 )
@@ -1090,11 +1106,11 @@ class StateCacheManager @Inject constructor(
             val response = if (
                 !firstResponse.isSuccessful &&
                 firstResponse.code() == HTTP_NOT_FOUND &&
-                state.rommSaveId != null
+                linkedId != null
             ) {
                 Log.w(
                     TAG,
-                    "[StateSync] UPLOAD stateId=${state.id} | Server state ${state.rommSaveId} is gone, re-creating"
+                    "[StateSync] UPLOAD stateId=${state.id} | Server state $linkedId is gone, re-creating"
                 )
                 stateCacheDao.updateSyncState(
                     id = state.id,
@@ -1120,6 +1136,7 @@ class StateCacheManager @Inject constructor(
                     return@withContext StateCloudResult.Error("Empty response from server")
                 }
 
+                if (createsOwnStates && serverState.id != linkedId) syncPreferencesRepository.addOwnServerState(serverState.id)
                 val serverTimestamp = SaveSyncApiClient.parseTimestampOrNull(serverState.updatedAt)
                 stateCacheDao.updateSyncState(
                     id = state.id,
@@ -1255,6 +1272,8 @@ class StateCacheManager @Inject constructor(
      * file untouched and queued to be re-created. A server rom's own state list is the authority
      * on which ids are live, so a link missing from it can never be repaired by retrying.
      */
+    fun hashOf(file: File): String? = runCatching { calculateFileHash(file) }.getOrNull()
+
     suspend fun clearServerLink(stateId: Long) = withContext(Dispatchers.IO) {
         stateCacheDao.updateSyncState(
             id = stateId,

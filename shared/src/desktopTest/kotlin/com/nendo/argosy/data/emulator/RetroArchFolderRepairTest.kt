@@ -24,12 +24,12 @@ class RetroArchFolderRepairTest {
         setLastModified(1_000_000_000_000L)
     }
 
-    private fun repair() = runBlocking {
+    private fun repair(handled: Set<String> = emptySet()) = runBlocking {
         RetroArchFolderRepair(
             coreFolderName = RetroArchHostLayout::coreFolderName,
             coreIds = RetroArchCoreFolders.byCoreId.keys,
             coreOfContent = { if (it == "Known") "mgba" else null }
-        ).repair(saves, states)
+        ).repair(saves, states, handled)
     }
 
     @Test
@@ -37,7 +37,7 @@ class RetroArchFolderRepairTest {
         val old = file("saves/gambatte/Game.srm", "good")
         file("saves/Known.srm", "plain")
 
-        assertEquals(RetroArchFolderRepair.Report(copied = 2, differing = emptyList()), repair())
+        assertEquals(2, repair().copied.size)
 
         val copy = File(saves, "Gambatte/Game.srm")
         assertEquals("good", copy.readText())
@@ -52,7 +52,7 @@ class RetroArchFolderRepairTest {
         file("saves/Gambatte/Game.srm", "played on")
 
         val pair = RetroArchFolderRepair.Pair(File(saves, "gambatte/Game.srm"), File(saves, "Gambatte/Game.srm"))
-        assertEquals(RetroArchFolderRepair.Report(copied = 0, differing = listOf(pair)), repair())
+        assertEquals(RetroArchFolderRepair.Report(emptyList(), differing = listOf(pair)), repair())
         assertEquals("server", File(saves, "gambatte/Game.srm").readText())
         assertEquals("played on", File(saves, "Gambatte/Game.srm").readText())
     }
@@ -71,7 +71,8 @@ class RetroArchFolderRepairTest {
         file("saves/Gambatte/Game.srm", "same")
         file("saves/Stranger.srm", "whose?")
 
-        assertEquals(RetroArchFolderRepair.Report(0, emptyList()), repair())
+        val report = repair()
+        assertEquals(0, report.copied.size + report.differing.size + report.failed)
     }
 
     @Test
@@ -81,7 +82,7 @@ class RetroArchFolderRepairTest {
         file("states/gambatte/Other.state.auto", "auto")
         file("saves/Gambatte/Game.srm", "played on")
 
-        assertEquals(2, repair().copied)
+        assertEquals(2, repair().copied.size)
         assertFalse(File(states, "Gambatte/Game.state.auto").exists())
         assertEquals("slot", File(states, "Gambatte/Game.state1").readText())
         assertEquals("auto", File(states, "Gambatte/Other.state.auto").readText())
@@ -91,5 +92,25 @@ class RetroArchFolderRepairTest {
     fun coreAnswersThatAreNotFolderNamesAreDropped() {
         val answers = RetroArchCoreNames.parse("/c/a_libretro.so\tGambatte\n/c/b_libretro.so\t../x\nnoise\n/c/c_libretro.so\t\n")
         assertEquals(mapOf("/c/a_libretro.so" to "Gambatte"), answers)
+    }
+
+    @Test
+    fun whatAnEarlierRunHandledIsNotRaisedAgain() {
+        val old = file("saves/gambatte/Game.srm", "server")
+        file("saves/Gambatte/Game.srm", "chosen and played on")
+
+        assertEquals(0, repair(setOf(old.path)).differing.size)
+    }
+
+    @Test
+    fun oneUnreadableFileDoesNotStopTheRest() {
+        file("saves/gambatte/Bad.srm", "x")
+        File(saves, "Gambatte/Bad.srm").mkdirs()
+        file("saves/gambatte/Game.srm", "good")
+
+        val report = repair()
+
+        assertEquals(1, report.failed)
+        assertEquals("good", File(saves, "Gambatte/Game.srm").readText())
     }
 }

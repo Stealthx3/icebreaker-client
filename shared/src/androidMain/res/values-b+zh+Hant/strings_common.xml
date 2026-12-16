@@ -761,6 +761,13 @@
     <string name="ui_sync_overlay_local_modified_title">本機存檔已變更</string>
     <string name="ui_sync_overlay_local_modified_message">「%1$s」的本機存檔有尚未備份的變更。</string>
     <string name="ui_sync_overlay_two_saves_message">IceBreaker 發現「%1$s」有兩個不同的存檔，並已全部保留：一個在此電腦上，一個來自 RomM。</string>
+    <string name="ui_sync_overlay_two_saves_title">您想使用哪個存檔？</string>
+    <string name="ui_sync_overlay_two_saves_note">另一個存檔也會保留。</string>
+    <string name="ui_sync_overlay_two_saves_this_device">此電腦上的存檔</string>
+    <string name="ui_sync_overlay_two_saves_earlier">此電腦較早的存檔</string>
+    <string name="ui_sync_overlay_two_saves_other_device">來自 %1$s 的存檔</string>
+    <string name="ui_sync_overlay_two_saves_romm">RomM 上的存檔</string>
+    <string name="ui_sync_overlay_two_saves_details">儲存於 %1$s，%2$s</string>
     <string name="ui_sync_overlay_local_modified_question">您要保留本機進度，還是還原先前選擇的存檔？</string>
     <string name="ui_sync_overlay_local_modified_apply">套用本機存檔</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">將本機存檔設為最新版本</string>
@@ -1062,4 +1069,6 @@
     <string name="notif_save_not_placed_message">%1$s：模擬器的存檔資料夾尚不存在。請先啟動一次模擬器，然後重新啟動 IceBreaker。</string>
     <string name="notif_save_elsewhere_title">存檔未上傳</string>
     <string name="notif_save_elsewhere_message">%1$s 儲存到了 IceBreaker 不同步的資料夾。沒有上傳任何內容，您先前的存檔已保留。</string>
+    <string name="notif_save_not_fetched_title">遊戲未啟動</string>
+    <string name="notif_save_not_fetched_message">%1$s：無法取得您選擇的存檔。未變更任何內容。請檢查與 RomM 的連線，然後重新啟動遊戲。</string>
 </resources>

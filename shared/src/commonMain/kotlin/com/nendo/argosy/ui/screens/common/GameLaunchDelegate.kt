@@ -431,8 +431,10 @@ class GameLaunchDelegate @Inject constructor(
                                     channelName = info.channelName
                                 )
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Cache result after LocalModified keep: $cacheResult")
-                                if (cacheResult is SaveCacheManager.CacheResult.Created) {
-                                    activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
+                                when (cacheResult) {
+                                    is SaveCacheManager.CacheResult.Created -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
+                                    is SaveCacheManager.CacheResult.Duplicate -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
+                                    else -> Unit
                                 }
                                 activeSaveRepository.setActiveSaveApplied(gameId, true)
                                 val uploadResult = saveSyncRepository.uploadSave(
@@ -442,17 +444,40 @@ class GameLaunchDelegate @Inject constructor(
                                     forceOverwrite = true
                                 )
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Upload after LocalModified keep: $uploadResult")
+                                saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId)
                             }
                         }
                         LocalModifiedChoice.RESTORE_SELECTED -> {
                             com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to restore selected save - backing up local first")
                             if (emulatorId != null) {
-                                saveCacheManager.cacheAsRollback(gameId, emulatorId, info.localSavePath)
-                                val downloadResult = saveSyncRepository.downloadSave(
-                                    gameId, emulatorId, info.channelName,
-                                    knownServerSaveId = info.serverSaveId
-                                )
+                                val backedUp = saveCacheManager.cacheAsRollback(gameId, emulatorId, info.localSavePath).success ||
+                                    !java.io.File(info.localSavePath).exists()
+                                val unsentActive = activeSaveRepository.getActiveRow(gameId)?.takeIf { info.serverSaveId == null && it.rommSaveId == null }
+                                val downloadResult = if (!backedUp) {
+                                    SaveSyncResult.Error("The save on this computer could not be backed up")
+                                } else if (unsentActive != null) {
+                                    if (saveCacheManager.restoreSave(unsentActive.id, info.localSavePath, emulatorId)) SaveSyncResult.Success()
+                                    else SaveSyncResult.Error("The kept save could not be put in place")
+                                } else {
+                                    saveSyncRepository.downloadSave(
+                                        gameId, emulatorId, info.channelName,
+                                        knownServerSaveId = info.serverSaveId
+                                    )
+                                }
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Download result after LocalModified restore: $downloadResult")
+                                if (downloadResult !is SaveSyncResult.Success) {
+                                    game.rommId?.let { rommId ->
+                                        saveSyncRepository.keepChoiceOpen(
+                                            gameId, rommId, emulatorId, info.channelName, info.localSavePath,
+                                            info.serverSaveId.takeUnless { downloadResult is SaveSyncResult.NoSaveFound }
+                                        )
+                                    }
+                                    com.nendo.argosy.data.sync.SaveFolderEvents.report(
+                                        com.nendo.argosy.data.sync.SaveFolderEvent.NotFetched(game.title)
+                                    )
+                                    onLaunchFailed()
+                                    return@launch
+                                }
                                 activeSaveRepository.setActiveSaveApplied(gameId, true)
                             }
                         }

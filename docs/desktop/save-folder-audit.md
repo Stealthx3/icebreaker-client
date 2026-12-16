@@ -1,8 +1,10 @@
 # Save folder audit: where IceBreaker puts a save before an emulator has ever run
 
-Audit date: 2026-12-16. It asks, for every Linux emulator except RetroArch, whether IceBreaker and the emulator agree on the save folder when no config or save folder exists yet. Everything here was read from IceBreaker's code and from upstream source; nothing was run. Upstream links point at branch tips as fetched that day, so line numbers can drift.
+Audit date: 2026-12-16. It asks, for every Linux emulator except RetroArch, whether IceBreaker and the emulator agree on the save folder when no config or save folder exists yet. The table was read from IceBreaker's code and from upstream source; what was also run is listed below. Upstream links point at branch tips as fetched that day, so line numbers can drift.
 
 **Main result:** the folder names and their upper/lower case are right, except DuckStation's Flatpak folder. What goes wrong is the choice between candidates: `HostSavePaths.existingFirst` falls back to a fixed order (EmuDeck, Flatpak, native) and never asks which install IceBreaker is about to launch.
+
+**Proven or only read.** Proven in the lab: RetroArch's folders for Gambatte (not in this table), problem B (a write into a folder that was missing at start stays in the sandbox), and 1.0.2 uploading nothing when Dolphin does not use the placed save, with a stand-in for Dolphin. Every row of the table below is only read, including Dolphin's own folder.
 
 Short names used below:
 
@@ -48,7 +50,7 @@ Short names used below:
 
 ### B. IceBreaker's own Flatpak cannot see a folder that did not exist when it started (all emulators)
 
-**What happens.** The manifests grant the emulator folders without `:create` (`desktopApp/flatpak/*.yml`). Flatpak only creates a missing folder for `:create` ([flatpak-run.xml L504](https://github.com/flatpak/flatpak/blob/main/doc/flatpak-run.xml#L504)), and otherwise leaves it out of the sandbox ([flatpak-exports.c L953-960](https://github.com/flatpak/flatpak/blob/main/common/flatpak-exports.c#L953-L960)). So on a fresh install even a correct path would be written inside the sandbox only. The folder the emulator then creates stays invisible until IceBreaker restarts. This is read from source and **not tested live**; test it first, because it would hide the effect of fix A.
+**What happens.** The manifests grant the emulator folders without `:create` (`desktopApp/flatpak/*.yml`). Flatpak only creates a missing folder for `:create` ([flatpak-run.xml L504](https://github.com/flatpak/flatpak/blob/main/doc/flatpak-run.xml#L504)), and otherwise leaves it out of the sandbox ([flatpak-exports.c L953-960](https://github.com/flatpak/flatpak/blob/main/common/flatpak-exports.c#L953-L960)). So on a fresh install even a correct path would be written inside the sandbox only. The folder the emulator then creates stays invisible until IceBreaker restarts. The lost write was confirmed by hand in the lab; 1.0.2 now refuses such a write and tells the player.
 
 **Smallest fix.** When the chosen root is missing, create it on the host through `HostShell` (as `HostFolderAccess.grant` does) and ask for a restart of IceBreaker before restoring. Do not add `:create` everywhere: it would make empty native folders that then count as existing, and an empty `~/.dolphin-emu` would change which folder a native Dolphin uses.
 

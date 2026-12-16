@@ -803,6 +803,13 @@
     <string name="ui_sync_overlay_local_modified_title">Partida guardada local modificada</string>
     <string name="ui_sync_overlay_local_modified_message">Tu partida guardada local de \"%1$s\" tiene cambios que no se han respaldado.</string>
     <string name="ui_sync_overlay_two_saves_message">IceBreaker encontró dos partidas guardadas distintas de «%1$s» y conservó ambas: la de este equipo y una de RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">¿Qué partida guardada quieres usar?</string>
+    <string name="ui_sync_overlay_two_saves_note">La otra también se conserva.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">La partida guardada de este equipo</string>
+    <string name="ui_sync_overlay_two_saves_earlier">Una partida guardada anterior de este equipo</string>
+    <string name="ui_sync_overlay_two_saves_other_device">La partida guardada de %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">La partida guardada de RomM</string>
+    <string name="ui_sync_overlay_two_saves_details">Guardada: %1$s, %2$s</string>
     <string name="ui_sync_overlay_local_modified_question">¿Quieres conservar tu progreso local o restaurar la partida guardada seleccionada anteriormente?</string>
     <string name="ui_sync_overlay_local_modified_apply">Aplicar guardado local</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Establecer la partida guardada local como la versión más reciente</string>
@@ -1136,4 +1143,6 @@
     <string name="notif_save_not_placed_message">%1$s: la carpeta de guardado del emulador aún no existe. Inicia el emulador una vez y después reinicia IceBreaker.</string>
     <string name="notif_save_elsewhere_title">Partida guardada no subida</string>
     <string name="notif_save_elsewhere_message">%1$s guardó en una carpeta que IceBreaker no sincroniza. No se subió nada y se conserva tu partida guardada anterior.</string>
+    <string name="notif_save_not_fetched_title">Juego no iniciado</string>
+    <string name="notif_save_not_fetched_message">%1$s: no se pudo obtener la partida guardada que elegiste. No se cambió nada. Comprueba la conexión con RomM y vuelve a iniciar el juego.</string>
 </resources>

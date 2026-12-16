@@ -5,13 +5,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /**
- * What the player has to know about a save folder: a game's save could not be put in place, or the
- * game saved where sync does not look.
+ * What the player has to know about a save: it could not be put in place, the chosen one could not
+ * be fetched, or the game saved where sync does not look.
  */
 sealed interface SaveFolderEvent {
     val gameTitle: String
 
     data class NotPlaced(override val gameTitle: String) : SaveFolderEvent
+
+    data class NotFetched(override val gameTitle: String) : SaveFolderEvent
 
     data class SavedElsewhere(override val gameTitle: String) : SaveFolderEvent
 }

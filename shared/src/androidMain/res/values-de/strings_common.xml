@@ -782,6 +782,13 @@
     <string name="ui_sync_overlay_local_modified_title">Lokaler Spielstand geändert</string>
     <string name="ui_sync_overlay_local_modified_message">Ihr lokaler Spielstand für \"%1$s\" enthält Änderungen, die noch nicht gesichert wurden.</string>
     <string name="ui_sync_overlay_two_saves_message">IceBreaker hat zwei verschiedene Spielstände für „%1$s“ gefunden und beide behalten: den auf diesem Computer und einen von RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">Welchen Spielstand möchten Sie verwenden?</string>
+    <string name="ui_sync_overlay_two_saves_note">Der andere bleibt ebenfalls erhalten.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">Der Spielstand auf diesem Computer</string>
+    <string name="ui_sync_overlay_two_saves_earlier">Ein früherer Spielstand von diesem Computer</string>
+    <string name="ui_sync_overlay_two_saves_other_device">Der Spielstand von %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">Der Spielstand auf RomM</string>
+    <string name="ui_sync_overlay_two_saves_details">Gespeichert: %1$s, %2$s</string>
     <string name="ui_sync_overlay_local_modified_question">Möchten Sie Ihren lokalen Fortschritt behalten oder den zuvor gewählten Spielstand wiederherstellen?</string>
     <string name="ui_sync_overlay_local_modified_apply">Lokalen Spielstand übernehmen</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Lokalen Spielstand als neueste Version festlegen</string>
@@ -1099,4 +1106,6 @@
     <string name="notif_save_not_placed_message">%1$s: Der Spielstandordner des Emulators existiert noch nicht. Starten Sie den Emulator einmal und starten Sie danach IceBreaker neu.</string>
     <string name="notif_save_elsewhere_title">Spielstand nicht hochgeladen</string>
     <string name="notif_save_elsewhere_message">%1$s hat in einem Ordner gespeichert, den IceBreaker nicht synchronisiert. Es wurde nichts hochgeladen, und Ihr früherer Spielstand bleibt erhalten.</string>
+    <string name="notif_save_not_fetched_title">Spiel nicht gestartet</string>
+    <string name="notif_save_not_fetched_message">%1$s: Der gewählte Spielstand konnte nicht abgerufen werden. Es wurde nichts geändert. Prüfen Sie die Verbindung zu RomM und starten Sie das Spiel erneut.</string>
 </resources>

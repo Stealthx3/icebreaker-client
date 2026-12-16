@@ -21,16 +21,20 @@ class RetroArchFolderRepair(
     /**
      * [differing] holds saves only; states that differ are kept in both folders and logged.
      */
-    data class Report(val copied: Int, val differing: List<Pair>) {
-        operator fun plus(other: Report) = Report(copied + other.copied, differing + other.differing)
+    data class Report(val copied: List<Pair>, val differing: List<Pair>, val same: List<Pair> = emptyList(), val failed: Int = 0) {
+        operator fun plus(other: Report) =
+            Report(copied + other.copied, differing + other.differing, same + other.same, failed + other.failed)
     }
 
-    suspend fun repair(saves: File, states: File): Report {
+    /**
+     * [handled] holds the old files an earlier run already dealt with.
+     */
+    suspend fun repair(saves: File, states: File, handled: Set<String> = emptySet()): Report {
         val playedBefore = exactFolders(saves).flatMap { it.listFiles().orEmpty().toList() }
             .mapTo(mutableSetOf()) { "${it.parentFile.name}/${it.contentName()}" }
-        return repairTree(saves) { _, _ -> true } + repairTree(states) { file, folder ->
-            !file.isAutoState() || "$folder/${file.contentName()}" !in playedBefore
-        }.copy(differing = emptyList())
+        return repairTree(saves) { file, _ -> file.path !in handled } + repairTree(states) { file, folder ->
+            file.path !in handled && (!file.isAutoState() || "$folder/${file.contentName()}" !in playedBefore)
+        }.let { it.copy(differing = emptyList(), same = it.same + it.differing) }
     }
 
     private suspend fun repairTree(root: File, wanted: (File, String) -> Boolean): Report {
@@ -54,23 +58,26 @@ class RetroArchFolderRepair(
             .fold(NOTHING, Report::plus)
     }
 
-    private fun bring(source: File, target: File): Report {
-        if (target.exists()) {
-            return if (sameBytes(source, target)) NOTHING else Report(0, listOf(Pair(source, target))).also {
+    private fun bring(source: File, target: File): Report = runCatching {
+        val pair = Pair(source, target)
+        when {
+            !target.exists() -> {
+                Files.createDirectories(target.parentFile.toPath())
+                val partial = File(target.parentFile, ".${target.name}.icebreaker-part")
+                Files.copy(source.toPath(), partial.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+                Files.move(partial.toPath(), target.toPath())
+                Logger.info(TAG, "Copied ${source.path} to ${target.path}")
+                NOTHING.copy(copied = listOf(pair))
+            }
+            sameBytes(source, target) -> NOTHING.copy(same = listOf(pair))
+            else -> {
                 Logger.info(TAG, "Kept both: ${source.path} differs from ${target.path}")
+                NOTHING.copy(differing = listOf(pair))
             }
         }
-        return runCatching {
-            Files.createDirectories(target.parentFile.toPath())
-            val partial = File(target.parentFile, ".${target.name}.icebreaker-part")
-            Files.copy(source.toPath(), partial.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
-            Files.move(partial.toPath(), target.toPath())
-            Logger.info(TAG, "Copied ${source.path} to ${target.path}")
-            Report(1, emptyList())
-        }.getOrElse {
-            Logger.warn(TAG, "Could not copy ${source.path} to ${target.path}", it)
-            NOTHING
-        }
+    }.getOrElse {
+        Logger.warn(TAG, "Could not bring ${source.path} to ${target.path}", it)
+        NOTHING.copy(failed = 1)
     }
 
     private fun exactFolders(root: File): List<File> =
@@ -84,7 +91,7 @@ class RetroArchFolderRepair(
 
     companion object {
         private const val TAG = "RetroArchFolderRepair"
-        private val NOTHING = Report(0, emptyList())
+        private val NOTHING = Report(emptyList(), emptyList())
         private val STATE_SUFFIX = Regex("\\.state(\\d*|\\.auto)(\\.png)?$")
     }
 }

@@ -653,4 +653,34 @@ class SaveUploaderTest {
             romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), false, null, any<MultipartBody.Part>(), any())
         }
     }
+
+    private fun openChoice() {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, any(), any()) } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 60L, localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT
+        )
+    }
+
+    @Test
+    fun `a save with an open choice is not uploaded`() = runTest {
+        openChoice()
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null)
+        uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        coVerify(exactly = 0) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        }
+    }
+
+    @Test
+    fun `the player's own answer uploads it`() = runTest {
+        openChoice()
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true)
+
+        assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+    }
 }

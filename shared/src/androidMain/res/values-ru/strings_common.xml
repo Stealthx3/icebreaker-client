@@ -810,6 +810,13 @@
     <string name="ui_sync_overlay_local_modified_title">Локальное сохранение изменено</string>
     <string name="ui_sync_overlay_local_modified_message">Ваше локальное сохранение для \"%1$s\" содержит изменения, которые не были сохранены в резервную копию.</string>
     <string name="ui_sync_overlay_two_saves_message">IceBreaker нашёл два разных сохранения для «%1$s» и оставил оба: с этого компьютера и из RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">Какое сохранение использовать?</string>
+    <string name="ui_sync_overlay_two_saves_note">Другое тоже останется.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">Сохранение на этом компьютере</string>
+    <string name="ui_sync_overlay_two_saves_earlier">Более раннее сохранение с этого компьютера</string>
+    <string name="ui_sync_overlay_two_saves_other_device">Сохранение с устройства %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">Сохранение на RomM</string>
+    <string name="ui_sync_overlay_two_saves_details">Сохранено: %1$s, %2$s</string>
     <string name="ui_sync_overlay_local_modified_question">Оставить локальный прогресс или восстановить ранее выбранное сохранение?</string>
     <string name="ui_sync_overlay_local_modified_apply">Применить локальное</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Сделать локальное сохранение последней версией</string>
@@ -1149,4 +1156,6 @@
     <string name="notif_save_not_placed_message">%1$s: папка сохранений эмулятора ещё не существует. Запустите эмулятор один раз, затем перезапустите IceBreaker.</string>
     <string name="notif_save_elsewhere_title">Сохранение не отправлено</string>
     <string name="notif_save_elsewhere_message">%1$s: игра сохранилась в папке, которую IceBreaker не синхронизирует. Ничего не отправлено, прежнее сохранение осталось на месте.</string>
+    <string name="notif_save_not_fetched_title">Игра не запущена</string>
+    <string name="notif_save_not_fetched_message">%1$s: не удалось получить выбранное сохранение. Ничего не изменено. Проверьте подключение к RomM и запустите игру снова.</string>
 </resources>

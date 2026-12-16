@@ -89,6 +89,7 @@ class SaveUploader @Inject constructor(
         isHardcore: Boolean = false,
         uploadedCacheId: Long? = null
     ): SaveSyncResult = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting upload")
         val client = apiClient.get()
         val api = client.getApi()
@@ -125,6 +126,11 @@ class SaveUploader @Inject constructor(
         val syncEntity = saveSyncDao.getByGameEmulatorAndChannel(
             gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId
         )
+
+        if (!forceOverwrite && awaitsChoice(syncEntity)) {
+            Logger.info(TAG, "[SaveSync] UPLOAD gameId=$gameId | The player has yet to choose between two saves, uploading nothing")
+            return@withContext SaveSyncResult.NoSaveFound
+        }
 
         val emulatorPackage = emulatorResolver.getEmulatorPackageForGame(gameId, game.platformId, game.platformSlug)
         val preferredCore = client.resolveCoreForGame(game, resolvedEmulatorId)
@@ -497,6 +503,7 @@ class SaveUploader @Inject constructor(
         uploadedCacheId: Long? = null,
         ownerApi: AccountApi? = null
     ): SaveSyncResult = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId channel=$channelName | Starting cache upload | file=${cacheFile.name}, size=${cacheFile.length()}, overwrite=$overwrite, owner=${ownerApi?.rommUserId}")
         val client = apiClient.get()
         val api = ownerApi?.api ?: client.getApi()
@@ -517,6 +524,11 @@ class SaveUploader @Inject constructor(
             client.resolveEmulatorForGame(game) ?: return@withContext SaveSyncResult.Error("Cannot determine emulator")
         } else {
             emulatorId
+        }
+        val trackedRow = saveSyncDao.getByGameEmulatorAndChannel(gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)
+        if (!overwrite && awaitsChoice(trackedRow)) {
+            Logger.info(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId | The player has yet to choose between two saves, uploading nothing")
+            return@withContext SaveSyncResult.NotConfigured
         }
         val serverEmulator = EmulatorRegistry.toServerEmulator(resolvedEmulatorId, client.resolveCoreForGame(game, resolvedEmulatorId))
 
@@ -596,6 +608,7 @@ class SaveUploader @Inject constructor(
                         saveSyncDao.updateLastUploadedHash(row.id, it)
                     }
                 }
+                trackedRow?.takeIf { awaitsChoice(it) }?.let { saveSyncDao.upsert(it.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED)) }
                 clearUserSelectedRestorePointIfSet(gameId, resolvedEmulatorId, channelName, ownerUserId)
                 pruneSlot(api, gameId, rommId, channelName, deviceId, ownerUserId, ownerApi)
                 SaveSyncResult.Success(rommSaveId = serverSave.id, serverTimestamp = serverTime)
@@ -667,6 +680,12 @@ class SaveUploader @Inject constructor(
             saveSyncDao.clearUserSelectedRestorePoint(row.id)
         }
     }
+
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    private suspend fun awaitsChoice(row: SaveSyncEntity?): Boolean =
+        asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
+            row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
 
     private suspend fun pruneSlot(
         api: RomMApi,

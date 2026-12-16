@@ -90,6 +90,7 @@ class LaunchWithSyncUseCaseTest {
         )
 
         every { preferencesRepository.userPreferences } returns MutableStateFlow(UserPreferences(saveSyncEnabled = true))
+        coEvery { saveSyncRepository.describeChoice(any()) } returns null
         coEvery { gameDao.getById(gameId) } returns game
         coEvery {
             emulatorResolver.getEmulatorPackageForGame(gameId, game.platformId, game.platformSlug)

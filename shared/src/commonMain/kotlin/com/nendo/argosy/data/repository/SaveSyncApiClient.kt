@@ -37,6 +37,7 @@ import java.io.IOException
 import java.text.Normalizer
 import java.time.Instant
 import com.nendo.argosy.data.sync.DeviceSaveTrust
+import com.nendo.argosy.domain.model.SaveChoiceDetails
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -118,28 +119,56 @@ class SaveSyncApiClient @Inject constructor(
     }
 
     /**
-     * Whether server save [saveId] comes from an IceBreaker that could upload a save started without
-     * the player's progress. Unknown counts as yes: the caller then asks instead of replacing.
+     * Where server save [saveId] comes from, for a question about it; null when the server does not
+     * answer.
      */
-    suspend fun distrustsServerSave(saveId: Long): Boolean {
+    suspend fun describeServerSave(saveId: Long): SaveChoiceDetails? = try {
+        val api = getApi()
+        api?.getSave(saveId)?.takeIf { it.isSuccessful }?.body()?.let { save ->
+            SaveChoiceDetails(
+                savedAt = parseTimestamp(save.updatedAt),
+                sizeBytes = save.fileSizeBytes,
+                deviceName = save.originDeviceId?.let { origin ->
+                    api.getDevices().takeIf { it.isSuccessful }?.body()?.firstOrNull { it.id == origin }?.name
+                },
+                isFromThisDevice = save.originDeviceId != null && save.originDeviceId == getDeviceId()
+            )
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.warn(TAG, "[SaveSync] Could not describe save $saveId: ${e.message}")
+        null
+    }
+
+    /**
+     * Whether taking server save [saveId] needs the player's word: it, or a version of its slot
+     * uploaded since [ownServerSaveId], comes from an IceBreaker that could upload a save started
+     * without the player's progress. Another device may have played on from such a save. A version
+     * that names no device RomM still lists counts as one.
+     */
+    suspend fun distrustsServerSave(saveId: Long, ownServerSaveId: Long?): Boolean {
         if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves) return false
         val api = getApi() ?: return true
         return try {
             val save = api.getSave(saveId).takeIf { it.isSuccessful }?.body() ?: return true
-            val origin = save.originDeviceId?.takeIf { it != getDeviceId() } ?: return false
+            val siblings = api.getSavesByRom(save.romId).takeIf { it.isSuccessful }?.body() ?: return true
             val devices = api.getDevices().takeIf { it.isSuccessful }?.body() ?: return true
             val known = syncPreferencesRepository.getFixedDevicesSince()
-            val device = devices.firstOrNull { it.id == origin } ?: return false
-            val distrusted = DeviceSaveTrust.distrusts(device, parseTimestamp(save.updatedAt), known[origin])
             syncPreferencesRepository.addFixedDevices(
                 devices.filter { DeviceSaveTrust.isFixed(it) && it.id !in known }.mapTo(mutableSetOf()) { it.id },
                 Instant.now()
             )
-            distrusted
+            DeviceSaveTrust.leadingTo(save, siblings, ownServerSaveId)
+                .filter { it.originDeviceId != getDeviceId() }
+                .any { version ->
+                    val device = devices.firstOrNull { it.id == version.originDeviceId }
+                    device == null || DeviceSaveTrust.distrusts(device, parseTimestamp(version.updatedAt), known[device.id])
+                }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.warn(TAG, "[SaveSync] Could not tell which device uploaded save $saveId; asking: ${e.message}")
+            Logger.warn(TAG, "[SaveSync] Could not tell where save $saveId comes from; asking: ${e.message}")
             true
         }
     }

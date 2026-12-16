@@ -81,6 +81,7 @@ fun main(args: Array<String>) {
     val options = ShellOptions.parse(args)
     val app = DesktopApplication()
     com.nendo.argosy.data.emulator.LinuxEmulatorDatabase.current
+    app.component.saveFolderUpkeep().start()
     installDesktopImageLoader(app.component.rommConnectionManager(), app.component.userCertStore())
     val viewModels = app.component.viewModelFactory()
     val keyDispatcher = app.component.keyDispatcher()
@@ -88,7 +89,6 @@ fun main(args: Array<String>) {
     gamepadDispatcher.start()
     Runtime.getRuntime().addShutdownHook(Thread({ shutDown(gamepadDispatcher) }, "argosy-shutdown"))
     app.component.hostSessionWatcher().start()
-    app.component.saveFolderUpkeep().start()
     app.component.backgroundJobs().start()
     com.nendo.argosy.platform.SteamShortcuts().refreshArtInBackground()
     val fontFamilyResolver = robotoFontFamilyResolver()

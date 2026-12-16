@@ -724,4 +724,31 @@ class CrossEmulatorSaveMigratorTest {
             source = GameSource.ROMM_SYNCED
         )
     }
+
+    @Test
+    fun `a target save that never reached the server waits for the player`() = runTest {
+        launching(BUILTIN)
+        val active = activeRow(from = STANDALONE, format = SaveCacheEntity.FORMAT_NEUTRAL)
+        targetHolds(BUILTIN, anchored = true, changed = false)
+        coEvery { orchestrator.awaitsChoice(GAME_ID, OWNER, setOf("target-hash", "target-identity")) } returns true
+
+        assertEquals(
+            CrossEmulatorSaveMigrator.Outcome.Undecided(builtinRoot.absolutePath, active),
+            migrator.migrateBeforeLaunch(GAME_ID)
+        )
+        coVerify(exactly = 0) { sigil.restoreInto(any(), any(), any()) }
+    }
+
+    @Test
+    fun `an undecided placement without Sigil reaches the launch`() = runTest {
+        launching(BUILTIN)
+        val active = activeRow(from = STANDALONE, format = SaveCacheEntity.FORMAT_NEUTRAL)
+        coEvery { sigil.localRoute(GAME_ID, BUILTIN) } returns null
+        legacyPlacement(SaveSyncOrchestrator.DiskCheck.Undecided("/saves/game.srm"))
+
+        assertEquals(
+            CrossEmulatorSaveMigrator.Outcome.Undecided("/saves/game.srm", active),
+            migrator.migrateBeforeLaunch(GAME_ID)
+        )
+    }
 }

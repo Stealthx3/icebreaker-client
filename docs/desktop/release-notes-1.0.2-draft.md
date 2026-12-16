@@ -36,10 +36,16 @@ If your progress is only on one computer, IceBreaker 1.0.2 does not replace it b
 - **Saves and save states in the old folders are copied** to the folder RetroArch reads, once, at the first start. Nothing is moved, replaced or deleted. Where the two differ, both are kept and IceBreaker asks.
 - **IceBreaker asks before replacing a save that was never uploaded**, also when you played in the emulator directly.
 - **If a game did not use the save IceBreaker put in place, nothing is uploaded** and you are told. This covers emulators other than RetroArch too.
+- **The question shows both saves**: which computer or device each comes from, when it was saved and how big it is. Once you answered, IceBreaker does not ask about the same two saves again.
+- **If the save you chose cannot be fetched, the game does not start** and nothing is changed. The question returns next time.
 - **An upload counts only once the file is really on the server.**
 - **Removing old versions spares** the last save of each of your other devices, and saves kept after a problem. **[unit tests only for other devices' saves]**
 - **If an emulator's save folder does not exist yet, IceBreaker says so** instead of writing the save where it would be lost. Start the emulator once, then restart IceBreaker.
 
 ## Known limits
 
+- A computer still on 1.0.1 that you renamed in RomM cannot be told apart from another device by its name. Its saves are taken as usual. **[read, not tested]**
+- A save whose device was deleted from RomM, or that names no device, counts as unknown: IceBreaker asks.
+- After playing on from a save state made on another device, your state is stored on RomM as a new entry. The other device's state stays as it is.
+- The first start after this update waits with syncing until the old save folders have been checked, normally a few seconds and at most about two minutes.
 - Some other emulators may still get a save in the wrong folder the first time you use them. 1.0.2 should notice and upload nothing; correcting those folders comes in a later version. **[tested with a stand-in for Dolphin, not a real game; the others are read from code: Azahar, Cemu, DuckStation, Eden, Flycast, melonDS, PCSX2, PPSSPP, RPCS3, Ryujinx, Vita3K]**

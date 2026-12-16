@@ -17,6 +17,7 @@ import com.nendo.argosy.data.sync.strategy.ReconcileAction
 import com.nendo.argosy.data.sync.strategy.SaveSyncStrategySelector
 import com.nendo.argosy.data.sync.SyncQueueState
 import com.nendo.argosy.domain.model.SaveSlotClassifier
+import com.nendo.argosy.domain.model.SaveChoiceDetails
 import com.nendo.argosy.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -421,6 +422,20 @@ class SaveSyncRepository @Inject constructor(
             return@withContext PreLaunchSyncResult.LocalIsNewer
         }
 
+        val negotiates = strategySelector.current() is NegotiatorSaveSyncStrategy
+        if (!negotiates) {
+            newestNeedingWord(gameId, rommId, effectiveChannel, existing, ownerUserId)?.let { server ->
+                Logger.info(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId channel=$effectiveChannel | newer save ${server.id} needs the player's choice | decision=LocalModified")
+                return@withContext PreLaunchSyncResult.LocalModified(
+                    localSavePath = existing?.localSavePath.orEmpty(),
+                    serverTimestamp = SaveSyncApiClient.parseTimestamp(server.updatedAt),
+                    channelName = effectiveChannel,
+                    serverSaveId = server.id,
+                    hasTwoSaves = true
+                )
+            }
+        }
+
         snapshotRouter.get().preLaunch(gameId, emulatorId, syncChannel)?.let { decision ->
             Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | snapshot sync | decision=${decision::class.simpleName}")
             return@withContext decision
@@ -497,8 +512,13 @@ class SaveSyncRepository @Inject constructor(
         val op = plan.operations.firstOrNull { SaveSyncApiClient.syncKeyOf(it.slot) == slot }
         val serverTimestamp = op?.serverUpdatedAt?.let { SaveSyncApiClient.parseTimestamp(it) } ?: Instant.now()
         val flaggedConflict = existing?.syncStatus == SaveSyncEntity.STATUS_CONFLICT
+        val replaces = op?.action == ReconcileAction.DOWNLOAD || op?.action == ReconcileAction.CONFLICT
+        if (replaces && op?.saveId?.let { syncPreferencesRepository.isServerSaveDeclined(gameId, it) } == true) {
+            Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId slot=$slot | the player already kept this device's save over ${op.saveId} | decision=LocalIsNewer")
+            return PreLaunchSyncResult.LocalIsNewer
+        }
         val distrusted = op?.action == ReconcileAction.DOWNLOAD && existing?.localSavePath != null &&
-            op.saveId?.let { apiClient.distrustsServerSave(it) } == true
+            op.saveId?.let { apiClient.distrustsServerSave(it, saveCacheDao.getActive(gameId, ownerUserId)?.rommSaveId) } == true
         val decision = when (op?.action) {
             ReconcileAction.DOWNLOAD -> if (flaggedConflict || distrusted || holdsUnsentProgress(gameId, slot, existing, ownerUserId)) {
                 PreLaunchSyncResult.LocalModified(
@@ -527,6 +547,53 @@ class SaveSyncRepository @Inject constructor(
         return decision
     }
 
+    private suspend fun newestNeedingWord(
+        gameId: Long,
+        rommId: Long,
+        slot: String,
+        existing: SaveSyncEntity?,
+        ownerUserId: Long?
+    ): com.nendo.argosy.data.remote.romm.RomMSave? {
+        if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || existing?.localSavePath == null) return null
+        val own = saveCacheDao.getActive(gameId, ownerUserId)?.rommSaveId
+        val newest = runCatching { apiClient.checkSavesForGame(gameId, rommId) }.getOrDefault(emptyList())
+            .filter { it.slot != null && SaveSyncApiClient.equalsNormalized(it.slot, slot) && !SaveSyncApiClient.isStateShapedSave(it) }
+            .maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
+            ?: return null
+        if (newest.id == own || newest.contentHash != null && newest.contentHash == existing.lastUploadedHash) return null
+        if (syncPreferencesRepository.isServerSaveDeclined(gameId, newest.id)) return null
+        return newest.takeIf { holdsUnsentProgress(gameId, slot, existing, ownerUserId) || apiClient.distrustsServerSave(it.id, own) }
+    }
+
+    /**
+     * The save the player chose could not be put in place: the choice stays open and nothing else
+     * changes. [serverSaveId] is null when that version is gone from the server.
+     */
+    suspend fun keepChoiceOpen(
+        gameId: Long,
+        rommId: Long,
+        emulatorId: String,
+        channelName: String?,
+        localSavePath: String,
+        serverSaveId: Long?
+    ) {
+        val row = entityManager.createOrUpdateSyncEntity(gameId, rommId, emulatorId, localSavePath, null, channelName)
+        saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), row.ownerUserId)
+            ?.let { saveSyncDao.upsert(it.copy(rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_CONFLICT)) }
+    }
+
+    /**
+     * The player kept this device's save: the question does not return for the same two saves, even
+     * while the upload has yet to succeed.
+     */
+    suspend fun settleKeptLocal(gameId: Long, emulatorId: String, channelName: String?, declinedServerSaveId: Long?) {
+        declinedServerSaveId?.let { syncPreferencesRepository.declineServerSave(gameId, it) }
+        val owner = syncPreferencesRepository.getRommUserId()
+        saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner)
+            ?.takeIf { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT }
+            ?.let { saveSyncDao.upsert(it.copy(syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD)) }
+    }
+
     private suspend fun holdsUnsentProgress(
         gameId: Long,
         slot: String,
@@ -537,6 +604,23 @@ class SaveSyncRepository @Inject constructor(
             ?: return false
         return active.rommSaveId == null && active.contentHash != existing?.lastUploadedHash
     }
+
+    /**
+     * The two saves behind a [PreLaunchSyncResult.LocalModified], the one on this device first, or
+     * null where the launch does not describe them.
+     */
+    suspend fun describeChoice(choice: PreLaunchSyncResult.LocalModified): Pair<SaveChoiceDetails, SaveChoiceDetails>? =
+        withContext(Dispatchers.IO) {
+            if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || choice.restoreFailed) return@withContext null
+            val file = java.io.File(choice.localSavePath).takeIf { it.exists() } ?: return@withContext null
+            val files = file.walkTopDown().filter { it.isFile }.toList()
+            val local = SaveChoiceDetails(
+                savedAt = Instant.ofEpochMilli(files.maxOfOrNull { it.lastModified() } ?: file.lastModified()),
+                sizeBytes = files.sumOf { it.length() },
+                isFromThisDevice = true
+            )
+            choice.serverSaveId?.let { apiClient.describeServerSave(it) }?.let { local to it }
+        }
 
     suspend fun markUserSelectedRestorePoint(gameId: Long, emulatorId: String, channelName: String?) =
         entityManager.markUserSelectedRestorePoint(gameId, emulatorId, channelName)

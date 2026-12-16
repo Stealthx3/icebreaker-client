@@ -484,4 +484,25 @@ class SaveSyncOrchestratorTest {
         priority = SyncPriority.SAVE_FILE,
         payloadJson = """{"emulatorId":"yuzu"}"""
     )
+
+    @Test
+    fun `a scan leaves a save with an open choice alone under either Secure Saves setting`() = runTest {
+        val disk = java.io.File.createTempFile("save", ".srm").apply { deleteOnExit() }
+        coEvery { gameDao.getDownloadedRommGameIds() } returns listOf(1L)
+        coEvery { gameDao.getByIds(any()) } returns listOf(testGame)
+        coEvery { mockApiClient.resolveEmulatorForGame(any()) } returns "eden"
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns disk.path
+        coEvery { savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            SaveLookup.Found(disk.path)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns SaveSyncEntity(
+            id = 1L, gameId = 1L, rommId = 200L, emulatorId = "eden", channelName = "autosave", rommSaveId = 60L,
+            localSavePath = disk.path, syncStatus = SaveSyncEntity.STATUS_CONFLICT
+        )
+        orchestrator.asksBeforeReplacing = true
+
+        assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves = true))
+        assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves = false))
+        coVerify(exactly = 0) { pendingSyncQueueDao.insert(any()) }
+        coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
 }

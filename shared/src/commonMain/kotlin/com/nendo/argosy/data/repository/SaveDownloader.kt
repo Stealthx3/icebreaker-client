@@ -161,6 +161,7 @@ class SaveDownloader @Inject constructor(
         knownServerSaveId: Long?,
         fromSnapshot: Boolean
     ): SaveSyncResult = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting download")
         val secureSaves = syncPreferencesRepository.isSecureSaves()
         val ownerUserId = syncPreferencesRepository.getRommUserId()
@@ -237,7 +238,7 @@ class SaveDownloader @Inject constructor(
         if (serverSave == null) {
             if (saveInfoResponse.code() == 404) {
                 Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Server save deleted (HTTP 404), dropping orphan tracking row | saveId=$saveId, syncEntityId=${syncEntity.id}")
-                saveSyncDao.deleteById(syncEntity.id)
+                if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || syncEntity.syncStatus != SaveSyncEntity.STATUS_CONFLICT) saveSyncDao.deleteById(syncEntity.id)
                 return@withContext SaveSyncResult.NoSaveFound
             }
             Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | getSave returned no body | status=${saveInfoResponse.code()}, treating as transient")
@@ -311,6 +312,13 @@ class SaveDownloader @Inject constructor(
             val cachedFilePath = syncEntity.localSavePath
                 ?.takeIf { strandedCard == null }
                 ?.takeIf { fal.exists(it) }
+                ?.takeUnless { stored ->
+                    com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves && resolvedEmulatorId.startsWith("retroarch") &&
+                        savePathResolver.constructSavePath(
+                            resolvedEmulatorId, game.title, game.platformSlug, game.localPath, preferredCore,
+                            game.saveId ?: game.titleId, gameId, folderShaped = false, emulatorPackage = emulatorPackage
+                        )?.let { File(it).parent != File(stored).parent } == true
+                }
             if (strandedCard != null) {
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | DuckStation-named card cached for a libretro save, re-resolving | stalePath=$strandedCard")
             } else if (syncEntity.localSavePath != null && cachedFilePath == null) {
@@ -875,6 +883,7 @@ class SaveDownloader @Inject constructor(
         emulatorId: String?,
         skipDeviceId: Boolean = false
     ): Boolean = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         val client = apiClient.get()
         val api = client.getApi() ?: return@withContext false
 
@@ -989,6 +998,7 @@ class SaveDownloader @Inject constructor(
         channelName: String?,
         activate: Boolean
     ): Long? = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         val client = apiClient.get()
         val api = client.getApi() ?: return@withContext null
         val deviceId = client.getDeviceId()
