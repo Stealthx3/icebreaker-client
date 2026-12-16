@@ -2276,7 +2276,11 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - A zero-length crossfade would have crashed Android when a game launched from the Columns home (Coil refuses a duration of 0). The desktop client-certificate vault lost its certificates at exit; it is now a PKCS#12 file with mode 600 in the app's data folder, which delivers most of owner decision 4 (the Secret portal is still open). `StagingLocations` and the vault have desktop tests. The rest: one helper reused, six KDocs removed, one silent failure logged.
 - The review covers our work after the conflict merge (`d5b7cde80..HEAD`), not the conflict resolutions.
 
-### 2026-12-16: PR #8's CI failures (in progress, stopped for a reboot)
+### 2026-12-16: PR #8's CI failures, and a race in orphaned-session recovery
 
-- *rules*: 30 findings, all upstream's own comments that the merge moved; tightened instead of using the `rules-exempt` label. *lint*: 8 errors that upstream does not see, since lint resolves types and permissions less well in the multiplatform module; fixed in code, not added to the baseline. *build*: KSP ran out of the Gradle heap; the build job now uses the lint job's single 12 GB JVM.
-- Compile, lint and tests on these fixes are still to run.
+- **rules:** 30 findings, all upstream's own comments that the merge moved. Tightened to the house rule; the `rules-exempt` label was not used.
+- **lint:** 8 errors upstream does not see. Lint's bundled Kotlin cannot read the shared module's newer class files, so it took five `remember` calls for Unit and lost a modifier receiver; types and `this.` are written out. `StreamPlayerActivity` checks the real `Build` constants, and the shared module declares the network permission it uses. Nothing was added to the baseline; `lintDebug` passes in every module.
+- **build:** `:app:kspDebugKotlin` runs in the Gradle JVM and ran out of its 3 GB. Tried first: one 12 GB JVM with in-process Kotlin, as lint does (48 min locally, 19.6 GB resident: rejected). Now Gradle has 5 GB, the Kotlin daemon 6 GB (was 8), and the idle daemon returns unused heap. Clean `assembleDebug -PallAbis` on 4 cores under a 15 GB limit: under 12 min, 10 GB peak, no swap. When checking such flags, look for "Kotlin daemon" errors in the log: with an invalid pair Gradle compiled without the daemon and still said BUILD SUCCESSFUL.
+- **Race, upstream's own code (v3.5.0):** `checkOrphanedSession` scheduled its recheck while still holding the recovery gate. A recheck that ran before the release gave up silently, and the session waited for the next app start. It now schedules after the release; the new test fails on the old code. This is what made `PlaySessionTrackerNoticesTest` fail now and then, not a busy machine as noted on 15 Dec. Candidate to offer upstream (owner's call).
+- **Tests:** `:shared:desktopTest` 238/238 and `:app:testDebugUnitTest` 9,594/9,594, twice in a row.
+- The vmlab scripts use the new app ID.

@@ -296,6 +296,7 @@ actual class PlaySessionTracker @Inject constructor(
             saveRecoveryGate.markComplete()
             return
         }
+        var recheck: (() -> Unit)? = null
         try {
             if (_activeSession.value != null) return
             val orphaned = preferencesRepository.getPersistedSession() ?: run {
@@ -311,7 +312,7 @@ actual class PlaySessionTracker @Inject constructor(
                     return
                 }
                 OrphanVerdict.RECHECK -> {
-                    scheduleOrphanRecheck(orphaned, msSinceStart)
+                    recheck = { scheduleOrphanRecheck(orphaned, msSinceStart) }
                     return
                 }
                 OrphanVerdict.END -> Unit
@@ -321,6 +322,7 @@ actual class PlaySessionTracker @Inject constructor(
         } finally {
             saveRecoveryGate.releaseSessionEnd()
             saveRecoveryGate.markComplete()
+            recheck?.invoke()
         }
     }
 

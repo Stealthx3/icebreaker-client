@@ -14,6 +14,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ class PlaySessionTrackerNoticesTest {
         return dagger.Lazy<T> { instance }
     }
 
-    private fun tracker() = PlaySessionTracker(
+    private fun tracker(gate: SaveRecoveryGate = SaveRecoveryGate()) = PlaySessionTracker(
         application = mockk(relaxed = true),
         gameDao = gameDao,
         overlayWriter = mockk(relaxed = true),
@@ -85,7 +86,7 @@ class PlaySessionTrackerNoticesTest {
         emulatorResolver = mockk(relaxed = true),
         fileAccessLayer = mockk(relaxed = true),
         socialRepository = lazyMock(),
-        saveRecoveryGate = SaveRecoveryGate(),
+        saveRecoveryGate = gate,
         reconcileAchievementsOnSessionEndUseCase = lazyMock(),
         savePathAuthority = mockk(relaxed = true),
         sessionSaveFinalizer = sessionSaveFinalizer,
@@ -322,6 +323,29 @@ class PlaySessionTrackerNoticesTest {
         }
         assertEquals(gameId, tracker.activeSession.value?.gameId)
         coVerify(exactly = 0) { sessionSaveFinalizer.finalize(any()) }
+    }
+
+    @Test
+    fun `the recheck waits for the first check to let go of the recovery gate`() = runTest {
+        coEvery { preferencesRepository.getPersistedSession() } returns persisted
+        every { permissionHelper.isPackageOnScreenOrRecent(any(), any(), any()) } returnsMany listOf(false, true)
+        every { processUptime.sinceStartMs() } returnsMany listOf(
+            ProcessUptime.VERDICT_GRACE_MS - 1,
+            ProcessUptime.VERDICT_GRACE_MS
+        )
+        val gate = spyk(SaveRecoveryGate())
+        every { gate.releaseSessionEnd() } answers {
+            Thread.sleep(300)
+            callOriginal()
+        }
+        val tracker = tracker(gate)
+
+        tracker.checkOrphanedSession()
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) { tracker.activeSession.first { it != null } }
+        }
+        assertEquals(gameId, tracker.activeSession.value?.gameId)
     }
 
     @Test

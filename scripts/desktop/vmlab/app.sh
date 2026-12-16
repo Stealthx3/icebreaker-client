@@ -8,8 +8,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lab.sh"
 profile=$1 action=$2; shift 2
-app=io.github.stealthx3.ArgosyDesktop
-ref=https://stealthx3.github.io/argosy-desktop/$app.flatpakref
+app=io.github.stealthx3.icebreaker-client
+ref=https://stealthx3.github.io/icebreaker-client/$app.flatpakref
 pipe="\$HOME/.var/app/$app/cache/key-pipe"
 session_env='eval "$(systemctl --user show-environment | grep -E "^(DISPLAY|WAYLAND_DISPLAY|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP|XAUTHORITY)=" | sed "s/^/export /")"'
 case "$action" in
@@ -26,8 +26,8 @@ case "$action" in
             sleep 2
         fi
         "$here/exec.sh" "$profile" --user "$session_env; mkdir -p \$HOME/.var/app/$app/cache; rm -f $pipe; mkfifo $pipe; echo \"session \$XDG_SESSION_TYPE \$XDG_CURRENT_DESKTOP DISPLAY=\$DISPLAY WAYLAND_DISPLAY=\$WAYLAND_DISPLAY\"; setsid nohup flatpak run $app --key-pipe=$pipe $* > \$HOME/argosy-vm.log 2>&1 < /dev/null &" ;;
-    term) "$here/exec.sh" "$profile" --user "pid=\$(pgrep -u tester -f '^[/]app/lib/argosy-desktop/bin/argosy-desktop' | head -1); [ -n \"\$pid\" ] || { echo 'not running'; exit 1; }; t0=\$(date +%s%N); kill -TERM \$pid; while kill -0 \$pid 2>/dev/null; do sleep 0.1; [ \$(( (\$(date +%s%N) - t0) / 1000000 )) -gt 10000 ] && { echo 'still running after 10 s'; exit 1; }; done; echo \"exited in \$(( (\$(date +%s%N) - t0) / 1000000 )) ms\"" ;;
+    term) "$here/exec.sh" "$profile" --user "pid=\$(pgrep -u tester -f '^[/]app/lib/icebreaker/bin/icebreaker' | head -1); [ -n \"\$pid\" ] || { echo 'not running'; exit 1; }; t0=\$(date +%s%N); kill -TERM \$pid; while kill -0 \$pid 2>/dev/null; do sleep 0.1; [ \$(( (\$(date +%s%N) - t0) / 1000000 )) -gt 10000 ] && { echo 'still running after 10 s'; exit 1; }; done; echo \"exited in \$(( (\$(date +%s%N) - t0) / 1000000 )) ms\"" ;;
     kill) "$here/exec.sh" "$profile" --user "flatpak kill $app 2>/dev/null; echo killed" ;;
-    status) "$here/exec.sh" "$profile" --user "pgrep -a -u tester -f '^[/]app/lib/argosy-desktop/bin/argosy-desktop' | cut -c1-120; [ \${PIPESTATUS[0]} = 0 ] || echo 'not running'" ;;
+    status) "$here/exec.sh" "$profile" --user "pgrep -a -u tester -f '^[/]app/lib/icebreaker/bin/icebreaker' | cut -c1-120; [ \${PIPESTATUS[0]} = 0 ] || echo 'not running'" ;;
     *) echo "unknown action $action" >&2; exit 2 ;;
 esac
