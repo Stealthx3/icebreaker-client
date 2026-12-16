@@ -1,7 +1,7 @@
 package com.nendo.argosy.platform
 
 import com.nendo.argosy.data.preferences.DisplayProfile
-import com.nendo.argosy.ui.screens.firstrun.displaySetupFocus
+import com.nendo.argosy.ui.screens.setup.setupDisplayFrom
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,7 +27,9 @@ class DisplayProfileTest {
     fun gameModeOffersNoDesktopChoice() {
         assertEquals(listOf(DisplayProfile.HANDHELD, DisplayProfile.TV), DisplayProfile.choices(gameMode = true))
         assertEquals(DisplayProfile.entries, DisplayProfile.choices(gameMode = false))
-        assertEquals(1, displaySetupFocus(DisplayProfile.TV, DisplayProfile.choices(gameMode = true)))
+        val display = setupDisplayFrom(DisplayProfile.DESKTOP, DisplayProfile.TV, gameMode = true)
+        assertEquals(DisplayProfile.choices(gameMode = true), display.choices)
+        assertEquals(DisplayProfile.TV, display.selected)
     }
 
     @Test
@@ -66,7 +68,11 @@ class DisplayProfileTest {
 
     @Test
     fun displaySetupStartsOnTheDetectedProfile() {
-        assertEquals(DisplayProfile.TV.ordinal, displaySetupFocus(DisplayProfile.TV))
-        assertEquals(DisplayProfile.DESKTOP.ordinal, displaySetupFocus(null))
+        assertEquals(DisplayProfile.TV, setupDisplayFrom(null, DisplayProfile.TV, gameMode = false).selected)
+        assertEquals(DisplayProfile.DESKTOP, setupDisplayFrom(null, null, gameMode = false).selected)
+        assertEquals(
+            DisplayProfile.HANDHELD,
+            setupDisplayFrom(DisplayProfile.HANDHELD, DisplayProfile.TV, gameMode = false).selected
+        )
     }
 }

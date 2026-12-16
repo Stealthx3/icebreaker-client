@@ -49,7 +49,7 @@ class DesktopDatabaseFactoryTest {
         val version = db.useReaderConnection { conn ->
             conn.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) }
         }
-        assertEquals(222L, version)
+        assertEquals(245L, version)
     }
 
     @Test

@@ -117,7 +117,8 @@ internal fun desktopSetupPlan(offers: SetupOffers): List<SetupPage> = buildList 
 }
 
 internal fun displayTargets(display: SetupDisplayState): List<SetupTarget> =
-    display.choices.map { SetupTarget.DisplayCard(it) } + display.options.map { SetupTarget.DisplayRow(it) }
+    display.choices.map<DisplayProfile, SetupTarget> { SetupTarget.DisplayCard(it) } +
+        display.options.map { SetupTarget.DisplayRow(it) }
 
 internal fun sandboxTargets(state: SetupUiState): List<SetupTarget>? =
     if (state.offers.desktop) state.desktop.sandbox.missing.map { SetupTarget.Sandbox(it) } else null

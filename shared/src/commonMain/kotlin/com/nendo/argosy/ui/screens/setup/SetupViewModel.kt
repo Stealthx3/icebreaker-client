@@ -120,7 +120,9 @@ class SetupViewModel @Inject constructor(
         personalize.state
     ) { base, folderState, platformState, cores, personal ->
         base.withPersonal(personal).copy(folders = folderState, platforms = platformState, cores = cores)
-    }.combine(desktop.state) { base, desktopState -> base.copy(desktop = desktopState) }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupUiState())
+    }.combine(desktop.state) { base, desktopState ->
+        base.copy(desktop = desktopState)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupUiState())
 
     val buttonCheck: ButtonCheckController get() = personalize.buttonCheck
 
