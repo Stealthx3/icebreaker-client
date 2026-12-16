@@ -2250,3 +2250,15 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **DI:** upstream's `MusicLibraryModule` and `MetadataModule` (Hilt `@InstallIn`) to androidMain, their bindings mirrored in `DesktopAppModule`; `AndroidKeyStoreVault` split to androidMain with an in-memory `DesktopClientKeyVault` (client certificates come after the merge, owner decision 4); the running-game notice copy bound.
 - **Rehome refined:** new upstream files whose Android use the import rewriter covers now live in commonMain (40 more).
 - **State:** `:shared:compileKotlinDesktop` passes KSP and Dagger; Kotlin reports 2,365 errors in 210 files, mostly Android APIs in new commonMain files (breakdown in the shared notes to-do file). Paced: stopped at 77% of the weekly limit (coordinator's line 85%).
+
+### 2026-12-15: step 8 unit 3, desktop and Android compile; Android tests nearly green
+
+- **Compile:** `:shared:compileKotlinDesktop` (from 2,365 errors), `:shared:compileDebugKotlinAndroid` and `:app:compileDebugKotlin` pass.
+- **Mistakes of unit 1, found and fixed here:** taking upstream's side for every `androidMain` hunk dropped 208 English desktop strings (114 in each of seven languages) and the `actual` markers of dozens of Android members. New `scripts/desktop/merge/expect_sync.py` restores markers and carries changed signatures from Android to expect and desktop; run it after every merge. New upstream strings and drawables had stayed in `app/src/main/res`; moved to `shared/src/androidMain/res`. `landing_check.py` then found one lost DAO change and the font loader; both re-applied.
+- **`UserPreferences` passed the JVM's 255-parameter limit** (upstream 242, plus our 5 and the default-argument masks): every class load failed with `ClassFormatError`. Our five desktop fields are nested in `DesktopPreferences`; the old names stay as read-only properties. Upstream is close to the limit itself.
+- **Desktop behavior decided while writing seams:**
+  - `RomStagingManager` is shared now: every v3.5.0 download stages, and the desktop stub would have crashed all of them. Staging stays on the destination's file system (`StagingLocations`: the app's data folder, or `.icebreaker-staging` at the top writable folder of another drive).
+  - Upstream dropped the default library folder; `storageBase()` still falls back to `~/Games/IceBreaker` on desktop, so installs that never picked a folder keep their library.
+  - `ConnectedControllerTracker` has a full desktop version (pads, events, profiles). Pad ids stay `vendor:product:descriptor`; upstream's same-model fallback covers a pad on another USB port.
+  - Hidden or inert on desktop for now: gameplay videos (falls back to art), RomM streaming, music playback, store markers, Bluetooth pairing, shader compiler.
+- **Tests:** `:app:testDebugUnitTest` 9,588 of 9,593. `scripts/desktop/test-causes.py` groups failures by root cause.

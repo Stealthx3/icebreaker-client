@@ -174,8 +174,6 @@ data class UserPreferences(
     val selectLCombo: String = "quick_menu",
     val selectRCombo: String = "quick_settings",
     val menuWrapMode: MenuWrapMode = MenuWrapMode.HARD_STOP,
-    val controllerInputMode: ControllerInputMode = ControllerInputMode.AUTO,
-    val navigationButtonMaps: NavigationButtonMaps = NavigationButtonMaps(),
     val selectSwapMode: SelectSwapMode = SelectSwapMode.HOLD,
     val openNavigationKey: Int = ControlsPreferences.DEFAULT_OPEN_NAVIGATION_KEY,
     val openQuickPanelKey: Int = ControlsPreferences.DEFAULT_OPEN_QUICK_PANEL_KEY,
@@ -256,9 +254,6 @@ data class UserPreferences(
     val hideSystemNavigationBar: Boolean = true,
     val hideSystemStatusBar: Boolean = true,
     val screenOrientation: ScreenOrientationMode = ScreenOrientationMode.AUTO,
-    val startFullScreen: Boolean = false,
-    val displayProfile: DisplayProfile? = null,
-    val safeAreaPercent: Int? = null,
     val lockScreenArt: Boolean = true,
     val homeAppAvailable: Boolean = true,
     val iconPack: String? = null,
@@ -375,8 +370,15 @@ data class UserPreferences(
     val igdbClientId: String? = null,
     val igdbClientSecret: String? = null,
     val hasheousEnabled: Boolean = true,
-    val libretroThumbnailsEnabled: Boolean = true
+    val libretroThumbnailsEnabled: Boolean = true,
+    val desktop: DesktopPreferences = DesktopPreferences()
 ) {
+    val controllerInputMode: ControllerInputMode get() = desktop.controllerInputMode
+    val navigationButtonMaps: NavigationButtonMaps get() = desktop.navigationButtonMaps
+    val startFullScreen: Boolean get() = desktop.startFullScreen
+    val displayProfile: DisplayProfile? get() = desktop.displayProfile
+    val safeAreaPercent: Int? get() = desktop.safeAreaPercent
+
     val isSocialLinked: Boolean get() = socialSessionToken != null
 
     val isJellyfinSignedIn: Boolean get() = !jellyfinAccessToken.isNullOrBlank()
@@ -387,4 +389,16 @@ data class StatusBarPreferences(
     val showBattery: Boolean = true,
     val showNetwork: Boolean = false,
     val compact: Boolean = false
+)
+
+/**
+ * The settings only the Linux desktop has, nested so [UserPreferences] stays under the JVM's limit
+ * of 255 parameters.
+ */
+data class DesktopPreferences(
+    val controllerInputMode: ControllerInputMode = ControllerInputMode.AUTO,
+    val navigationButtonMaps: NavigationButtonMaps = NavigationButtonMaps(),
+    val startFullScreen: Boolean = false,
+    val displayProfile: DisplayProfile? = null,
+    val safeAreaPercent: Int? = null
 )
