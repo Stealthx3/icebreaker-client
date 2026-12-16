@@ -626,4 +626,33 @@ class SaveSyncOrchestratorTest {
         coVerify(exactly = 0) { mockApiClient.downloadSave(any(), any(), any(), any(), any()) }
         coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == used && it.rommSaveId == 2L }) }
     }
+
+    private fun syncRemembers(path: String, hash: String) {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(1L, "retroarch", "autosave", any()) } returns
+            makeSyncEntity(id = 1L).copy(
+                emulatorId = "retroarch", localSavePath = path, syncStatus = SaveSyncEntity.STATUS_SYNCED,
+                lastUploadedHash = hash, localContentHash = hash
+            )
+    }
+
+    @Test
+    fun `Sync and the conflict list find the save the game uses and open the question with it`() = runTest {
+        val used = savedIn("pce", "progress")
+        theGameUses(used)
+        syncRemembers(savedIn("pce-fast", "placed"), "placed")
+
+        assertTrue(orchestrator.asksAboutMovedSave(1L, "retroarch", null))
+
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == used }) }
+    }
+
+    @Test
+    fun `Sync and the conflict list ask nothing when both folders hold the same save`() = runTest {
+        theGameUses(savedIn("pce", "placed"))
+        syncRemembers(savedIn("pce-fast", "placed"), "placed")
+
+        assertEquals(false, orchestrator.asksAboutMovedSave(1L, "retroarch", null))
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
 }

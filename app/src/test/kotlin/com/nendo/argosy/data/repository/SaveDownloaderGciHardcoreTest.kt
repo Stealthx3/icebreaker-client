@@ -37,6 +37,7 @@ class SaveDownloaderGciHardcoreTest {
     private val saveSyncDao: SaveSyncDao = mockk(relaxed = true)
     private val saveCacheManager: SaveCacheManager = mockk(relaxed = true)
     private val saveArchiver: SaveArchiver = mockk(relaxed = true)
+    private val fal: com.nendo.argosy.data.storage.FileAccessLayer = mockk(relaxed = true)
     private val gciSaveHandler: GciSaveHandler = mockk(relaxed = true)
     private val savePathResolver: com.nendo.argosy.data.sync.SavePathResolver = mockk(relaxed = true)
     private val emulatorResolver: com.nendo.argosy.data.emulator.EmulatorResolver = mockk(relaxed = true)
@@ -55,7 +56,7 @@ class SaveDownloaderGciHardcoreTest {
             savePathResolver = savePathResolver,
             syncPreferencesRepository = mockk(relaxed = true),
             saveCacheManager = dagger.Lazy { saveCacheManager },
-            fal = mockk(relaxed = true),
+            fal = fal,
             switchSaveHandler = mockk(relaxed = true),
             gciSaveHandler = gciSaveHandler,
             apiClient = dagger.Lazy { apiClient },
@@ -159,5 +160,42 @@ class SaveDownloaderGciHardcoreTest {
         downloader.downloadSave(gameId, "dolphin")
 
         coVerify(exactly = 1) { gciSaveHandler.extractDownload(any(), any()) }
+    }
+
+    private val remembered = "/old/GC/USA/Card A/01-GZLE-DATA.gci"
+    private val used = "/now/GC/USA/Card A/01-GZLE-DATA.gci"
+
+    private fun dolphinMoved() {
+        downloader.putsBack = true
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "dolphin", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "dolphin", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, localSavePath = remembered, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        every { fal.exists(any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns used
+    }
+
+    @Test
+    fun `a GameCube download backs up the file Dolphin uses, not only the one sync remembers`() = runTest {
+        dolphinMoved()
+
+        downloader.downloadSave(gameId, "dolphin")
+
+        io.mockk.coVerifyOrder {
+            saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", used)
+            gciSaveHandler.extractDownload(any(), any())
+        }
+        coVerify { saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", remembered) }
+    }
+
+    @Test
+    fun `a GameCube download writes nothing when the file Dolphin uses cannot be backed up`() = runTest {
+        dolphinMoved()
+        coEvery { saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", used) } returns false
+
+        assertTrue(downloader.downloadSave(gameId, "dolphin") is SaveSyncResult.Error)
+
+        coVerify(exactly = 0) { gciSaveHandler.extractDownload(any(), any()) }
     }
 }

@@ -572,4 +572,23 @@ class SaveSyncRepositoryPreLaunchTest {
 
         coVerify(exactly = 1) { orchestrator.replaceDisk(game, emulatorId, active, "/saves/core/save.srm", locksUnsent = true) }
     }
+
+    @Test
+    fun `Sync neither uploads nor downloads while two saves on this computer wait for a choice`() = runTest {
+        coEvery { orchestrator.asksAboutMovedSave(gameId, emulatorId, "autosave") } returns true
+
+        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+
+        coVerify(exactly = 0) { conflictResolver.analyzeChannel(any(), any(), any()) }
+        coVerify(exactly = 0) { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `Sync goes on when there is nothing to ask`() = runTest {
+        coEvery { orchestrator.asksAboutMovedSave(any(), any(), any()) } returns false
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.InSync
+
+        assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+    }
 }
