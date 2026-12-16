@@ -312,7 +312,7 @@ internal data class PlatformDetailVisibility(
                     .familyBaseIdFor(config.effectiveEmulatorId ?: "") == "eden",
             showDecompressNsw = com.nendo.argosy.data.download.ZipExtractor
                 .isNswPlatform(config.platform.slug),
-            showEmulatorOptions = config.effectiveEmulatorPackage != null &&
+            showEmulatorOptions = PlatformFeatures.emulatorConfigEditing && config.effectiveEmulatorPackage != null &&
                 !config.effectiveEmulatorIsRetroArch &&
                 config.effectiveEmulatorId
                     ?.takeIf { it != EmulatorRegistry.BUILTIN_ID }

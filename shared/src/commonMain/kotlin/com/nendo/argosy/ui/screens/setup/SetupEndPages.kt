@@ -86,5 +86,6 @@ internal fun DonePage(state: SetupUiState, viewModel: SetupViewModel) {
             localLibrary = state.offers.localLibrary,
             scan = state.metadataScan,
         )
+        SteamOfferNote(state.desktop.steam)
     }
 }

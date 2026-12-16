@@ -188,6 +188,7 @@ fun SetupScreen(
                 onHintClick = { if (it == InputButton.SELECT) DualScreenManagerHolder.instance?.swapRoles() }
             )
         }
+        if (state.offers.desktop) SetupDesktopFooter(state = state, viewModel = viewModel)
     }
 
     if (state.loaded) {
@@ -199,6 +200,8 @@ fun SetupScreen(
     }
 
     SetupKeyboards(state = state, viewModel = viewModel)
+
+    if (state.offers.desktop) SandboxGrantModal(state = state, viewModel = viewModel)
 
     picker?.let { shown ->
         FileBrowserScreen(
@@ -246,7 +249,13 @@ private fun SetupPageContent(state: SetupUiState, viewModel: SetupViewModel) {
         SetupPage.WELCOME -> WelcomePage(state = state, onStart = { viewModel.tap(SetupTarget.Action(SetupActionId.PRIMARY)) })
         SetupPage.LIBRARY -> LibraryPage(state = state, viewModel = viewModel)
         SetupPage.METADATA_PROVIDERS -> MetadataProvidersPage(state = state, viewModel = viewModel)
-        SetupPage.PERMISSIONS -> PermissionsPage(state = state, viewModel = viewModel)
+        SetupPage.DISPLAY_PROFILE -> DisplayProfilePage(state = state, viewModel = viewModel)
+        SetupPage.EMULATORS -> EmulatorsPage(state = state, viewModel = viewModel)
+        SetupPage.PERMISSIONS -> if (state.offers.desktop) {
+            SandboxPermissionsPage(state = state, viewModel = viewModel)
+        } else {
+            PermissionsPage(state = state, viewModel = viewModel)
+        }
         SetupPage.ACCESSIBILITY -> AccessibilityPage(state = state, viewModel = viewModel)
         SetupPage.FOLDERS -> FoldersPage(state = state, viewModel = viewModel)
         SetupPage.SAVE_SYNC -> SaveSyncPage(state = state, viewModel = viewModel)

@@ -272,7 +272,8 @@ data class SetupUiState(
     val gamepadConnected: Boolean = false,
     val controllerNintendo: Boolean = false,
     val buttonCheck: ButtonCheckState = ButtonCheckState(),
-    val look: SetupLookState = SetupLookState()
+    val look: SetupLookState = SetupLookState(),
+    val desktop: SetupDesktopState = SetupDesktopState()
 ) {
     val plan: List<SetupPage> get() = setupPlan(offers)
 

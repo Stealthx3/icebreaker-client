@@ -487,7 +487,7 @@ class ArgosyViewModel @Inject constructor(
             val pages = allDrawerItems.filter { availability.allows(it.route) }
             val customGrid = preferencesRepository.latest?.homeLayout?.selected ==
                 com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID
-            if (!customGrid) return pages
+            if (!customGrid || !com.nendo.argosy.platform.PlatformFeatures.gridEditing) return pages
             val afterHome = pages.indexOfFirst { it.route == Screen.Home.route } + 1
             return pages.take(afterHome) + EDIT_HOME_DRAWER_ITEM + pages.drop(afterHome)
         }

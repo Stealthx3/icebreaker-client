@@ -11,5 +11,9 @@ actual object PlatformFeatures {
     actual val systemApp: Boolean = true
     actual val desktopWindow: Boolean = false
     actual val steamShortcut: Boolean = false
+    actual val music: Boolean = true
+    actual val streaming: Boolean = true
+    actual val gridEditing: Boolean = true
+    actual val emulatorConfigEditing: Boolean = true
     actual val darkThemeByDefault: Boolean = false
 }

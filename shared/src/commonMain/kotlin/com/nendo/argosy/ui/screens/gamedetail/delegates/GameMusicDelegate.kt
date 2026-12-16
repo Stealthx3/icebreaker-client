@@ -17,7 +17,7 @@ class GameMusicDelegate @Inject constructor(
     private val playback: MusicPlayback
 ) {
     suspend fun hasMusic(gameId: Long): Boolean =
-        musicGuarded(TAG, "recommendations") { stats.recommendationsForGame(gameId, 1) }
+        com.nendo.argosy.platform.PlatformFeatures.music && musicGuarded(TAG, "recommendations") { stats.recommendationsForGame(gameId, 1) }
             ?.tracks?.isNotEmpty() == true
 
     suspend fun play(gameId: Long, label: String?): Boolean {

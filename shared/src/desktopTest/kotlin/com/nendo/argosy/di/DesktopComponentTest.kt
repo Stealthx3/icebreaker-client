@@ -56,7 +56,7 @@ class DesktopComponentTest {
     @Test
     fun everyViewModelIsBuiltFromTheGraph() {
         val viewModels = component.viewModelComponentFactory().create(SavedStateHandle()).viewModels()
-        assertTrue(viewModels.keys.any { it.simpleName == "FirstRunViewModel" })
+        assertTrue(viewModels.keys.any { it.simpleName == "SetupViewModel" })
         assertTrue(viewModels.size >= 32)
         val failures = viewModels.mapNotNull { (key, provider) ->
             runCatching { provider.get() }.exceptionOrNull()?.let { key.simpleName to it }

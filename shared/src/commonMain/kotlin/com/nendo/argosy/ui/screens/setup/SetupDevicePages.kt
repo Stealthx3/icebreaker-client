@@ -172,7 +172,7 @@ fun companionFor(state: SetupUiState, swaps: ButtonGlyphSwaps): SetupCompanionSt
             localLibrary = state.offers.localLibrary,
             scan = state.metadataScan
         )
-        SetupPage.WELCOME, SetupPage.DEFAULT_HOME -> SetupCompanionBody.Brand
+        SetupPage.WELCOME, SetupPage.DEFAULT_HOME, SetupPage.DISPLAY_PROFILE, SetupPage.EMULATORS -> SetupCompanionBody.Brand
     }
     val title = if (state.page == SetupPage.SCREENS && screensUseSwapRow(state)) {
         R.string.setup_screens_companion_title

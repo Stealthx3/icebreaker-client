@@ -2,6 +2,8 @@ package com.nendo.argosy.ui.screens.setup
 
 import androidx.annotation.StringRes
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.model.SandboxPermission
+import com.nendo.argosy.data.preferences.DisplayProfile
 import com.nendo.argosy.domain.model.ArgosyPermission
 import com.nendo.argosy.domain.model.PermissionAvailability
 import com.nendo.argosy.domain.model.ScreenRole
@@ -34,6 +36,10 @@ sealed interface SetupTarget {
     data object HomeLayout : SetupTarget
     data object LibraryLayout : SetupTarget
     data object BoxArtShape : SetupTarget
+    data class DisplayCard(val profile: DisplayProfile) : SetupTarget
+    data class DisplayRow(val option: DisplayOption) : SetupTarget
+    data class Sandbox(val permission: SandboxPermission) : SetupTarget
+    data class EmulatorAccess(val appId: String) : SetupTarget
     data class Action(val id: SetupActionId) : SetupTarget
 }
 
@@ -49,7 +55,8 @@ enum class SetupActionId {
     DECLINE_HOME,
     DECLINE_USAGE,
     CHECK_AGAIN,
-    SKIP_CUSTOMIZATION
+    SKIP_CUSTOMIZATION,
+    ADD_TO_STEAM
 }
 
 data class SetupActionSpec(
@@ -148,6 +155,7 @@ fun actionsFor(state: SetupUiState): List<SetupActionSpec> = when (state.page) {
         )
     }
     SetupPage.BUTTON_CHECK -> emptyList()
+    SetupPage.DISPLAY_PROFILE, SetupPage.EMULATORS -> listOf(primary(R.string.setup_permissions_primary_next))
     SetupPage.THEME, SetupPage.HOME_LAYOUT, SetupPage.LIBRARY_LOOK -> listOf(
         SetupActionSpec(SetupActionId.SKIP_CUSTOMIZATION, R.string.setup_look_button_skip),
         primary(R.string.setup_look_button_next)
@@ -158,7 +166,7 @@ fun actionsFor(state: SetupUiState): List<SetupActionSpec> = when (state.page) {
             primary(R.string.setup_done_button_set_home)
         )
     } else {
-        listOf(primary(R.string.setup_done_button_go_home))
+        steamActions(state) + primary(R.string.setup_done_button_go_home)
     }
 }
 
@@ -232,6 +240,8 @@ private fun primary(@StringRes label: Int, hiddenWhenDocked: Boolean = false) =
 
 fun contentTargetsFor(state: SetupUiState): List<SetupTarget> = when (state.page) {
     SetupPage.WELCOME, SetupPage.DONE, SetupPage.DEFAULT_HOME, SetupPage.BUTTON_CHECK -> emptyList()
+    SetupPage.DISPLAY_PROFILE -> displayTargets(state.desktop.display)
+    SetupPage.EMULATORS -> emulatorTargets(state)
     SetupPage.SCREENS -> if (screensUseSwapRow(state)) {
         listOf(SetupTarget.SwapScreens)
     } else {
@@ -252,7 +262,7 @@ fun contentTargetsFor(state: SetupUiState): List<SetupTarget> = when (state.page
         LibraryView.APPROVE, LibraryView.SIGNED_IN -> emptyList()
     }
     SetupPage.METADATA_PROVIDERS -> ProviderField.entries.map { SetupTarget.Provider(it) }
-    SetupPage.PERMISSIONS -> buildList {
+    SetupPage.PERMISSIONS -> sandboxTargets(state) ?: buildList {
         if (state.access.showsUsageRestrictedStep) {
             add(SetupTarget.AccessibilityStep(AccessibilityStepKind.RESTRICTED_SETTINGS))
         }
@@ -294,7 +304,7 @@ fun pageSatisfied(state: SetupUiState): Boolean = when (state.page) {
     SetupPage.LIBRARY -> state.signIn.view == LibraryView.SIGNED_IN ||
         (state.signIn.view == LibraryView.CHOICE && state.libraryChoice == LibraryChoice.LOCAL && state.facts.libraryLocal)
     SetupPage.METADATA_PROVIDERS -> state.page.seenToken in state.facts.pagesSeen
-    SetupPage.PERMISSIONS -> firstUnmetRequired(state.access, state.facts) == null
+    SetupPage.PERMISSIONS -> firstUnmetRequired(state.access, state.facts) == null && sandboxFocus(state) == null
     SetupPage.ACCESSIBILITY -> firstIncompleteStep(state.access) == null
     SetupPage.FOLDERS -> SetupRouter.isSatisfied(SetupItem.ROM_FOLDER, state.facts) &&
         state.folders.selectedRomPath != null &&
@@ -302,7 +312,8 @@ fun pageSatisfied(state: SetupUiState): Boolean = when (state.page) {
     SetupPage.SAVE_SYNC -> SetupRouter.isSatisfied(SetupItem.SAVE_SYNC, state.facts)
     SetupPage.DEFAULT_HOME -> SetupRouter.isSatisfied(SetupItem.DEFAULT_HOME, state.facts)
     SetupPage.PLATFORMS, SetupPage.SCREENS, SetupPage.CONTROLLER, SetupPage.BUTTON_CHECK,
-    SetupPage.THEME, SetupPage.HOME_LAYOUT, SetupPage.LIBRARY_LOOK ->
+    SetupPage.THEME, SetupPage.HOME_LAYOUT, SetupPage.LIBRARY_LOOK,
+    SetupPage.DISPLAY_PROFILE, SetupPage.EMULATORS ->
         state.page.seenToken in state.facts.pagesSeen
 }
 
@@ -325,7 +336,9 @@ private fun choiceFocus(state: SetupUiState): SetupTarget? {
                 else -> content.firstOrNull()
             }
         }
-        SetupPage.PERMISSIONS -> firstUnmetRequired(state.access, state.facts)?.let { missing ->
+        SetupPage.DISPLAY_PROFILE -> SetupTarget.DisplayCard(state.desktop.display.selected)
+        SetupPage.EMULATORS -> emulatorFocus(state)
+        SetupPage.PERMISSIONS -> sandboxFocus(state) ?: firstUnmetRequired(state.access, state.facts)?.let { missing ->
             if (missing == ArgosyPermission.USAGE_ACCESS && state.access.usageRestrictedStepPending) {
                 SetupTarget.AccessibilityStep(AccessibilityStepKind.RESTRICTED_SETTINGS)
             } else {
@@ -410,6 +423,9 @@ fun leadFor(state: SetupUiState): SetupStepLead = when (state.page) {
     } else {
         SetupStepLead(R.string.setup_controller_none_title, R.string.setup_controller_none_body)
     }
+    SetupPage.DISPLAY_PROFILE ->
+        SetupStepLead(R.string.firstrun_display_setup_title, R.string.firstrun_display_setup_description)
+    SetupPage.EMULATORS -> SetupStepLead(R.string.firstrun_emulators_title, R.string.firstrun_emulators_intro)
     SetupPage.BUTTON_CHECK -> SetupStepLead(R.string.setup_check_title, R.string.setup_check_purpose)
     SetupPage.THEME -> SetupStepLead(R.string.setup_look_theme_title, R.string.setup_look_theme_purpose)
     SetupPage.HOME_LAYOUT -> SetupStepLead(R.string.setup_look_home_title, R.string.setup_look_home_purpose)

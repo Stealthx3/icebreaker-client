@@ -242,7 +242,7 @@ internal sealed class MainSettingsItem(
         Icons.Default.LibraryMusic,
         R.string.settings_navidrome_main_title,
         "connections",
-        { PlatformFeatures.jellyfin }
+        { PlatformFeatures.music }
     )
 
     data object Permissions : MainSettingsItem(

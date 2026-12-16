@@ -16,6 +16,7 @@ import com.nendo.argosy.ui.screens.setup.components.SetupSegment
  */
 enum class SetupPage(val seenToken: String? = null) {
     WELCOME,
+    DISPLAY_PROFILE("display_profile"),
     LIBRARY,
     METADATA_PROVIDERS("metadata_providers"),
     PERMISSIONS,
@@ -23,6 +24,7 @@ enum class SetupPage(val seenToken: String? = null) {
     FOLDERS,
     SAVE_SYNC,
     PLATFORMS("platforms"),
+    EMULATORS("emulators"),
     DEFAULT_HOME("default_home"),
     SCREENS("screens"),
     CONTROLLER("controller"),
@@ -44,7 +46,8 @@ private val CONTROLLER_PAGES: List<SetupPage> = listOf(SetupPage.CONTROLLER, Set
  * [setupPlan]. [localLibrary] is the library choice: games on this device, with no RomM sign-in,
  * save sync or platform pages. [dualScreen] adds the default-home page unless Argosy already holds
  * the home role ([homeHeld]) and, unless the person declined home, the Screens page; [buttonCheck]
- * holds while a gamepad is connected.
+ * holds while a gamepad is connected. [desktop] switches to the desktop pages ([desktopSetupPlan]);
+ * [sandboxGrants] holds there while the Flatpak sandbox lacks a permission.
  */
 data class SetupOffers(
     val localLibrary: Boolean = false,
@@ -53,7 +56,9 @@ data class SetupOffers(
     val dualScreen: Boolean = false,
     val homeDeclined: Boolean = false,
     val homeHeld: Boolean = false,
-    val buttonCheck: Boolean = false
+    val buttonCheck: Boolean = false,
+    val desktop: Boolean = false,
+    val sandboxGrants: Boolean = false
 )
 
 fun SetupOffers.withDevice(facts: SetupFacts): SetupOffers = copy(
@@ -72,7 +77,7 @@ internal fun offersPlatforms(platformCount: Int, missingCoreCount: Int): Boolean
  * ones. The rail, the step count and Back and Next all read this list, so a page enters setup
  * here and nowhere else.
  */
-fun setupPlan(offers: SetupOffers): List<SetupPage> = buildList {
+fun setupPlan(offers: SetupOffers): List<SetupPage> = if (offers.desktop) desktopSetupPlan(offers) else buildList {
     add(SetupPage.WELCOME)
     add(SetupPage.LIBRARY)
     if (offers.localLibrary) {

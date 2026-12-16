@@ -48,6 +48,7 @@ object NavRing {
     private fun isOffered(route: String): Boolean = when (route) {
         Screen.Social.route, Screen.QuayPass.route -> PlatformFeatures.social
         Screen.MediaLibrary.route -> PlatformFeatures.jellyfin
+        Screen.Music.route -> PlatformFeatures.music
         else -> true
     }
 

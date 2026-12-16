@@ -1,5 +1,7 @@
 package com.nendo.argosy.data.setup
 
+import com.nendo.argosy.data.preferences.DisplayProfile
+import com.nendo.argosy.platform.DisplayProfileDetection
 import com.nendo.argosy.data.preferences.AppPreferencesRepository
 import com.nendo.argosy.data.preferences.DisplayPreferencesRepository
 import com.nendo.argosy.domain.model.HomeLayoutKind
@@ -17,6 +19,8 @@ class NewInstallHomeLayoutSeed @Inject constructor(
 ) {
     suspend fun run() {
         if (appPreferences.preferences.first().setupFlowFinished) return
+        val profile = displayPreferences.preferences.first().displayProfile ?: DisplayProfileDetection.detect()
+        if (profile == DisplayProfile.DESKTOP) return
         displayPreferences.setHomeLayoutIfAbsent(HomeLayoutSettings(selected = HomeLayoutKind.COLUMNS))
     }
 }

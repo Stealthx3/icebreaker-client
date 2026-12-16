@@ -1816,6 +1816,7 @@ class HomeViewModel @Inject constructor(
     }
 
     override fun enterEditMode(level: com.nendo.argosy.ui.components.EditorLevel) {
+        if (!com.nendo.argosy.platform.PlatformFeatures.gridEditing) return
         disengageTile()
         releaseAppBar()
         customGrid.editor.enter(level)

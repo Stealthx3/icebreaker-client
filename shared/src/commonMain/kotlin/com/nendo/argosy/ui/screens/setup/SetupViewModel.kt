@@ -1,6 +1,7 @@
 package com.nendo.argosy.ui.screens.setup
 
 import com.nendo.argosy.platform.PlatformApplication as Application
+import com.nendo.argosy.platform.PlatformFeatures
 import com.nendo.argosy.platform.applicationContext
 import com.nendo.argosy.platform.cacheDir
 import com.nendo.argosy.platform.contentResolver
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.math.sign
 
 sealed interface SetupEffect {
     data class Grant(val permission: ArgosyPermission) : SetupEffect
@@ -94,10 +96,13 @@ class SetupViewModel @Inject constructor(
     private val personalize: SetupPersonalizeDelegate,
     private val providers: SetupProvidersDelegate,
     private val metadataService: LocalMetadataService,
-    private val handoff: SetupHandoff
+    private val handoff: SetupHandoff,
+    private val desktop: SetupDesktopDelegate
 ) : ViewModel() {
 
-    private val _core = MutableStateFlow(SetupUiState())
+    private val _core = MutableStateFlow(
+        SetupUiState(offers = SetupOffers(desktop = PlatformFeatures.desktopWindow))
+    )
 
     val uiState: StateFlow<SetupUiState> = combine(
         combine(_core, signIn.state, access.state, providers.state, metadataService.progress) {
@@ -115,7 +120,7 @@ class SetupViewModel @Inject constructor(
         personalize.state
     ) { base, folderState, platformState, cores, personal ->
         base.withPersonal(personal).copy(folders = folderState, platforms = platformState, cores = cores)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupUiState())
+    }.combine(desktop.state) { base, desktopState -> base.copy(desktop = desktopState) }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupUiState())
 
     val buttonCheck: ButtonCheckController get() = personalize.buttonCheck
 
@@ -131,6 +136,8 @@ class SetupViewModel @Inject constructor(
         platforms.bind(viewModelScope)
         personalize.bind(viewModelScope)
         providers.bind(viewModelScope)
+        desktop.bind(viewModelScope)
+        if (_core.value.offers.desktop) signIn.chooseRomm()
         viewModelScope.launch {
             setupStateRepository.facts.collect { facts ->
                 _core.update {
@@ -168,6 +175,11 @@ class SetupViewModel @Inject constructor(
                     }
                 }
         }
+        viewModelScope.launch {
+            desktop.state.map { it.sandbox.missing.isNotEmpty() }.distinctUntilChanged().collect { missing ->
+                _core.update { it.copy(offers = it.offers.copy(sandboxGrants = missing)) }
+            }
+        }
         followLiveScreenRoles()
         viewModelScope.launch { openAtFirstMissingItem() }
     }
@@ -179,7 +191,8 @@ class SetupViewModel @Inject constructor(
         metadataScan = metadataService.progress.value.toSetupScan(),
         folders = folders.state.value,
         platforms = platforms.state.value,
-        cores = coreDownloads.progress.value
+        cores = coreDownloads.progress.value,
+        desktop = desktop.state.value
     )
 
     private suspend fun openAtFirstMissingItem() {
@@ -220,6 +233,7 @@ class SetupViewModel @Inject constructor(
         val leaving = _core.value.page
         if (leaving == SetupPage.PERMISSIONS || leaving == SetupPage.ACCESSIBILITY) access.leave()
         _core.update { it.copy(page = page, direction = direction, focused = null, openField = null) }
+        desktop.enter(page)
         when (page) {
             SetupPage.LIBRARY -> if (signIn.state.value.view == LibraryView.SIGNED_IN) signIn.refreshSummary()
             SetupPage.METADATA_PROVIDERS -> providers.enter()
@@ -288,7 +302,10 @@ class SetupViewModel @Inject constructor(
     fun recheckPage() {
         when (_core.value.page) {
             SetupPage.FOLDERS -> folders.refresh()
-            SetupPage.PERMISSIONS, SetupPage.ACCESSIBILITY -> access.refresh()
+            SetupPage.PERMISSIONS, SetupPage.ACCESSIBILITY -> {
+                access.refresh()
+                desktop.refresh(SetupPage.PERMISSIONS)
+            }
             else -> Unit
         }
     }
@@ -340,6 +357,7 @@ class SetupViewModel @Inject constructor(
 
     fun onResume() {
         access.onResume()
+        desktop.refresh(_core.value.page)
         if (_core.value.page == SetupPage.FOLDERS) folders.refresh()
     }
 
@@ -347,11 +365,38 @@ class SetupViewModel @Inject constructor(
         val state = currentState()
         if (state.page == SetupPage.PLATFORMS) platformMove(state, move)?.let { return it }
         if (state.page == SetupPage.BUTTON_CHECK) return buttonCheck.move(move.dx, move.dy)
+        if (state.page == SetupPage.DISPLAY_PROFILE) return displayMove(state, move)
         personalMove(state, move)?.let { return it }
         val next = moveFocus(state, move) ?: return BOUNDARY
         _core.update { it.copy(focused = next) }
         return InputResult.HANDLED
     }
+
+    private fun displayMove(state: SetupUiState, move: SetupMove): InputResult {
+        val target = focusedTarget(state)
+        if (target is SetupTarget.DisplayRow && move.dx != 0) {
+            return if (desktop.stepDisplay(target.option, move.dx)) InputResult.HANDLED else BOUNDARY
+        }
+        val next = moveDisplayFocus(state, move) ?: return BOUNDARY
+        _core.update { it.copy(focused = next) }
+        return InputResult.HANDLED
+    }
+
+    fun stepDisplayOption(option: DisplayOption, delta: Int) {
+        _core.update { it.copy(focused = SetupTarget.DisplayRow(option)) }
+        desktop.stepDisplay(option, delta.sign)
+    }
+
+    private fun confirmDisplay() {
+        viewModelScope.launch {
+            desktop.confirmDisplay()
+            if (_core.value.page == SetupPage.DISPLAY_PROFILE) advance()
+        }
+    }
+
+    fun confirmSandboxGrant() = desktop.confirmSandboxGrant()
+
+    fun cancelSandboxGrant() = desktop.cancelSandboxGrant()
 
     private fun personalMove(state: SetupUiState, move: SetupMove): InputResult? {
         val horizontal = move == SetupMove.LEFT || move == SetupMove.RIGHT
@@ -431,6 +476,7 @@ class SetupViewModel @Inject constructor(
 
     /**
      * Start moves focus to the page's primary action, and activates it once focus is already there.
+     * On desktop it activates the page's forward action at once.
      */
     fun startPress(): InputResult {
         val state = currentState()
@@ -441,6 +487,7 @@ class SetupViewModel @Inject constructor(
         if (state.page == SetupPage.PLATFORMS && (state.platforms.sortMenuOpen || state.platforms.searchActive)) {
             return InputResult.HANDLED
         }
+        if (state.offers.desktop) return setupNextTarget(state)?.let { activate(state, it) } ?: BOUNDARY
         val primary = primaryTarget(state) ?: return SILENT
         if (focusedTarget(state) == primary) return activate(state, primary)
         _core.update { it.copy(focused = primary) }
@@ -502,6 +549,8 @@ class SetupViewModel @Inject constructor(
         }
         SetupTarget.ThemeMode, SetupTarget.Accent, SetupTarget.HomeLayout,
         SetupTarget.LibraryLayout, SetupTarget.BoxArtShape -> SILENT
+        is SetupTarget.DisplayCard, is SetupTarget.DisplayRow, is SetupTarget.Sandbox, is SetupTarget.EmulatorAccess ->
+            if (desktop.activate(target)) InputResult.HANDLED else SILENT
         is SetupTarget.Action -> activateAction(state, target.id)
     }
 
@@ -613,13 +662,15 @@ class SetupViewModel @Inject constructor(
             SetupActionId.DECLINE_USAGE -> declineUsageAccess()
             SetupActionId.CHECK_AGAIN -> personalize.recheckControllers()
             SetupActionId.SKIP_CUSTOMIZATION -> skipCustomization()
+            SetupActionId.ADD_TO_STEAM -> desktop.pressSteamOffer()
         }
         return InputResult.HANDLED
     }
 
     private fun activatePrimary(state: SetupUiState) {
         when (state.page) {
-            SetupPage.WELCOME, SetupPage.ACCESSIBILITY -> advance()
+            SetupPage.WELCOME, SetupPage.ACCESSIBILITY, SetupPage.EMULATORS -> advance()
+            SetupPage.DISPLAY_PROFILE -> confirmDisplay()
             SetupPage.LIBRARY -> activateLibraryPrimary(state)
             SetupPage.PERMISSIONS -> {
                 val missing = firstUnmetRequired(state.access, state.facts)
@@ -672,6 +723,10 @@ class SetupViewModel @Inject constructor(
             state.page == SetupPage.WELCOME -> return SILENT
             state.page == SetupPage.PLATFORMS && state.platforms.sortMenuOpen -> platforms.closeSortMenu()
             state.page == SetupPage.PLATFORMS && state.platforms.searchActive -> platforms.closeSearch()
+            state.offers.desktop && state.page == SetupPage.LIBRARY && state.signIn.view == LibraryView.ADDRESS -> {
+                signIn.useDifferentServer()
+                goTo(previousPage(state.page, state.plan), SetupDirection.BACK)
+            }
             state.page == SetupPage.LIBRARY && signIn.back() -> resetFocus()
             state.page == SetupPage.BUTTON_CHECK && buttonCheck.state.value.testing -> buttonCheck.finishTest()
             else -> goTo(previousPage(state.page, state.plan), SetupDirection.BACK)

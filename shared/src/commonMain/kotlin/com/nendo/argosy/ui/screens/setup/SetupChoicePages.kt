@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
+import com.nendo.argosy.platform.PlatformFeatures
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -137,7 +138,11 @@ private fun RomFolderRow(choices: FolderChoices, kind: RomFolderKind, focused: B
     val path = choices.pathOf(kind)
     val available = choices.isAvailable(kind)
     val title = when (kind) {
-        RomFolderKind.INTERNAL -> R.string.setup_folders_internal_title
+        RomFolderKind.INTERNAL -> if (PlatformFeatures.desktopWindow) {
+            R.string.settings_permissions_sandbox_games_folder_title
+        } else {
+            R.string.setup_folders_internal_title
+        }
         RomFolderKind.SD_CARD -> R.string.setup_folders_sd_title
         RomFolderKind.CUSTOM -> R.string.setup_folders_custom_title
     }
@@ -148,7 +153,8 @@ private fun RomFolderRow(choices: FolderChoices, kind: RomFolderKind, focused: B
     }
     SetupChoiceRow(
         icon = when (kind) {
-            RomFolderKind.INTERNAL -> Icons.Default.PhoneAndroid
+            RomFolderKind.INTERNAL ->
+                if (PlatformFeatures.desktopWindow) Icons.Default.Folder else Icons.Default.PhoneAndroid
             RomFolderKind.SD_CARD -> Icons.Default.SdCard
             RomFolderKind.CUSTOM -> Icons.Default.CreateNewFolder
         },

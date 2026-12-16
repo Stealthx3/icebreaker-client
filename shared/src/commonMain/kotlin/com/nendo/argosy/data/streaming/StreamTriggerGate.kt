@@ -14,7 +14,7 @@ object StreamTriggerGate {
         capabilities: RomMCapabilities,
         config: RomMStreamingConfig?,
         startRefused: Boolean
-    ): Boolean = capabilities.supportsStreaming && !startRefused && config?.enabled == true
+    ): Boolean = com.nendo.argosy.platform.PlatformFeatures.streaming && capabilities.supportsStreaming && !startRefused && config?.enabled == true
 
     fun containerFor(
         capabilities: RomMCapabilities,

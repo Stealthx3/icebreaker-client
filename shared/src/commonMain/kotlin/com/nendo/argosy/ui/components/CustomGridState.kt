@@ -1052,7 +1052,7 @@ data class CustomGridState(
      * The rows the hold menu lists after its screen rows. Empty while the menu lists hidden tiles.
      */
     val menuActions: List<CustomTileMenuAction>
-        get() = if (menuListsHidden) emptyList() else listOf(CustomTileMenuAction.EDIT_HOME)
+        get() = if (menuListsHidden || !com.nendo.argosy.platform.PlatformFeatures.gridEditing) emptyList() else listOf(CustomTileMenuAction.EDIT_HOME)
 
     val menuEntryCount: Int
         get() = if (menuListsHidden) hiddenTiles.size else menuScreens.size + menuActions.size

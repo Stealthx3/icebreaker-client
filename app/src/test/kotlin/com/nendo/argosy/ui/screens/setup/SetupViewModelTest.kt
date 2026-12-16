@@ -8,6 +8,7 @@ import com.nendo.argosy.core.input.ActivePad
 import com.nendo.argosy.core.input.ConnectedControllerTracker
 import com.nendo.argosy.core.input.ConnectedPad
 import com.nendo.argosy.core.input.SoundType
+import com.nendo.argosy.data.emulator.HostFolderAccess
 import com.nendo.argosy.data.metadata.IgdbCredentialVerifier
 import com.nendo.argosy.data.metadata.LocalMetadataProgress
 import com.nendo.argosy.data.metadata.LocalMetadataService
@@ -34,6 +35,8 @@ import com.nendo.argosy.domain.model.ScreenLayout
 import com.nendo.argosy.domain.model.ScreenLayouts
 import com.nendo.argosy.domain.model.ScreenRole
 import com.nendo.argosy.domain.model.SetupFacts
+import com.nendo.argosy.platform.SandboxPermissions
+import com.nendo.argosy.platform.SteamShortcuts
 import com.nendo.argosy.ui.screens.common.ClientCertDelegate
 import com.nendo.argosy.ui.screens.setup.components.ButtonCheckFocus
 import com.nendo.argosy.ui.screens.setup.components.SetupDirection
@@ -144,7 +147,8 @@ class SetupViewModelTest {
             providers = SetupProvidersDelegate(preferences, providerPrefs, verifier, raKeys)
                 .also { it.ioDispatcher = dispatcher },
             metadataService = metadataService,
-            handoff = handoff
+            handoff = handoff,
+            desktop = SetupDesktopDelegate(preferences, SandboxPermissions(), HostFolderAccess(), SteamShortcuts(), mockk(relaxed = true))
         )
     }
 

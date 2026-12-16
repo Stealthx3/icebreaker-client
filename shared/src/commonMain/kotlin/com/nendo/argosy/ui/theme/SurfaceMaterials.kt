@@ -40,6 +40,13 @@ val LocalSurfaceMaterials = staticCompositionLocalOf { SurfaceMaterials() }
 fun SurfaceMaterials.forOverlay(opensOverModal: Boolean): SurfaceMaterials =
     if (opensOverModal) copy(material = ResolvedSurfaceMaterial.SOLID) else this
 
+/**
+ * [SurfaceMaterial.AUTO] settled for [profile]: solid on the Desktop profile, left to
+ * [resolveSurfaceMaterial] everywhere else.
+ */
+fun autoMaterialFor(stored: SurfaceMaterial, profile: com.nendo.argosy.data.preferences.DisplayProfile?): SurfaceMaterial =
+    if (stored == SurfaceMaterial.AUTO && profile == com.nendo.argosy.data.preferences.DisplayProfile.DESKTOP) SurfaceMaterial.SOLID else stored
+
 fun resolveSurfaceMaterial(
     stored: SurfaceMaterial,
     backdrop: BackdropConfig,
