@@ -85,6 +85,9 @@ class SyncPreferencesRepository @Inject constructor(
         val ROMM_TOKEN = stringPreferencesKey("romm_token")
         val ROMM_DEVICE_ID = stringPreferencesKey("romm_device_id")
         val ROMM_DEVICE_CLIENT_VERSION = stringPreferencesKey("romm_device_client_version")
+        val OWN_SERVER_STATES = androidx.datastore.preferences.core.stringSetPreferencesKey("romm_own_states")
+        val DECLINED_SERVER_SAVES = androidx.datastore.preferences.core.stringSetPreferencesKey("romm_declined_server_saves")
+        val FIXED_DEVICES_SINCE = androidx.datastore.preferences.core.stringSetPreferencesKey("romm_fixed_devices_since")
         val ROMM_SNAPSHOTS_SERVER = stringPreferencesKey("romm_snapshots_server")
         val ROMM_SNAPSHOTS_SUPPORTED = booleanPreferencesKey("romm_snapshots_supported")
         val RA_USERNAME = stringPreferencesKey("ra_username")
@@ -423,6 +426,45 @@ class SyncPreferencesRepository @Inject constructor(
         dataStore.edit { prefs ->
             val trimmed = path?.trim().orEmpty()
             if (trimmed.isEmpty()) prefs.remove(Keys.ROMM_AVATAR_PATH) else prefs[Keys.ROMM_AVATAR_PATH] = trimmed
+        }
+    }
+
+    /**
+     * Server states this device created. Only those may be updated in place.
+     */
+    suspend fun addOwnServerState(stateId: Long) {
+        dataStore.edit { prefs -> prefs[Keys.OWN_SERVER_STATES] = prefs[Keys.OWN_SERVER_STATES].orEmpty() + "$stateId" }
+    }
+
+    suspend fun isOwnServerState(stateId: Long): Boolean =
+        "$stateId" in dataStore.data.first()[Keys.OWN_SERVER_STATES].orEmpty()
+
+    /**
+     * The player kept this device's save over server save [serverSaveId]; the same two are not asked
+     * about again.
+     */
+    suspend fun declineServerSave(gameId: Long, serverSaveId: Long) {
+        dataStore.edit { prefs ->
+            val others = prefs[Keys.DECLINED_SERVER_SAVES].orEmpty().filterNot { it.substringBefore(':') == "$gameId" }
+            prefs[Keys.DECLINED_SERVER_SAVES] = others.toSet() + "$gameId:$serverSaveId"
+        }
+    }
+
+    suspend fun isServerSaveDeclined(gameId: Long, serverSaveId: Long): Boolean =
+        "$gameId:$serverSaveId" in dataStore.data.first()[Keys.DECLINED_SERVER_SAVES].orEmpty()
+
+    /**
+     * When each other device was first seen on a version whose uploads are trusted, by device id.
+     */
+    suspend fun getFixedDevicesSince(): Map<String, java.time.Instant> =
+        dataStore.data.first()[Keys.FIXED_DEVICES_SINCE].orEmpty().associate { entry ->
+            entry.substringBeforeLast('=') to java.time.Instant.ofEpochMilli(entry.substringAfterLast('=').toLongOrNull() ?: Long.MAX_VALUE)
+        }
+
+    suspend fun addFixedDevices(deviceIds: Set<String>, since: java.time.Instant) {
+        if (deviceIds.isEmpty()) return
+        dataStore.edit { prefs ->
+            prefs[Keys.FIXED_DEVICES_SINCE] = prefs[Keys.FIXED_DEVICES_SINCE].orEmpty() + deviceIds.map { "$it=${since.toEpochMilli()}" }
         }
     }
 

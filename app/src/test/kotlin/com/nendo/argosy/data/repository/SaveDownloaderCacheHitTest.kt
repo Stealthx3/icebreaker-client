@@ -109,6 +109,7 @@ class SaveDownloaderCacheHitTest {
         coEvery { saveCacheManager.findCachedByHash(gameId, serverHash) } returns cachedRow(isHardcore = false)
         coEvery { saveCacheManager.protectBeforeOverwrite(any(), any(), any()) } returns true
         coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns true
+        coEvery { saveCacheManager.isRestorable(any()) } returns true
     }
 
     @Test
@@ -207,5 +208,19 @@ class SaveDownloaderCacheHitTest {
         downloader.downloadSave(gameId, "mgba")
 
         coVerify { saveCacheManager.restoreSave(cachedId, savePath, "mgba") }
+    }
+
+    @Test
+    fun `a download that fails after touching the disk puts the earlier save back`() = runTest {
+        downloader.putsBack = true
+        coEvery { saveCacheManager.calculateLocalSaveHash(savePath, gameId, "mgba") } returnsMany listOf("before", "half written")
+        coEvery { saveCacheManager.restoreSave(cachedId, savePath, "mgba") } returns false
+        coEvery { saveCacheManager.keptVersionOf(gameId, "before") } returns cachedRow(isHardcore = false).copy(id = 77L)
+        coEvery { apiClient.clearSavesBeforeRestore(any(), any(), any(), any()) } returns true
+        coEvery { apiClient.withRetry<Any?>(any(), any(), any(), any()) } throws java.io.IOException("gone")
+
+        assertTrue(downloader.downloadSave(gameId, "mgba") is SaveSyncResult.Error)
+
+        coVerify(exactly = 1) { saveCacheManager.restoreSave(77L, savePath, "mgba") }
     }
 }

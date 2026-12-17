@@ -32,6 +32,22 @@ Owner decisions: new ID, repo renamed to `Stealthx3/icebreaker-client`, name sta
 7. **Keep running, Resume and the Home combo (5h).**
 8. **Upstream 3.1.1 merge.** Triage first, like v2.31 (`scripts/desktop/merge/`).
 
+## Must-do in the upstream merge (PR #8), left over from 1.0.2
+
+From the five reviews of `release/1.0.2` (2026-12-16). Merge that branch first, then:
+
+1. **Snapshot servers (before #8 may merge):** every RomM 5.5 server takes the snapshot path there. Check declined and open choices before the router, keep "local is newer" for a declined save, record the pushed id and hash, use the right version.
+2. **Sync while a question is open:** it can upload the old placed file and close the question of a misplaced save (`SaveSyncRepository.forceSyncChannel`). Refuse while any question is open.
+3. **An upload can delete the good copy in favour of a damaged twin** (`SaveUploader`, duplicate rows after an upload). Only restorable rows count as duplicates.
+4. **GameCube, several save files plus twins from 1.0.1:** `GciSaveHandler` keeps one file per header. Find out with a real Dolphin which twin it loads. Never delete the twin.
+5. **Merging duplicates can drop a lock** (`dedupeIdenticalCaches`).
+6. **Kept files read unchecked:** uploads (`SyncCoordinator`), copy to a slot, emulator switches (`nativeFiles`). One shared helper. Old zipped twins are not recognised beforehand; a save that is itself a zip without a `.zip` name; format conversion when restoring across emulators.
+7. **States** go by the system's usual core (`CoreVersionExtractor`), and are exchanged before a version is restored, so they change even when that restore fails.
+8. **Identical uploads:** RomM 5.1 answers with the older entry, so another device can briefly see the save in between as the newest.
+9. **Port the three fixes made on release/1.0.2 on 2026-12-17** (the question shows RomM's newest save and is asked again before "this computer" is uploaded; the chosen save is queued without RomM and the queue replaces only a save the player passed over; a hardcore download is kept under the checksum of the file written). The merge brings them; check they survive the conflict resolution and run their tests.
+10. **Left from 1.0.2's last review (2026-12-17):** the launch stops without a message when a newer save reaches RomM between the answer and the upload (the question returns next time); "Keep mine" closes its dialog without saying why nothing was uploaded; the conflict list uploads when RomM does not answer its check; a cache-marked upload left by 1.0.1 (a version still flagged as needing upload, not a queue row) is not covered by the stale-upload drop.
+11. **Earlier findings:** the `PlatformSyncQueue` race, findings 10, 12 and 13 of the first review, hardcore downgrades that fail halfway.
+
 ## Owner items
 
 - **History rewrite:** the scanner's rewrite inputs (`~/.config/pii-redaction/rewrite-argosy-desktop/`) are unsafe as generated: 261 of 290 literals also occur in current files (short fragments, version numbers). A tree-safe subset (29 entries, `replacements.tree-safe.txt`) changes no current file but leaves the short identity fragments in old commits. Owner decides: tree-safe subset only, a curated context-aware list, or no rewrite. Any rewrite moves every port commit hash and the tags, so do it before the Flathub manifest pins a commit. Test clone: `build/history-rewrite/` (`--refs main <our tags> ^upstream` keeps upstream's commits intact).

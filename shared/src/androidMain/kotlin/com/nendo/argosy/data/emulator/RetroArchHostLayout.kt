@@ -39,4 +39,12 @@ actual object RetroArchHostLayout {
     actual fun defaultDirectory(primaryRoot: String, name: String): String = "$primaryRoot/RetroArch/$name"
 
     actual fun expandPath(value: String): String = value
+
+    actual val sortsSavesByCoreByDefault: Boolean = false
+
+    actual val savesFollowLaunchedCore: Boolean = false
+
+    actual fun coreFolderName(coreId: String): String? = null
+
+    actual fun isExactCoreFolder(name: String): Boolean = false
 }

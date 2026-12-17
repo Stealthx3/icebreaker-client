@@ -21,6 +21,8 @@ actual object RetroArchHostLayout {
             add("$home/snap/retroarch/current/.config/retroarch")
         }.distinct()
 
+    internal fun coreDirectories(): List<File> = treeRoots.map { File(it, "cores") }
+
     actual fun configPaths(primaryRoot: String, packages: List<String>): List<String> =
         treeRoots.map { "$it/retroarch.cfg" }
 
@@ -38,4 +40,18 @@ actual object RetroArchHostLayout {
         value.startsWith("~/") -> home + value.substring(1)
         else -> value
     }
+
+    /**
+     * `DEFAULT_SORT_SAVEFILES_ENABLE` and `DEFAULT_SORT_SAVESTATES_ENABLE` in `config.def.h`
+     * (RetroArch 1.22.2).
+     */
+    actual val sortsSavesByCoreByDefault: Boolean = true
+
+    actual val savesFollowLaunchedCore: Boolean = true
+
+    actual fun coreFolderName(coreId: String): String? =
+        RetroArchCoreNames.nameOf(coreId) ?: RetroArchCoreFolders.byCoreId[coreId]
+
+    actual fun isExactCoreFolder(name: String): Boolean =
+        name in RetroArchCoreFolders.names || RetroArchCoreNames.isReported(name)
 }

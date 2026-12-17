@@ -155,6 +155,9 @@ interface SaveSyncDao {
     @Query("UPDATE save_sync SET lastUploadedHash = :hash WHERE id = :id")
     suspend fun updateLastUploadedHash(id: Long, hash: String)
 
+    @Query("UPDATE save_sync SET localSavePath = :path WHERE id = :id")
+    suspend fun updateLocalSavePath(id: Long, path: String)
+
     @Query("UPDATE save_sync SET localContentHash = :hash WHERE id = :id")
     suspend fun updateLocalContentHash(id: Long, hash: String)
 

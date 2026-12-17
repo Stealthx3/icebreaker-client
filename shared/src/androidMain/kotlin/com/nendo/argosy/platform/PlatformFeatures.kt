@@ -12,4 +12,5 @@ actual object PlatformFeatures {
     actual val desktopWindow: Boolean = false
     actual val steamShortcut: Boolean = false
     actual val darkThemeByDefault: Boolean = false
+    actual val asksBeforeReplacingSaves: Boolean = false
 }

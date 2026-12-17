@@ -55,6 +55,7 @@ class SaveUploaderTest {
     private val platformHandler = mockk<PlatformSaveHandler>(relaxed = true)
     private val apiClient = mockk<SaveSyncApiClient>(relaxed = true)
 
+    private val syncPreferences = mockk<com.nendo.argosy.data.preferences.SyncPreferencesRepository>(relaxed = true)
     private lateinit var uploader: SaveUploader
 
     private val gameId = 7L
@@ -106,6 +107,8 @@ class SaveUploaderTest {
         every { conflictDetector.detectUploadConflict(any(), any(), any(), any(), any(), any()) } returns null
         every { conflictDetector.pickLatestServerSave(any(), any(), any(), any()) } returns null
 
+        coEvery { romMApi.downloadSaveContentWithDevice(any(), any(), any()) } answers { serverHolds(preparedFile.readBytes()) }
+
         uploader = SaveUploader(
             context = context,
             saveSyncDao = saveSyncDao,
@@ -120,7 +123,7 @@ class SaveUploaderTest {
             apiClient = dagger.Lazy { apiClient },
             conflictDetector = conflictDetector,
             saveCacheManager = dagger.Lazy { saveCacheManager },
-            syncPreferencesRepository = mockk(relaxed = true),
+            syncPreferencesRepository = syncPreferences,
             emulatorSaveConfigRepository = mockk(relaxed = true)
         )
     }
@@ -590,4 +593,188 @@ class SaveUploaderTest {
         updatedAt = "2026-05-02T00:00:00Z",
         contentHash = contentHash
     )
+
+    private fun serverHolds(bytes: ByteArray): retrofit2.Response<okhttp3.ResponseBody> =
+        retrofit2.Response.success(okhttp3.ResponseBody.create(null, bytes))
+
+    private val missing: retrofit2.Response<okhttp3.ResponseBody>
+        get() = retrofit2.Response.error(404, okhttp3.ResponseBody.create(null, """{"detail":"Save file not found on disk"}"""))
+
+    private fun serverSave(id: Long, hash: String) = com.nendo.argosy.data.remote.romm.RomMSave(
+        id = id, romId = rommId, userId = 1L, fileName = "smw.srm", updatedAt = "2026-12-16T10:00:00Z",
+        slot = "autosave", contentHash = hash, originDeviceId = deviceId
+    )
+
+    private fun pendingUpload() {
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.AUTOSAVE_SLOT_NAME, any())
+        } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, channelName = null,
+            localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD
+        )
+        every { saveArchiver.calculateContentHash(any()) } returns "new"
+        every { apiClient.getCapabilities() } returns mockk(relaxed = true) { every { trustsServerHash } returns true }
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns retrofit2.Response.success(serverSave(70L, "new"))
+    }
+
+    @Test
+    fun `an accepted upload whose file the server lacks is not a backup`() = runTest {
+        pendingUpload()
+        coEvery { romMApi.downloadSaveContentWithDevice(70L, any(), any()) } returns missing
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        assertTrue("expected Error but got $result", result is SaveSyncResult.Error)
+        coVerify(exactly = 0) { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_SYNCED }) }
+    }
+
+    @Test
+    fun `a matching checksum without its file is uploaded again`() = runTest {
+        pendingUpload()
+        every { conflictDetector.pickLatestServerSave(any(), any(), any(), any()) } returns serverSave(60L, "new")
+        coEvery { romMApi.downloadSaveContentWithDevice(60L, any(), any()) } returns missing
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+        coVerify(exactly = 1) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), true, any(), any(), any(), any<MultipartBody.Part>(), any())
+        }
+    }
+
+    @Test
+    fun `the server is never asked to prune by itself`() = runTest {
+        pendingUpload()
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        coVerify(exactly = 1) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), false, null, any<MultipartBody.Part>(), any())
+        }
+    }
+
+    private fun openChoice() {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, any(), any()) } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 60L, localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT
+        )
+    }
+
+    @Test
+    fun `a save with an open choice is not uploaded`() = runTest {
+        openChoice()
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null)
+        uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        coVerify(exactly = 0) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        }
+    }
+
+    @Test
+    fun `the player's own answer uploads it`() = runTest {
+        openChoice()
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true)
+
+        assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+    }
+
+    @Test
+    fun `a later upload still replaces the server save the player turned down`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 60L) } returns true
+        coEvery { apiClient.checkSavesForGame(any(), any()) } returns listOf(serverSave(60L, "other"))
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), false, any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns retrofit2.Response.error(409, okhttp3.ResponseBody.create(null, "{}"))
+
+        val result = uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        assertEquals(70L, (result as SaveSyncResult.Success).rommSaveId)
+    }
+
+    @Test
+    fun `a server save the player never saw still stops the upload`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 60L) } returns true
+        coEvery { apiClient.checkSavesForGame(any(), any()) } returns listOf(serverSave(61L, "other"))
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), false, any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns retrofit2.Response.error(409, okhttp3.ResponseBody.create(null, "{}"))
+
+        val result = uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new")
+
+        assertEquals(61L, (result as SaveSyncResult.Conflict).serverSaveId)
+    }
+
+    @Test
+    fun `a save uploaded straight from disk becomes the recorded active version`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } returns emptyList()
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+        coEvery {
+            saveCacheManager.cacheCurrentSave(gameId, emulatorId, preparedFile.absolutePath, "autosave", any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns SaveCacheManager.CacheResult.Created(timestamp = 0L, cacheId = 44L)
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null)
+
+        coVerify { saveCacheDao.setActiveRow(gameId, any(), 44L) }
+        coVerify { saveCacheDao.updateServerCurrentAtSync(44L, true) }
+    }
+
+    @Test
+    fun `a save in another core's folder is neither uploaded nor replaced unasked`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val old = File(tempDir, "old/smw.srm").apply { parentFile?.mkdirs(); writeText("good") }
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, any(), any(), any()) } returns SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = "retroarch", channelName = "autosave",
+            rommSaveId = 60L, localSavePath = old.path, syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+        coEvery { savePathResolver.isOutsideCoreFolder(old.path, any(), any(), any(), any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns preparedFile.path
+        coEvery { saveCacheManager.calculateLocalSaveHash(old.path, any(), any()) } returns "good"
+        coEvery { saveCacheManager.calculateLocalSaveHash(preparedFile.path, any(), any()) } returns "blank"
+        coEvery { saveCacheDao.getActive(any(), any()) } returns null
+
+        assertEquals(SaveSyncResult.NoSaveFound, uploader.uploadSave(gameId, "retroarch", channelName = null))
+
+        coVerify { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.localSavePath == preparedFile.path }) }
+        coVerify(exactly = 0) {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        }
+    }
+
+    @Test
+    fun `the chosen file is uploaded even when it is outside the core's folder`() = runTest {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val written = File(tempDir, "elsewhere/smw.srm").apply { parentFile?.mkdirs(); writeText("played on") }
+        coEvery { savePathResolver.isOutsideCoreFolder(any(), any(), any(), any(), any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns preparedFile.path
+
+        uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true, savePath = written.path)
+
+        coVerify(exactly = 1) { platformHandler.prepareForUpload(written.path, any()) }
+        coVerify(exactly = 0) { platformHandler.prepareForUpload(preparedFile.path, any()) }
+    }
+
+    @Test
+    fun `a chosen file that is gone uploads nothing in its stead`() = runTest {
+        pendingUpload()
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = null, forceOverwrite = true, savePath = "/gone/smw.srm")
+
+        assertEquals(SaveSyncResult.NoSaveFound, result)
+        coVerify(exactly = 0) { platformHandler.prepareForUpload(any(), any()) }
+    }
 }

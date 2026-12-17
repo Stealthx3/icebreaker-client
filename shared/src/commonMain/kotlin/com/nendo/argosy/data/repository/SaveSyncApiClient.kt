@@ -3,6 +3,8 @@ package com.nendo.argosy.data.repository
 import com.nendo.argosy.platform.PlatformStatFs as StatFs
 import com.nendo.argosy.data.emulator.BuiltinCoreResolver
 import com.nendo.argosy.data.emulator.EmulatorRegistry
+import com.nendo.argosy.data.emulator.chosenCoreFor
+import com.nendo.argosy.data.emulator.saveCoreFor
 import com.nendo.argosy.data.emulator.EmulatorResolver
 import com.nendo.argosy.data.emulator.SavePathConfig
 import com.nendo.argosy.data.local.dao.EmulatorConfigDao
@@ -36,6 +38,8 @@ import java.io.File
 import java.io.IOException
 import java.text.Normalizer
 import java.time.Instant
+import com.nendo.argosy.data.sync.DeviceSaveTrust
+import com.nendo.argosy.domain.model.SaveChoiceDetails
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -116,15 +120,68 @@ class SaveSyncApiClient @Inject constructor(
         return null
     }
 
+    /**
+     * Where server save [saveId] comes from, for a question about it; null when the server does not
+     * answer.
+     */
+    suspend fun describeServerSave(saveId: Long): SaveChoiceDetails? = try {
+        val api = getApi()
+        api?.getSave(saveId)?.takeIf { it.isSuccessful }?.body()?.let { save ->
+            SaveChoiceDetails(
+                savedAt = parseTimestamp(save.updatedAt),
+                sizeBytes = save.fileSizeBytes,
+                deviceName = save.originDeviceId?.let { origin ->
+                    api.getDevices().takeIf { it.isSuccessful }?.body()?.firstOrNull { it.id == origin }?.name
+                },
+                isFromThisDevice = save.originDeviceId != null && save.originDeviceId == getDeviceId()
+            )
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.warn(TAG, "[SaveSync] Could not describe save $saveId: ${e.message}")
+        null
+    }
+
+    /**
+     * Whether taking server save [saveId] needs the player's word: it, or a version of its slot
+     * uploaded since [ownServerSaveId], comes from an IceBreaker that could upload a save started
+     * without the player's progress. Another device may have played on from such a save. A version
+     * whose device RomM no longer lists counts as one; one without a device comes from another client.
+     */
+    suspend fun distrustsServerSave(saveId: Long, ownServerSaveId: Long?): Boolean {
+        if (!asksBeforeReplacing) return false
+        val api = getApi() ?: return true
+        return try {
+            val save = api.getSave(saveId).takeIf { it.isSuccessful }?.body() ?: return true
+            val siblings = api.getSavesByRom(save.romId).takeIf { it.isSuccessful }?.body() ?: return true
+            val devices = api.getDevices().takeIf { it.isSuccessful }?.body() ?: return true
+            val known = syncPreferencesRepository.getFixedDevicesSince()
+            syncPreferencesRepository.addFixedDevices(
+                devices.filter { DeviceSaveTrust.isFixed(it) && it.id !in known }.mapTo(mutableSetOf()) { it.id },
+                Instant.now()
+            )
+            DeviceSaveTrust.leadingTo(save, siblings, ownServerSaveId)
+                .filter { it.originDeviceId != null && it.originDeviceId != getDeviceId() }
+                .any { version ->
+                    val device = devices.firstOrNull { it.id == version.originDeviceId }
+                    device == null || DeviceSaveTrust.distrusts(device, parseTimestamp(version.updatedAt), known[device.id])
+                }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.warn(TAG, "[SaveSync] Could not tell where save $saveId comes from; asking: ${e.message}")
+            true
+        }
+    }
+
     internal suspend fun resolveCoreForGame(game: GameEntity, emulatorId: String? = null): String? {
         val resolvedEmulator = emulatorId ?: resolveEmulatorForGame(game)
         if (resolvedEmulator == EmulatorRegistry.BUILTIN_ID) {
             return builtinCoreResolver.resolveCoreId(game.id, game.platformId, game.platformSlug)
         }
-        val gameConfig = emulatorConfigDao.getByGameId(game.id)
-        if (gameConfig?.coreName != null) return gameConfig.coreName
-        val platformConfig = emulatorConfigDao.getDefaultForPlatform(game.platformId)
-        return platformConfig?.coreName
+        val isRetroArch = resolvedEmulator?.startsWith("retroarch") == true
+        return if (isRetroArch) emulatorConfigDao.saveCoreFor(game) else emulatorConfigDao.chosenCoreFor(game)
     }
 
     suspend fun resolveCoreForGame(gameId: Long): String? {
@@ -278,6 +335,7 @@ class SaveSyncApiClient @Inject constructor(
 
             val existing = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, syncKeyOf(channelName), ownerUserId)
 
+            if (keepsOpenChoice(existing)) continue
             val serverTime = parseTimestamp(serverSave.updatedAt)
 
             val knownServerTime = existing?.serverUpdatedAt
@@ -313,6 +371,12 @@ class SaveSyncApiClient @Inject constructor(
         updatedEntities
     }
 
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    private suspend fun keepsOpenChoice(row: SaveSyncEntity?): Boolean =
+        asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
+            row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
+
     suspend fun checkForAllServerUpdates(): List<SaveSyncEntity> = withContext(Dispatchers.IO) {
         if (api == null) return@withContext emptyList()
         val downloadedGames = gameDao.getByIdsChunked(gameDao.getDownloadedRommGameIds())
@@ -331,9 +395,10 @@ class SaveSyncApiClient @Inject constructor(
         channelName: String? = null,
         forceOverwrite: Boolean = false,
         isHardcore: Boolean = false,
-        uploadedCacheId: Long? = null
+        uploadedCacheId: Long? = null,
+        savePath: String? = null
     ): SaveSyncResult = snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
-        ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId)
+        ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
 
     suspend fun uploadCacheEntry(
         gameId: Long,
@@ -361,9 +426,10 @@ class SaveSyncApiClient @Inject constructor(
         emulatorId: String,
         channelName: String? = null,
         skipBackup: Boolean = false,
-        knownServerSaveId: Long? = null
+        knownServerSaveId: Long? = null,
+        targetPath: String? = null
     ): SaveSyncResult = snapshotRouter.get().download(gameId, emulatorId, channelName)
-        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId)
+        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath)
 
     suspend fun downloadToCache(
         serverSaveId: Long,

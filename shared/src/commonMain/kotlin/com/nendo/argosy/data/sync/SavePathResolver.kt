@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.sync
 
+import com.nendo.argosy.data.storage.isEmptyFile
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -157,6 +158,21 @@ class SavePathResolver @Inject constructor(
     }
 
     /**
+     * Whether [storedPath] is outside the folder RetroArch reads for [coreName]. False for other
+     * emulators.
+     */
+    suspend fun isOutsideCoreFolder(
+        storedPath: String,
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        coreName: String?,
+        emulatorPackage: String?
+    ): Boolean = emulatorId.startsWith("retroarch") && constructSavePath(
+        emulatorId, game.title, game.platformSlug, game.localPath, coreName, game.saveId ?: game.titleId, game.id,
+        folderShaped = false, emulatorPackage = emulatorPackage
+    )?.let { File(it).parent != File(storedPath).parent } == true
+
+    /**
      * Three-state variant of [discoverSavePath]: distinguishes a genuinely absent save from a
      * candidate save directory that exists but cannot be listed (e.g. an emulator-locked dir).
      */
@@ -171,6 +187,10 @@ class SavePathResolver @Inject constructor(
         gameId: Long? = null
     ): SaveLookup {
         val lookup = discover(emulatorId, gameTitle, platformSlug, romPath, cachedSaveId, coreName, emulatorPackage, gameId)
+        if (lookup is SaveLookup.Found && fal.isEmptyFile(lookup.path)) {
+            Logger.warn(TAG, "discoverSavePath: the save is an empty file, an emulator that crashed leaves one | path=${lookup.path}")
+            return SaveLookup.Absent
+        }
         if (lookup !is SaveLookup.Absent) return lookup
         val unreadable = findUnreadableCandidateDir(emulatorId, platformSlug, romPath, coreName, emulatorPackage, gameId)
         return if (unreadable != null) SaveLookup.Unreadable(unreadable) else SaveLookup.Absent

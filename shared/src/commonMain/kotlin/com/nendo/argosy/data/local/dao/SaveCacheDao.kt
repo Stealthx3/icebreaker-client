@@ -199,6 +199,12 @@ interface SaveCacheDao {
     @Query("DELETE FROM save_cache WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
+    @Query("SELECT COUNT(*) FROM save_cache WHERE cachePath = :cachePath")
+    suspend fun countByCachePath(cachePath: String): Int
+
+    @Query("SELECT COUNT(*) FROM save_cache WHERE substr(cachePath, 1, length(:folder)) = :folder")
+    suspend fun countInCacheFolder(folder: String): Int
+
     @Query("""
         SELECT * FROM save_cache
         WHERE gameId = :gameId
@@ -406,6 +412,14 @@ interface SaveCacheDao {
 
     @Query("UPDATE save_cache SET rommSaveId = :rommSaveId WHERE id = :id")
     suspend fun updateRommSaveId(id: Long, rommSaveId: Long)
+
+    @Query("""
+        SELECT * FROM save_cache
+        WHERE gameId = :gameId AND rommSaveId = :rommSaveId
+          AND (ownerUserId IS NULL OR ownerUserId = :ownerUserId)
+        ORDER BY cachedAt DESC
+    """)
+    suspend fun getAllByServerSave(gameId: Long, ownerUserId: Long?, rommSaveId: Long): List<SaveCacheEntity>
 
     @Query("UPDATE save_cache SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)

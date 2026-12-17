@@ -529,6 +529,8 @@
     <string name="ui_save_conflict_default_slot">Default Save</string>
     <!-- Body of that prompt. -->
     <string name="ui_save_conflict_message">The server has a newer save. Uploading makes your local save the newest, and the server copy is kept.</string>
+    <!-- Shown after a session when the game never read the save placed for it. -->
+    <string name="ui_save_conflict_misplaced_message">This game did not load the save IceBreaker had put in place, so it may have started without your progress. Nothing was uploaded and both saves are kept. Upload only if you want to continue from the new save. Otherwise IceBreaker asks again the next time you start the game.</string>
     <!-- Row naming the copy on this device. Adjective. -->
     <string name="ui_save_conflict_source_local">Local</string>
     <!-- Row naming the copy on the server. Noun. -->
@@ -1724,6 +1726,17 @@
     <string name="ui_sync_overlay_local_modified_title">Local Save Modified</string>
     <!-- Body under that heading. %1$s is the game's title. -->
     <string name="ui_sync_overlay_local_modified_message">Your local save for \"%1$s\" has changes that haven\'t been backed up.</string>
+    <!-- Shown instead when two different saves exist. %1$s is the game title. -->
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker found two different saves for \"%1$s\" and kept both: the one on this computer and one from RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">Which Save Do You Want to Use?</string>
+    <string name="ui_sync_overlay_two_saves_note">The other one is kept too.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">The save on this computer</string>
+    <string name="ui_sync_overlay_two_saves_earlier">An earlier save from this computer</string>
+    <!-- %1$s is the name of a device, such as Google Pixel 9. -->
+    <string name="ui_sync_overlay_two_saves_other_device">The save from %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">The save on RomM</string>
+    <!-- %1$s is a date and time, %2$s a file size such as 8 KB. -->
+    <string name="ui_sync_overlay_two_saves_details">Saved %1$s, %2$s</string>
     <!-- Question under that body. -->
     <string name="ui_sync_overlay_local_modified_question">Would you like to keep your local progress or restore the previously selected save?</string>
     <!-- Choice keeping the copy on this device. Verb phrase. -->
@@ -2220,4 +2233,20 @@
     <string name="common_game_confirm_hide_message">Hidden games can be shown again in the Library by filtering Source to Hidden.</string>
     <!-- Confirm button of the hide dialog. Verb. -->
     <string name="common_game_confirm_hide_confirm">Hide</string>
+    <!-- Notice after a one-time check of where save files are kept. -->
+    <string name="notif_save_folders_checked_title">Save folders checked</string>
+    <!-- %1$d and %2$d count save files. -->
+    <string name="notif_save_folders_checked_message">Copied to the folder RetroArch uses: %1$d. Different there, so IceBreaker asks when you start the game: %2$d. The old folders are kept.</string>
+    <!-- A server save could not be written because its folder is missing. -->
+    <string name="notif_save_not_placed_title">Save not put in place</string>
+    <!-- %1$s is the game title. -->
+    <string name="notif_save_not_placed_message">%1$s: the emulator\'s save folder does not exist yet. Start the emulator once, then restart IceBreaker.</string>
+    <!-- The game saved in an unexpected folder. -->
+    <string name="notif_save_elsewhere_title">Save not uploaded</string>
+    <!-- %1$s is the game title. -->
+    <string name="notif_save_elsewhere_message">%1$s saved in a folder IceBreaker does not sync. Nothing was uploaded, and your earlier save is kept.</string>
+    <!-- The launch stopped because the chosen save could not be downloaded. -->
+    <string name="notif_save_not_fetched_title">Game not started</string>
+    <!-- %1$s is the game title. -->
+    <string name="notif_save_not_fetched_message">%1$s: the save you chose could not be fetched. Nothing was changed. Check the connection to RomM and start the game again.</string>
 </resources>

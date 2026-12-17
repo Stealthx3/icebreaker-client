@@ -200,16 +200,37 @@ class LaunchWithSyncUseCase @Inject constructor(
             }
         }
 
-        crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId)
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
+        val prefs = preferencesRepository.userPreferences.first()
+        val migration = crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId, mayAsk = !skipPreLaunchSync && prefs.saveSyncEnabled)
 
         if (skipPreLaunchSync) {
             emit(SyncProgress.Skipped)
             return@flow
         }
 
-        val prefs = preferencesRepository.userPreferences.first()
         if (!prefs.saveSyncEnabled) {
             emit(SyncProgress.Skipped)
+            return@flow
+        }
+
+        if (migration is CrossEmulatorSaveMigrator.Outcome.Undecided) {
+            val choice = PreLaunchSyncResult.LocalModified(
+                localSavePath = migration.savePath,
+                serverTimestamp = migration.active.cachedAt,
+                channelName = migration.active.channelName,
+                serverSaveId = migration.active.rommSaveId,
+                hasTwoSaves = true
+            )
+            val described = saveSyncRepository.describeChoice(gameId, choice)
+            emit(
+                SyncProgress.LocalModified(
+                    gameId, choice.localSavePath, choice.channelName, choice.serverSaveId,
+                    hasTwoSaves = true,
+                    localSave = described?.first,
+                    otherSave = described?.second
+                )
+            )
             return@flow
         }
 
@@ -264,9 +285,13 @@ class LaunchWithSyncUseCase @Inject constructor(
 
         val syncResult = withinConnectionBudget(gameId) {
             coroutineScope {
-                val stateSync = async { syncStatesQuietly(gameId, emulatorPackage, channelName) }
+                val statesFollowSave = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+                val stateSync = if (statesFollowSave) null else async { syncStatesQuietly(gameId, emulatorPackage, channelName) }
                 val saveSync = saveSyncRepository.preLaunchSyncForGame(gameId, game.rommId, emulatorId, channelName, secureSaves = prefs.secureSaves)
-                stateSync.await()
+                stateSync?.await()
+                if (statesFollowSave && saveSync !is PreLaunchSyncResult.LocalModified) {
+                    syncStatesQuietly(gameId, emulatorPackage, channelName)
+                }
                 saveSync
             }
         } ?: PreLaunchSyncResult.TimedOut
@@ -289,11 +314,16 @@ class LaunchWithSyncUseCase @Inject constructor(
                 emit(SyncProgress.PreLaunch.Launching(channelName))
             }
             is PreLaunchSyncResult.LocalModified -> {
+                val described = saveSyncRepository.describeChoice(gameId, syncResult)
                 emit(
                     SyncProgress.LocalModified(
                         gameId, syncResult.localSavePath, syncResult.channelName, syncResult.serverSaveId,
                         restoreFailed = syncResult.restoreFailed,
-                        snapshotConflict = syncResult.snapshotConflict
+                        snapshotConflict = syncResult.snapshotConflict,
+                        hasTwoSaves = syncResult.hasTwoSaves,
+                        localSave = described?.first,
+                        otherSave = described?.second,
+                        offersNewest = syncResult.offersNewest
                     )
                 )
             }

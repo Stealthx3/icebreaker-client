@@ -37,9 +37,11 @@ class SaveDownloaderGciHardcoreTest {
     private val saveSyncDao: SaveSyncDao = mockk(relaxed = true)
     private val saveCacheManager: SaveCacheManager = mockk(relaxed = true)
     private val saveArchiver: SaveArchiver = mockk(relaxed = true)
+    private val fal: com.nendo.argosy.data.storage.FileAccessLayer = mockk(relaxed = true)
     private val gciSaveHandler: GciSaveHandler = mockk(relaxed = true)
     private val savePathResolver: com.nendo.argosy.data.sync.SavePathResolver = mockk(relaxed = true)
     private val emulatorResolver: com.nendo.argosy.data.emulator.EmulatorResolver = mockk(relaxed = true)
+    private val unitSaveHandler: com.nendo.argosy.data.sync.platform.UnitSaveHandler = mockk(relaxed = true)
 
     private val downloader by lazy {
         SaveDownloader(
@@ -55,13 +57,13 @@ class SaveDownloaderGciHardcoreTest {
             savePathResolver = savePathResolver,
             syncPreferencesRepository = mockk(relaxed = true),
             saveCacheManager = dagger.Lazy { saveCacheManager },
-            fal = mockk(relaxed = true),
+            fal = fal,
             switchSaveHandler = mockk(relaxed = true),
             gciSaveHandler = gciSaveHandler,
             apiClient = dagger.Lazy { apiClient },
             saveUploader = dagger.Lazy { mockk(relaxed = true) },
             emulatorSaveConfigRepository = mockk(relaxed = true),
-            unitSaveHandler = mockk(relaxed = true),
+            unitSaveHandler = unitSaveHandler,
             saveUnitResolver = mockk(relaxed = true),
             sigilSaveHandler = com.nendo.argosy.data.sync.fixtures.notRoutedSigil()
         )
@@ -159,5 +161,107 @@ class SaveDownloaderGciHardcoreTest {
         downloader.downloadSave(gameId, "dolphin")
 
         coVerify(exactly = 1) { gciSaveHandler.extractDownload(any(), any()) }
+    }
+
+    @Test
+    fun `a hardcore save written without its trailer is kept under the checksum of what was written`() = runTest {
+        coEvery { gameDao.getById(gameId) } returns GameEntity(
+            id = gameId, platformId = 1L, title = "Battery Bay", sortTitle = "battery bay", localPath = "/roms/Battery Bay.gb",
+            rommId = 200L, igdbId = null, source = GameSource.ROMM_SYNCED, platformSlug = "gb"
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "retroarch", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "retroarch", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        coEvery { api.getSave(serverSaveId) } returns Response.success(
+            RomMSave(
+                id = serverSaveId, romId = 200L, userId = 1L, emulator = "mgba", fileName = "Battery Bay.srm",
+                downloadPath = "/saves/Battery Bay.srm", updatedAt = "2026-10-01T00:00:00Z", contentHash = "with-trailer"
+            )
+        )
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        every { saveArchiver.hasHardcoreTrailer(any()) } returns true
+        every { saveArchiver.getTrailerSize(any()) } returns 28L
+
+        downloadBatteryBay()
+
+        coVerify(exactly = 1) {
+            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), null, any(), any())
+        }
+    }
+
+    @Test
+    fun `a plain save downloaded whole keeps RomM's checksum`() = runTest {
+        coEvery { gameDao.getById(gameId) } returns GameEntity(
+            id = gameId, platformId = 1L, title = "Battery Bay", sortTitle = "battery bay", localPath = "/roms/Battery Bay.gb",
+            rommId = 200L, igdbId = null, source = GameSource.ROMM_SYNCED, platformSlug = "gb"
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "retroarch", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "retroarch", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        coEvery { api.getSave(serverSaveId) } returns Response.success(
+            RomMSave(
+                id = serverSaveId, romId = 200L, userId = 1L, emulator = "mgba", fileName = "Battery Bay.srm",
+                downloadPath = "/saves/Battery Bay.srm", updatedAt = "2026-10-01T00:00:00Z", contentHash = "plain"
+            )
+        )
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        every { saveArchiver.getTrailerSize(any()) } returns 0L
+
+        downloadBatteryBay()
+
+        coVerify(exactly = 1) {
+            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), "plain", any(), any())
+        }
+    }
+
+    private suspend fun downloadBatteryBay() {
+        every { saveArchiver.readBytesWithoutTrailer(any()) } returns ByteArray(64) { 1 }
+        every { saveArchiver.writeBytesToPath(any(), any()) } returns true
+        coEvery { fal.commitSaveAccess(any()) } returns true
+        coEvery { unitSaveHandler.extractBundle(any(), any()) } returns null
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns "/saves/Battery Bay.srm"
+
+        val result = downloader.downloadSave(gameId, "retroarch")
+
+        assertTrue("Expected the save in place, got $result", result is SaveSyncResult.Success)
+    }
+
+    private val remembered = "/old/GC/USA/Card A/01-GZLE-DATA.gci"
+    private val used = "/now/GC/USA/Card A/01-GZLE-DATA.gci"
+
+    private fun dolphinMoved() {
+        downloader.putsBack = true
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "dolphin", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "dolphin", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, localSavePath = remembered, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        every { fal.exists(any()) } returns true
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns used
+    }
+
+    @Test
+    fun `a GameCube download backs up the file Dolphin uses, not only the one sync remembers`() = runTest {
+        dolphinMoved()
+
+        downloader.downloadSave(gameId, "dolphin")
+
+        io.mockk.coVerifyOrder {
+            saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", used)
+            gciSaveHandler.extractDownload(any(), any())
+        }
+        coVerify { saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", remembered) }
+    }
+
+    @Test
+    fun `a GameCube download writes nothing when the file Dolphin uses cannot be backed up`() = runTest {
+        dolphinMoved()
+        coEvery { saveCacheManager.protectBeforeOverwrite(gameId, "dolphin", used) } returns false
+
+        assertTrue(downloader.downloadSave(gameId, "dolphin") is SaveSyncResult.Error)
+
+        coVerify(exactly = 0) { gciSaveHandler.extractDownload(any(), any()) }
     }
 }

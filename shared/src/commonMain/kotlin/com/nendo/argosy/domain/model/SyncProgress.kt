@@ -54,7 +54,11 @@ sealed class SyncProgress {
         val channelName: String?,
         val serverSaveId: Long? = null,
         val restoreFailed: Boolean = false,
-        val snapshotConflict: Boolean = false
+        val snapshotConflict: Boolean = false,
+        val hasTwoSaves: Boolean = false,
+        val localSave: SaveChoiceDetails? = null,
+        val otherSave: SaveChoiceDetails? = null,
+        val offersNewest: Boolean = false
     ) : SyncProgress()
 
     sealed class BlockedReason : SyncProgress() {

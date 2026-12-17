@@ -42,7 +42,7 @@ class LaunchGameUseCaseTest {
         libraryPointerRepair = mockk(relaxed = true)
         lockScreenArtManager = mockk(relaxed = true)
         migrator = mockk(relaxed = true)
-        coEvery { migrator.migrateBeforeLaunch(any()) } returns CrossEmulatorSaveMigrator.Outcome.Untouched
+        coEvery { migrator.migrateBeforeLaunch(any(), any()) } returns CrossEmulatorSaveMigrator.Outcome.Untouched
         tracker = LaunchProgressTracker(CoroutineScope(UnconfinedTestDispatcher()))
         useCase = LaunchGameUseCase(
             gameLauncher,
@@ -62,7 +62,7 @@ class LaunchGameUseCaseTest {
         useCase(123L)
 
         coVerifyOrder {
-            migrator.migrateBeforeLaunch(123L)
+            migrator.migrateBeforeLaunch(123L, mayAsk = false)
             gameLauncher.launch(123L, null, any(), any(), any(), any(), any(), any())
         }
     }
@@ -74,7 +74,7 @@ class LaunchGameUseCaseTest {
         useCase(123L, forResume = true)
         useCase(123L, savesPrepared = true)
 
-        coVerify(exactly = 0) { migrator.migrateBeforeLaunch(any()) }
+        coVerify(exactly = 0) { migrator.migrateBeforeLaunch(any(), any()) }
     }
 
     @Test
