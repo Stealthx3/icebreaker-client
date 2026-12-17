@@ -375,13 +375,21 @@ class GameLaunchDelegate @Inject constructor(
                                     else -> null
                                 }
                             } else {
-                                localModifiedInfo = progress
+                                val rommId = game.rommId
                                 val options = if (progress.restoreFailed) RESTORE_FAILED_OPTIONS else LOCAL_MODIFIED_OPTIONS
-                                localModifiedChoice = when (ticket.ask(progress, options)) {
-                                    LaunchPromptOption.APPLY_LOCAL -> LocalModifiedChoice.KEEP_LOCAL
-                                    LaunchPromptOption.RESTORE_SERVER -> LocalModifiedChoice.RESTORE_SELECTED
-                                    LaunchPromptOption.LAUNCH_WITHOUT_SYNC -> LocalModifiedChoice.LAUNCH_WITHOUT_SYNC
-                                    else -> null
+                                var shown = rommId?.let { saveSyncRepository.offeringNewest(it, progress) } ?: progress
+                                while (true) {
+                                    localModifiedInfo = shown
+                                    localModifiedChoice = when (ticket.ask(shown, options)) {
+                                        LaunchPromptOption.APPLY_LOCAL -> LocalModifiedChoice.KEEP_LOCAL
+                                        LaunchPromptOption.RESTORE_SERVER -> LocalModifiedChoice.RESTORE_SELECTED
+                                        LaunchPromptOption.LAUNCH_WITHOUT_SYNC -> LocalModifiedChoice.LAUNCH_WITHOUT_SYNC
+                                        else -> null
+                                    }
+                                    if (localModifiedChoice != LocalModifiedChoice.KEEP_LOCAL || rommId == null) break
+                                    val newer = saveSyncRepository.offeringNewest(rommId, shown)
+                                    if (newer == shown) break
+                                    shown = newer
                                 }
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "LocalModified resolved: $localModifiedChoice")
                             }
@@ -440,15 +448,28 @@ class GameLaunchDelegate @Inject constructor(
                                     else -> Unit
                                 }
                                 activeSaveRepository.setActiveSaveApplied(gameId, true)
-                                val uploadResult = saveSyncRepository.uploadSave(
-                                    gameId = gameId,
-                                    emulatorId = emulatorId,
-                                    channelName = info.channelName,
-                                    forceOverwrite = true,
-                                    savePath = chosenPath
-                                )
+                                val rommId = game.rommId
+                                val uploadResult = if (rommId != null) {
+                                    saveSyncRepository.uploadKeptLocal(
+                                        gameId, rommId, emulatorId, info.channelName, info.localSavePath, chosenPath, info.serverSaveId
+                                    )
+                                } else {
+                                    saveSyncRepository.uploadSave(
+                                        gameId = gameId,
+                                        emulatorId = emulatorId,
+                                        channelName = info.channelName,
+                                        forceOverwrite = true,
+                                        savePath = chosenPath
+                                    ).also { saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId) }
+                                }
                                 com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Upload after LocalModified keep: $uploadResult")
-                                saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId)
+                                if (uploadResult is SaveSyncRepository.KeptLocalUpload.NewerOnServer && rommId != null) {
+                                    saveSyncRepository.keepChoiceOpen(
+                                        gameId, rommId, emulatorId, info.channelName, info.localSavePath, uploadResult.save.id
+                                    )
+                                    onLaunchFailed()
+                                    return@launch
+                                }
                                 chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
                             }
                         }

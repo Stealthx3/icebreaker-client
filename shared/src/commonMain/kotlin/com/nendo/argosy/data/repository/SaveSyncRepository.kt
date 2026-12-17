@@ -18,6 +18,7 @@ import com.nendo.argosy.data.sync.strategy.SaveSyncStrategySelector
 import com.nendo.argosy.data.sync.SyncQueueState
 import com.nendo.argosy.domain.model.SaveSlotClassifier
 import com.nendo.argosy.domain.model.SaveChoiceDetails
+import com.nendo.argosy.domain.model.SyncProgress
 import com.nendo.argosy.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -656,6 +657,94 @@ class SaveSyncRepository @Inject constructor(
         version: com.nendo.argosy.data.local.entity.SaveCacheEntity,
         localSavePath: String
     ): Boolean = orchestrator.placeVersion(game, emulatorId, version, localSavePath)
+
+    sealed interface KeptLocalUpload {
+        data object Uploaded : KeptLocalUpload
+        data object Queued : KeptLocalUpload
+        data object NotSent : KeptLocalUpload
+        data class NewerOnServer(val save: RomMSave) : KeptLocalUpload
+    }
+
+    /**
+     * Uploads the save at [localSavePath] that the player kept over [shownServerSaveId]. A newer save
+     * from another device that the question did not show is never replaced: it comes back as
+     * [KeptLocalUpload.NewerOnServer] and nothing changes. Without RomM the save is queued, and the
+     * queue replaces RomM's newest save only when the player passed it over.
+     */
+    suspend fun uploadKeptLocal(
+        gameId: Long,
+        rommId: Long,
+        emulatorId: String,
+        channelName: String?,
+        localSavePath: String,
+        uploadPath: String?,
+        shownServerSaveId: Long?
+    ): KeptLocalUpload {
+        if (!asksBeforeReplacing) {
+            val sent = uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
+            settleKeptLocal(gameId, emulatorId, channelName, shownServerSaveId)
+            return if (sent) KeptLocalUpload.Uploaded else KeptLocalUpload.NotSent
+        }
+        val slot = SaveSyncApiClient.syncKeyOf(channelName)
+        val newest = newestInSlot(gameId, rommId, slot)
+        newest.getOrNull()?.takeIf { unshown(gameId, it, shownServerSaveId) }?.let { return KeptLocalUpload.NewerOnServer(it) }
+        settleKeptLocal(gameId, emulatorId, channelName, shownServerSaveId)
+        if (newest.isSuccess &&
+            uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
+        ) {
+            return KeptLocalUpload.Uploaded
+        }
+        orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
+        return KeptLocalUpload.Queued
+    }
+
+    /**
+     * [choice] offering RomM's newest save instead, when another device made it, it is not the one
+     * [choice] offers and the player has not passed it over. [choice] itself in every other case,
+     * also when RomM cannot be reached.
+     */
+    suspend fun offeringNewest(rommId: Long, choice: SyncProgress.LocalModified): SyncProgress.LocalModified {
+        if (!asksBeforeReplacing || choice.restoreFailed || choice.snapshotConflict) return choice
+        val newer = newestInSlot(choice.gameId, rommId, SaveSyncApiClient.syncKeyOf(choice.channelName)).getOrNull()
+            ?.takeIf { unshown(choice.gameId, it, choice.serverSaveId) } ?: return choice
+        val asked = PreLaunchSyncResult.LocalModified(
+            localSavePath = choice.localSavePath,
+            serverTimestamp = SaveSyncApiClient.parseTimestamp(newer.updatedAt),
+            channelName = choice.channelName,
+            serverSaveId = newer.id,
+            hasTwoSaves = choice.hasTwoSaves
+        )
+        val described = describeChoice(choice.gameId, asked)
+        Logger.info(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=${choice.gameId} | RomM has a newer save ${newer.id} than the offered ${choice.serverSaveId}; offering it")
+        return choice.copy(serverSaveId = newer.id, localSave = described?.first ?: choice.localSave, otherSave = described?.second)
+    }
+
+    /**
+     * True when RomM's newest save in [channelName]'s slot is one the player passed over for this
+     * device's save.
+     */
+    suspend fun newestWasPassedOver(gameId: Long, rommId: Long, channelName: String?): Boolean =
+        asksBeforeReplacing && newestInSlot(gameId, rommId, SaveSyncApiClient.syncKeyOf(channelName)).getOrNull()
+            ?.let { syncPreferencesRepository.isServerSaveDeclined(gameId, it.id) } == true
+
+    private suspend fun newestInSlot(gameId: Long, rommId: Long, slot: String): Result<RomMSave?> {
+        val saves = try {
+            kotlinx.coroutines.withTimeoutOrNull(DESCRIBE_TIMEOUT_MS) { apiClient.checkSavesForGame(gameId, rommId) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(e)
+        } ?: return Result.failure(IllegalStateException("RomM did not answer"))
+        return Result.success(
+            saves.filter { it.slot != null && SaveSyncApiClient.equalsNormalized(it.slot, slot) && !SaveSyncApiClient.isStateShapedSave(it) }
+                .maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
+        )
+    }
+
+    private suspend fun unshown(gameId: Long, newest: RomMSave, shownServerSaveId: Long?): Boolean =
+        newest.id != shownServerSaveId &&
+            newest.originDeviceId != apiClient.getDeviceId() &&
+            !syncPreferencesRepository.isServerSaveDeclined(gameId, newest.id)
 
     /**
      * Puts the save that hashed to [hashBefore] back after its replacement failed.

@@ -516,14 +516,16 @@ class SyncCoordinator @Inject constructor(
             )
         )
 
+        val replacesPassedOver = ownerApi == null &&
+            saveSyncRepository.get().newestWasPassedOver(item.gameId, game.rommId ?: item.rommId, pinnedCache?.channelName ?: channel)
         val result = if (pinnedCache != null) {
-            uploadPinnedCache(item, game.rommId, pinnedCache, payload.emulatorId, ownerApi)
+            uploadPinnedCache(item, game.rommId, pinnedCache, payload.emulatorId, ownerApi, replacesPassedOver)
         } else {
             saveSyncRepository.get().uploadSave(
                 gameId = item.gameId,
                 emulatorId = payload.emulatorId,
                 channelName = payload.channelName,
-                forceOverwrite = false
+                forceOverwrite = replacesPassedOver
             )
         }
 
@@ -571,7 +573,8 @@ class SyncCoordinator @Inject constructor(
         rommId: Long?,
         cache: SaveCacheEntity,
         payloadEmulatorId: String,
-        ownerApi: AccountApi?
+        ownerApi: AccountApi?,
+        overwrite: Boolean
     ): SaveSyncResult {
         val targetRommId = rommId ?: item.rommId
         val cacheFile = saveCacheManager.get().getCacheFile(cache)
@@ -591,6 +594,7 @@ class SyncCoordinator @Inject constructor(
             channelName = channelName,
             cacheFile = cacheFile,
             contentHash = cache.contentHash,
+            overwrite = overwrite,
             uploadedCacheId = cache.id,
             ownerApi = ownerApi
         )
