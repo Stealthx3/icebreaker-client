@@ -2,14 +2,14 @@
 # Builds one lab VM from its cloud image: a 40 GB overlay disk, cloud-init installs the desktop,
 # qemu-guest-agent, Flatpak + Flathub and an autologin user `tester`, then powers off. The finished
 # VM gets a 1920x1080 virtio display and an internal snapshot `clean`.
-# usage: build.sh <profile>     log: $LAB/<domain>.build.log
+# usage: build.sh <profile>     disk: the LAB_POOL folder     log: $LAB/<domain>.build.log
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lab.sh"
 profile=$1
 dom=$(lab_domain "$profile")
 base=$(lab_base_image "$profile")
-disk="$LAB/$dom.qcow2"
+disk="$(lab_pool_dir)/$dom.qcow2"
 log="$LAB/$dom.build.log"
 [ -f "$base" ] || { echo "missing base image $base" >&2; exit 1; }
 if virsh dominfo "$dom" >/dev/null 2>&1; then echo "$dom already exists" >&2; exit 1; fi

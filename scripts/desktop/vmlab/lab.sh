@@ -6,6 +6,10 @@ LAB=${ARGOSY_LAB_DIR:-$(cat "$(dirname "${BASH_SOURCE[0]}")/lab-dir.local" 2>/de
 # system VMs. Guests use user-mode networking and reach the host, and the RomM testbed, at 10.0.2.2.
 export LIBVIRT_DEFAULT_URI=qemu:///session
 ROMM_FROM_GUEST=http://10.0.2.2:8093
+lab_env="$(dirname "${BASH_SOURCE[0]}")/../../../lab.env"
+[ -f "$lab_env" ] && . "$lab_env"
+LAB_POOL=${LAB_POOL:-VMDisks}
+[ "$LAB_POOL" != default ] || { echo "LAB_POOL=default: lab disks belong in the VMDisks pool" >&2; exit 2; }
 PROFILES="fedora-gnome fedora-kde ubuntu-gnome"
 
 lab_domain() {
@@ -15,9 +19,14 @@ lab_domain() {
     esac
 }
 
+# The pool's folder, read from the system connection where the pool is defined.
+lab_pool_dir() {
+    virsh -c qemu:///system pool-dumpxml "$LAB_POOL" | sed -n 's:.*<path>\(.*\)</path>.*:\1:p'
+}
+
 lab_base_image() {
     case "$1" in
-        fedora-*) echo "$LAB/images/fedora-44-cloud.qcow2" ;;
-        ubuntu-*) echo "$LAB/images/ubuntu-26.04-cloud.img" ;;
+        fedora-*) echo "$(lab_pool_dir)/argosy-lab-base-fedora-44-cloud.qcow2" ;;
+        ubuntu-*) echo "$(lab_pool_dir)/argosy-lab-base-ubuntu-26.04-cloud.qcow2" ;;
     esac
 }
