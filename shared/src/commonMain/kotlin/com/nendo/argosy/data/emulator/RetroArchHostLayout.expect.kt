@@ -15,4 +15,26 @@ expect object RetroArchHostLayout {
     fun defaultDirectory(primaryRoot: String, name: String): String
 
     fun expandPath(value: String): String
+
+    /**
+     * Whether saves go into per-core folders when `retroarch.cfg` does not say, as before
+     * RetroArch's first run.
+     */
+    val sortsSavesByCoreByDefault: Boolean
+
+    /**
+     * Whether a game always starts on the core Argosy passes, so only that core's folder counts.
+     */
+    val savesFollowLaunchedCore: Boolean
+
+    /**
+     * The exact per-core folder name for [coreId] on a host whose file names are case sensitive, or
+     * null where [EmulatorRegistry]'s names are close enough.
+     */
+    fun coreFolderName(coreId: String): String?
+
+    /**
+     * Whether [name] is such an exact name, so that a folder spelled differently is another folder.
+     */
+    fun isExactCoreFolder(name: String): Boolean
 }

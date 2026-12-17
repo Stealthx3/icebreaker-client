@@ -45,6 +45,11 @@ class CrossEmulatorSaveMigrator @Inject constructor(
     private val notificationManager: NotificationManager
 ) {
     sealed interface Outcome {
+        /**
+         * The save at [savePath] never reached the server and stays until the player decides.
+         */
+        data class Undecided(val savePath: String, val active: SaveCacheEntity) : Outcome
+
         data object Untouched : Outcome
         data object AlreadyPlaced : Outcome
         data object Placed : Outcome
@@ -72,7 +77,8 @@ class CrossEmulatorSaveMigrator @Inject constructor(
         val targetEmulatorId: String,
         val secureSaves: Boolean,
         val ownerUserId: Long?,
-        val noticeShown: Boolean
+        val noticeShown: Boolean,
+        val mayAsk: Boolean
     )
 
     private class Migration(
@@ -85,8 +91,12 @@ class CrossEmulatorSaveMigrator @Inject constructor(
         val targetEmulatorId: String get() = launch.targetEmulatorId
     }
 
-    suspend fun migrateBeforeLaunch(gameId: Long): Outcome = try {
-        migrate(gameId)
+    /**
+     * Without [mayAsk] no one can answer [Outcome.Undecided], so a save in the way is backed up and
+     * replaced, unless a question about it is already open.
+     */
+    suspend fun migrateBeforeLaunch(gameId: Long, mayAsk: Boolean = true): Outcome = try {
+        migrate(gameId, mayAsk)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -104,7 +114,7 @@ class CrossEmulatorSaveMigrator @Inject constructor(
         }
     }
 
-    private suspend fun migrate(gameId: Long): Outcome = withContext(Dispatchers.IO) {
+    private suspend fun migrate(gameId: Long, mayAsk: Boolean): Outcome = withContext(Dispatchers.IO) {
         val game = gameDao.getById(gameId) ?: return@withContext Outcome.Untouched
         val ownerUserId = syncPreferencesRepository.getRommUserId()
         val secureSaves = syncPreferencesRepository.isSecureSaves()
@@ -123,7 +133,8 @@ class CrossEmulatorSaveMigrator @Inject constructor(
 
         val launch = Launch(
             game, active, targetEmulatorId, secureSaves, ownerUserId,
-            noticeShown = syncPreferencesRepository.isSaveMigrationNoticeShown(active.id)
+            noticeShown = syncPreferencesRepository.isSaveMigrationNoticeShown(active.id),
+            mayAsk = mayAsk
         )
         val source = sigilSaveHandler.localRoute(gameId, active.emulatorId)
         val target = sigilSaveHandler.localRoute(gameId, targetEmulatorId)
@@ -156,6 +167,11 @@ class CrossEmulatorSaveMigrator @Inject constructor(
             return Outcome.AlreadyPlaced
         }
         if (!migration.launch.secureSaves && changedOffArgosy(probe, recordedHash)) return adopt(migration)
+        val found = setOfNotNull(probe.unit.contentHash, probe.unit.identityHash).filterTo(HashSet()) { it.isNotEmpty() }
+        if (migration.launch.mayAsk && orchestrator.awaitsChoice(migration.game.id, migration.launch.ownerUserId, found)) {
+            val lookup = orchestrator.lookupSystemSave(migration.game, migration.targetEmulatorId)
+            if (lookup is SaveLookup.Found) return Outcome.Undecided(lookup.path, active)
+        }
         return withContext(NonCancellable) { protectAndPlace(migration) }
     }
 
@@ -264,7 +280,7 @@ class CrossEmulatorSaveMigrator @Inject constructor(
     private suspend fun placeLegacy(launch: Launch, expectedExtension: String?, onFailure: Refusal): Outcome {
         val check = orchestrator.reconcileDisk(
             launch.game, launch.targetEmulatorId, launch.active.channelName, launch.active,
-            launch.secureSaves, launch.ownerUserId, expectedExtension
+            launch.secureSaves, launch.ownerUserId, expectedExtension, launch.mayAsk
         )
         Logger.info(TAG, "[SaveSync] MIGRATE gameId=${launch.game.id} | placement without Sigil for ${launch.targetEmulatorId}: $check")
         return when (check) {
@@ -272,6 +288,7 @@ class CrossEmulatorSaveMigrator @Inject constructor(
             SaveSyncOrchestrator.DiskCheck.Matches -> Outcome.AlreadyPlaced
             SaveSyncOrchestrator.DiskCheck.Adopted -> Outcome.Adopted
             SaveSyncOrchestrator.DiskCheck.Untouched -> Outcome.Untouched
+            is SaveSyncOrchestrator.DiskCheck.Undecided -> Outcome.Undecided(check.savePath, launch.active)
             SaveSyncOrchestrator.DiskCheck.Failed,
             SaveSyncOrchestrator.DiskCheck.NoEmulatorUser -> refuse(launch, onFailure)
             is SaveSyncOrchestrator.DiskCheck.Unreadable -> refuse(launch, Refusal.UNREADABLE)

@@ -87,7 +87,7 @@ class LaunchGameUseCase @Inject constructor(
     ): LaunchResult {
         libraryPointerRepair.await()
         if (!forResume && !permissionWatch.clearForLaunch()) return LaunchResult.Cancelled
-        if (!forResume && !savesPrepared) crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId)
+        if (!forResume && !savesPrepared) crossEmulatorSaveMigrator.migrateBeforeLaunch(gameId, mayAsk = false)
         val result = gameLauncher.launch(gameId, discId, forResume, selectedDiscPath, variantFileId, skipVariantPrompt, allowVariantPrompt, prefetchedGame)
         if (ticket.isCancelled) return LaunchResult.Cancelled
         if (result is LaunchResult.Success && !forResume) {

@@ -258,7 +258,7 @@ class PreLaunchStateSyncUseCase @Inject constructor(
         return when (result) {
             is StateCacheManager.StateCloudResult.Success -> {
                 Log.d(TAG, "Downloaded state ${serverState.fileName} for ${game.title}")
-                materializeToLiveDir(serverState.id, game.localPath, game.platformSlug, emulatorId, coreId, coreVersion)
+                materializeToLiveDir(serverState.id, game.localPath, game.platformSlug, emulatorId, coreId, coreVersion, syncedHash = localState?.lastUploadedHash)
                 SlotOutcome.DOWNLOADED
             }
             is StateCacheManager.StateCloudResult.OtherCoreFormat -> {
@@ -296,7 +296,8 @@ class PreLaunchStateSyncUseCase @Inject constructor(
         platformSlug: String,
         emulatorId: String,
         coreId: String?,
-        coreVersion: String?
+        coreVersion: String?,
+        syncedHash: String?
     ) {
         if (romPath == null) {
             Log.w(TAG, "Cannot restore downloaded state to live dir: game has no local path")
@@ -315,10 +316,16 @@ class PreLaunchStateSyncUseCase @Inject constructor(
             platformId = platformSlug,
             romPath = romPath,
             currentCoreId = coreId,
-            currentCoreVersion = coreVersion
+            currentCoreVersion = coreVersion,
+            keepUnless = { live: java.io.File -> syncedHash != null && stateCacheManager.hashOf(live) == syncedHash }
+                .takeIf { com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves }
         )) {
             is RestoreStateResult.Success ->
                 Log.d(TAG, "Restored downloaded state slot ${cached.slotNumber} to live dir")
+            is RestoreStateResult.KeptExisting -> {
+                stateCacheManager.clearServerLink(cached.id)
+                Log.w(TAG, "Slot ${cached.slotNumber} holds a state that was never synced; keeping it and leaving the server's alone")
+            }
             is RestoreStateResult.VersionMismatch ->
                 Log.w(TAG, "Downloaded state slot ${cached.slotNumber} left in cache: core version mismatch")
             else ->

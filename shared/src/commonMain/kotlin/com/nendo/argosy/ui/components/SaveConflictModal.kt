@@ -72,7 +72,8 @@ data class SaveConflictInfo(
     val serverDeviceName: String? = null,
     val conflictId: Long? = null,
     val isHardcoreDowngrade: Boolean = false,
-    val snapshotConflict: Boolean = false
+    val snapshotConflict: Boolean = false,
+    val isMisplaced: Boolean = false
 ) {
     val optionCount: Int
         get() = if (snapshotConflict) SnapshotConflictChoice.entries.size + 1 else 2
@@ -120,7 +121,11 @@ fun SaveConflictModal(
     ) {
         Text(
             text = stringResource(
-                if (info.isHardcoreDowngrade) R.string.ui_save_conflict_hardcore_message else R.string.ui_save_conflict_message
+                when {
+                    info.isHardcoreDowngrade -> R.string.ui_save_conflict_hardcore_message
+                    info.isMisplaced -> R.string.ui_save_conflict_misplaced_message
+                    else -> R.string.ui_save_conflict_message
+                }
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

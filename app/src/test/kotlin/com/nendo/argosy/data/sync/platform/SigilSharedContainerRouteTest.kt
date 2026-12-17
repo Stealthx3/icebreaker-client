@@ -132,6 +132,9 @@ class SigilSharedContainerRouteTest {
         coEvery { sigil.collect(GAME_ID, BUILTIN, any()) } returns
             SigilCollect.Found(UNIT, "$ROM_STEM.ps2", "unit-hash", "unit-identity", root = memcards.absolutePath)
         val romMApi = mockk<RomMApi>(relaxed = true)
+        coEvery { romMApi.downloadSaveContentWithDevice(any(), any(), any()) } answers {
+            Response.success(okhttp3.ResponseBody.create(null, UNIT))
+        }
         var uploadedName: String? = null
         var uploadedSize = -1L
         coEvery {

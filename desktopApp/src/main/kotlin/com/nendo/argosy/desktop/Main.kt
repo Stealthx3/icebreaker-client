@@ -81,6 +81,7 @@ fun main(args: Array<String>) {
     val options = ShellOptions.parse(args)
     val app = DesktopApplication()
     com.nendo.argosy.data.emulator.LinuxEmulatorDatabase.current
+    app.component.saveFolderUpkeep().start()
     installDesktopImageLoader(app.component.rommConnectionManager(), app.component.userCertStore())
     val viewModels = app.component.viewModelFactory()
     val keyDispatcher = app.component.keyDispatcher()

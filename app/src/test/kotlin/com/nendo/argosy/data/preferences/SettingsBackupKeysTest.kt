@@ -14,6 +14,9 @@ class SettingsBackupKeysTest {
     private val credentialsAndIdentity = setOf(
         "romm_token", "romm_url", "romm_username", "romm_user_id", "romm_avatar_path", "romm_profile_updated_at",
         "romm_device_id",
+        "romm_fixed_devices_since",
+        "romm_declined_server_saves",
+        "romm_own_states",
         "romm_device_client_version", "romm_snapshots_server", "romm_snapshots_supported",
         "romm_physical_channels_rejected_servers", "ra_token", "ra_web_api_key", "ra_username", "ra_proxy_enabled",
         "ra_proxy_address", "social_session_token", "social_user_id", "social_username",

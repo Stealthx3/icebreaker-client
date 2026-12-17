@@ -72,6 +72,10 @@ class ReconcileEffectApplier @Inject constructor(
                 gid, op.emulator ?: "", SaveSyncApiClient.syncKeyOf(op.slot), ownerUserId
             )
         }
+        if (existing != null && saveSyncRepository.get().asksAboutMovedSave(existing.gameId, existing.emulatorId, op.slot)) {
+            Logger.info(TAG, "applyPlan CONFLICT: gameId=${existing.gameId} has two saves on this computer; the next launch asks about them")
+            return ReconcileEffectOutcome.NONE
+        }
         val livePath = game?.let { liveSavePath.currentLocalSavePath(existing, it) }
         val clientHash = if (existing != null && livePath != null) {
             saveCacheManager.get().calculateLocalSaveHash(livePath, existing.gameId, existing.emulatorId)

@@ -60,4 +60,11 @@ class LinuxLaunchTest {
         val command = listOf("retroarch", "-L", "core.so", "rom.gb")
         assertEquals(command, LinuxLaunch.commandOf(LinuxLaunch.intent("com.retroarch", command)))
     }
+
+    @Test
+    fun theSessionLearnsWhichCoreWasStarted() {
+        val intent = LinuxLaunch.intent("com.retroarch", listOf("retroarch"), corePath = "/cores/bsnes2014_accuracy_libretro.so")
+
+        assertEquals("/cores/bsnes2014_accuracy_libretro.so", intent.extras["LIBRETRO"])
+    }
 }

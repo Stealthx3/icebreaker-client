@@ -116,6 +116,11 @@ interface FileAccessLayer {
     fun prepareSaveAccess(vararg paths: String?): Boolean
 
     /**
+     * Whether a file written at [path] would be lost instead of reaching the device's storage.
+     */
+    fun losesFiles(path: String): Boolean = false
+
+    /**
      * Carries what an operation wrote under [paths] out to the real folders, where the device
      * keeps a mirrored copy of Android/data, and reports whether every write landed. True and a
      * no-op everywhere else. Every save operation, and anything else that writes into another
@@ -140,3 +145,8 @@ fun FileAccessLayer.isProvenAbsent(path: String): Boolean {
         child = parent
     }
 }
+
+/**
+ * Whether [path] is a file without a single byte. False for a folder and for a missing file.
+ */
+fun FileAccessLayer.isEmptyFile(path: String): Boolean = exists(path) && !isDirectory(path) && length(path) == 0L

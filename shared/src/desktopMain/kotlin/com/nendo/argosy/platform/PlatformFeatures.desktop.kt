@@ -16,4 +16,5 @@ actual object PlatformFeatures {
     actual val gridEditing: Boolean = true
     actual val emulatorConfigEditing: Boolean = false
     actual val darkThemeByDefault: Boolean = true
+    actual val asksBeforeReplacingSaves: Boolean = true
 }

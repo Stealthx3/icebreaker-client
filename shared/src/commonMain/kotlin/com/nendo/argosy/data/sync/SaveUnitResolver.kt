@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.sync
 
+import com.nendo.argosy.data.emulator.saveCoreFor
 import com.nendo.argosy.data.emulator.BuiltinCoreResolver
 import com.nendo.argosy.data.emulator.CartFeatureScanner
 import com.nendo.argosy.data.local.dao.EmulatorConfigDao
@@ -63,8 +64,7 @@ class SaveUnitResolver @Inject constructor(
         if (emulatorId !in PlatformSaveHandlerRegistry.UNIT_EMULATOR_IDS) return null
         coreName?.let { return it }
         if (emulatorId in PlatformSaveHandlerRegistry.RETROARCH_EMULATOR_IDS) {
-            return emulatorConfigDao.getByGameId(game.id)?.coreName
-                ?: emulatorConfigDao.getDefaultForPlatform(game.platformId)?.coreName
+            return emulatorConfigDao.saveCoreFor(game)
         }
         return builtinCoreResolver.resolveCoreId(game.id, game.platformId, game.platformSlug)
     }

@@ -3,6 +3,9 @@ package com.nendo.argosy.data.emulator
 import com.nendo.argosy.data.emulator.savepath.SavePathAuthority
 import com.nendo.argosy.data.emulator.savepath.SavePathRequest
 import com.nendo.argosy.data.local.dao.GameDao
+import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.repository.ActiveSaveRepository
+import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SafeCoroutineScope
@@ -38,7 +41,10 @@ class HostSaveWatcher @Inject constructor(
     private val emulatorResolver: EmulatorResolver,
     private val savePathAuthority: SavePathAuthority,
     private val saveSyncRepository: dagger.Lazy<SaveSyncRepository>,
-    private val playSessionTracker: PlaySessionTracker
+    private val playSessionTracker: PlaySessionTracker,
+    private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
+    private val saveCacheDao: SaveCacheDao,
+    private val activeSaves: ActiveSaveRepository
 ) {
     private val scope = SafeCoroutineScope(Dispatchers.IO, "HostSaveWatcher")
     private var job: Job? = null
@@ -123,7 +129,23 @@ class HostSaveWatcher @Inject constructor(
         playSessionTracker.reportSaveWritten()
     }
 
-    private suspend fun resolveWatchDir(session: ActiveSession): File? {
+    /**
+     * Whether the session left a save no kept version holds, however short it was. The folder watch
+     * ignores early writes, because emulators touch their saves while starting.
+     */
+    suspend fun leftNewSave(session: ActiveSession): Boolean {
+        val save = resolveSave(session)?.takeIf { it.exists() } ?: return false
+        val writtenAt = if (save.isDirectory) save.walkTopDown().filter { it.isFile }.maxOfOrNull { it.lastModified() } else save.lastModified()
+        if (writtenAt == null || writtenAt < session.startTime.toEpochMilli()) return false
+        val emulatorId = emulatorResolver.resolveEmulatorId(session.emulatorPackage) ?: return false
+        val hash = saveCacheManager.get().calculateLocalSaveHash(save.path, session.gameId, emulatorId) ?: return false
+        return saveCacheDao.getAllByGameAndHash(session.gameId, activeSaves.activeOwnerId(), hash).isEmpty()
+    }
+
+    private suspend fun resolveWatchDir(session: ActiveSession): File? =
+        resolveSave(session)?.let { if (it.isDirectory) it else it.parentFile ?: it }
+
+    private suspend fun resolveSave(session: ActiveSession): File? {
         if (session.variantFileId != null) return null
         val game = gameDao.getById(session.gameId) ?: return null
         val emulatorId = emulatorResolver.resolveEmulatorId(session.emulatorPackage) ?: return null
@@ -152,8 +174,7 @@ class HostSaveWatcher @Inject constructor(
             cachedSaveId = game.saveId ?: game.titleId,
             emulatorPackage = session.emulatorPackage
         ) ?: return null
-        val file = File(savePath)
-        return if (file.isDirectory) file else file.parentFile ?: file
+        return File(savePath)
     }
 
     private fun watchedDirs(watchDir: File): List<File> =

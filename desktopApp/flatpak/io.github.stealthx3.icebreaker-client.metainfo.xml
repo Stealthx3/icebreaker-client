@@ -72,6 +72,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.2" date="2026-12-16">
+      <description>
+        <p>Please update every computer. In 1.0.1, IceBreaker could put a save from RomM into a folder RetroArch does not read, so a game started without your progress. 1.0.2 uses the folder of the core the game starts on, asks before it replaces a save that was never uploaded, and puts your earlier save back if restoring or downloading one fails.</p>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-11-28">
       <description>
         <p>New app ID, io.github.stealthx3.icebreaker-client; the name stays IceBreaker. Installs of io.github.stealthx3.IceBreaker switch over with flatpak update, and settings, sign-in and downloads come along. If you added IceBreaker to Steam, open Settings, then Add to Steam, and add it again with Steam closed: the existing shortcut is updated in place.</p>

@@ -83,6 +83,8 @@ class RestoreCachedSaveServerCachingTest {
         coEvery { saveSyncRepository.downloadToCache(serverSaveId, gameId, null) } returns downloadedCacheId
         coEvery { saveCacheManager.protectBeforeOverwrite(any(), any(), any()) } returns true
         coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns true
+        coEvery { saveCacheManager.getCacheById(any()) } returns mockk(relaxed = true)
+        coEvery { saveCacheManager.isRestorable(any()) } returns true
     }
 
     @Test
