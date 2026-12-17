@@ -41,6 +41,7 @@ class SaveDownloaderGciHardcoreTest {
     private val gciSaveHandler: GciSaveHandler = mockk(relaxed = true)
     private val savePathResolver: com.nendo.argosy.data.sync.SavePathResolver = mockk(relaxed = true)
     private val emulatorResolver: com.nendo.argosy.data.emulator.EmulatorResolver = mockk(relaxed = true)
+    private val unitSaveHandler: com.nendo.argosy.data.sync.platform.UnitSaveHandler = mockk(relaxed = true)
 
     private val downloader by lazy {
         SaveDownloader(
@@ -62,7 +63,7 @@ class SaveDownloaderGciHardcoreTest {
             apiClient = dagger.Lazy { apiClient },
             saveUploader = dagger.Lazy { mockk(relaxed = true) },
             emulatorSaveConfigRepository = mockk(relaxed = true),
-            unitSaveHandler = mockk(relaxed = true),
+            unitSaveHandler = unitSaveHandler,
             saveUnitResolver = mockk(relaxed = true),
             sigilSaveHandler = com.nendo.argosy.data.sync.fixtures.notRoutedSigil()
         )
@@ -160,6 +161,38 @@ class SaveDownloaderGciHardcoreTest {
         downloader.downloadSave(gameId, "dolphin")
 
         coVerify(exactly = 1) { gciSaveHandler.extractDownload(any(), any()) }
+    }
+
+    @Test
+    fun `a hardcore save written without its trailer is kept under the checksum of what was written`() = runTest {
+        coEvery { gameDao.getById(gameId) } returns GameEntity(
+            id = gameId, platformId = 1L, title = "Battery Bay", sortTitle = "battery bay", localPath = "/roms/Battery Bay.gb",
+            rommId = 200L, igdbId = null, source = GameSource.ROMM_SYNCED, platformSlug = "gb"
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "retroarch", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "retroarch", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        coEvery { api.getSave(serverSaveId) } returns Response.success(
+            RomMSave(
+                id = serverSaveId, romId = 200L, userId = 1L, emulator = "mgba", fileName = "Battery Bay.srm",
+                downloadPath = "/saves/Battery Bay.srm", updatedAt = "2026-10-01T00:00:00Z", contentHash = "with-trailer"
+            )
+        )
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        every { saveArchiver.hasHardcoreTrailer(any()) } returns true
+        every { saveArchiver.readBytesWithoutTrailer(any()) } returns ByteArray(64) { 1 }
+        every { saveArchiver.writeBytesToPath(any(), any()) } returns true
+        coEvery { fal.commitSaveAccess(any()) } returns true
+        coEvery { unitSaveHandler.extractBundle(any(), any()) } returns null
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns "/saves/Battery Bay.srm"
+
+        val result = downloader.downloadSave(gameId, "retroarch")
+
+        assertTrue("Expected the save in place, got $result", result is SaveSyncResult.Success)
+        coVerify(exactly = 1) {
+            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), null, any(), any())
+        }
     }
 
     private val remembered = "/old/GC/USA/Card A/01-GZLE-DATA.gci"

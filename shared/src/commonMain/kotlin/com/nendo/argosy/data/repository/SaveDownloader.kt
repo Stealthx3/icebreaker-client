@@ -90,6 +90,14 @@ class SaveDownloader @Inject constructor(
     private val sigilSaveHandler: SigilSaveHandler
 ) {
 
+    private val writtenWithoutTrailer = java.util.concurrent.ConcurrentHashMap<Long, Boolean>()
+
+    private fun writeFileSave(gameId: Long, download: File, targetPath: String): Boolean {
+        val bare = saveArchiver.readBytesWithoutTrailer(download)
+        writtenWithoutTrailer[gameId] = bare != null
+        return if (bare != null) saveArchiver.writeBytesToPath(targetPath, bare) else saveArchiver.copyFileToPath(download, targetPath)
+    }
+
     private suspend fun unitPrimaryTarget(
         anchorPath: String,
         game: GameEntity,
@@ -780,12 +788,7 @@ class SaveDownloader @Inject constructor(
                         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Bundle placed | primary=$targetPath")
                     } else {
                         targetPath = unitPrimaryTarget(targetPath, game, resolvedEmulatorId, preferredCore) ?: targetPath
-                        val bytesWithoutTrailer = saveArchiver.readBytesWithoutTrailer(tempSaveFile!!)
-                        val written = if (bytesWithoutTrailer != null) {
-                            saveArchiver.writeBytesToPath(targetPath, bytesWithoutTrailer)
-                        } else {
-                            saveArchiver.copyFileToPath(tempSaveFile!!, targetPath)
-                        }
+                        val written = writeFileSave(gameId, tempSaveFile!!, targetPath)
                         if (!written) {
                             Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Failed to write file save | path=$targetPath")
                             return@withContext SaveSyncResult.Error("Failed to write save file")
@@ -829,7 +832,7 @@ class SaveDownloader @Inject constructor(
                     savePath = targetPath,
                     channelName = cacheChannelName,
                     isLocked = cacheIsLocked,
-                    precomputedContentHash = serverSave.contentHash
+                    precomputedContentHash = serverSave.contentHash.takeUnless { writtenWithoutTrailer.remove(gameId) == true }
                 )
                 if (cacheResult is SaveCacheManager.CacheResult.Created) {
                     if (!fromSnapshot && serverTimestamp != null && cacheResult.cacheId > 0L) {
