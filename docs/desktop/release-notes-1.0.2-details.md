@@ -31,6 +31,9 @@ The full list behind the short [release notes](release-notes-1.0.2.md). History 
 - GameCube: 1.0.1 could leave two files for the same save in Dolphin's card folder. 1.0.2 does not delete either of them. Which one Dolphin loads has not been tested. IceBreaker's handling of GameCube and PSP saves was tested with real save files, but with stand-ins for Dolphin and PPSSPP, and not for PS2.
 - If RomM cannot be reached when you start a game, IceBreaker does not ask: the game starts on the save on this computer, and the question comes the next time RomM is reachable.
 - A save another device uploads during the few seconds of your upload can still end up older than yours. It stays in RomM's history.
+- If a newer save reaches RomM in the moment between your answer and the upload, the game does not start and no message says why. The question returns, with that save, the next time you start the game.
+- When you choose "Keep mine" in a save dialog or the list of saves to check and RomM has a newer save, nothing is uploaded and the dialog closes without saying why. The list then shows the newer save.
+- If RomM does not answer the check behind "Keep mine" in the list of saves to check, the upload goes ahead as in 1.0.1.
 - A hardcore save from the Argosy app that version 1.0.1 downloaded keeps its old checksum. Restoring that one version may still ask between two identical saves; both are the same.
 - If RetroArch is set to keep a core's saves in a folder of its own, IceBreaker asks after each session which save to continue from.
 - With save sync turned off, switching a game to another emulator works as in 1.0.1: IceBreaker does not ask, and backs up a save before it replaces it.

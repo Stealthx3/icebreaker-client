@@ -50,7 +50,8 @@ From the five reviews of `release/1.0.2` (2026-12-16). Merge that branch first, 
 7. **States** go by the system's usual core (`CoreVersionExtractor`), and are exchanged before a version is restored, so they change even when that restore fails.
 8. **Identical uploads:** RomM 5.1 answers with the older entry, so another device can briefly see the save in between as the newest.
 9. **Port the three fixes made on release/1.0.2 on 2026-12-17** (the question shows RomM's newest save and is asked again before "this computer" is uploaded; the chosen save is queued without RomM and the queue replaces only a save the player passed over; a hardcore download is kept under the checksum of the file written). The merge brings them; check they survive the conflict resolution and run their tests.
-10. **Earlier findings:** the `PlatformSyncQueue` race, findings 10, 12 and 13 of the first review, hardcore downgrades that fail halfway.
+10. **Left from 1.0.2's last review (2026-12-17):** the launch stops without a message when a newer save reaches RomM between the answer and the upload (the question returns next time); "Keep mine" closes its dialog without saying why nothing was uploaded; the conflict list uploads when RomM does not answer its check; a cache-marked upload left by 1.0.1 (a version still flagged as needing upload, not a queue row) is not covered by the stale-upload drop.
+11. **Earlier findings:** the `PlatformSyncQueue` race, findings 10, 12 and 13 of the first review, hardcore downgrades that fail halfway.
 
 ## Owner items
 
