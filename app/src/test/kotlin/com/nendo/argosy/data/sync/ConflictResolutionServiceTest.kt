@@ -57,6 +57,35 @@ class ConflictResolutionServiceTest {
     }
 
     @Test
+    fun `keep mine for a misplaced save uploads nothing over a newer save from another device`() = runTest {
+        coEvery { gameDao.getById(1L) } returns mockk(relaxed = true) { io.mockk.every { rommId } returns 100L }
+        val misplaced = conflict.copy(
+            slot = "Before boss", reason = MisplacedSaveGuard.REASON,
+            serverUpdatedAt = java.time.Instant.parse("2026-10-02T00:00:00Z")
+        )
+        coEvery { saveSyncRepository.newerUnshown(1L, 100L, "Before boss", misplaced.rommSaveId) } returns newerOnRomM(71L)
+
+        assertTrue(service.resolve(misplaced, ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Failed)
+
+        coVerify(exactly = 0) { guard.continueFromWritten(any(), any()) }
+        coVerify(exactly = 1) { pendingConflictDao.upsert(match { it.id == misplaced.id && it.rommSaveId == 71L }) }
+    }
+
+    @Test
+    fun `a hardcore downgrade is not held up by the save it replaces`() = runTest {
+        coEvery { gameDao.getById(1L) } returns mockk(relaxed = true) { io.mockk.every { rommId } returns 100L }
+        val downgrade = conflict.copy(
+            slot = "Before boss", rommSaveId = null, isHardcoreDowngrade = true,
+            serverUpdatedAt = java.time.Instant.parse("2026-10-06T00:00:00Z"), discoveredAt = java.time.Instant.parse("2026-10-06T00:00:00Z")
+        )
+        coEvery { saveSyncRepository.newerUnshown(any(), any(), any(), any()) } returns newerOnRomM(71L)
+
+        service.resolve(downgrade, ConflictResolution.KEEP_LOCAL)
+
+        coVerify(exactly = 0) { pendingConflictDao.upsert(any()) }
+    }
+
+    @Test
     fun `keep local for a named slot uploads every unsynced version oldest first, not the disk`() = runTest {
         givenSlot(version(20L, 1, "a"), version(21L, 2, "b"), version(22L, 3, "c", channel = "autosave"))
 

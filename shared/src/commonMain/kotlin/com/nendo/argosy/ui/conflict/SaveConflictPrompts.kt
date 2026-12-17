@@ -54,6 +54,7 @@ class SaveConflictPrompts @Inject constructor(
     private val resolveSnapshotConflict: ResolveSnapshotConflictUseCase
 ) {
     private lateinit var scope: CoroutineScope
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
 
     private val _saveConflictInfo = MutableStateFlow<SaveConflictInfo?>(null)
     val saveConflictInfo: StateFlow<SaveConflictInfo?> = _saveConflictInfo.asStateFlow()
@@ -216,6 +217,9 @@ class SaveConflictPrompts @Inject constructor(
         if (info == null) return
         scope.launch {
             val stored = info.conflictId?.let { pendingConflictDao.getById(it) }
+            if (stored == null && info.conflictId != null && asksBeforeReplacing) {
+                return@launch
+            }
             if (stored != null) {
                 conflictResolutionService.resolve(stored, resolution)
             } else if (resolution == ConflictResolution.KEEP_LOCAL) {

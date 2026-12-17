@@ -52,9 +52,7 @@ class ConflictResolutionService @Inject constructor(
             ConflictResolution.KEEP_LOCAL -> {
                 val emulatorId = resolveEmulator(conflict)
                     ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
-                if (conflict.reason != MisplacedSaveGuard.REASON && !conflict.isHardcoreDowngrade) {
-                    newerThanListed(conflict)?.let { return@withContext it }
-                }
+                newerThanListed(conflict)?.let { return@withContext it }
                 val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
                     misplacedSaveGuard.get().continueFromWritten(conflict, emulatorId)
                 } else if (conflict.isHardcoreDowngrade) {
@@ -86,7 +84,9 @@ class ConflictResolutionService @Inject constructor(
 
     private suspend fun newerThanListed(conflict: PendingConflictEntity): ConflictResolutionOutcome? {
         val rommId = gameDao.getById(conflict.gameId)?.rommId ?: return null
-        val newer = saveSyncRepository.newerUnshown(conflict.gameId, rommId, conflict.slot, conflict.rommSaveId) ?: return null
+        val listedAt = conflict.serverUpdatedAt ?: conflict.discoveredAt
+        val newer = saveSyncRepository.newerUnshown(conflict.gameId, rommId, conflict.slot, conflict.rommSaveId)
+            ?.takeIf { conflict.rommSaveId != null || SaveSyncApiClient.parseTimestamp(it.updatedAt).isAfter(listedAt) } ?: return null
         pendingConflictDao.upsert(
             conflict.copy(
                 rommSaveId = newer.id,
