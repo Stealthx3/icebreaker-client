@@ -73,10 +73,43 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Lint the manifest
+        env:
+          # Errors of the in-repo manifest only: local `path:` git sources for the app and sigil, and the
+          # `.flathub` file name suffix. The Flathub submission uses url and commit sources and the app id name.
+          ALLOW: module-icebreaker-source-git-no-url module-sigil-jni-source-git-no-url appid-filename-mismatch
         run: |
+          set -eu
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.flatpak.Builder
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          # flatpak-builder (under the linter) writes its state directory into the checkout, which belongs to the
+          # runner's user; root in the sandbox may not write there, and the linter then crashes without output
+          chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+          rc=0
           flatpak run --filesystem="$GITHUB_WORKSPACE" --command=flatpak-builder-lint org.flatpak.Builder \
-            manifest desktopApp/flatpak/io.github.stealthx3.icebreaker-client.flathub.yml > lint.json || true
-          cat lint.json
-          python3 -c "import json,sys; s=open('lint.json').read().strip(); e=[x for x in (json.loads(s) if s else {}).get('errors',[]) if x!='finish-args-flatpak-spawn-access']; print('unexpected errors:', e); sys.exit(1 if e else 0)"
+            manifest desktopApp/flatpak/io.github.stealthx3.icebreaker-client.flathub.yml >lint.json 2>lint.err || rc=$?
+          echo "flatpak-builder-lint manifest: exit $rc"
+          [ -s lint.err ] && sed 's/^/  /' lint.err || true
+          python3 - "$rc" <<'EOF'
+          import json, os, re, sys
+          rc = int(sys.argv[1])
+          allow = set(filter(None, re.split(r"[\s,]+", os.environ.get("ALLOW", ""))))
+          text = open("lint.json").read().strip()
+          # Nothing printed and exit 0 means no findings; findings come as JSON with exit 1;
+          # a crash exits non-zero with no JSON, which is never a pass.
+          try:
+              res = json.loads(text) if text or rc != 0 else {}
+          except json.JSONDecodeError:
+              sys.exit(f"flatpak-builder-lint did not print JSON (see its error above):\n{text[:2000]}")
+          errors, warnings = res.get("errors", []), res.get("warnings", [])
+          print(f"errors {errors or 'none'}; warnings {warnings or 'none'}")
+          if res.get("message"):
+              print(f"  {res['message']}")
+          unused = sorted(allow - set(errors))
+          if unused:
+              print("::warning::ALLOW lists errors the linter no longer reports: " + " ".join(unused))
+          bad = [e for e in errors if e not in allow]
+          if bad:
+              print("::error::flatpak-builder-lint errors not allowed: " + " ".join(bad))
+              sys.exit(1)
+          print("lint: no errors outside ALLOW")
+          EOF
