@@ -645,6 +645,7 @@ fun SubtleFooterBar(
         priorityOf = { it.first.hidePriority() }
     )
 
+    val startHints = filteredHints.filter { it.first == InputButton.START }
     val dpadHints = filteredHints.filter { it.first.category() == HintCategory.DPAD }
     val faceHints = filteredHints.filter { it.first.category() == HintCategory.FACE }
         .sortedBy { it.first.faceButtonPriority() }
@@ -669,6 +670,9 @@ fun SubtleFooterBar(
                 Box(Modifier.onSizeChanged { menuWidth = it.width }) {
                     TappableFooterHint(InputButton.START, menuLabel, { onMenuClick() })
                 }
+            }
+            startHints.forEach { (button, action) ->
+                TappableFooterHint(button, action, onHintClick)
             }
             dpadHints.forEach { (button, action) ->
                 TappableFooterHint(button, action, onHintClick)

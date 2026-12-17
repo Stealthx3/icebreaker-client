@@ -139,7 +139,7 @@ class HangulComposerTest {
         assertEquals("$han $a", buffer.text)
     }
 
-    private val assetDir = listOf(File("src/main/assets/keyboard"), File("app/src/main/assets/keyboard"))
+    private val assetDir = listOf(File("../shared/src/androidMain/assets/keyboard"), File("shared/src/androidMain/assets/keyboard"))
         .first { it.isDirectory }
 
     private fun readFile(id: String): String? = File(assetDir, "$id.json").takeIf { it.isFile }?.readText()

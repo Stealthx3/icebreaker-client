@@ -10,7 +10,7 @@ import org.junit.Test
 
 class KeyboardEngineTest {
 
-    private val assetDir = listOf(File("src/main/assets/keyboard"), File("app/src/main/assets/keyboard"))
+    private val assetDir = listOf(File("../shared/src/androidMain/assets/keyboard"), File("shared/src/androidMain/assets/keyboard"))
         .first { it.isDirectory }
 
     private fun readFile(id: String): String? = File(assetDir, "$id.json").takeIf { it.isFile }?.readText()
@@ -497,5 +497,31 @@ class KeyboardEngineTest {
         val engine = engine(session(fieldType = KeyboardFieldType.NUMBER))
 
         assertEquals(KeyboardFeedback.BOUNDARY, engine.paste("abc"))
+    }
+
+    @Test
+    fun `a late echo of earlier text does not undo newer typing`() {
+        val engine = engine()
+        engine.typeText("h")
+        engine.typeText("t")
+        engine.typeText("t")
+
+        engine.syncText("h")
+        assertEquals("htt", engine.state.value.text)
+        engine.syncText("ht")
+        assertEquals("htt", engine.state.value.text)
+        engine.syncText("htt")
+        engine.syncText("ht")
+        assertEquals("ht", engine.state.value.text)
+    }
+
+    @Test
+    fun `a value the field changed is still adopted`() {
+        val engine = engine()
+        engine.typeText("a")
+        engine.typeText(" ")
+
+        engine.syncText("A")
+        assertEquals("A", engine.state.value.text)
     }
 }

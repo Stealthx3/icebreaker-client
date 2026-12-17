@@ -56,6 +56,20 @@ object ControllerKeyboard {
     val dockedHeightPx: StateFlow<Int> = _dockedHeightPx.asStateFlow()
     private var generation = 0L
 
+    /**
+     * Where a physical keyboard types while a keyboard is drawn, or null when none is.
+     */
+    var hardwareTyping: HardwareTyping? = null
+        private set
+
+    internal fun attachTyping(typing: HardwareTyping) {
+        hardwareTyping = typing
+    }
+
+    internal fun detachTyping(typing: HardwareTyping) {
+        if (hardwareTyping === typing) hardwareTyping = null
+    }
+
     fun reportDockedHeight(px: Int) {
         _dockedHeightPx.value = px
     }

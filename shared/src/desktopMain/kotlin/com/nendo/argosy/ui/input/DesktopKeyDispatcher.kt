@@ -2,8 +2,12 @@ package com.nendo.argosy.ui.input
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import com.nendo.argosy.core.input.AndroidKeyCodes
 import com.nendo.argosy.data.preferences.NavigationButtonMaps
 import com.nendo.argosy.platform.PlatformKeyEvent
@@ -12,6 +16,8 @@ import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.isDesktopTextInputActive
 import com.nendo.argosy.platform.keyCode
 import com.nendo.argosy.ui.audio.AmbientAudioManager
+import com.nendo.argosy.ui.components.keyboard.ControllerKeyboard
+import com.nendo.argosy.ui.components.keyboard.HardwareTyping
 import javax.inject.Inject
 import javax.inject.Singleton
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
@@ -24,6 +30,8 @@ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
  * One divergence: while a text field holds an input session, Enter goes to the field. On Android
  * the soft keyboard's action key submits a field; on desktop the physical keyboard is the input
  * method, so its Enter has to reach the field's IME action rather than become a Confirm press.
+ * While the Argosy keyboard is open the physical keyboard types into it ([HardwareTyping]); Up and
+ * Down still move over its keys.
  */
 @Singleton
 class DesktopKeyDispatcher @Inject constructor(
@@ -33,8 +41,10 @@ class DesktopKeyDispatcher @Inject constructor(
 ) {
     private val held = mutableMapOf<Int, HeldKey>()
     private val passedToTextField = mutableSetOf<Key>()
+    private val typedKeys = mutableSetOf<Key>()
 
     fun dispatch(event: ComposeKeyEvent): Boolean {
+        if (typesIntoKeyboard(event)) return true
         if (passesToTextField(event)) return false
         val physical = KEYBOARD_KEYCODES[event.key] ?: return false
         val action = when (event.type) {
@@ -97,6 +107,32 @@ class DesktopKeyDispatcher @Inject constructor(
     fun releaseAll() {
         held.clear()
         passedToTextField.clear()
+        typedKeys.clear()
+    }
+
+    private fun typesIntoKeyboard(event: ComposeKeyEvent): Boolean {
+        if (event.type == KeyEventType.KeyUp) return typedKeys.remove(event.key)
+        val typing = ControllerKeyboard.hardwareTyping ?: return false
+        val shortcut = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
+        if (event.type != KeyEventType.KeyDown) {
+            val char = event.utf16CodePoint
+            if (!shortcut && Character.isDefined(char) && !Character.isISOControl(char)) typing.type(Character.toString(char))
+            return true
+        }
+        if (event.key in KEYBOARD_PASS_THROUGH || KEYBOARD_KEYCODES[event.key] in held) return false
+        typedKeys += event.key
+        when (event.key) {
+            Key.Backspace -> typing.backspace()
+            Key.Delete -> typing.deleteForward()
+            Key.DirectionLeft -> typing.moveCaret(-1)
+            Key.DirectionRight -> typing.moveCaret(1)
+            Key.MoveHome -> typing.caretToStart()
+            Key.MoveEnd -> typing.caretToEnd()
+            Key.Enter, Key.NumPadEnter -> typing.submit()
+            Key.Escape -> typing.close()
+            Key.V -> if (event.isCtrlPressed) typing.paste()
+        }
+        return true
     }
 
     private fun passesToTextField(event: ComposeKeyEvent): Boolean = when (event.type) {
@@ -112,6 +148,11 @@ class DesktopKeyDispatcher @Inject constructor(
         const val KEYBOARD_DEVICE_ID = 1
 
         val TEXT_FIELD_KEYS = setOf(Key.Enter, Key.NumPadEnter)
+
+        val KEYBOARD_PASS_THROUGH = setOf(
+            Key.DirectionUp, Key.DirectionDown, Key.ShiftLeft, Key.ShiftRight, Key.CtrlLeft, Key.CtrlRight,
+            Key.AltLeft, Key.AltRight, Key.MetaLeft, Key.MetaRight, Key.CapsLock,
+        )
 
         val KEYBOARD_KEYCODES: Map<Key, Int> = buildMap {
             val letters = listOf(

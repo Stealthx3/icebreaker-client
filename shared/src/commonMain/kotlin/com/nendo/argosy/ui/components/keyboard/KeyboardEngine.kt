@@ -26,6 +26,7 @@ class KeyboardEngine(
     private var composer: KeyboardComposer? = keyboardComposerFor(layout.composer)
     private var column: Float
     private var lastShiftClickMs: Long? = null
+    private val reported = ArrayDeque<String>()
 
     private val _state: MutableStateFlow<KeyboardUiState>
     val state: StateFlow<KeyboardUiState>
@@ -141,7 +142,7 @@ class KeyboardEngine(
         if (current.caret == 0) return KeyboardFeedback.BOUNDARY
         composer?.backspace(current.text, current.caret)?.let { edit ->
             val composed = _state.updateAndGet { it.copy(text = edit.text, caret = edit.caret) }
-            onTextChange(composed.text)
+            report(composed.text)
             return KeyboardFeedback.BACK
         }
         val next = _state.updateAndGet { s ->
@@ -152,7 +153,7 @@ class KeyboardEngine(
                 s.copy(text = s.text.removeRange(start, s.caret), caret = start)
             }
         }
-        onTextChange(next.text)
+        report(next.text)
         return KeyboardFeedback.BACK
     }
 
@@ -264,14 +265,29 @@ class KeyboardEngine(
 
     /**
      * Adopts [text] when the field stored something other than what was typed, for a field that
-     * trims or normalizes its value. The caret keeps its distance from the end of the text.
+     * trims or normalizes its value. The caret keeps its distance from the end of the text. A late
+     * echo of text typed before the current text is ignored.
      */
     fun syncText(text: String) {
         val current = _state.value
-        if (current.text == text) return
+        if (current.text == text) {
+            reported.clear()
+            return
+        }
+        val echo = reported.indexOf(text)
+        if (echo >= 0) {
+            repeat(echo + 1) { reported.removeFirst() }
+            return
+        }
+        reported.clear()
         composer?.commit()
         val fromEnd = current.text.length - current.caret.coerceIn(0, current.text.length)
         _state.update { it.copy(text = text, caret = (text.length - fromEnd).coerceIn(0, text.length)) }
+    }
+
+    private fun report(text: String) {
+        reported.addLast(text)
+        onTextChange(text)
     }
 
     private fun focusKey(position: KeyPosition): Boolean {
@@ -340,6 +356,15 @@ class KeyboardEngine(
         return insertPlain(fitting, consumeShift = false)
     }
 
+    /**
+     * Inserts [text] typed on a physical keyboard, which has already applied its own layout.
+     */
+    fun typeText(text: String): KeyboardFeedback {
+        if (!_state.value.enabled) return KeyboardFeedback.NONE
+        composer?.commit()
+        return insertPlain(text, consumeShift = false)
+    }
+
     private fun insert(text: String, consumeShift: Boolean): KeyboardFeedback {
         val current = _state.value
         val edit = composer?.input(current.text, current.caret.coerceIn(0, current.text.length), text)
@@ -360,7 +385,7 @@ class KeyboardEngine(
                 accentStrip = null
             )
         }
-        onTextChange(next.text)
+        report(next.text)
         return KeyboardFeedback.SELECT
     }
 
@@ -377,7 +402,7 @@ class KeyboardEngine(
                 accentStrip = null
             )
         }
-        onTextChange(next.text)
+        report(next.text)
         return KeyboardFeedback.SELECT
     }
 

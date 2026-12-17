@@ -160,6 +160,11 @@ fun ControllerKeyboardHost(routeInput: ((InputHandler?) -> Unit)? = null) {
         val watch = clipboard.watch { keyboard.setPasteAvailable(clipboard.holdsText()) }
         onDispose { watch.close() }
     }
+    DisposableEffect(keyboard) {
+        val typing = HardwareTyping(keyboard, onFeedback)
+        ControllerKeyboard.attachTyping(typing)
+        onDispose { ControllerKeyboard.detachTyping(typing) }
+    }
     val handler = remember(keyboard) {
         ControllerKeyboardInputHandler(keyboard, onFeedback, cycleLayout, request.onTopEdge)
     }
