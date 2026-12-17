@@ -511,7 +511,7 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     private val question = com.nendo.argosy.domain.model.SyncProgress.LocalModified(
-        gameId, "/saves/save.srm", "autosave", serverSaveId = 60L, hasTwoSaves = true
+        gameId, "/saves/save.srm", "autosave", serverSaveId = 60L, hasTwoSaves = true, offersNewest = true
     )
 
     private suspend fun keepLocal(shown: Long?) =
@@ -522,6 +522,47 @@ class SaveSyncRepositoryPreLaunchTest {
         newestOnServer(70L, device = "phone")
 
         assertEquals(70L, repo.offeringNewest(rommId, question).serverSaveId)
+    }
+
+    @Test
+    fun `a repair, moved-save or emulator-switch question keeps what it offers until this computer's save is kept`() = runTest {
+        newestOnServer(70L, device = "phone")
+        val repair = question.copy(offersNewest = false)
+
+        assertEquals(repair, repo.offeringNewest(rommId, repair))
+        assertEquals(70L, repo.offeringNewest(rommId, repair, afterKeepingLocal = true).serverSaveId)
+    }
+
+    @Test
+    fun `only unsent changes on disk mark the question as one that shows RomM's newest save`() = runTest {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns storedRow(SaveSyncEntity.STATUS_CONFLICT)
+        coEvery { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) } returns
+            SaveSyncOrchestrator.DiskCheck.Undecided("/saves/save.srm")
+        assertEquals(false, (repo.preLaunchSyncForGame(gameId, rommId, emulatorId, null, secureSaves = true) as PreLaunchSyncResult.LocalModified).offersNewest)
+
+        coEvery { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) } returns
+            SaveSyncOrchestrator.DiskCheck.Undecided("/saves/save.srm", unsentOnDisk = true)
+        assertTrue((repo.preLaunchSyncForGame(gameId, rommId, emulatorId, null, secureSaves = true) as PreLaunchSyncResult.LocalModified).offersNewest)
+    }
+
+    @Test
+    fun `an upload of the kept save drops an older one still waiting in the queue`() = runTest {
+        newestOnServer(70L, device = "phone")
+
+        assertEquals(SaveSyncRepository.KeptLocalUpload.Uploaded, keepLocal(shown = 70L))
+
+        io.mockk.coVerifyOrder {
+            apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/save.srm")
+            orchestrator.dropQueuedUploads(gameId)
+        }
+    }
+
+    @Test
+    fun `the conflict list learns of a newer phone save`() = runTest {
+        newestOnServer(70L, device = "phone")
+
+        assertEquals(70L, repo.newerUnshown(gameId, rommId, "autosave", 60L)?.id)
+        assertEquals(null, repo.newerUnshown(gameId, rommId, "autosave", 70L))
     }
 
     @Test

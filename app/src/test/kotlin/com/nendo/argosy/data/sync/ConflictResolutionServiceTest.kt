@@ -19,6 +19,10 @@ class ConflictResolutionServiceTest {
     private val guard: MisplacedSaveGuard = mockk(relaxed = true)
     private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard })
 
+    init {
+        coEvery { saveSyncRepository.newerUnshown(any(), any(), any(), any()) } returns null
+    }
+
     private fun version(id: Long, day: Int, hash: String, rommSaveId: Long? = null, channel: String = "Before boss") =
         com.nendo.argosy.data.local.entity.SaveCacheEntity(
             id = id, gameId = 1L, emulatorId = "retroarch",
@@ -32,6 +36,24 @@ class ConflictResolutionServiceTest {
         coEvery { saveCacheManager.getCachesForGameOnce(1L) } returns versions.toList()
         versions.forEach { v -> io.mockk.every { saveCacheManager.getCacheFile(v) } returns java.io.File("/cache/${v.id}") }
         coEvery { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 11L)
+    }
+
+    private fun newerOnRomM(id: Long) = com.nendo.argosy.data.remote.romm.RomMSave(
+        id = id, romId = 100L, userId = 1L, fileName = "save.srm", downloadPath = "/saves/save.srm",
+        emulator = "retroarch", updatedAt = "2026-10-05T00:00:00Z", slot = "Before boss", contentHash = "phone"
+    )
+
+    @Test
+    fun `keep mine uploads nothing over a newer save the list did not show and lists that one`() = runTest {
+        givenSlot(version(20L, 1, "a"))
+        coEvery { saveSyncRepository.newerUnshown(1L, 100L, "Before boss", conflict.rommSaveId) } returns newerOnRomM(71L)
+
+        assertTrue(service.resolve(conflict.copy(slot = "Before boss"), ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Failed)
+
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { pendingConflictDao.dismiss(any()) }
+        coVerify(exactly = 1) { pendingConflictDao.upsert(match { it.id == conflict.id && it.rommSaveId == 71L && it.serverHash == "phone" }) }
     }
 
     @Test

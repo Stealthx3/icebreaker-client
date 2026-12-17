@@ -322,7 +322,8 @@ class LaunchWithSyncUseCase @Inject constructor(
                         snapshotConflict = syncResult.snapshotConflict,
                         hasTwoSaves = syncResult.hasTwoSaves,
                         localSave = described?.first,
-                        otherSave = described?.second
+                        otherSave = described?.second,
+                        offersNewest = syncResult.offersNewest
                     )
                 )
             }

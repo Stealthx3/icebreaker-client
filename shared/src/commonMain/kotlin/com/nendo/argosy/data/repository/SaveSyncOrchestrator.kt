@@ -106,6 +106,9 @@ class SaveSyncOrchestrator @Inject constructor(
         )
     }
 
+    suspend fun dropQueuedUploads(gameId: Long) =
+        pendingSyncQueueDao.deleteByGameAndType(gameId, SyncType.SAVE_FILE, syncPreferencesRepository.getRommUserId())
+
     private suspend fun pinCacheForQueuedUpload(
         gameId: Long,
         emulatorId: String,
@@ -339,7 +342,7 @@ class SaveSyncOrchestrator @Inject constructor(
         data object Adopted : DiskCheck
         data object Restored : DiskCheck
         data object Untouched : DiskCheck
-        data class Undecided(val savePath: String) : DiskCheck
+        data class Undecided(val savePath: String, val unsentOnDisk: Boolean = false) : DiskCheck
         data object Failed : DiskCheck
         data class Unreadable(val dirPath: String) : DiskCheck
     }
@@ -467,7 +470,7 @@ class SaveSyncOrchestrator @Inject constructor(
         }
         if (mayAsk && awaitsChoice(game.id, ownerUserId, syncRow, savePath, diskHash)) {
             Logger.warn(TAG, "[SaveSync] DISK gameId=${game.id} | leaving the save on disk until the player chooses | path=$savePath, knownPath=${syncRow?.localSavePath}, status=${syncRow?.syncStatus}")
-            return@withContext DiskCheck.Undecided(savePath)
+            return@withContext DiskCheck.Undecided(savePath, unsentOnDisk = true)
         }
 
         if (!hasExtension(savePath, expectedExtension)) return@withContext DiskCheck.Failed

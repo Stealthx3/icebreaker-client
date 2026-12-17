@@ -387,7 +387,7 @@ class GameLaunchDelegate @Inject constructor(
                                         else -> null
                                     }
                                     if (localModifiedChoice != LocalModifiedChoice.KEEP_LOCAL || rommId == null) break
-                                    val newer = saveSyncRepository.offeringNewest(rommId, shown)
+                                    val newer = saveSyncRepository.offeringNewest(rommId, shown, afterKeepingLocal = true)
                                     if (newer == shown) break
                                     shown = newer
                                 }

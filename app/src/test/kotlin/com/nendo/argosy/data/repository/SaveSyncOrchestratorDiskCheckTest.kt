@@ -161,7 +161,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         orchestrator.asksBeforeReplacing = true
         givenRow("/old/folder/game.srm", SaveSyncEntity.STATUS_SYNCED)
 
-        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = true))
         coVerify { saveSyncDao.upsert(match { it.localSavePath == savePath && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT }) }
         coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
         coVerify(exactly = 0) { saveCacheManager.cacheAsRollback(any(), any(), any()) }

@@ -80,7 +80,8 @@ sealed class PreLaunchSyncResult {
         val serverSaveId: Long? = null,
         val restoreFailed: Boolean = false,
         val snapshotConflict: Boolean = false,
-        val hasTwoSaves: Boolean = false
+        val hasTwoSaves: Boolean = false,
+        val offersNewest: Boolean = false
     ) : PreLaunchSyncResult()
 }
 
@@ -420,7 +421,8 @@ class SaveSyncRepository @Inject constructor(
                 serverTimestamp = existing?.serverUpdatedAt ?: Instant.now(),
                 channelName = effectiveChannel,
                 serverSaveId = existing?.rommSaveId ?: saveCacheDao.getActive(gameId, ownerUserId)?.rommSaveId,
-                hasTwoSaves = true
+                hasTwoSaves = true,
+                offersNewest = disk.unsentOnDisk
             )
         }
         if (existing?.userSelectedRestorePoint == true) {
@@ -437,7 +439,8 @@ class SaveSyncRepository @Inject constructor(
                     serverTimestamp = SaveSyncApiClient.parseTimestamp(server.updatedAt),
                     channelName = effectiveChannel,
                     serverSaveId = server.id,
-                    hasTwoSaves = true
+                    hasTwoSaves = true,
+                    offersNewest = true
                 )
             }
         }
@@ -492,7 +495,8 @@ class SaveSyncRepository @Inject constructor(
                 localSavePath = existing?.localSavePath ?: "",
                 serverTimestamp = SaveSyncApiClient.parseTimestamp(active.updatedAt),
                 channelName = effectiveChannel,
-                serverSaveId = active.id
+                serverSaveId = active.id,
+                offersNewest = true
             )
         }
 
@@ -533,7 +537,8 @@ class SaveSyncRepository @Inject constructor(
                     serverTimestamp = serverTimestamp,
                     channelName = slot,
                     serverSaveId = op.saveId,
-                    hasTwoSaves = distrusted
+                    hasTwoSaves = distrusted,
+                    offersNewest = !distrusted
                 )
             } else {
                 PreLaunchSyncResult.ServerIsNewer(serverTimestamp, slot, op.saveId)
@@ -542,7 +547,8 @@ class SaveSyncRepository @Inject constructor(
                 localSavePath = existing?.localSavePath.orEmpty(),
                 serverTimestamp = serverTimestamp,
                 channelName = slot,
-                serverSaveId = op.saveId
+                serverSaveId = op.saveId,
+                offersNewest = true
             )
             ReconcileAction.UPLOAD -> {
                 existing?.localSavePath?.let { orchestrator.queueUpload(gameId, emulatorId, it, slot) }
@@ -692,6 +698,7 @@ class SaveSyncRepository @Inject constructor(
         if (newest.isSuccess &&
             uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
         ) {
+            orchestrator.dropQueuedUploads(gameId)
             return KeptLocalUpload.Uploaded
         }
         orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
@@ -700,11 +707,18 @@ class SaveSyncRepository @Inject constructor(
 
     /**
      * [choice] offering RomM's newest save instead, when another device made it, it is not the one
-     * [choice] offers and the player has not passed it over. [choice] itself in every other case,
-     * also when RomM cannot be reached.
+     * [choice] offers and the player has not passed it over. Before the first answer only a question
+     * about unsent changes ([SyncProgress.LocalModified.offersNewest]) changes; after the player kept
+     * this device's save, [afterKeepingLocal], any question does. [choice] itself in every other
+     * case, also when RomM cannot be reached.
      */
-    suspend fun offeringNewest(rommId: Long, choice: SyncProgress.LocalModified): SyncProgress.LocalModified {
+    suspend fun offeringNewest(
+        rommId: Long,
+        choice: SyncProgress.LocalModified,
+        afterKeepingLocal: Boolean = false
+    ): SyncProgress.LocalModified {
         if (!asksBeforeReplacing || choice.restoreFailed || choice.snapshotConflict) return choice
+        if (!afterKeepingLocal && !choice.offersNewest) return choice
         val newer = newestInSlot(choice.gameId, rommId, SaveSyncApiClient.syncKeyOf(choice.channelName)).getOrNull()
             ?.takeIf { unshown(choice.gameId, it, choice.serverSaveId) } ?: return choice
         val asked = PreLaunchSyncResult.LocalModified(
@@ -717,6 +731,16 @@ class SaveSyncRepository @Inject constructor(
         val described = describeChoice(choice.gameId, asked)
         Logger.info(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=${choice.gameId} | RomM has a newer save ${newer.id} than the offered ${choice.serverSaveId}; offering it")
         return choice.copy(serverSaveId = newer.id, localSave = described?.first ?: choice.localSave, otherSave = described?.second)
+    }
+
+    /**
+     * RomM's newest save in [channelName]'s slot when another device made it after [shownServerSaveId]
+     * and the player has not passed it over; null when there is none or RomM cannot be reached.
+     */
+    suspend fun newerUnshown(gameId: Long, rommId: Long, channelName: String?, shownServerSaveId: Long?): RomMSave? {
+        if (!asksBeforeReplacing) return null
+        return newestInSlot(gameId, rommId, SaveSyncApiClient.syncKeyOf(channelName)).getOrNull()
+            ?.takeIf { unshown(gameId, it, shownServerSaveId) }
     }
 
     /**

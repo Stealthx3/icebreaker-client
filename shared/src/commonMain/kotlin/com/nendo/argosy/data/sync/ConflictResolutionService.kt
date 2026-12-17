@@ -52,6 +52,9 @@ class ConflictResolutionService @Inject constructor(
             ConflictResolution.KEEP_LOCAL -> {
                 val emulatorId = resolveEmulator(conflict)
                     ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
+                if (conflict.reason != MisplacedSaveGuard.REASON && !conflict.isHardcoreDowngrade) {
+                    newerThanListed(conflict)?.let { return@withContext it }
+                }
                 val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
                     misplacedSaveGuard.get().continueFromWritten(conflict, emulatorId)
                 } else if (conflict.isHardcoreDowngrade) {
@@ -79,6 +82,20 @@ class ConflictResolutionService @Inject constructor(
                 settle(conflict, result)
             }
         }
+    }
+
+    private suspend fun newerThanListed(conflict: PendingConflictEntity): ConflictResolutionOutcome? {
+        val rommId = gameDao.getById(conflict.gameId)?.rommId ?: return null
+        val newer = saveSyncRepository.newerUnshown(conflict.gameId, rommId, conflict.slot, conflict.rommSaveId) ?: return null
+        pendingConflictDao.upsert(
+            conflict.copy(
+                rommSaveId = newer.id,
+                serverUpdatedAt = SaveSyncApiClient.parseTimestamp(newer.updatedAt),
+                serverHash = newer.contentHash
+            )
+        )
+        Logger.info(TAG, "[Resolve] KEEP_LOCAL gameId=${conflict.gameId} channel=${conflict.slot} | RomM has a newer save ${newer.id} than the listed ${conflict.rommSaveId}; asking again")
+        return ConflictResolutionOutcome.Failed("A newer save arrived on RomM")
     }
 
     private suspend fun uploadLocal(conflict: PendingConflictEntity, emulatorId: String): SaveSyncResult {

@@ -78,7 +78,7 @@ class GameLaunchDelegateTest {
         coEvery { preLaunchRecapStep.run(any(), any(), any()) } returns true
         coEvery { resolver.launchOptionsFor(gameId, any(), any()) } returns options
         every { manager.startGame(any()) } returns Result.success(Unit)
-        coEvery { saveSync.offeringNewest(any(), any()) } answers { secondArg() }
+        coEvery { saveSync.offeringNewest(any(), any(), any()) } answers { secondArg() }
         DualScreenManagerHolder.instance = manager
         every { sessionEndCoordinator.syncOverlayState } returns syncOverlayState
         every { sessionEndCoordinator.sessionEndRunning } returns sessionEndRunning
@@ -542,10 +542,10 @@ class GameLaunchDelegateTest {
         every { game.rommId } returns 100L
         every { launchWithSync.invokeWithProgress(any(), any(), any()) } returns kotlinx.coroutines.flow.flowOf(choice)
         var checks = 0
-        coEvery { saveSync.offeringNewest(100L, any()) } answers {
+        coEvery { saveSync.offeringNewest(100L, any(), any()) } answers {
             val shown = secondArg<com.nendo.argosy.domain.model.SyncProgress.LocalModified>()
             checks++
-            if (checks == 2 && newerOnServer != null) shown.copy(serverSaveId = newerOnServer) else shown
+            if (checks == 2 && thirdArg<Boolean>() && newerOnServer != null) shown.copy(serverSaveId = newerOnServer) else shown
         }
         coEvery { saveSync.uploadKeptLocal(any(), any(), any(), any(), any(), any(), any()) } returns
             com.nendo.argosy.data.repository.SaveSyncRepository.KeptLocalUpload.Uploaded

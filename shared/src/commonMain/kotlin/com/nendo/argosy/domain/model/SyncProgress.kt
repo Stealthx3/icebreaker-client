@@ -57,7 +57,8 @@ sealed class SyncProgress {
         val snapshotConflict: Boolean = false,
         val hasTwoSaves: Boolean = false,
         val localSave: SaveChoiceDetails? = null,
-        val otherSave: SaveChoiceDetails? = null
+        val otherSave: SaveChoiceDetails? = null,
+        val offersNewest: Boolean = false
     ) : SyncProgress()
 
     sealed class BlockedReason : SyncProgress() {
