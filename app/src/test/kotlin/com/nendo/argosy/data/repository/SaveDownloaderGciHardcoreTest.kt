@@ -181,6 +181,42 @@ class SaveDownloaderGciHardcoreTest {
         )
         coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
         every { saveArchiver.hasHardcoreTrailer(any()) } returns true
+        every { saveArchiver.getTrailerSize(any()) } returns 28L
+
+        downloadBatteryBay()
+
+        coVerify(exactly = 1) {
+            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), null, any(), any())
+        }
+    }
+
+    @Test
+    fun `a plain save downloaded whole keeps RomM's checksum`() = runTest {
+        coEvery { gameDao.getById(gameId) } returns GameEntity(
+            id = gameId, platformId = 1L, title = "Battery Bay", sortTitle = "battery bay", localPath = "/roms/Battery Bay.gb",
+            rommId = 200L, igdbId = null, source = GameSource.ROMM_SYNCED, platformSlug = "gb"
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, "retroarch", any(), any()) } returns SaveSyncEntity(
+            gameId = gameId, rommId = 200L, emulatorId = "retroarch", channelName = SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+            rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_SERVER_NEWER
+        )
+        coEvery { api.getSave(serverSaveId) } returns Response.success(
+            RomMSave(
+                id = serverSaveId, romId = 200L, userId = 1L, emulator = "mgba", fileName = "Battery Bay.srm",
+                downloadPath = "/saves/Battery Bay.srm", updatedAt = "2026-10-01T00:00:00Z", contentHash = "plain"
+            )
+        )
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        every { saveArchiver.getTrailerSize(any()) } returns 0L
+
+        downloadBatteryBay()
+
+        coVerify(exactly = 1) {
+            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), "plain", any(), any())
+        }
+    }
+
+    private suspend fun downloadBatteryBay() {
         every { saveArchiver.readBytesWithoutTrailer(any()) } returns ByteArray(64) { 1 }
         every { saveArchiver.writeBytesToPath(any(), any()) } returns true
         coEvery { fal.commitSaveAccess(any()) } returns true
@@ -190,9 +226,6 @@ class SaveDownloaderGciHardcoreTest {
         val result = downloader.downloadSave(gameId, "retroarch")
 
         assertTrue("Expected the save in place, got $result", result is SaveSyncResult.Success)
-        coVerify(exactly = 1) {
-            saveCacheManager.cacheCurrentSave(gameId, any(), "/saves/Battery Bay.srm", any(), any(), any(), any(), any(), any(), any(), null, any(), any())
-        }
     }
 
     private val remembered = "/old/GC/USA/Card A/01-GZLE-DATA.gci"

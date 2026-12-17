@@ -94,7 +94,7 @@ class SaveDownloader @Inject constructor(
 
     private fun writeFileSave(gameId: Long, download: File, targetPath: String): Boolean {
         val bare = saveArchiver.readBytesWithoutTrailer(download)
-        writtenWithoutTrailer[gameId] = bare != null
+        writtenWithoutTrailer[gameId] = bare != null && saveArchiver.getTrailerSize(download) > 0L
         return if (bare != null) saveArchiver.writeBytesToPath(targetPath, bare) else saveArchiver.copyFileToPath(download, targetPath)
     }
 
