@@ -1,6 +1,4 @@
-# IceBreaker 1.0.2 (draft, not released)
-
-> Draft for the owner. Everything below was tested in the lab on 2026-12-16 unless it is marked otherwise. Those marks, and this note, go before release.
+# IceBreaker 1.0.2
 
 ## Please update: 1.0.1 could lose track of RetroArch saves
 
@@ -12,7 +10,7 @@ In 1.0.1, IceBreaker could put your save from RomM into a folder RetroArch does 
 
 - The game starts without your progress, with no warning.
 - The new, nearly empty save can be uploaded as the newest one. Your other devices can then take it over as soon as IceBreaker starts there.
-- From reading its code, the Argosy app on Android can take that save too, even in the background. **[read, not tested on a phone]**
+- The Argosy app on Android can probably take that save too, even in the background. We know this from its code and have not tested it on a phone.
 - In another form of the same problem, IceBreaker says "Save already in sync" while your real progress stays only on that computer.
 - RomM and IceBreaker each keep about ten versions of a save, so an older good save can be removed after about ten more sessions.
 
@@ -45,19 +43,19 @@ If your progress is only on one computer, IceBreaker 1.0.2 does not replace it b
 - **If restoring a version or downloading a save fails, your earlier save is put back.** A backup is made first. Switching to an empty save slot also backs up the save first.
 - **If RomM has a save for a game you just downloaded, and another one is already on this computer**, IceBreaker keeps yours and asks at the first start.
 - **An upload counts only once the file is really on the server.**
-- **Removing old versions spares** the last save of each of your other devices, and saves kept after a problem. **[unit tests only for other devices' saves]**
+- **Removing old versions spares** the last save of each of your other devices, and saves kept after a problem.
 - **If an emulator's save folder does not exist yet, IceBreaker says so** instead of writing the save where it would be lost. Start the emulator once, then restart IceBreaker.
 
 ## Known limits
 
-- A computer still on 1.0.1 that you renamed in RomM cannot be told apart from another device by its name. Its saves are taken as usual. **[read, not tested]**
+- A computer still on 1.0.1 that you renamed in RomM cannot be told apart from another device by its name. Its saves are taken as usual.
 - A save whose device was deleted from RomM counts as unknown: IceBreaker asks. A save that names no device, such as one from RomM's browser player, is taken as usual.
-- Save states still go by the system's usual core. If you chose another core, or one that is unusual for the system, states may not sync. Your saves are not affected. A later version corrects this. **[read, not tested]**
-- GameCube: 1.0.1 could leave two files for the same save in Dolphin's card folder. 1.0.2 does not delete either of them. Which one Dolphin loads has not been tested. **[read, not tested]**
+- Save states still go by the system's usual core. If you chose another core, or one that is unusual for the system, states may not sync. Your saves are not affected. A later version corrects this.
+- GameCube: 1.0.1 could leave two files for the same save in Dolphin's card folder. 1.0.2 does not delete either of them. Which one Dolphin loads has not been tested. IceBreaker's handling of GameCube and PSP saves was tested with real save files, but with stand-ins for Dolphin and PPSSPP, and not for PS2.
 - If RomM cannot be reached when you start a game, IceBreaker does not ask: the game starts on the save on this computer, and the question comes the next time RomM is reachable.
 - If RetroArch is set to keep a core's saves in a folder of its own, IceBreaker asks after each session which save to continue from.
 - With save sync turned off, switching a game to another emulator works as in 1.0.1: IceBreaker does not ask, and backs up a save before it replaces it.
 - Tested with RomM 5.1 and 5.5.2. RomM 5.5 keeps saves in channels with snapshots; 1.0.2 still uses the older save routes there, which RomM 5.5.2 accepts.
 - After playing on from a save state made on another device, your state is stored on RomM as a new entry. The other device's state stays as it is.
 - The first start after this update waits with syncing until the old save folders have been checked, normally a few seconds and at most about two minutes.
-- Some other emulators may still get a save in the wrong folder the first time you use them. 1.0.2 should notice and upload nothing; correcting those folders comes in a later version. **[tested with a stand-in for Dolphin, not a real game; the others are read from code: Azahar, Cemu, DuckStation, Eden, Flycast, melonDS, PCSX2, PPSSPP, RPCS3, Ryujinx, Vita3K]**
+- Some other emulators may still get a save in the wrong folder the first time you use them. 1.0.2 should notice and upload nothing; correcting those folders comes in a later version. The ones we know of from their code: Azahar, Cemu, DuckStation, Eden, Flycast, melonDS, PCSX2, PPSSPP, RPCS3, Ryujinx and Vita3K.
