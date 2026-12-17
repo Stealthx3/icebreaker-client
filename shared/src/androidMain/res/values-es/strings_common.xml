@@ -262,6 +262,7 @@
     <string name="ui_save_conflict_title">Conflicto de partida guardada</string>
     <string name="ui_save_conflict_default_slot">Partida guardada predeterminada</string>
     <string name="ui_save_conflict_message">El servidor tiene una partida guardada más reciente. Al subir tu partida guardada local, pasa a ser la más reciente y se conserva la copia del servidor.</string>
+    <string name="ui_save_conflict_misplaced_message">Este juego no cargó la partida guardada que IceBreaker había colocado, así que puede haber empezado sin tu progreso. No se subió nada y se conservan ambas partidas guardadas. Sube solo si quieres continuar desde la nueva. Si no, IceBreaker volverá a preguntar la próxima vez que inicies el juego.</string>
     <string name="ui_save_conflict_source_local">Local</string>
     <string name="ui_save_conflict_source_server">Servidor</string>
     <string name="ui_save_conflict_skip">Omitir sincronización</string>
@@ -801,6 +802,14 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">Juega con la partida de este dispositivo. No se sube nada ahora.</string>
     <string name="ui_sync_overlay_local_modified_title">Partida guardada local modificada</string>
     <string name="ui_sync_overlay_local_modified_message">Tu partida guardada local de \"%1$s\" tiene cambios que no se han respaldado.</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker encontró dos partidas guardadas distintas de «%1$s» y conservó ambas: la de este equipo y una de RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">¿Qué partida guardada quieres usar?</string>
+    <string name="ui_sync_overlay_two_saves_note">La otra también se conserva.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">La partida guardada de este equipo</string>
+    <string name="ui_sync_overlay_two_saves_earlier">Una partida guardada anterior de este equipo</string>
+    <string name="ui_sync_overlay_two_saves_other_device">La partida guardada de %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">La partida guardada de RomM</string>
+    <string name="ui_sync_overlay_two_saves_details">Guardada: %1$s, %2$s</string>
     <string name="ui_sync_overlay_local_modified_question">¿Quieres conservar tu progreso local o restaurar la partida guardada seleccionada anteriormente?</string>
     <string name="ui_sync_overlay_local_modified_apply">Aplicar guardado local</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Establecer la partida guardada local como la versión más reciente</string>
@@ -1128,4 +1137,12 @@
     <string name="ui_launch_overlay_running_open_message">Iniciar otro juego lo cierra.</string>
     <string name="ui_launch_overlay_running_close_label">Cerrar e iniciar</string>
     <string name="ui_launch_overlay_running_close_subtitle">Se perderá el progreso no guardado del juego en ejecución</string>
+    <string name="notif_save_folders_checked_title">Carpetas de guardado revisadas</string>
+    <string name="notif_save_folders_checked_message">Copiadas a la carpeta que usa RetroArch: %1$d. Distintas allí, por lo que IceBreaker preguntará al iniciar el juego: %2$d. Se conservan las carpetas antiguas.</string>
+    <string name="notif_save_not_placed_title">Partida guardada no colocada</string>
+    <string name="notif_save_not_placed_message">%1$s: la carpeta de guardado del emulador aún no existe. Inicia el emulador una vez y después reinicia IceBreaker.</string>
+    <string name="notif_save_elsewhere_title">Partida guardada no subida</string>
+    <string name="notif_save_elsewhere_message">%1$s guardó en una carpeta que IceBreaker no sincroniza. No se subió nada y se conserva tu partida guardada anterior.</string>
+    <string name="notif_save_not_fetched_title">Juego no iniciado</string>
+    <string name="notif_save_not_fetched_message">%1$s: no se pudo obtener la partida guardada que elegiste. No se cambió nada. Comprueba la conexión con RomM y vuelve a iniciar el juego.</string>
 </resources>

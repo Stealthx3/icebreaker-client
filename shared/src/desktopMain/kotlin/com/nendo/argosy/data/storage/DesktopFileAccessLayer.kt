@@ -1,6 +1,8 @@
 package com.nendo.argosy.data.storage
 
+import com.nendo.argosy.platform.HostShell
 import java.io.File
+import java.nio.file.Files
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
@@ -84,6 +86,16 @@ class DesktopFileAccessLayer @Inject constructor() : FileAccessLayer {
     override fun getTransformedFile(path: String): File = File(path)
 
     override fun prepareSaveAccess(vararg paths: String?): Boolean = true
+
+    /**
+     * Flatpak backs a home folder it was not given with memory: a file there is gone when the app
+     * closes, and the emulator never sees it.
+     */
+    override fun losesFiles(path: String): Boolean {
+        if (!HostShell.isSandboxed) return false
+        val existing = generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return true
+        return runCatching { Files.getFileStore(existing.toPath()).type() == "tmpfs" }.getOrDefault(false)
+    }
 
     override fun commitSaveAccess(vararg paths: String?): Boolean = true
 

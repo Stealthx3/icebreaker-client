@@ -240,6 +240,21 @@ class SyncCoordinatorProcessQueueTest {
     }
 
     @Test
+    fun `a queued save replaces RomM's newest save only when the player passed it over`() = runTest {
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(SyncPriority.SAVE_FILE) } returns
+            listOf(saveFileRow(id = 33L, sessionId = null, channel = "autosave"))
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        coEvery { saveSyncRepository.newestWasPassedOver(1L, any(), "autosave") } returns false
+        coordinator.processQueue()
+        coEvery { saveSyncRepository.newestWasPassedOver(1L, any(), "autosave") } returns true
+        coordinator.processQueue()
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadSave(1L, "snes9x", "autosave", false, any(), any()) }
+        coVerify(exactly = 1) { saveSyncRepository.uploadSave(1L, "snes9x", "autosave", true, any(), any()) }
+    }
+
+    @Test
     fun `an autosave row with no pinned cache still uploads from the live path`() = runTest {
         val row = saveFileRow(id = 32L, sessionId = null, channel = "autosave")
         coEvery { pendingSyncQueueDao.getPendingByPriorityTier(SyncPriority.SAVE_FILE) } returns listOf(row)

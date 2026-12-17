@@ -42,6 +42,7 @@ interface DesktopComponent : LaunchProgressEntryPoint {
     fun hostSessionWatcher(): HostSessionWatcher
 
     fun backgroundJobs(): DesktopBackgroundJobs
+    fun saveFolderUpkeep(): com.nendo.argosy.data.emulator.SaveFolderUpkeep
 
     @Component.Factory
     interface Factory {

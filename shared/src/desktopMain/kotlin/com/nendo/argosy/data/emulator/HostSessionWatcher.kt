@@ -37,7 +37,13 @@ class HostSessionWatcher @Inject constructor(
             var wasRunning = false
             HostGameProcess.running.map { it != null }.distinctUntilChanged().collect { running ->
                 if (wasRunning && !running) {
-                    withContext(Dispatchers.IO) { hostSaveWatcher.flush() }
+                    withContext(Dispatchers.IO) {
+                        hostSaveWatcher.flush()
+                        val session = playSessionTracker.activeSession.value
+                        if (session != null && !playSessionTracker.sawSaveActivity() && hostSaveWatcher.leftNewSave(session)) {
+                            playSessionTracker.reportSaveWritten()
+                        }
+                    }
                     sessionEndCoordinator.endClosedSession()
                 }
                 wasRunning = running

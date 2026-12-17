@@ -31,5 +31,6 @@ data class SaveConflictEvent(
     val serverTimestamp: Instant,
     val serverDeviceName: String? = null,
     val conflictId: Long? = null,
-    val isHardcoreDowngrade: Boolean = false
+    val isHardcoreDowngrade: Boolean = false,
+    val isMisplaced: Boolean = false
 )

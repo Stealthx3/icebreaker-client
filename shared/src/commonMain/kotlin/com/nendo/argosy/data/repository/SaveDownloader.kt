@@ -52,6 +52,7 @@ import com.nendo.argosy.data.sync.platform.SwitchSaveHandler
 import com.nendo.argosy.data.sync.platform.UnitSaveHandler
 import com.nendo.argosy.data.titledb.TitleDbRepository
 import com.nendo.argosy.util.FileNames
+import com.nendo.argosy.data.sync.putBack
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SaveDebugLogger
 import com.nendo.argosy.di.ApplicationContext
@@ -88,6 +89,14 @@ class SaveDownloader @Inject constructor(
     private val saveUnitResolver: SaveUnitResolver,
     private val sigilSaveHandler: SigilSaveHandler
 ) {
+
+    private val writtenWithoutTrailer = java.util.concurrent.ConcurrentHashMap<Long, Boolean>()
+
+    private fun writeFileSave(gameId: Long, download: File, targetPath: String): Boolean {
+        val bare = saveArchiver.readBytesWithoutTrailer(download)
+        writtenWithoutTrailer[gameId] = bare != null && saveArchiver.getTrailerSize(download) > 0L
+        return if (bare != null) saveArchiver.writeBytesToPath(targetPath, bare) else saveArchiver.copyFileToPath(download, targetPath)
+    }
 
     private suspend fun unitPrimaryTarget(
         anchorPath: String,
@@ -140,6 +149,10 @@ class SaveDownloader @Inject constructor(
             emulatorSaveConfigRepository.resolveEffectiveSavePath(it, platformSlug)
         }?.takeIf { it.isNotBlank() }
 
+    internal var putsBack = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    private class DiskBefore(val path: String, val hash: String)
+
     private val downloadMutexes = java.util.concurrent.ConcurrentHashMap<Long, kotlinx.coroutines.sync.Mutex>()
 
     suspend fun downloadSave(
@@ -148,9 +161,10 @@ class SaveDownloader @Inject constructor(
         channelName: String? = null,
         skipBackup: Boolean = false,
         knownServerSaveId: Long? = null,
-        fromSnapshot: Boolean = false
+        fromSnapshot: Boolean = false,
+        targetPath: String? = null
     ): SaveSyncResult = downloadMutexes.computeIfAbsent(gameId) { kotlinx.coroutines.sync.Mutex() }.withLock {
-        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot)
+        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot, targetPath)
     }
 
     private suspend fun downloadSaveLocked(
@@ -159,8 +173,10 @@ class SaveDownloader @Inject constructor(
         channelName: String?,
         skipBackup: Boolean,
         knownServerSaveId: Long?,
-        fromSnapshot: Boolean
+        fromSnapshot: Boolean,
+        targetPath: String?
     ): SaveSyncResult = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting download")
         val secureSaves = syncPreferencesRepository.isSecureSaves()
         val ownerUserId = syncPreferencesRepository.getRommUserId()
@@ -237,7 +253,7 @@ class SaveDownloader @Inject constructor(
         if (serverSave == null) {
             if (saveInfoResponse.code() == 404) {
                 Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Server save deleted (HTTP 404), dropping orphan tracking row | saveId=$saveId, syncEntityId=${syncEntity.id}")
-                saveSyncDao.deleteById(syncEntity.id)
+                if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || syncEntity.syncStatus != SaveSyncEntity.STATUS_CONFLICT) saveSyncDao.deleteById(syncEntity.id)
                 return@withContext SaveSyncResult.NoSaveFound
             }
             Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | getSave returned no body | status=${saveInfoResponse.code()}, treating as transient")
@@ -308,9 +324,13 @@ class SaveDownloader @Inject constructor(
                     fal.exists(it)
             }
             strandedCardToMigrate = strandedCard
-            val cachedFilePath = syncEntity.localSavePath
+            val cachedFilePath = targetPath?.takeIf { strandedCard == null && !fal.isDirectory(it) } ?: syncEntity.localSavePath
                 ?.takeIf { strandedCard == null }
                 ?.takeIf { fal.exists(it) }
+                ?.takeUnless { stored ->
+                    com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves &&
+                        savePathResolver.isOutsideCoreFolder(stored, game, resolvedEmulatorId, preferredCore, emulatorPackage)
+                }
             if (strandedCard != null) {
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | DuckStation-named card cached for a libretro save, re-resolving | stalePath=$strandedCard")
             } else if (syncEntity.localSavePath != null && cachedFilePath == null) {
@@ -348,6 +368,11 @@ class SaveDownloader @Inject constructor(
             }
         }
 
+        if (preDownloadTargetPath != null && fal.losesFiles(preDownloadTargetPath)) {
+            Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The save folder does not exist on the device yet, writing nothing | path=$preDownloadTargetPath")
+            com.nendo.argosy.data.sync.SaveFolderEvents.report(com.nendo.argosy.data.sync.SaveFolderEvent.NotPlaced(game.title))
+            return@withContext SaveSyncResult.Error("The emulator's save folder does not exist yet")
+        }
         fal.prepareSaveAccess(preDownloadTargetPath, strandedCardToMigrate)
 
         if (strandedCardToMigrate != null && preDownloadTargetPath != null && !fal.exists(preDownloadTargetPath)) {
@@ -362,13 +387,25 @@ class SaveDownloader @Inject constructor(
             return@withContext SaveSyncResult.NoSaveFound
         }
 
+        var diskBefore: DiskBefore? = null
+        suspend fun backUp(path: String): Boolean {
+            if (skipBackup) return true
+            if (putsBack && diskBefore == null) {
+                diskBefore = saveCacheManager.get().calculateLocalSaveHash(path, gameId, resolvedEmulatorId)?.let { DiskBefore(path, it) }
+            }
+            return saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, path)
+        }
+        suspend fun putBackIfReplaced() {
+            diskBefore?.let { saveCacheManager.get().putBack(client, game, resolvedEmulatorId, it.path, it.hash) }
+        }
+
         if (preDownloadTargetPath != null && serverSave.contentHash != null) {
             val cachedMatch = saveCacheManager.get().findCachedByHash(gameId, serverSave.contentHash)
                 ?.takeIf { SaveSyncApiClient.syncKeyOf(it.channelName) == SaveSyncApiClient.syncKeyOf(channelName) }
                 ?.takeIf { it.isHardcore || !saveCacheManager.get().hasHardcoreSave(gameId) }
             if (cachedMatch != null) {
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Cache hit (hash=${serverSave.contentHash}), restoring from cacheId=${cachedMatch.id} instead of fetching content")
-                if (!skipBackup && !saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, preDownloadTargetPath)) {
+                if (!backUp(preDownloadTargetPath)) {
                     Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Backup failed before cache-hit restore")
                     return@withContext SaveSyncResult.Error("Failed to backup existing save before restore")
                 }
@@ -405,6 +442,7 @@ class SaveDownloader @Inject constructor(
         }
 
         var tempZipFile: File? = null
+        var placed = false
 
         try {
             val downloadPath = serverSave.downloadPath
@@ -521,7 +559,7 @@ class SaveDownloader @Inject constructor(
                     )
                 }
 
-                if (!skipBackup && !saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, targetPath)) {
+                if (!backUp(targetPath)) {
                     Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Backup failed, aborting download to prevent data loss")
                     return@withContext SaveSyncResult.Error("Failed to backup existing save before overwrite")
                 }
@@ -563,6 +601,7 @@ class SaveDownloader @Inject constructor(
                             serverTimestamp = serverFingerprint,
                             error = result.error ?: "corrupt zip"
                         )
+                        putBackIfReplaced()
                         Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Server zip corrupt - auto-recovering by uploading local save | timestamp=$serverFingerprint")
                         val recoveryResult = try {
                             saveUploader.get().uploadSave(
@@ -625,9 +664,9 @@ class SaveDownloader @Inject constructor(
                         coreName = preferredCore,
                         basePathOverride = savePathResolver.gciBaseOverride(config, gameId, game.platformSlug)
                     )
-                    val existingMember = syncEntity.localSavePath
-                        ?.takeIf { it.endsWith(".gci", ignoreCase = true) && fal.exists(it) }
-                        ?: savePathResolver.discoverSavePath(
+                    val storedMember = syncEntity.localSavePath?.takeIf { it.endsWith(".gci", ignoreCase = true) && fal.exists(it) }
+                    val discoveredMember = if (storedMember == null || putsBack) {
+                        savePathResolver.discoverSavePath(
                             emulatorId = resolvedEmulatorId,
                             gameTitle = game.title,
                             platformSlug = game.platformSlug,
@@ -637,6 +676,10 @@ class SaveDownloader @Inject constructor(
                             emulatorPackage = emulatorPackage,
                             gameId = gameId
                         )
+                    } else {
+                        null
+                    }
+                    val existingMember = discoveredMember ?: storedMember
                     val hasLocalHardcore = !fromSnapshot && saveCacheManager.get().hasHardcoreSave(gameId)
                     val resolutionTarget = if (hasLocalHardcore && !saveArchiver.hasHardcoreTrailer(tempGciFile)) {
                         existingMember ?: savePathResolver.constructSavePath(
@@ -660,9 +703,7 @@ class SaveDownloader @Inject constructor(
                             channelName = channelName ?: syncEntity.channelName
                         )
                     }
-                    if (!skipBackup && existingMember != null &&
-                        !saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, existingMember)
-                    ) {
+                    if (!listOfNotNull(existingMember, storedMember).distinct().all { backUp(it) }) {
                         Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Backup failed, aborting GCI download to prevent data loss")
                         return@withContext SaveSyncResult.Error("Failed to backup existing save before overwrite")
                     }
@@ -720,7 +761,7 @@ class SaveDownloader @Inject constructor(
                         )
                     }
 
-                    if (!skipBackup && !saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, targetPath)) {
+                    if (!backUp(targetPath)) {
                         Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Backup failed, aborting download to prevent data loss")
                         return@withContext SaveSyncResult.Error("Failed to backup existing save before overwrite")
                     }
@@ -747,12 +788,7 @@ class SaveDownloader @Inject constructor(
                         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Bundle placed | primary=$targetPath")
                     } else {
                         targetPath = unitPrimaryTarget(targetPath, game, resolvedEmulatorId, preferredCore) ?: targetPath
-                        val bytesWithoutTrailer = saveArchiver.readBytesWithoutTrailer(tempSaveFile!!)
-                        val written = if (bytesWithoutTrailer != null) {
-                            saveArchiver.writeBytesToPath(targetPath, bytesWithoutTrailer)
-                        } else {
-                            saveArchiver.copyFileToPath(tempSaveFile!!, targetPath)
-                        }
+                        val written = writeFileSave(gameId, tempSaveFile!!, targetPath)
                         if (!written) {
                             Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Failed to write file save | path=$targetPath")
                             return@withContext SaveSyncResult.Error("Failed to write save file")
@@ -770,6 +806,7 @@ class SaveDownloader @Inject constructor(
                 Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Wrote the mirrored copy but could not write it out | target=$targetPath")
                 return@withContext SaveSyncResult.Error("Failed to write save")
             }
+            placed = true
 
             if (isSwitchEmulator && game.titleId == null) {
                 val extractedTitleId = File(targetPath).name
@@ -795,7 +832,7 @@ class SaveDownloader @Inject constructor(
                     savePath = targetPath,
                     channelName = cacheChannelName,
                     isLocked = cacheIsLocked,
-                    precomputedContentHash = serverSave.contentHash
+                    precomputedContentHash = serverSave.contentHash.takeUnless { writtenWithoutTrailer.remove(gameId) == true }
                 )
                 if (cacheResult is SaveCacheManager.CacheResult.Created) {
                     if (!fromSnapshot && serverTimestamp != null && cacheResult.cacheId > 0L) {
@@ -835,6 +872,7 @@ class SaveDownloader @Inject constructor(
             )
             confirmOrQueueDeviceSync(gameId, serverSave.id)
 
+            com.nendo.argosy.data.sync.PlacedSaves.note(gameId, targetPath)
             Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Complete | path=$targetPath, channel=$effectiveChannelName")
 
             SaveDebugLogger.logSyncDownloadCompleted(
@@ -858,6 +896,7 @@ class SaveDownloader @Inject constructor(
 
             SaveSyncResult.Error(e.message ?: "Download failed")
         } finally {
+            if (!placed) withContext(kotlinx.coroutines.NonCancellable) { putBackIfReplaced() }
             tempZipFile?.delete()
         }
     }
@@ -869,6 +908,7 @@ class SaveDownloader @Inject constructor(
         emulatorId: String?,
         skipDeviceId: Boolean = false
     ): Boolean = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         val client = apiClient.get()
         val api = client.getApi() ?: return@withContext false
 
@@ -969,7 +1009,7 @@ class SaveDownloader @Inject constructor(
         activate: Boolean
     ): Long? = downloadMutexes.computeIfAbsent(gameId) { kotlinx.coroutines.sync.Mutex() }.withLock {
         val ownerUserId = syncPreferencesRepository.getRommUserId()
-        val held = saveCacheDao.getByGameAndOwner(gameId, ownerUserId).firstOrNull { it.rommSaveId == serverSaveId }
+        val held = saveCacheDao.getByGameAndOwner(gameId, ownerUserId).firstOrNull { it.rommSaveId == serverSaveId && saveCacheManager.get().isRestorable(it) }
         if (held != null) {
             if (activate) activeSaveRepository.activateCache(gameId, held.id)
             return@withLock held.id
@@ -983,6 +1023,7 @@ class SaveDownloader @Inject constructor(
         channelName: String?,
         activate: Boolean
     ): Long? = withContext(Dispatchers.IO) {
+        com.nendo.argosy.data.sync.SaveFolderGate.await()
         val client = apiClient.get()
         val api = client.getApi() ?: return@withContext null
         val deviceId = client.getDeviceId()

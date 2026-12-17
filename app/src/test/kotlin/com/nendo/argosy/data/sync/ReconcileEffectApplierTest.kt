@@ -414,4 +414,32 @@ class ReconcileEffectApplierTest {
 
         assertEquals(31L, captured.captured.id)
     }
+
+    private fun tracked() = SaveSyncEntity(
+        id = 3L, gameId = game.id, rommId = 100L, emulatorId = "mgba", channelName = "autosave",
+        rommSaveId = 42L, localSavePath = "/saves/old/g.srm", syncStatus = SaveSyncEntity.STATUS_SYNCED
+    )
+
+    @Test
+    fun `CONFLICT is left to the launch question when the game saved in another folder`() = runTest {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(game.id, "mgba", "autosave", any()) } returns tracked()
+        coEvery { saveSyncRepository.asksAboutMovedSave(game.id, "mgba", "autosave") } returns true
+        coEvery { conflictAutoResolver.classify(any(), any()) } returns ConflictAutoResolver.Resolution.KeepServer("test")
+
+        assertEquals(ReconcileEffectOutcome.NONE, applier.apply(op(ReconcileAction.CONFLICT), sessionId = null))
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+        coVerify(exactly = 0) { pendingConflictDao.upsert(any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.insert(any()) }
+    }
+
+    @Test
+    fun `CONFLICT still reaches the list when there is one save`() = runTest {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(game.id, "mgba", "autosave", any()) } returns tracked()
+        coEvery { saveSyncRepository.asksAboutMovedSave(any(), any(), any()) } returns false
+        coEvery { conflictAutoResolver.classify(any(), any()) } returns ConflictAutoResolver.Resolution.AsIs
+        coEvery { pendingConflictDao.findByGameSaveAndOwner(any(), any(), any(), any()) } returns null
+
+        assertEquals(1, applier.apply(op(ReconcileAction.CONFLICT), sessionId = null).conflicts)
+    }
 }

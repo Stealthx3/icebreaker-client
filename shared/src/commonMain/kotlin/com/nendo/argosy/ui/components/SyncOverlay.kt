@@ -36,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.nendo.argosy.domain.model.SaveChoiceDetails
+import com.nendo.argosy.util.formatBytes
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -442,19 +444,35 @@ internal fun HardcoreConflictContent(
 @Composable
 internal fun LocalModifiedContent(
     gameTitle: String,
+    hasTwoSaves: Boolean,
+    localSave: SaveChoiceDetails?,
+    otherSave: SaveChoiceDetails?,
     focusIndex: Int,
     onKeepLocal: (() -> Unit)?,
     onRestoreSelected: (() -> Unit)?,
     onCancelLaunch: () -> Unit
 ) {
-    val applyLabel = stringResource(R.string.ui_sync_overlay_local_modified_apply)
-    val applyDescription = stringResource(R.string.ui_sync_overlay_local_modified_apply_subtitle)
-    val restoreLabel = stringResource(R.string.ui_sync_overlay_local_modified_restore)
-    val restoreDescription = stringResource(R.string.ui_sync_overlay_local_modified_restore_subtitle)
+    val described = localSave != null && otherSave != null
+    val applyLabel = stringResource(
+        if (described) R.string.ui_sync_overlay_two_saves_this_device else R.string.ui_sync_overlay_local_modified_apply
+    )
+    val applyDescription = localSave?.takeIf { described }?.let { saveDetailsText(it) }
+        ?: stringResource(R.string.ui_sync_overlay_local_modified_apply_subtitle)
+    val restoreLabel = otherSave?.takeIf { described }?.let { saveOriginText(it) }
+        ?: stringResource(R.string.ui_sync_overlay_local_modified_restore)
+    val restoreDescription = otherSave?.takeIf { described }?.let { saveDetailsText(it) }
+        ?: stringResource(R.string.ui_sync_overlay_local_modified_restore_subtitle)
     LaunchQuestionCard(
-        title = stringResource(R.string.ui_sync_overlay_local_modified_title),
-        message = stringResource(R.string.ui_sync_overlay_local_modified_message, gameTitle),
-        note = stringResource(R.string.ui_sync_overlay_local_modified_question),
+        title = stringResource(
+            if (described) R.string.ui_sync_overlay_two_saves_title else R.string.ui_sync_overlay_local_modified_title
+        ),
+        message = stringResource(
+            if (described || hasTwoSaves) R.string.ui_sync_overlay_two_saves_message else R.string.ui_sync_overlay_local_modified_message,
+            gameTitle
+        ),
+        note = stringResource(
+            if (described) R.string.ui_sync_overlay_two_saves_note else R.string.ui_sync_overlay_local_modified_question
+        ),
         choices = buildList<LaunchQuestionChoice> {
             if (onKeepLocal != null) add(LaunchQuestionChoice(applyLabel, applyDescription, onKeepLocal))
             if (onRestoreSelected != null) {
@@ -465,6 +483,17 @@ internal fun LocalModifiedContent(
         onCancel = onCancelLaunch
     )
 }
+
+@Composable
+private fun saveOriginText(save: SaveChoiceDetails): String = when {
+    save.isFromThisDevice -> stringResource(R.string.ui_sync_overlay_two_saves_earlier)
+    save.deviceName != null -> stringResource(R.string.ui_sync_overlay_two_saves_other_device, save.deviceName)
+    else -> stringResource(R.string.ui_sync_overlay_two_saves_romm)
+}
+
+@Composable
+private fun saveDetailsText(save: SaveChoiceDetails): String =
+    stringResource(R.string.ui_sync_overlay_two_saves_details, save.savedAt.toLocalText(), formatBytes(save.sizeBytes))
 
 @Composable
 internal fun SnapshotConflictContent(
@@ -515,3 +544,7 @@ internal fun RestoreFailedContent(
         onCancel = onCancelLaunch
     )
 }
+
+private fun java.time.Instant.toLocalText(): String =
+    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
+        .format(atZone(java.time.ZoneId.systemDefault()))

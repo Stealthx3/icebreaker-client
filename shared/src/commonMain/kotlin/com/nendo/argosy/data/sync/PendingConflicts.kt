@@ -21,7 +21,7 @@ fun SaveSyncResult.Conflict.toPendingConflict(
     serverUpdatedAt = serverTimestamp,
     localHash = localContentHash,
     serverHash = serverContentHash,
-    reason = serverDeviceName?.let { "Server has newer save from $it" } ?: "Server has newer save",
+    reason = if (isMisplaced) MisplacedSaveGuard.REASON else serverDeviceName?.let { "Server has newer save from $it" } ?: "Server has newer save",
     ownerUserId = ownerUserId,
     isHardcoreDowngrade = isHardcoreDowngrade
 )

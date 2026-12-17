@@ -147,6 +147,23 @@ class GciSaveHandlerRoundTripTest {
         assertFalse(GciSaveHandler.isGciServerFileName("Super Smash Bros. Melee [2026-10-20_05-21-15].srm"))
     }
 
+    @Test
+    fun `a download replaces the same save under another file name`() = runTest {
+        val cardDir = File(baseDir, "USA/Card A").apply { mkdirs() }
+        fun save(file: File, fill: Int) = SaveFixtures.gciSave(
+            file, gameId = gameId, makerCode = makerCode, internalFilename = "ZELDA_DATA", payload = ByteArray(256) { fill.toByte() }
+        )
+        val held = save(File(cardDir, "$makerCode-$gameId.gci"), 1)
+        val download = save(File(tempDir, "download.gci"), 2)
+        val expected = download.readBytes().toList()
+
+        val result = handler.extractDownload(download, saveContext())
+
+        assertTrue("Extract reported failure: ${result.error}", result.success)
+        assertEquals(expected, held.readBytes().toList())
+        assertEquals(listOf(held.name), cardDir.list()?.toList())
+    }
+
     private fun saveContext() = SaveContext(
         config = SavePathConfig(
             emulatorId = "dolphin",

@@ -1014,7 +1014,7 @@ object SavePathRegistry {
     fun getRetroArchCore(platformId: String, preferredCore: String?): String? {
         val canonical = PlatformDefinitions.getCanonicalSlug(platformId)
         val cores = EmulatorRegistry.getRetroArchCorePatterns()[canonical] ?: return null
-        return preferredCore?.takeIf { it in cores } ?: cores.firstOrNull()
+        return preferredCore?.takeIf { it in cores && !RetroArchHostLayout.savesFollowLaunchedCore } ?: cores.firstOrNull()
     }
 
     @Suppress("DEPRECATION")

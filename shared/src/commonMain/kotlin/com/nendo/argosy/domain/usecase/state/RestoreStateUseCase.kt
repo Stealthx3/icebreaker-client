@@ -9,6 +9,10 @@ import java.io.File
 import javax.inject.Inject
 
 sealed class RestoreStateResult {
+    /**
+     * The state on disk is not the one last synced, so it stayed.
+     */
+    data object KeptExisting : RestoreStateResult()
     data object Success : RestoreStateResult()
     data class VersionMismatch(
         val savedCoreId: String?,
@@ -48,7 +52,8 @@ class RestoreStateUseCase @Inject constructor(
         romPath: String,
         currentCoreId: String? = null,
         currentCoreVersion: String? = null,
-        forceRestore: Boolean = false
+        forceRestore: Boolean = false,
+        keepUnless: ((File) -> Boolean)? = null
     ): RestoreStateResult {
         val cache = stateCacheManager.getStateById(cacheId)
             ?: return RestoreStateResult.NotFound
@@ -89,6 +94,9 @@ class RestoreStateUseCase @Inject constructor(
             romPath = romPath,
             gameId = cache.gameId,
         ) ?: return RestoreStateResult.Error(RestoreStateFailureReason.TargetPathUnresolved)
+
+        val live = File(targetPath)
+        if (keepUnless != null && live.exists() && !keepUnless(live)) return RestoreStateResult.KeptExisting
 
         val success = stateCacheManager.restoreState(cacheId, targetPath)
         return if (success) {

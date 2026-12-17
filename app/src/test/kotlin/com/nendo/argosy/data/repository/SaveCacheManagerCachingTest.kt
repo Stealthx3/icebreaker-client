@@ -11,6 +11,7 @@ import com.nendo.argosy.data.sync.SaveArchiver
 import com.nendo.argosy.data.sync.fixtures.realFsFal
 import com.nendo.argosy.data.sync.platform.GciSaveHandler
 import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
+import com.nendo.argosy.data.sync.putBack
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -215,8 +216,8 @@ class SaveCacheManagerCachingTest {
 
         manager.dedupeIdenticalCaches(1L)
 
-        coVerify { saveCacheDao.deleteById(11L) }
-        coVerify(exactly = 0) { saveCacheDao.deleteById(10L) }
+        coVerify { saveCacheDao.deleteByIds(listOf(11L)) }
+        coVerify(exactly = 0) { saveCacheDao.deleteByIds(listOf(10L)) }
         coVerify { saveCacheDao.updateRommSaveId(10L, 77L) }
         coVerify { saveCacheDao.setLocked(10L, true) }
     }
@@ -233,7 +234,7 @@ class SaveCacheManagerCachingTest {
 
         manager.dedupeIdenticalCaches(1L)
 
-        coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
+        coVerify(exactly = 0) { saveCacheDao.deleteByIds(any()) }
         coVerify(exactly = 0) { saveCacheDao.updateRommSaveId(any(), any()) }
     }
 
@@ -660,5 +661,240 @@ class SaveCacheManagerCachingTest {
         gci(card, "8P-GFZE-ghost1.dat.gci", "GFZE", "ghost1.dat", 3)
 
         assertFalse(before == manager.calculateLocalSaveHash(first.absolutePath, 1L, "builtin"))
+    }
+
+    @Test
+    fun `an empty file a crashed emulator left is not kept as a version`() = runTest {
+        val save = File(tempDir, "game.srm").apply { createNewFile() }
+
+        assertEquals(SaveCacheManager.CacheResult.Failed, manager.cacheCurrentSave(1L, "retroarch", save.path, "autosave"))
+
+        coVerify(exactly = 0) { saveCacheDao.insert(any()) }
+    }
+
+    @Test
+    fun `versions made within the same second keep files of their own`() = runTest {
+        val stored = mutableListOf<com.nendo.argosy.data.local.entity.SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(stored)) } answers { stored.size.toLong() }
+        val save = File(tempDir, "game.srm")
+
+        listOf("first", "second", "third").forEach {
+            save.writeText(it)
+            manager.cacheAsRollback(1L, "retroarch", save.path)
+        }
+
+        assertEquals(listOf("first", "second", "third"), stored.map { manager.getCacheFile(it).readText() })
+    }
+
+    @Test
+    fun `a version whose file another one replaced is not restored in its name`() = runTest {
+        val stored = mutableListOf<com.nendo.argosy.data.local.entity.SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(stored)) } returns 1L
+        val save = File(tempDir, "game.srm").apply { writeText("mine") }
+        manager.cacheAsRollback(1L, "retroarch", save.path)
+        coEvery { saveCacheDao.getById(any()) } answers { stored.single() }
+        manager.checksKeptFiles = true
+        val target = File(tempDir, "target.srm")
+
+        assertTrue(manager.restoreSave(1L, target.path, "retroarch"))
+        target.writeText("on disk")
+        manager.getCacheFile(stored.single()).writeText("another version")
+
+        assertEquals(false, manager.restoreSave(1L, target.path, "retroarch"))
+        assertEquals("on disk", target.readText())
+    }
+
+    private fun version(id: Long, path: String, text: String) = SaveCacheEntity(
+        id = id, gameId = 1L, emulatorId = "retroarch", cachedAt = Instant.ofEpochSecond(id), saveSize = 4L, cachePath = path,
+        contentHash = java.security.MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    )
+
+    private fun keepsRows(vararg rows: SaveCacheEntity): MutableList<SaveCacheEntity> {
+        val held = rows.toMutableList()
+        coEvery { saveCacheDao.getById(any()) } answers { held.firstOrNull { it.id == firstArg<Long>() } }
+        coEvery { saveCacheDao.getByGame(any()) } answers { held.toList() }
+        coEvery { saveCacheDao.getByGameAndOwner(any(), any()) } answers { held.toList() }
+        coEvery { saveCacheDao.getOldestUnlockedForOwnerExcluding(any(), any(), any()) } answers { held.filter { !it.isLocked }.sortedBy { it.cachedAt } }
+        coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } answers { held.filter { it.contentHash == thirdArg<String>() } }
+        coEvery { saveCacheDao.deleteByIds(any()) } answers { held.removeAll { it.id in firstArg<List<Long>>() } }
+        coEvery { saveCacheDao.countByCachePath(any()) } answers { held.count { it.cachePath == firstArg<String>() } }
+        coEvery { saveCacheDao.countInCacheFolder(any()) } answers { held.count { it.cachePath.startsWith(firstArg<String>()) } }
+        return held
+    }
+
+    private fun keptFile(path: String, text: String) = File(tempDir, "save_cache/$path").apply { parentFile.mkdirs(); writeText(text) }
+
+    @Test
+    fun `pruning one of two versions that share a file leaves it to the other`() = runTest {
+        val shared = version(2L, "1/shared/game.srm", "server").copy(rommSaveId = 9L)
+        val others = (3L..40L).map { version(it, "1/$it/game.srm", "v$it") }
+        others.forEach { keptFile(it.cachePath, "v${it.id}") }
+        val file = keptFile(shared.cachePath, "server")
+        val held = keepsRows(version(1L, shared.cachePath, "mine").copy(isRollback = true), shared, *others.toTypedArray())
+
+        manager.pruneOldCaches(1L)
+
+        assertFalse(held.any { it.id == 1L })
+        assertEquals("server", file.readText())
+        assertFalse(keptFile("1/3/x", "").resolveSibling("game.srm").exists())
+    }
+
+    @Test
+    fun `deleting, merging or uninstalling keeps a file another version still uses`() = runTest {
+        val path = "1/shared/game.srm"
+        val file = keptFile(path, "server")
+        val server = version(2L, path, "server").copy(rommSaveId = 9L)
+
+        keepsRows(version(1L, path, "mine"), server)
+        manager.deleteCachedSave(1L)
+        assertTrue(file.exists())
+
+        keepsRows(version(1L, path, "server"), server)
+        manager.dedupeIdenticalCaches(1L)
+        assertTrue(file.exists())
+
+        keepsRows(version(1L, path, "mine"), server)
+        manager.deleteServerHeldCachesForGame(1L)
+        assertTrue(file.exists())
+
+        keepsRows(server)
+        manager.deleteCachedSave(2L)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun `uninstalling a game leaves the folder while another game's version is in it`() = runTest {
+        val moved = keptFile("1/moved/game.srm", "moved")
+        val held = keepsRows(version(1L, "1/own/game.srm", "own").copy(rommSaveId = 9L))
+        keptFile("1/own/game.srm", "own")
+        coEvery { saveCacheDao.countInCacheFolder("1/") } returns 1
+
+        manager.deleteServerHeldCachesForGame(1L)
+
+        assertTrue(held.isEmpty())
+        assertTrue(moved.exists())
+    }
+
+    @Test
+    fun `merging identical versions keeps the one that still has its file`() = runTest {
+        manager.checksKeptFiles = true
+        val good = keptFile("1/good/game.srm", "same")
+        keptFile("1/bad/game.srm", "another")
+        val held = keepsRows(version(1L, "1/good/game.srm", "same"), version(2L, "1/bad/game.srm", "same").copy(isLocked = true))
+
+        manager.dedupeIdenticalCaches(1L)
+
+        assertEquals(listOf(1L), held.map { it.id })
+        assertTrue(good.exists())
+    }
+
+    @Test
+    fun `a backup whose file another version replaced does not count as one`() = runTest {
+        manager.checksKeptFiles = true
+        val save = File(tempDir, "game.srm").apply { writeText("mine") }
+        val damaged = version(7L, "1/shared/game.srm", "mine")
+        val file = keptFile(damaged.cachePath, "another")
+        keepsRows(damaged)
+        coEvery { saveCacheDao.getAllByGameChannelAndHash(any(), any(), any(), any()) } returns listOf(damaged)
+
+        assertTrue(manager.cacheAsRollback(1L, "retroarch", save.path) is SaveCacheManager.CacheResult.Created)
+        assertTrue(manager.cacheCurrentSave(1L, "retroarch", save.path, "autosave") is SaveCacheManager.CacheResult.Created)
+        file.writeText("mine")
+        assertTrue(manager.cacheAsRollback(1L, "retroarch", save.path) is SaveCacheManager.CacheResult.Duplicate)
+    }
+
+    private fun restoring(target: File): com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase {
+        val repository = mockk<SaveSyncRepository>(relaxed = true)
+        val client = mockk<SaveSyncApiClient>(relaxed = true)
+        coEvery { gameDao.getById(1L) } returns com.nendo.argosy.data.local.entity.GameEntity(
+            id = 1L, title = "Game", sortTitle = "game", platformId = 1L, platformSlug = "snes", rommId = 100L, igdbId = null,
+            localPath = "/roms/game.sfc", source = com.nendo.argosy.data.model.GameSource.ROMM_SYNCED
+        )
+        coEvery { repository.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns target.path
+        coEvery { repository.clearSavesBeforeRestore(any(), any(), any(), any()) } answers { target.delete() || !target.exists() }
+        coEvery { repository.clearSavesForTitle(any(), any(), any()) } answers { target.delete() || !target.exists() }
+        coEvery { client.clearSavesBeforeRestore(any(), any(), any(), any()) } answers { target.delete() || !target.exists() }
+        coEvery { repository.downloadToCache(any(), any(), any()) } returns null
+        coEvery { repository.putBack(any(), any(), any(), any()) } coAnswers {
+            manager.putBack(client, firstArg(), secondArg(), thirdArg(), arg(3))
+        }
+        return com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase(
+            manager, repository, gameDao, mockk(relaxed = true), mockk(relaxed = true)
+        )
+    }
+
+    private fun entry(cacheId: Long) = com.nendo.argosy.domain.model.UnifiedSaveEntry(
+        localCacheId = cacheId, timestamp = Instant.now(), size = 4L, channelName = "autosave",
+        source = com.nendo.argosy.domain.model.UnifiedSaveEntry.Source.LOCAL
+    )
+
+    @Test
+    fun `choosing a version whose file was replaced leaves the save on disk`() = runTest {
+        manager.checksKeptFiles = true
+        val target = File(tempDir, "target.srm").apply { writeText("progress") }
+        keptFile("1/shared/game.srm", "another")
+        keepsRows(version(1L, "1/shared/game.srm", "mine"))
+
+        val result = restoring(target)(entry(1L), 1L, "retroarch", syncToServer = false)
+
+        assertTrue(result is com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase.Result.Error)
+        assertEquals("progress", target.readText())
+    }
+
+    @Test
+    fun `a restore that fails after the clear puts the save back`() = runTest {
+        val target = File(tempDir, "target.srm").apply { writeText("progress") }
+        keptFile("1/a/game.srm", "another")
+        val held = keepsRows(version(1L, "1/a/game.srm", "mine"))
+        coEvery { saveCacheDao.insert(any()) } answers { held += firstArg<SaveCacheEntity>().copy(id = 2L); 2L }
+
+        val result = restoring(target)(entry(1L), 1L, "retroarch", syncToServer = false)
+
+        assertTrue(result is com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase.Result.Error)
+        assertEquals("progress", target.readText())
+    }
+
+    @Test
+    fun `opening an empty slot backs the save up before it is removed`() = runTest {
+        val target = File(tempDir, "target.srm").apply { writeText("progress") }
+        val held = keepsRows()
+        coEvery { saveCacheDao.insert(any()) } answers { held += firstArg<SaveCacheEntity>().copy(id = 2L); 2L }
+
+        assertTrue(restoring(target).clearActiveSave(1L, "retroarch"))
+
+        assertFalse(target.exists())
+        assertEquals("progress", manager.getCacheFile(held.single()).readText())
+    }
+
+    private fun hardcoreFile(path: String, text: String) = keptFile(path, text).also {
+        SaveArchiver(mockk(relaxed = true), fal).appendHardcoreTrailer(it)
+    }
+
+    @Test
+    fun `a hardcore save from the phone is intact and restores, whichever way its hash was taken`() = runTest {
+        manager.checksKeptFiles = true
+        val file = hardcoreFile("1/phone/game.srm", "progress")
+        val bare = version(1L, "1/phone/game.srm", "progress")
+        val whole = bare.copy(id = 2L, contentHash = SaveArchiver(mockk(relaxed = true), fal).calculateFileHash(file))
+        keepsRows(bare, whole)
+        assertFalse(bare.contentHash == whole.contentHash)
+
+        for (version in listOf(bare, whole)) {
+            val target = File(tempDir, "target.srm").apply { writeText("before") }
+            assertTrue(manager.isRestorable(version))
+            assertTrue(manager.restoreSave(version.id, target.path, "retroarch"))
+            assertEquals("progress", target.readText())
+        }
+    }
+
+    @Test
+    fun `a hardcore version whose file another one replaced is still refused`() = runTest {
+        manager.checksKeptFiles = true
+        hardcoreFile("1/phone/game.srm", "another")
+        keepsRows(version(1L, "1/phone/game.srm", "progress"))
+        val target = File(tempDir, "target.srm").apply { writeText("before") }
+
+        assertFalse(manager.restoreSave(1L, target.path, "retroarch"))
+        assertEquals("before", target.readText())
     }
 }

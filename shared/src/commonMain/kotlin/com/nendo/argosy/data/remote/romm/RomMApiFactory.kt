@@ -59,6 +59,7 @@ class RomMApiFactory @Inject constructor(
         val client = OkHttpClient.Builder()
             .apply { if (probeTimeoutSeconds == null) addInterceptor(reachability.interceptor) }
             .addInterceptor(authInterceptor)
+            .addInterceptor(SendOnceInterceptor)
             .addInterceptor(downloadTimeoutInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(probeTimeoutSeconds ?: CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)

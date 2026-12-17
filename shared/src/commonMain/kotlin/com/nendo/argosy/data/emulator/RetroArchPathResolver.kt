@@ -92,7 +92,9 @@ class RetroArchPathResolver @Inject constructor(
     }
 
     suspend fun resolveSaveDirectoriesForPlatform(req: Request, platformSlug: String): List<String> {
-        if (req.coreName != null) return resolveSaveDirectories(req)
+        val launchedCore = if (RetroArchHostLayout.savesFollowLaunchedCore) SavePathRegistry.getRetroArchCore(platformSlug) else null
+        val core = req.coreName ?: launchedCore
+        if (core != null) return resolveSaveDirectories(req.copy(coreName = core))
 
         val override = userSaveOverride(req.emulatorId)
         val packageName = packageForEmulatorId(req.emulatorId)

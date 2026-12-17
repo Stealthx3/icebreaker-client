@@ -78,6 +78,7 @@ class GameLaunchDelegateTest {
         coEvery { preLaunchRecapStep.run(any(), any(), any()) } returns true
         coEvery { resolver.launchOptionsFor(gameId, any(), any()) } returns options
         every { manager.startGame(any()) } returns Result.success(Unit)
+        coEvery { saveSync.offeringNewest(any(), any(), any()) } answers { secondArg() }
         DualScreenManagerHolder.instance = manager
         every { sessionEndCoordinator.syncOverlayState } returns syncOverlayState
         every { sessionEndCoordinator.sessionEndRunning } returns sessionEndRunning
@@ -98,22 +99,28 @@ class GameLaunchDelegateTest {
         } returns result
     }
 
+    private val launchWithSync: com.nendo.argosy.domain.usecase.game.LaunchWithSyncUseCase = mockk(relaxed = true)
+    private val preferences: com.nendo.argosy.data.preferences.UserPreferencesRepository = mockk(relaxed = true)
+    private val saveSync: com.nendo.argosy.data.repository.SaveSyncRepository = mockk(relaxed = true)
+    private val saveCache: com.nendo.argosy.data.repository.SaveCacheManager = mockk(relaxed = true)
+    private val activeSaves: com.nendo.argosy.data.repository.ActiveSaveRepository = mockk(relaxed = true)
+
     private fun delegate(tracker: LaunchProgressTracker, router: GameStartRouter) = GameLaunchDelegate(
         application = mockk(relaxed = true),
         gameRepository = gameRepository,
         emulatorResolver = emulatorResolver,
-        preferencesRepository = mockk(relaxed = true),
+        preferencesRepository = preferences,
         launchGameUseCase = launchGameUseCase,
-        launchWithSyncUseCase = mockk(relaxed = true),
+        launchWithSyncUseCase = launchWithSync,
         playSessionTracker = playSessionTracker,
         gameLauncher = mockk(relaxed = true),
         hapticManager = mockk(relaxed = true),
         notificationManager = mockk(relaxed = true),
         sessionEndCoordinator = sessionEndCoordinator,
-        saveSyncRepository = mockk(relaxed = true),
-        saveCacheManager = mockk(relaxed = true),
-        activeSaveRepository = mockk(relaxed = true),
-        variantResolver = mockk(relaxed = true),
+        saveSyncRepository = saveSync,
+        saveCacheManager = saveCache,
+        activeSaveRepository = activeSaves,
+        variantResolver = mockk(relaxed = true) { coEvery { resolveVariant(any()) } returns null },
         emulatorSaveConfigRepository = mockk(relaxed = true),
         retroAchievementsRepository = mockk(relaxed = true),
         getUnifiedSavesUseCase = mockk(relaxed = true),
@@ -501,5 +508,122 @@ class GameLaunchDelegateTest {
         coVerify(exactly = 0) { preLaunchRecapStep.run(any(), any(), any()) }
         assertNull(tracker.progress.value)
         verify(exactly = 1) { tracker.finish(any(), false) }
+    }
+
+    private fun TestScope.launchChoosingTheServerSave(): Boolean {
+        val choice = com.nendo.argosy.domain.model.SyncProgress.LocalModified(gameId, "/saves/game.srm", "autosave", 60L)
+        every { preferences.preferences } returns MutableStateFlow(
+            com.nendo.argosy.data.preferences.UserPreferences(saveSyncEnabled = true)
+        )
+        coEvery { emulatorResolver.getEmulatorPackageForGame(any(), any(), any()) } returns com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_PACKAGE
+        every { emulatorResolver.resolveEmulatorId(any()) } returns com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID
+        every { game.rommId } returns 100L
+        every { launchWithSync.invokeWithProgress(any(), any(), any()) } returns kotlinx.coroutines.flow.flowOf(choice)
+        coEvery { activeSaves.getActiveRow(gameId) } returns null
+        useCaseReturns(LaunchResult.Success(intent))
+        val tracker = tracker()
+        var failed = false
+        delegate(tracker, router()).launchGame(this, gameId, start = GameStart(gameId, onFailure = {}), onLaunchFailed = { failed = true })
+        runCurrent()
+        tracker.answer(com.nendo.argosy.domain.model.LaunchPromptOption.RESTORE_SERVER)
+        runCurrent()
+        advanceTimeBy(holdMs)
+        runCurrent()
+        return failed
+    }
+
+    private fun TestScope.launchKeepingThisComputersSave(newerOnServer: Long?): List<Long?> {
+        val choice = com.nendo.argosy.domain.model.SyncProgress.LocalModified(gameId, "/saves/game.srm", "autosave", 60L, hasTwoSaves = true)
+        every { preferences.preferences } returns MutableStateFlow(
+            com.nendo.argosy.data.preferences.UserPreferences(saveSyncEnabled = true, secureSaves = false)
+        )
+        coEvery { emulatorResolver.getEmulatorPackageForGame(any(), any(), any()) } returns com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_PACKAGE
+        every { emulatorResolver.resolveEmulatorId(any()) } returns com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID
+        every { game.rommId } returns 100L
+        every { launchWithSync.invokeWithProgress(any(), any(), any()) } returns kotlinx.coroutines.flow.flowOf(choice)
+        var checks = 0
+        coEvery { saveSync.offeringNewest(100L, any(), any()) } answers {
+            val shown = secondArg<com.nendo.argosy.domain.model.SyncProgress.LocalModified>()
+            checks++
+            if (checks == 2 && thirdArg<Boolean>() && newerOnServer != null) shown.copy(serverSaveId = newerOnServer) else shown
+        }
+        coEvery { saveSync.uploadKeptLocal(any(), any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncRepository.KeptLocalUpload.Uploaded
+        useCaseReturns(LaunchResult.Success(intent))
+        val tracker = tracker()
+        val asked = mutableListOf<Long?>()
+        delegate(tracker, router()).launchGame(this, gameId, start = GameStart(gameId, onFailure = {}), onLaunchFailed = {})
+        runCurrent()
+        repeat(3) {
+            val prompt = tracker.progress.value?.step as? com.nendo.argosy.domain.model.LaunchStep.Prompt ?: return@repeat
+            asked += (prompt.conflict as com.nendo.argosy.domain.model.SyncProgress.LocalModified).serverSaveId
+            tracker.answer(com.nendo.argosy.domain.model.LaunchPromptOption.APPLY_LOCAL)
+            runCurrent()
+        }
+        advanceTimeBy(holdMs)
+        runCurrent()
+        return asked
+    }
+
+    @Test
+    fun `keeping this computer's save asks again when RomM got a newer save meanwhile`() = runTest {
+        assertEquals(listOf<Long?>(60L, 70L), launchKeepingThisComputersSave(newerOnServer = 70L))
+
+        coVerify(exactly = 1) {
+            saveSync.uploadKeptLocal(gameId, 100L, com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID, "autosave", "/saves/game.srm", any(), 70L)
+        }
+        coVerify(exactly = 0) { saveSync.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `keeping this computer's save uploads it once when nothing newer came`() = runTest {
+        assertEquals(listOf<Long?>(60L), launchKeepingThisComputersSave(newerOnServer = null))
+
+        coVerify(exactly = 1) {
+            saveSync.uploadKeptLocal(gameId, 100L, com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID, "autosave", "/saves/game.srm", any(), 60L)
+        }
+        coVerify(exactly = 0) { saveSync.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `the game does not start when the chosen server save cannot be fetched`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.Error("no network")
+
+        assertTrue(launchChoosingTheServerSave())
+
+        coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID, "autosave", "/saves/game.srm", 60L) }
+        verify(exactly = 0) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `the game starts on the chosen server save once it is in place`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.Success()
+
+        assertEquals(false, launchChoosingTheServerSave())
+
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `the game starts on the copy kept here when the server lost the chosen save`() = runTest {
+        coEvery { saveSync.useKeptCopy(game, any(), "autosave", "/saves/game.srm", 60L) } returns true
+
+        assertEquals(false, launchChoosingTheServerSave())
+
+        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `a save gone from the server stays on offer`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.NoSaveFound
+
+        assertTrue(launchChoosingTheServerSave())
+
+        coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, any(), "autosave", "/saves/game.srm", 60L) }
     }
 }

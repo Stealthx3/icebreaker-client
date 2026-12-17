@@ -273,6 +273,7 @@
     <string name="ui_save_conflict_title">Conflit de sauvegarde</string>
     <string name="ui_save_conflict_default_slot">Sauvegarde par défaut</string>
     <string name="ui_save_conflict_message">Le serveur possède une sauvegarde plus récente. L\'envoi fait de votre sauvegarde locale la plus récente, et la copie du serveur est conservée.</string>
+    <string name="ui_save_conflict_misplaced_message">Ce jeu n\'a pas chargé la sauvegarde mise en place par IceBreaker et a donc peut-être démarré sans votre progression. Rien n\'a été envoyé et les deux sauvegardes sont conservées. N\'envoyez que si vous voulez continuer à partir de la nouvelle. Sinon, IceBreaker reposera la question au prochain lancement du jeu.</string>
     <string name="ui_save_conflict_source_local">Locale</string>
     <string name="ui_save_conflict_source_server">Serveur</string>
     <string name="ui_save_conflict_skip">Ignorer la synchro</string>
@@ -812,6 +813,14 @@
     <string name="ui_sync_overlay_restore_failed_launch_subtitle">Jouer avec la sauvegarde de cet appareil. Rien n\'est envoyé pour l\'instant.</string>
     <string name="ui_sync_overlay_local_modified_title">Sauvegarde locale modifiée</string>
     <string name="ui_sync_overlay_local_modified_message">Votre sauvegarde locale pour \"%1$s\" contient des modifications qui n\'ont pas été sauvegardées.</string>
+    <string name="ui_sync_overlay_two_saves_message">IceBreaker a trouvé deux sauvegardes différentes pour « %1$s » et a conservé les deux : celle de cet ordinateur et une de RomM.</string>
+    <string name="ui_sync_overlay_two_saves_title">Quelle sauvegarde voulez-vous utiliser ?</string>
+    <string name="ui_sync_overlay_two_saves_note">L\'autre est également conservée.</string>
+    <string name="ui_sync_overlay_two_saves_this_device">La sauvegarde de cet ordinateur</string>
+    <string name="ui_sync_overlay_two_saves_earlier">Une sauvegarde antérieure de cet ordinateur</string>
+    <string name="ui_sync_overlay_two_saves_other_device">La sauvegarde de %1$s</string>
+    <string name="ui_sync_overlay_two_saves_romm">La sauvegarde sur RomM</string>
+    <string name="ui_sync_overlay_two_saves_details">Enregistrée : %1$s, %2$s</string>
     <string name="ui_sync_overlay_local_modified_question">Voulez-vous conserver votre progression locale ou restaurer la sauvegarde précédemment sélectionnée ?</string>
     <string name="ui_sync_overlay_local_modified_apply">Appliquer la sauvegarde locale</string>
     <string name="ui_sync_overlay_local_modified_apply_subtitle">Définir la sauvegarde locale comme version la plus récente</string>
@@ -1139,4 +1148,12 @@
     <string name="ui_launch_overlay_running_open_message">Lancer un autre jeu le ferme.</string>
     <string name="ui_launch_overlay_running_close_label">Fermer et lancer</string>
     <string name="ui_launch_overlay_running_close_subtitle">La progression non sauvegardée du jeu en cours sera perdue</string>
+    <string name="notif_save_folders_checked_title">Dossiers de sauvegarde vérifiés</string>
+    <string name="notif_save_folders_checked_message">Copiées dans le dossier utilisé par RetroArch : %1$d. Différentes à cet endroit, IceBreaker posera donc la question au lancement du jeu : %2$d. Les anciens dossiers sont conservés.</string>
+    <string name="notif_save_not_placed_title">Sauvegarde non mise en place</string>
+    <string name="notif_save_not_placed_message">%1$s : le dossier de sauvegarde de l\'émulateur n\'existe pas encore. Lancez l\'émulateur une fois, puis redémarrez IceBreaker.</string>
+    <string name="notif_save_elsewhere_title">Sauvegarde non envoyée</string>
+    <string name="notif_save_elsewhere_message">%1$s a sauvegardé dans un dossier qu\'IceBreaker ne synchronise pas. Rien n\'a été envoyé et votre sauvegarde précédente est conservée.</string>
+    <string name="notif_save_not_fetched_title">Jeu non lancé</string>
+    <string name="notif_save_not_fetched_message">%1$s : la sauvegarde choisie n\'a pas pu être récupérée. Rien n\'a été modifié. Vérifiez la connexion à RomM et relancez le jeu.</string>
 </resources>

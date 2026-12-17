@@ -168,7 +168,7 @@ class RetroArchConfigParser @Inject constructor(
             it != "default" && it.isNotBlank()
         }?.let(RetroArchHostLayout::expandPath)
         val savefilesInContentDir = this["savefiles_in_content_dir"] == "true"
-        val sortByCore = this["sort_savefiles_enable"]?.equals("true", ignoreCase = true) ?: false
+        val sortByCore = this["sort_savefiles_enable"]?.equals("true", ignoreCase = true) ?: RetroArchHostLayout.sortsSavesByCoreByDefault
         val sortByContentDir = this["sort_savefiles_by_content_enable"]?.equals("true", ignoreCase = true) ?: false
         val lastLoadedCore = this["libretro_path"]
             ?.takeIf { it.isNotBlank() && it != "default" }
@@ -280,9 +280,9 @@ class RetroArchConfigParser @Inject constructor(
                 if (coreDir.exists() && coreDir.isDirectory) {
                     paths.add(coreDir.absolutePath)
                     Logger.debug(TAG, "resolveSavePaths: config missing, found core folder $saveDir")
-                } else if (baseDirFile.exists() && hasCoreFolders(baseDirFile)) {
+                } else if (RetroArchHostLayout.sortsSavesByCoreByDefault || (baseDirFile.exists() && hasCoreFolders(baseDirFile))) {
                     paths.add(coreDir.absolutePath)
-                    Logger.debug(TAG, "resolveSavePaths: config missing, base has core folders, using $saveDir")
+                    Logger.debug(TAG, "resolveSavePaths: config missing, saves are sorted by core, using $saveDir")
                 } else {
                     paths.add(base)
                     Logger.debug(TAG, "resolveSavePaths: config missing, no core folders found, using flat")
@@ -317,7 +317,7 @@ class RetroArchConfigParser @Inject constructor(
 
     /** Resolves a per-core folder to RetroArch's real on-disk name, ignoring case and separators. */
     private fun matchExistingFolder(parent: String, name: String): String =
-        File(parent).listFiles()
+        if (RetroArchHostLayout.isExactCoreFolder(name)) name else File(parent).listFiles()
             ?.firstOrNull { it.isDirectory && normalizeFolderKey(it.name) == normalizeFolderKey(name) }
             ?.name
             ?: name
@@ -430,15 +430,17 @@ class RetroArchConfigParser @Inject constructor(
 
         val baseDirs = getBasePathAlternatives(baseDir)
 
-        if (config == null && coreName != null) {
+        val stateDir = coreName?.let { EmulatorRegistry.getRetroArchSaveDirName(it) }
+
+        if (config == null && stateDir != null) {
             for (base in baseDirs) {
                 val statesDir = File(base)
-                val coreDir = File(base, matchExistingFolder(base, coreName))
+                val coreDir = File(base, matchExistingFolder(base, stateDir))
 
                 if (coreDir.exists() && coreDir.isDirectory) {
                     paths.add(coreDir.absolutePath)
                     Logger.debug(TAG, "resolveStatePaths: config missing, found core folder $coreName")
-                } else if (statesDir.exists() && hasCoreFolders(statesDir)) {
+                } else if (RetroArchHostLayout.sortsSavesByCoreByDefault || (statesDir.exists() && hasCoreFolders(statesDir))) {
                     paths.add(coreDir.absolutePath)
                     Logger.debug(TAG, "resolveStatePaths: config missing, base has core folders, using $coreName")
                 } else {
@@ -449,7 +451,7 @@ class RetroArchConfigParser @Inject constructor(
             return paths
         }
 
-        val effectiveCoreName = coreName ?: discoverSingleCoreFolder(baseDirs)
+        val effectiveCoreName = stateDir ?: discoverSingleCoreFolder(baseDirs)
         for (base in baseDirs) {
             paths.add(buildSortedPath(base, contentDirName, effectiveCoreName, sortByContentDir, sortByCore))
         }

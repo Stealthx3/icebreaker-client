@@ -1395,7 +1395,18 @@ object EmulatorRegistry {
         "pico8" to "retro8"
     )
 
-    fun getRetroArchCorePatterns(): Map<String, List<String>> = retroArchCorePatterns
+    /**
+     * The cores a platform's saves may belong to, likeliest first. On desktop that is the core a
+     * launch starts when the player chose none.
+     */
+    fun getRetroArchCorePatterns(): Map<String, List<String>> =
+        if (RetroArchHostLayout.savesFollowLaunchedCore) launchedFirst else retroArchCorePatterns
+
+    private val launchedFirst: Map<String, List<String>> by lazy {
+        (PlatformDefinitions.getAll().map { it.slug } + retroArchCorePatterns.keys).distinct()
+            .associateWith { (listOfNotNull(launchedCore(it, null)) + retroArchCorePatterns[it].orEmpty()).distinct() }
+            .filterValues { it.isNotEmpty() }
+    }
 
     private val retroArchCorePatterns: Map<String, List<String>> = mapOf(
         "nes" to listOf("fceumm", "nestopia", "quicknes", "mesen"),
@@ -1750,6 +1761,20 @@ object EmulatorRegistry {
         return curated + builtIn
     }
 
+    /**
+     * The core a RetroArch launch uses on [platformId] when the player chose [chosen], or nothing. A
+     * built-in core id maps to the RetroArch core that takes its place.
+     */
+    fun launchedCore(platformId: String, chosen: String?): String? {
+        if (chosen == null) return getDefaultCore(platformId)?.id ?: getPreferredCore(platformId)
+        val selectable = getSelectableCores(platformId, isBuiltIn = false)
+        if (selectable.any { it.id == chosen }) return chosen
+        val isBuiltInCore = com.nendo.argosy.libretro.LibretroCoreRegistry
+            .getCoresForPlatform(platformId).any { it.coreId == chosen }
+        if (isBuiltInCore) getDefaultSelectableCore(platformId, isBuiltIn = false)?.id?.let { return it }
+        return selectable.find { it.id.startsWith(chosen) }?.id ?: chosen
+    }
+
     fun getDefaultCore(platformId: String): RetroArchCore? =
         getCoresForPlatform(platformId).firstOrNull()
 
@@ -1826,7 +1851,12 @@ object EmulatorRegistry {
      * Falls back to the id for cores whose folder differs by no more than case (case-insensitive FS).
      */
     fun getRetroArchSaveDirName(coreId: String): String =
-        retroArchSaveDirByCore[coreId] ?: coreId
+        RetroArchHostLayout.coreFolderName(coreId) ?: sharedCoreFolderName(coreId)
+
+    /**
+     * The name every host used before [RetroArchHostLayout.coreFolderName] existed.
+     */
+    internal fun sharedCoreFolderName(coreId: String): String = retroArchSaveDirByCore[coreId] ?: coreId
 
     private val libretroHostEmulators = setOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32")
 

@@ -361,7 +361,8 @@ actual class PlaySessionTracker @Inject constructor(
             serverTimestamp = conflict.upload.serverTimestamp,
             serverDeviceName = conflict.upload.serverDeviceName,
             conflictId = outcome.conflictId,
-            isHardcoreDowngrade = conflict.upload.isHardcoreDowngrade
+            isHardcoreDowngrade = conflict.upload.isHardcoreDowngrade,
+            isMisplaced = conflict.upload.isMisplaced
         )
     }
 

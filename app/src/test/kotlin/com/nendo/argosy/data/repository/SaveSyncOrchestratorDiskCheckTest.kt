@@ -95,6 +95,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         coEvery { saveCacheManager.calculateLocalSaveHash(savePath, gameId, emulatorId) } returns "disk"
         coEvery { saveCacheManager.cacheAsRollback(any(), any(), any()) } returns SaveCacheManager.CacheResult.Created(0L, ROLLBACK_ID)
         coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns true
+        coEvery { saveCacheManager.isRestorable(any()) } returns true
         coEvery { apiClient.clearSavesBeforeRestore(any(), any(), any(), any()) } returns true
         coEvery { saveCacheDao.getAllByGameChannelAndHash(any(), any(), any(), any()) } returns emptyList()
         coEvery { ownership.claim(any(), any()) } returns SaveClaim.Unowned
@@ -145,6 +146,42 @@ class SaveSyncOrchestratorDiskCheckTest {
         coVerify {
             saveCacheManager.cacheCurrentSave(gameId, emulatorId, savePath, null, any(), any(), any(), any(), any(), true, any(), any())
         }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
+    private fun givenRow(path: String, status: String) {
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } returns SaveSyncEntity(
+            id = 4L, gameId = gameId, rommId = 100L, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 9L, localSavePath = path, syncStatus = status
+        )
+    }
+
+    @Test
+    fun `a save that never reached the server is left for the player to decide`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow("/old/folder/game.srm", SaveSyncEntity.STATUS_SYNCED)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = true))
+        coVerify { saveSyncDao.upsert(match { it.localSavePath == savePath && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT }) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheManager.cacheAsRollback(any(), any(), any()) }
+    }
+
+    @Test
+    fun `an older save the server also holds still gives way`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow(savePath, SaveSyncEntity.STATUS_SYNCED)
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, owner, "disk") } returns listOf(active.copy(id = 49L, rommSaveId = 8L))
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Restored, check(secureSaves = true))
+    }
+
+    @Test
+    fun `an open conflict keeps the disk untouched until it is answered`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        givenRow(savePath, SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
         coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
     }
 
@@ -276,5 +313,65 @@ class SaveSyncOrchestratorDiskCheckTest {
 
     private companion object {
         const val ROLLBACK_ID = 99L
+    }
+
+    /**
+     * PC Engine and MAME under 1.0.1: the good save is in one core's folder, the game's blank one in
+     * another's.
+     */
+    private fun goodSaveInAnotherFolder(diskHash: String = "disk"): String {
+        val old = java.io.File.createTempFile("game", ".srm").apply { deleteOnExit() }
+        coEvery { saveCacheManager.calculateLocalSaveHash(old.path, gameId, emulatorId) } returns "server-form"
+        coEvery { saveCacheManager.calculateLocalSaveHash(savePath, gameId, emulatorId) } returns diskHash
+        coEvery { saveCacheDao.getActive(gameId, owner) } returns active
+        givenRow(old.path, SaveSyncEntity.STATUS_SYNCED)
+        orchestrator.asksBeforeReplacing = true
+        return old.path
+    }
+
+    @Test
+    fun `a blank save beside a good one in another core's folder asks under either Secure Saves setting`() = runTest {
+        goodSaveInAnotherFolder()
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, owner, "disk") } returns listOf(active.copy(id = 49L, rommSaveId = 8L))
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = false))
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath), check(secureSaves = true))
+        coVerify(exactly = 2) {
+            saveSyncDao.upsert(match { it.localSavePath == savePath && it.rommSaveId == 9L && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT })
+        }
+        coVerify(exactly = 0) {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `the active version already in the new core's folder only updates the known path`() = runTest {
+        goodSaveInAnotherFolder(diskHash = "server-form")
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Matches, check(secureSaves = true))
+        coVerify(exactly = 1) { saveSyncDao.updateLocalSavePath(4L, savePath) }
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `where nobody can be asked an unsent save is backed up and replaced`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+
+        val check = orchestrator.reconcileDisk(
+            gameDao.getById(gameId)!!, emulatorId, "autosave", active.copy(emulatorId = "snes9x_standalone"), true, owner, null, mayAsk = false
+        )
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Restored, check)
+        coVerify(exactly = 1) { saveCacheManager.cacheAsRollback(gameId, emulatorId, savePath) }
+    }
+
+    @Test
+    fun `an open choice offers the save the game wrote, not the one left in the core's folder`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        val written = java.io.File.createTempFile("game", ".srm").apply { deleteOnExit() }
+        givenRow(written.path, SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = true))
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = false))
     }
 }
