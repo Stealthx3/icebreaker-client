@@ -865,4 +865,36 @@ class SaveCacheManagerCachingTest {
         assertFalse(target.exists())
         assertEquals("progress", manager.getCacheFile(held.single()).readText())
     }
+
+    private fun hardcoreFile(path: String, text: String) = keptFile(path, text).also {
+        SaveArchiver(mockk(relaxed = true), fal).appendHardcoreTrailer(it)
+    }
+
+    @Test
+    fun `a hardcore save from the phone is intact and restores, whichever way its hash was taken`() = runTest {
+        manager.checksKeptFiles = true
+        val file = hardcoreFile("1/phone/game.srm", "progress")
+        val bare = version(1L, "1/phone/game.srm", "progress")
+        val whole = bare.copy(id = 2L, contentHash = SaveArchiver(mockk(relaxed = true), fal).calculateFileHash(file))
+        keepsRows(bare, whole)
+        assertFalse(bare.contentHash == whole.contentHash)
+
+        for (version in listOf(bare, whole)) {
+            val target = File(tempDir, "target.srm").apply { writeText("before") }
+            assertTrue(manager.isRestorable(version))
+            assertTrue(manager.restoreSave(version.id, target.path, "retroarch"))
+            assertEquals("progress", target.readText())
+        }
+    }
+
+    @Test
+    fun `a hardcore version whose file another one replaced is still refused`() = runTest {
+        manager.checksKeptFiles = true
+        hardcoreFile("1/phone/game.srm", "another")
+        keepsRows(version(1L, "1/phone/game.srm", "progress"))
+        val target = File(tempDir, "target.srm").apply { writeText("before") }
+
+        assertFalse(manager.restoreSave(1L, target.path, "retroarch"))
+        assertEquals("before", target.readText())
+    }
 }

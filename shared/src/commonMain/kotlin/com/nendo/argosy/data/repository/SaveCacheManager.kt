@@ -898,7 +898,8 @@ class SaveCacheManager @Inject constructor(
             } else try {
                 val game = gameDao.getById(entity.gameId)
                 val actualHash = computeRestoredHash(game, targetPath, targetEmulatorId)
-                val match = actualHash != null && actualHash == entity.contentHash
+                val match = actualHash != null &&
+                    (actualHash == entity.contentHash || isBareFormOf(cacheFile, actualHash, entity.contentHash))
                 Log.d(TAG, "[RESTORE_VERIFY] cache=$cacheId target=$targetPath expected=${entity.contentHash} actual=$actualHash match=$match | hashedListing=${restoreListing(targetPath)}")
                 SaveDebugLogger.logRestoreVerify(
                     gameId = entity.gameId,
@@ -1420,13 +1421,8 @@ class SaveCacheManager @Inject constructor(
         val file = getCacheFile(entity)
         if (!file.exists() || file.length() == 0L) return@withContext false
         try {
-            val actual = when {
-                file.name.endsWith(".zip") -> saveArchiver.calculateZipHash(file)
-                saveArchiver.getTrailerSize(file) > 0L ->
-                    saveArchiver.readBytesWithoutTrailer(file)?.let { saveArchiver.calculateBytesHash(it) }
-                else -> saveArchiver.calculateFileHash(file)
-            }
-            val match = actual == expected
+            val actual = if (file.name.endsWith(".zip")) setOf(saveArchiver.calculateZipHash(file)) else singleFileHashes(file)
+            val match = expected in actual
             if (!match) {
                 Logger.error(TAG,"Archive verify failed for cache $cacheId: expected=$expected, actual=$actual")
             }
@@ -1436,6 +1432,20 @@ class SaveCacheManager @Inject constructor(
             false
         }
     }
+
+    /**
+     * The hash of a single kept file, and for a hardcore save also the one without its trailer: a
+     * version cached from the disk was hashed before the trailer, a downloaded one with it.
+     */
+    private fun singleFileHashes(file: File): Set<String> = setOfNotNull(
+        saveArchiver.calculateFileHash(file),
+        file.takeIf { saveArchiver.getTrailerSize(it) > 0L }
+            ?.let { saveArchiver.readBytesWithoutTrailer(it) }
+            ?.let { saveArchiver.calculateBytesHash(it) }
+    )
+
+    private fun isBareFormOf(cacheFile: File, writtenHash: String, contentHash: String?): Boolean =
+        saveArchiver.getTrailerSize(cacheFile) > 0L && singleFileHashes(cacheFile).let { writtenHash in it && contentHash in it }
 
     suspend fun reassignCacheOwner(cacheId: Long, ownerUserId: Long?) =
         withContext(Dispatchers.IO) { saveCacheDao.updateOwner(cacheId, ownerUserId) }
