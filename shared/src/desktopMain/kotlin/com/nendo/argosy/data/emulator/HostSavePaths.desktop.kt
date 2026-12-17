@@ -58,6 +58,11 @@ actual object HostSavePaths {
             "org.ppsspp.PPSSPP", "config/ppsspp/PSP/SAVEDATA",
             ".config/ppsspp/PSP/SAVEDATA"
         )
+        "flycast" -> folders(
+            null,
+            "org.flycast.Flycast", "data/flycast",
+            ".local/share/flycast"
+        )
         "vita3k" -> folders(
             "Vita3K/saves",
             null, null,
