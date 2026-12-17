@@ -58,6 +58,9 @@ internal class InterfaceSectionInput(
         when (interfaceItemAtFocusIndex(state.focusedIndex, layoutState)) {
             InterfaceItem.Language -> { viewModel.cycleAppLanguage(direction); return InputResult.HANDLED }
             InterfaceItem.UiScale -> { viewModel.adjustUiScale(direction * 5); return InputResult.HANDLED }
+            InterfaceItem.ReducedMotion -> return toggleLeftRight(direction, state.display.reduceAnimations) {
+                viewModel.setReduceAnimations(it)
+            }
             InterfaceItem.ScreenOrientation -> {
                 viewModel.cycleScreenOrientation(direction)
                 return InputResult.HANDLED
@@ -78,10 +81,6 @@ internal class InterfaceSectionInput(
                 return toggleLeftRight(direction, state.display.hideSystemStatusBar) {
                     viewModel.setHideSystemStatusBar(it)
                 }
-            InterfaceItem.QuickPanelInEmulators ->
-                return toggleLeftRight(direction, state.display.quickPanelInEmulators) {
-                    viewModel.setQuickPanelInEmulators(it)
-                }
             InterfaceItem.LockScreenArt -> return toggleLeftRight(direction, state.display.lockScreenArt) {
                 viewModel.setLockScreenArt(it)
             }
@@ -97,11 +96,34 @@ internal class InterfaceSectionInput(
             InterfaceItem.StatusNetwork -> return toggleLeftRight(direction, state.display.showStatusNetwork) {
                 viewModel.setShowStatusNetwork(it)
             }
+            InterfaceItem.CompactStatusBar -> return toggleLeftRight(direction, state.display.compactStatusBar) {
+                viewModel.setCompactStatusBar(it)
+            }
             InterfaceItem.PreLaunchRecaps -> return toggleLeftRight(direction, state.display.preLaunchRecaps) {
                 viewModel.setPreLaunchRecaps(it)
             }
             InterfaceItem.MonthlyRecap -> return toggleLeftRight(direction, state.display.monthlyRecap) {
                 viewModel.setMonthlyRecap(it)
+            }
+            InterfaceItem.Notifications -> return toggleLeftRight(direction, state.display.notificationsEnabled) {
+                viewModel.setNotificationsEnabled(it)
+            }
+            InterfaceItem.NotifyDownloadsFinished ->
+                return toggleLeftRight(direction, state.display.notifyDownloadsFinished) {
+                    viewModel.setNotifyDownloadsFinished(it)
+                }
+            InterfaceItem.NotifyBattery -> return toggleLeftRight(direction, state.display.notifyBattery) {
+                viewModel.setNotifyBattery(it)
+            }
+            InterfaceItem.NotifyCharging -> return toggleLeftRight(direction, state.display.notifyCharging) {
+                viewModel.setNotifyCharging(it)
+            }
+            InterfaceItem.NotifyControllers -> return toggleLeftRight(direction, state.display.notifyControllers) {
+                viewModel.setNotifyControllers(it)
+            }
+            InterfaceItem.NoticeCorner -> {
+                viewModel.cycleNoticeCorner(direction)
+                return InputResult.HANDLED
             }
             else -> {}
         }

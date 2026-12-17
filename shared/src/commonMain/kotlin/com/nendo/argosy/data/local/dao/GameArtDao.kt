@@ -35,9 +35,19 @@ data class GradientCandidate(
     val coverPath: String
 )
 
+data class GameCoverPath(
+    val gameId: Long,
+    val coverPath: String?
+)
+
 data class AppIconTarget(
     val gameId: Long,
     val packageName: String
+)
+
+data class GameArtChanges(
+    val rows: List<GameArtEntity>,
+    val totalRows: Int
 )
 
 data class GameArtLocalPaths(
@@ -55,6 +65,21 @@ interface GameArtDao {
 
     @Query("SELECT * FROM game_art")
     suspend fun getAll(): List<GameArtEntity>
+
+    @Query("SELECT COUNT(*) FROM game_art")
+    suspend fun countRows(): Int
+
+    @Query("SELECT DISTINCT gameId FROM game_art")
+    suspend fun getGameIds(): List<Long>
+
+    @Query(
+        "SELECT * FROM game_art WHERE gameId IN " +
+            "(SELECT DISTINCT gameId FROM game_art WHERE changeSeq > :seq)"
+    )
+    suspend fun changedSince(seq: Long): List<GameArtEntity>
+
+    @Transaction
+    suspend fun changesSince(seq: Long): GameArtChanges = GameArtChanges(changedSince(seq), countRows())
 
     @Query("SELECT * FROM game_art WHERE gameId = :gameId")
     suspend fun getForGame(gameId: Long): List<GameArtEntity>
@@ -171,6 +196,9 @@ interface GameArtDao {
     )
     suspend fun getGradientCandidates(ownerUserId: Long?): List<GradientCandidate>
 
+    @Query("SELECT art.gameId AS gameId, $RESOLVED_ART_SQL AS coverPath FROM game_art art WHERE art.slot = 'COVER' AND art.gameId IN (:gameIds)")
+    suspend fun getCoverPaths(gameIds: List<Long>): List<GameCoverPath>
+
     @Query("SELECT COUNT(*) FROM game_art WHERE slot = :slot AND sourceUrl IS NOT NULL")
     suspend fun countWithSource(slot: String): Int
 
@@ -258,6 +286,18 @@ interface GameArtDao {
 }
 
 private const val ART_ID_CHUNK = 900
+
+private const val COVER_PROBE_CHUNK = 100
+
+suspend fun GameArtDao.firstWithCover(orderedGameIds: List<Long>): Long? {
+    orderedGameIds.chunked(COVER_PROBE_CHUNK).forEach { chunk ->
+        val covered = getCoverPaths(chunk)
+            .filterNot { it.coverPath.isNullOrBlank() }
+            .mapTo(HashSet()) { it.gameId }
+        chunk.firstOrNull { it in covered }?.let { return it }
+    }
+    return null
+}
 
 suspend fun GameArtDao.resolved(gameId: Long): ResolvedGameArt = getForGame(gameId).toResolvedArt()
 

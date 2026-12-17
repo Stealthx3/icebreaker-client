@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.nendo.argosy.core.emulator.AudioLatencySteps
 import com.nendo.argosy.data.emulator.GpuDriverToken
 import com.nendo.argosy.data.local.entity.FastForwardMode
 import com.nendo.argosy.data.local.entity.SelectAsBackMode
@@ -24,6 +25,7 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
     private object Keys {
         val BUILTIN_SHADER = stringPreferencesKey("builtin_shader")
         val BUILTIN_SHADER_CHAIN = stringPreferencesKey("builtin_shader_chain")
+        val BUILTIN_SHADER_SOURCES = stringPreferencesKey("builtin_shader_sources")
         val BUILTIN_FILTER = stringPreferencesKey("builtin_filter")
         val BUILTIN_LIBRETRO_ENABLED = booleanPreferencesKey("builtin_libretro_enabled")
         val BUILTIN_ASPECT_RATIO = stringPreferencesKey("builtin_aspect_ratio")
@@ -31,6 +33,7 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
         val BUILTIN_SKIP_DUPLICATE_FRAMES = booleanPreferencesKey("builtin_skip_duplicate_frames")
         val BUILTIN_LOW_LATENCY_AUDIO = booleanPreferencesKey("builtin_low_latency_audio")
         val BUILTIN_AUDIO_VOLUME = intPreferencesKey("builtin_audio_volume")
+        val BUILTIN_AUDIO_LATENCY_MS = intPreferencesKey("builtin_audio_latency_ms")
         val BUILTIN_FORCE_SOFTWARE_TIMING = booleanPreferencesKey("builtin_force_software_timing")
         val BUILTIN_RUMBLE_ENABLED = booleanPreferencesKey("builtin_rumble_enabled")
         val BUILTIN_MOTION_ENABLED = booleanPreferencesKey("builtin_motion_enabled")
@@ -39,6 +42,7 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
         val BUILTIN_GYRO_AIM_SENSITIVITY = intPreferencesKey("builtin_gyro_aim_sensitivity")
         val BUILTIN_BLACK_FRAME_INSERTION = booleanPreferencesKey("builtin_black_frame_insertion")
         val BUILTIN_LIMIT_HOTKEYS_TO_PLAYER1 = booleanPreferencesKey("builtin_limit_hotkeys_to_player1")
+        val BUILTIN_CONFIRM_RETURN_HOME = booleanPreferencesKey("builtin_confirm_return_home")
         val BUILTIN_ANALOG_AS_DPAD = booleanPreferencesKey("builtin_analog_as_dpad")
         val BUILTIN_DPAD_AS_ANALOG = booleanPreferencesKey("builtin_dpad_as_analog")
         val BUILTIN_CORE_SELECTIONS = stringPreferencesKey("builtin_core_selections")
@@ -66,6 +70,7 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
         val BUILTIN_MIGRATION_V1 = booleanPreferencesKey("builtin_migration_v2")
         val BUILTIN_PS2_STANDALONE_PIN_DONE = booleanPreferencesKey("builtin_ps2_standalone_pin_done")
         val BUILTIN_PRIORITY_PIN_DONE = booleanPreferencesKey("builtin_priority_pin_done")
+        val BUILTIN_MIC_PERMISSION_ASKED = booleanPreferencesKey("builtin_mic_permission_asked")
         val BUILTIN_ARCHITECTURE_OVERRIDE = stringPreferencesKey("builtin_architecture_override")
         val BUILTIN_GPU_DRIVER = stringPreferencesKey("builtin_gpu_driver")
         val TOUCH_SHOW_WHEN_NO_GAMEPAD = booleanPreferencesKey("builtin_touch_show_when_no_gamepad")
@@ -115,9 +120,13 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
             blackFrameInsertion = prefs[Keys.BUILTIN_BLACK_FRAME_INSERTION] ?: false,
             framesEnabled = prefs[Keys.BUILTIN_FRAMES_ENABLED] ?: false,
             limitHotkeysToPlayer1 = prefs[Keys.BUILTIN_LIMIT_HOTKEYS_TO_PLAYER1] ?: true,
+            confirmReturnHome = prefs[Keys.BUILTIN_CONFIRM_RETURN_HOME] ?: true,
             analogAsDpad = prefs[Keys.BUILTIN_ANALOG_AS_DPAD] ?: false,
             dpadAsAnalog = prefs[Keys.BUILTIN_DPAD_AS_ANALOG] ?: false,
             audioVolume = prefs[Keys.BUILTIN_AUDIO_VOLUME] ?: 100,
+            audioLatencyMs = AudioLatencySteps.normalize(
+                prefs[Keys.BUILTIN_AUDIO_LATENCY_MS] ?: AudioLatencySteps.AUTO_MS
+            ),
             fastForwardEnabled = prefs[Keys.BUILTIN_FAST_FORWARD_ENABLED] ?: true,
             fastForwardSpeed = prefs[Keys.BUILTIN_FAST_FORWARD_SPEED] ?: 4,
             fastForwardMode = FastForwardMode.fromString(prefs[Keys.BUILTIN_FAST_FORWARD_MODE]),
@@ -204,6 +213,14 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.BUILTIN_SHADER_CHAIN] = chainJson }
     }
 
+    fun getShaderSourcesJson(): Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.BUILTIN_SHADER_SOURCES] ?: ""
+    }
+
+    suspend fun setShaderSourcesJson(json: String) {
+        dataStore.edit { it[Keys.BUILTIN_SHADER_SOURCES] = json }
+    }
+
     suspend fun setBuiltinFilter(filter: String) {
         dataStore.edit { it[Keys.BUILTIN_FILTER] = filter }
     }
@@ -260,6 +277,10 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.BUILTIN_LIMIT_HOTKEYS_TO_PLAYER1] = enabled }
     }
 
+    suspend fun setBuiltinConfirmReturnHome(enabled: Boolean) {
+        dataStore.edit { it[Keys.BUILTIN_CONFIRM_RETURN_HOME] = enabled }
+    }
+
     suspend fun setBuiltinAnalogAsDpad(enabled: Boolean) {
         dataStore.edit { it[Keys.BUILTIN_ANALOG_AS_DPAD] = enabled }
     }
@@ -297,6 +318,10 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
 
     suspend fun setBuiltinAudioVolume(volume: Int) {
         dataStore.edit { it[Keys.BUILTIN_AUDIO_VOLUME] = volume.coerceIn(0, 200) }
+    }
+
+    suspend fun setBuiltinAudioLatencyMs(latencyMs: Int) {
+        dataStore.edit { it[Keys.BUILTIN_AUDIO_LATENCY_MS] = AudioLatencySteps.normalize(latencyMs) }
     }
 
     suspend fun setBuiltinFastForwardMode(mode: FastForwardMode) {
@@ -403,6 +428,14 @@ class BuiltinEmulatorPreferencesRepository @Inject constructor(
 
     suspend fun setBuiltinPriorityPinDone() {
         dataStore.edit { it[Keys.BUILTIN_PRIORITY_PIN_DONE] = true }
+    }
+
+    fun isBuiltinMicPermissionAsked(): Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[Keys.BUILTIN_MIC_PERMISSION_ASKED] ?: false
+    }
+
+    suspend fun setBuiltinMicPermissionAsked() {
+        dataStore.edit { it[Keys.BUILTIN_MIC_PERMISSION_ASKED] = true }
     }
 
     suspend fun setTouchControlsShowWhenNoGamepad(enabled: Boolean) {

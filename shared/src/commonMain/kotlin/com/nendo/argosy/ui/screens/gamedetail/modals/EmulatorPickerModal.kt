@@ -15,6 +15,16 @@ import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.Modal
 import com.nendo.argosy.ui.screens.gamedetail.components.OptionItem
 
+/**
+ * The row of the game's emulator picker naming [currentEmulatorName]: 0 for the platform default,
+ * then one row per entry of [available], then the other-app row for a name none of them carries.
+ */
+fun emulatorPickerCurrentRow(available: List<InstalledEmulator>, currentEmulatorName: String?): Int {
+    if (currentEmulatorName == null) return 0
+    val installed = available.indexOfFirst { it.def.displayName == currentEmulatorName }
+    return if (installed >= 0) installed + 1 else available.size + 1
+}
+
 @Composable
 fun EmulatorPickerModal(
     availableEmulators: List<InstalledEmulator>,
@@ -22,8 +32,12 @@ fun EmulatorPickerModal(
     currentEmulatorName: String?,
     focusIndex: Int,
     onSelectEmulator: (InstalledEmulator?) -> Unit,
+    onSelectOtherApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val currentRow = emulatorPickerCurrentRow(availableEmulators, currentEmulatorName)
+    val otherAppRow = availableEmulators.size + 1
+    val otherAppSelected = currentRow == otherAppRow
     Modal(
         title = stringResource(R.string.gamedetail_emulator_picker_title),
         onDismiss = onDismiss
@@ -39,7 +53,7 @@ fun EmulatorPickerModal(
                 OptionItem(
                     label = stringResource(R.string.gamedetail_emulator_picker_platform_default),
                     isFocused = focusIndex == 0,
-                    isSelected = currentEmulatorName == null,
+                    isSelected = currentRow == 0,
                     onClick = { onSelectEmulator(null) }
                 )
             }
@@ -54,8 +68,21 @@ fun EmulatorPickerModal(
                     subtext = coreLine,
                     value = emulator.versionName,
                     isFocused = focusIndex == index + 1,
-                    isSelected = emulator.def.displayName == currentEmulatorName,
+                    isSelected = currentRow == index + 1,
                     onClick = { onSelectEmulator(emulator) }
+                )
+            }
+            item {
+                OptionItem(
+                    label = stringResource(R.string.gamedetail_emulator_picker_other_app),
+                    subtext = if (otherAppSelected) {
+                        currentEmulatorName
+                    } else {
+                        stringResource(R.string.gamedetail_emulator_picker_other_app_subtitle)
+                    },
+                    isFocused = focusIndex == otherAppRow,
+                    isSelected = otherAppSelected,
+                    onClick = onSelectOtherApp
                 )
             }
         }

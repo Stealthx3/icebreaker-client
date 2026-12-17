@@ -1,5 +1,8 @@
 package com.nendo.argosy.ui.components
 
+import com.nendo.argosy.core.input.ControllerProfile
+import com.nendo.argosy.data.preferences.ActiveControllerProfile
+import com.nendo.argosy.data.preferences.ActiveControllerProfiles
 import com.nendo.argosy.data.preferences.BuiltinEmulatorSettings
 import com.nendo.argosy.data.preferences.MenuWrapMode
 import com.nendo.argosy.data.preferences.UserPreferences
@@ -10,6 +13,10 @@ import com.nendo.argosy.hardware.BrightnessController
 import com.nendo.argosy.hardware.DisplayBrightness
 import com.nendo.argosy.hardware.DisplayVolume
 import com.nendo.argosy.hardware.VolumeController
+import com.nendo.argosy.ui.components.activity.QuickActivityController
+import com.nendo.argosy.ui.components.activity.QuickActivityState
+import com.nendo.argosy.ui.components.power.QuickPowerController
+import com.nendo.argosy.ui.components.power.QuickPowerState
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -42,18 +49,31 @@ class QuickSettingsDeviceDispatcherTest {
         every { connectionState } returns MutableStateFlow(SocialConnectionState.Disconnected)
     }
 
+    private val activeControllerProfiles = mockk<ActiveControllerProfiles>(relaxed = true) {
+        every { active } returns flowOf(ActiveControllerProfile(controllerId = null, profile = ControllerProfile(), saved = false))
+    }
+
     private fun TestScope.controller(deviceDispatcher: TestDispatcher) = QuickSettingsController(
         preferencesRepository = preferencesRepository,
+        activeControllerProfiles = activeControllerProfiles,
         brightnessController = brightnessController,
         volumeController = volumeController,
         performanceResolver = mockk(relaxed = true),
         performanceStore = mockk(relaxed = true),
+        tuningControls = com.nendo.argosy.hardware.PerformanceTuningControls.Unavailable,
         refreshController = mockk(relaxed = true),
         hardwareStatsReader = mockk(relaxed = true),
+        ledController = mockk(relaxed = true),
         socialRepository = socialRepository,
         hapticManager = mockk(relaxed = true),
         soundManager = mockk(relaxed = true),
         quickFriends = mockk(relaxed = true),
+        power = mockk<QuickPowerController>(relaxed = true) {
+            every { state } returns MutableStateFlow(QuickPowerState())
+        },
+        activity = mockk<QuickActivityController>(relaxed = true) {
+            every { state } returns MutableStateFlow(QuickActivityState())
+        },
         wrapMode = { MenuWrapMode.HARD_STOP },
         scope = backgroundScope,
         deviceDispatcher = deviceDispatcher

@@ -1,11 +1,11 @@
 package com.nendo.argosy.hardware
 
-import com.nendo.argosy.platform.PlatformManifest as Manifest
-import com.nendo.argosy.platform.SuppressLint
+import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -31,17 +31,17 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
-import com.nendo.argosy.platform.PlatformConnectivityManager as ConnectivityManager
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import com.nendo.argosy.platform.activeNetwork
 import com.nendo.argosy.platform.getNetworkCapabilities
 import com.nendo.argosy.platform.registerDefaultNetworkCallback
 import com.nendo.argosy.platform.unregisterNetworkCallback
 import com.nendo.argosy.platform.hasCapability
-import com.nendo.argosy.platform.PlatformNetworkCapabilities as NetworkCapabilities
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
+import android.os.Build
+import android.view.InputDevice
 import com.nendo.argosy.platform.controllerNumber
 import com.nendo.argosy.platform.descriptor
 import com.nendo.argosy.platform.id
@@ -55,13 +55,13 @@ import com.nendo.argosy.platform.vendorId
 import com.nendo.argosy.platform.SOURCE_GAMEPAD
 import com.nendo.argosy.platform.SOURCE_JOYSTICK
 import com.nendo.argosy.platform.PlatformInputDevices
-import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
+import androidx.core.content.ContextCompat
 import com.nendo.argosy.platform.displayId
+import com.nendo.argosy.core.input.controllerBatteryPercent
 import com.nendo.argosy.util.RootShell
 import com.nendo.argosy.di.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 
 /**
  * Wi-Fi and Bluetooth state for every device, and switching them through the root route where one
@@ -78,6 +78,8 @@ actual class RadioController @Inject constructor(
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
 
     actual val wifi: WifiNetworks = WifiNetworks { script -> RootShell.run(context, script) }
+
+    actual val bluetooth: BluetoothPairing = BluetoothPairing(context) { bluetoothManager?.adapter }
 
     actual val canToggle: Boolean
         get() = RootShell.isAvailable
@@ -100,9 +102,57 @@ actual class RadioController @Inject constructor(
     }
 
     actual fun hasBluetoothPermission(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
-            PackageManager.PERMISSION_GRANTED
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isGranted(Manifest.permission.BLUETOOTH_CONNECT)
+
+    actual fun hasWifiPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    actual fun wifiPermissions(): List<String> =
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    @Suppress("DEPRECATION")
+    actual fun publicWifiConnection(): WifiConnection? {
+        if (!isWifiConnected()) return null
+        val info = try {
+            wifiManager?.connectionInfo
+        } catch (_: SecurityException) {
+            null
+        } ?: return WifiConnection(ssid = null, rssi = null, frequencyMhz = null)
+        val ssid = info.ssid?.removeSurrounding("\"")
+            ?.takeIf { hasWifiPermission() && it.isNotBlank() && it != WifiManager.UNKNOWN_SSID }
+        return WifiConnection(ssid = ssid, rssi = info.rssi, frequencyMhz = info.frequency.takeIf { it > 0 })
+    }
+
+    @Suppress("DEPRECATION")
+    actual fun startPublicWifiScan(): Boolean = try {
+        wifiManager?.startScan() == true
+    } catch (_: SecurityException) {
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    actual fun publicWifiScanResults(): List<WifiScanResult> {
+        if (!hasWifiPermission()) return emptyList()
+        val results = try {
+            wifiManager?.scanResults.orEmpty()
+        } catch (_: SecurityException) {
+            emptyList()
+        }
+        return WifiShellParser.strongestPerNetwork(
+            results.mapNotNull { result ->
+                val ssid = result.SSID?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                WifiScanResult(
+                    ssid = ssid,
+                    rssi = result.level,
+                    frequencyMhz = result.frequency,
+                    security = WifiShellParser.securityOf(result.capabilities.orEmpty())
+                )
+            }
+        )
+    }
+
+    private fun isGranted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
     actual fun pairedDevices(): List<PairedBluetoothDevice> {
@@ -118,7 +168,7 @@ actual class RadioController @Inject constructor(
                     name = name,
                     connected = isDeviceConnected(device) ?: (input != null),
                     kind = kindOf(device, input),
-                    batteryPercent = input?.let(::batteryPercent)
+                    batteryPercent = input?.let(::controllerBatteryPercent)
                 )
             }.sortedWith(compareByDescending<PairedBluetoothDevice> { it.connected }.thenBy { it.name.lowercase() })
         } catch (_: SecurityException) {
@@ -160,34 +210,10 @@ actual class RadioController @Inject constructor(
             device.bluetoothClass
         } catch (_: SecurityException) {
             null
-        } ?: return BluetoothDeviceKind.OTHER
-        return when (deviceClass.majorDeviceClass) {
-            BluetoothClass.Device.Major.AUDIO_VIDEO -> BluetoothDeviceKind.AUDIO
-            BluetoothClass.Device.Major.PERIPHERAL ->
-                if ((deviceClass.deviceClass and PERIPHERAL_MINOR_MASK) in GAME_PERIPHERAL_MINORS) {
-                    BluetoothDeviceKind.CONTROLLER
-                } else {
-                    BluetoothDeviceKind.OTHER
-                }
-            else -> BluetoothDeviceKind.OTHER
         }
+        return BluetoothPairing.kindOf(deviceClass)
     }
 
     private fun InputDevice.isGamepad(): Boolean =
-        supportsSource(SOURCE_GAMEPAD) || supportsSource(SOURCE_JOYSTICK)
-
-    private fun batteryPercent(input: InputDevice): Int? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val battery = input.batteryState
-        if (!battery.isPresent) return null
-        val capacity = battery.capacity
-        if (capacity.isNaN() || capacity < 0f) return null
-        return (capacity * PERCENT).roundToInt().coerceIn(0, PERCENT.toInt())
-    }
-
-    private companion object {
-        const val PERIPHERAL_MINOR_MASK = 0x3C
-        val GAME_PERIPHERAL_MINORS = setOf(0x04, 0x08)
-        const val PERCENT = 100f
-    }
+        supportsSource(InputDevice.SOURCE_GAMEPAD) || supportsSource(InputDevice.SOURCE_JOYSTICK)
 }

@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.gamedetail.delegates
 
+import com.nendo.argosy.ui.components.initialChoiceIndex
 import com.nendo.argosy.data.emulator.GpuDriverToken
 import com.nendo.argosy.ui.common.GpuDriverBlock
 import com.nendo.argosy.ui.common.GpuDriverPickerEntry
@@ -87,4 +88,7 @@ data class PerGameSettingsState(
                 isDefault = true
             )
         ) + memcardCards
+
+    val memcardPickerInitialIndex: Int
+        get() = initialChoiceIndex(memcardPickerCards, isCurrent = { it.path == (selectedMemcardPath ?: "") })
 }

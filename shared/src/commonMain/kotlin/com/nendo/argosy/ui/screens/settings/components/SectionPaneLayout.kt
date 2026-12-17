@@ -1,9 +1,9 @@
 package com.nendo.argosy.ui.screens.settings.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.nendo.argosy.ui.components.ListSection
+import com.nendo.argosy.ui.components.LocalNavBarOverlayInset
 import com.nendo.argosy.ui.components.SectionFocusedScroll
 import com.nendo.argosy.ui.components.SectionHeaderLockScroll
+import com.nendo.argosy.ui.components.surfaceMaterial
 import com.nendo.argosy.ui.theme.AspectRatioClass
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.util.verticalEdgeFade
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.util.clickableNoFocus
@@ -57,6 +61,7 @@ fun <Item> SectionPaneLayout(
         focusIndexByItemKey(items, focusToListIndex, itemKey) { isHeader(it) || isNavItem(it) }
     }
     val rowFocusIndex: (Item) -> Int = { focusIndexByKey[itemKey(it)] ?: -1 }
+    val endPadding = PaddingValues(bottom = LocalNavBarOverlayInset.current)
 
     fun headerListIndexOf(section: ListSection): Int =
         (section.listStartIndex..section.listEndIndex).firstOrNull { it in headerListIndices } ?: section.listStartIndex
@@ -83,6 +88,7 @@ fun <Item> SectionPaneLayout(
         }
 
         val contentListState = rememberLazyListState()
+        val headerMask = rememberStickyHeaderMask(contentListState, filteredHeaderIndices)
 
         PaneScroll(
             listState = contentListState,
@@ -132,14 +138,17 @@ fun <Item> SectionPaneLayout(
                     .weight(0.75f)
                     .fillMaxHeight()
                     .padding(start = Dimens.spacingMd)
-                    .verticalEdgeFade(contentListState, fadeHeight = Dimens.spacingMd, top = !headerLock),
+                    .verticalEdgeFade(contentListState, fadeHeight = Dimens.spacingMd, top = !headerLock)
+                    .stickyHeaderMaskViewport(headerMask),
+                contentPadding = endPadding,
                 verticalArrangement = verticalArrangement
             ) {
-                paneItems(filteredItems, itemKey, isHeader, rowFocusIndex, itemContent)
+                paneItems(filteredItems, itemKey, isHeader, rowFocusIndex, headerMask, itemContent)
             }
         }
     } else {
         val listState = rememberLazyListState()
+        val headerMask = rememberStickyHeaderMask(listState, headerListIndices)
 
         PaneScroll(
             listState = listState,
@@ -154,10 +163,13 @@ fun <Item> SectionPaneLayout(
 
         LazyColumn(
             state = listState,
-            modifier = modifier.verticalEdgeFade(listState, fadeHeight = Dimens.spacingMd, top = false),
+            modifier = modifier
+                .verticalEdgeFade(listState, fadeHeight = Dimens.spacingMd, top = false)
+                .stickyHeaderMaskViewport(headerMask),
+            contentPadding = endPadding,
             verticalArrangement = verticalArrangement
         ) {
-            paneItems(items, itemKey, isHeader, rowFocusIndex, itemContent)
+            paneItems(items, itemKey, isHeader, rowFocusIndex, headerMask, itemContent)
         }
     }
 }
@@ -188,6 +200,7 @@ private fun PaneScroll(
     headerListIndices: Set<Int>,
     isTouchMode: Boolean
 ) {
+    val navBarInset = LocalNavBarOverlayInset.current
     if (headerLock) {
         SectionHeaderLockScroll(
             listState = listState,
@@ -196,7 +209,8 @@ private fun PaneScroll(
             sections = sections,
             headerListIndexOf = headerListIndexOf,
             headerListIndices = headerListIndices,
-            isTouchMode = isTouchMode
+            isTouchMode = isTouchMode,
+            bottomInset = navBarInset
         )
     } else {
         SectionFocusedScroll(
@@ -204,7 +218,8 @@ private fun PaneScroll(
             focusedIndex = focusedIndex,
             focusToListIndex = focusToListIndex,
             sections = sections,
-            isTouchMode = isTouchMode
+            isTouchMode = isTouchMode,
+            bottomInset = navBarInset
         )
     }
 }
@@ -215,6 +230,7 @@ private fun <Item> LazyListScope.paneItems(
     itemKey: (Item) -> Any,
     isHeader: (Item) -> Boolean,
     rowFocusIndex: (Item) -> Int,
+    headerMask: StickyHeaderMask?,
     itemContent: @Composable (Item) -> Unit
 ) {
     items.forEach { item ->
@@ -223,15 +239,18 @@ private fun <Item> LazyListScope.paneItems(
                 Box(
                     modifier = Modifier
                         .fillParentMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .stickyHeaderMaskHeader(headerMask)
+                        .then(if (headerMask == null) Modifier.surfaceMaterial(SurfaceRole.HEADER) else Modifier)
                 ) {
                     itemContent(item)
                 }
             }
         } else {
             item(key = itemKey(item)) {
-                SettingsRowTapArea(rowFocusIndex(item)) {
-                    itemContent(item)
+                Box(modifier = Modifier.stickyHeaderMaskRow(headerMask)) {
+                    SettingsRowTapArea(rowFocusIndex(item)) {
+                        itemContent(item)
+                    }
                 }
             }
         }
@@ -245,7 +264,7 @@ private fun NavItem(
     onClick: () -> Unit
 ) {
     val textColor = if (isActive) {
-        MaterialTheme.colorScheme.primary
+        LocalArgosyTheme.current.accentInk
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     }

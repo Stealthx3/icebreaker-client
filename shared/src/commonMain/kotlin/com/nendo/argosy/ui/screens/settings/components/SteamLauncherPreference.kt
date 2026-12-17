@@ -26,9 +26,11 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.ui.components.materialColor
 import com.nendo.argosy.ui.primitives.ActionButton
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.SurfaceRole
 
 @Composable
 fun SteamLauncherPreference(
@@ -41,17 +43,17 @@ fun SteamLauncherPreference(
 ) {
     val theme = LocalArgosyTheme.current
     val backgroundColor = if (isFocused) {
-        theme.focusAccent.copy(alpha = 0.15f).compositeOver(MaterialTheme.colorScheme.surface)
+        materialColor(SurfaceRole.FOCUS)
     } else {
-        MaterialTheme.colorScheme.surface
+        materialColor(SurfaceRole.PANEL)
     }
     val contentColor = if (isFocused) {
-        lerp(theme.focusAccent, Color.White, 0.45f)
+        theme.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     val secondaryColor = if (isFocused) {
-        lerp(theme.focusAccent, Color.White, 0.45f).copy(alpha = 0.55f)
+        theme.focusLabel.copy(alpha = 0.55f)
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     }

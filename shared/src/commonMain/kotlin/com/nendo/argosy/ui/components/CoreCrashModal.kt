@@ -139,7 +139,7 @@ private fun CoreCrashOptionRow(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
             color = if (focused) {
-                lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+                LocalArgosyTheme.current.focusLabel
             } else {
                 MaterialTheme.colorScheme.onSurface
             }

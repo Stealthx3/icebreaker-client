@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Palette
@@ -42,10 +44,13 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -82,7 +87,6 @@ import com.nendo.argosy.ui.common.resolve
 import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.NavigationPreference
 import com.nendo.argosy.ui.screens.settings.ConnectionStatus
-import com.nendo.argosy.ui.screens.settings.ControlsState
 import com.nendo.argosy.ui.screens.settings.EmulatorState
 import com.nendo.argosy.ui.screens.settings.SettingsSection
 import com.nendo.argosy.ui.screens.settings.SocialAuthStatus
@@ -93,20 +97,34 @@ import androidx.compose.foundation.layout.height
 import com.nendo.argosy.ui.screens.settings.components.LocalSettingsTouchFocus
 import com.nendo.argosy.ui.screens.settings.components.SectionHeader
 import com.nendo.argosy.ui.screens.settings.menu.SettingsLayout
+import com.nendo.argosy.ui.screens.settings.search.SettingsSearchResultsList
+import com.nendo.argosy.ui.screens.settings.search.SettingsSearchRow
+import com.nendo.argosy.ui.components.keyboard.ControllerKeyboardSession
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.util.formatClockDateTime
+
+internal data class MainSettingsLayoutState(val performanceProfilesAvailable: Boolean) {
+    companion object {
+        fun from(state: SettingsUiState) = MainSettingsLayoutState(
+            performanceProfilesAvailable = state.performanceProfiles.available
+        )
+    }
+}
 
 internal sealed class MainSettingsItem(
     val key: String,
     val icon: ImageVector,
     @StringRes val titleRes: Int,
     val section: String,
-    val visibleWhen: (ControlsState) -> Boolean = { true }
+    val visibleWhen: (MainSettingsLayoutState) -> Boolean = { true }
 ) {
     val isFocusable: Boolean get() = this !is Header
 
     class Header(key: String, section: String, @StringRes titleRes: Int) :
         MainSettingsItem(key, Icons.Default.Info, titleRes, section)
+
+    data object Search :
+        MainSettingsItem("search", Icons.Default.Search, R.string.settings_search_row_title, "search")
 
     data object ManagedInstallers : MainSettingsItem(
         "managedInstallers",
@@ -161,6 +179,13 @@ internal sealed class MainSettingsItem(
         R.string.settings_main_drivers_title,
         "gameplay"
     )
+    data object PerformanceProfiles : MainSettingsItem(
+        "performanceProfiles",
+        Icons.Default.Speed,
+        R.string.settings_main_performance_profiles_title,
+        "gameplay",
+        visibleWhen = { it.performanceProfilesAvailable }
+    )
 
     data object Platforms : MainSettingsItem(
         "platforms",
@@ -177,8 +202,20 @@ internal sealed class MainSettingsItem(
         "library"
     )
 
+    data object NetworkBluetooth : MainSettingsItem(
+        "networkBluetooth",
+        Icons.Default.Wifi,
+        R.string.settings_main_network_title,
+        "connections"
+    )
     data object RomM :
         MainSettingsItem("romm", Icons.Default.Dns, R.string.settings_main_romm_title, "connections")
+    data object MetadataProviders : MainSettingsItem(
+        "metadataProviders",
+        Icons.Default.Category,
+        R.string.settings_main_metadata_title,
+        "connections"
+    )
     data object Steam : MainSettingsItem(
         "steam",
         Icons.Default.CloudQueue,
@@ -199,6 +236,13 @@ internal sealed class MainSettingsItem(
         R.string.settings_main_social_title,
         "connections",
         { PlatformFeatures.social }
+    )
+    data object Navidrome : MainSettingsItem(
+        "navidrome",
+        Icons.Default.LibraryMusic,
+        R.string.settings_navidrome_main_title,
+        "connections",
+        { PlatformFeatures.music }
     )
 
     data object Permissions : MainSettingsItem(
@@ -241,34 +285,43 @@ internal sealed class MainSettingsItem(
     companion object {
         val ALL: List<MainSettingsItem>
             get() = listOf(
+                Search,
                 Header("launcherHeader", "launcher", R.string.settings_main_section_launcher),
                 Theme, Interface, Navigation, Audio, Displays,
                 Header("gameplayHeader", "gameplay", R.string.settings_main_section_gameplay),
-                BuiltinEmulator, Saves, RetroAchievements, Bios, Drivers,
+                BuiltinEmulator, Saves, RetroAchievements, Bios, Drivers, PerformanceProfiles,
                 Header("libraryHeader", "library", R.string.settings_main_section_library),
                 Platforms, Storage, PlayTime,
                 Header("connectionsHeader", "connections", R.string.settings_main_section_connections),
-                RomM, Steam, Jellyfin, Social,
+                NetworkBluetooth, RomM, MetadataProviders, Steam, Jellyfin, Navidrome, Social,
                 Header("systemHeader", "system", R.string.settings_main_section_system),
                 Permissions, SteamShortcut, ManagedInstallers, DeviceSettings, About, FactoryReset, CloseApp
             )
     }
 }
 
-private val mainSettingsLayout = SettingsLayout<MainSettingsItem, ControlsState>(
+private val mainSettingsLayout = SettingsLayout<MainSettingsItem, MainSettingsLayoutState>(
     allItems = MainSettingsItem.ALL,
     isFocusable = { it.isFocusable },
     visibleWhen = { item, state -> item.visibleWhen(state) },
     sectionOf = { it.section }
 )
 
-internal fun mainSettingsMaxFocusIndex(controls: ControlsState): Int =
-    mainSettingsLayout.maxFocusIndex(controls)
+internal fun mainSettingsMaxFocusIndex(state: SettingsUiState): Int =
+    mainSettingsLayout.maxFocusIndex(MainSettingsLayoutState.from(state))
 
-internal fun mainSettingsItemAtFocusIndex(index: Int, controls: ControlsState): MainSettingsItem? =
-    mainSettingsLayout.itemAtFocusIndex(index, controls)
+internal fun mainSettingsItemAtFocusIndex(index: Int, state: SettingsUiState): MainSettingsItem? =
+    mainSettingsLayout.itemAtFocusIndex(index, MainSettingsLayoutState.from(state))
 
-internal fun mainSettingsSections(controls: ControlsState) = mainSettingsLayout.buildSections(controls)
+internal fun mainSettingsFocusCarriedOver(previous: SettingsUiState, updated: SettingsUiState): Int {
+    val focused = mainSettingsItemAtFocusIndex(previous.focusedIndex, previous)
+    val carried = focused?.let { mainSettingsLayout.focusIndexOf(it, MainSettingsLayoutState.from(updated)) }
+    return carried?.takeIf { it >= 0 }
+        ?: previous.focusedIndex.coerceIn(0, mainSettingsMaxFocusIndex(updated))
+}
+
+internal fun mainSettingsSections(state: SettingsUiState) =
+    mainSettingsLayout.buildSections(MainSettingsLayoutState.from(state))
 
 
 @Composable
@@ -276,18 +329,19 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
-    val controls = uiState.controls
+    val layoutState = MainSettingsLayoutState.from(uiState)
 
-    val visibleItems = remember { mainSettingsLayout.visibleItems(controls) }
+    val visibleItems = remember(layoutState) { mainSettingsLayout.visibleItems(layoutState) }
 
     fun isFocused(item: MainSettingsItem): Boolean =
-        uiState.focusedIndex == mainSettingsLayout.focusIndexOf(item, controls)
+        uiState.focusedIndex == mainSettingsLayout.focusIndexOf(item, layoutState)
 
     fun getSubtitle(item: MainSettingsItem): String = when (item) {
-        is MainSettingsItem.Header -> ""
+        is MainSettingsItem.Header, MainSettingsItem.Search -> ""
         MainSettingsItem.ManagedInstallers ->
             context.getString(R.string.settings_main_installers_subtitle)
         MainSettingsItem.DeviceSettings -> context.getString(R.string.settings_main_device_subtitle)
+        MainSettingsItem.NetworkBluetooth -> context.getString(R.string.settings_main_network_subtitle)
         MainSettingsItem.RomM -> when (uiState.server.connectionStatus) {
             ConnectionStatus.NOT_CONFIGURED ->
                 context.getString(R.string.settings_main_romm_subtitle_unconfigured)
@@ -302,6 +356,7 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
                 } ?: context.getString(R.string.settings_main_romm_subtitle_never_synced)
             }
         }
+        MainSettingsItem.MetadataProviders -> context.getString(R.string.settings_main_metadata_subtitle)
         MainSettingsItem.Saves -> if (uiState.syncSettings.saveSyncEnabled) {
             context.getString(R.string.settings_main_saves_subtitle_on)
         } else {
@@ -317,7 +372,7 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
         }
         MainSettingsItem.Storage -> if (uiState.storage.downloadedGamesCount > 0) {
             context.resources.getQuantityString(
-                R.plurals.settings_main_storage_subtitle_downloaded,
+                R.plurals.settings_main_storage_subtitle_on_device,
                 uiState.storage.downloadedGamesCount,
                 uiState.storage.downloadedGamesCount
             )
@@ -345,6 +400,11 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
         }
         MainSettingsItem.Bios -> uiState.bios.summaryText.resolve(context)
         MainSettingsItem.Drivers -> uiState.drivers.summary.resolve(context)
+        MainSettingsItem.PerformanceProfiles -> if (uiState.performanceProfiles.tuningEnabled) {
+            context.getString(R.string.settings_main_performance_profiles_subtitle_on)
+        } else {
+            context.getString(R.string.settings_main_performance_profiles_subtitle_off)
+        }
         MainSettingsItem.Steam -> if (uiState.steam.username != null) {
             uiState.steam.username
         } else {
@@ -357,6 +417,13 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
                 ?.let { context.getString(R.string.settings_main_jellyfin_subtitle_signed_in_as, it) }
                 ?: context.getString(R.string.settings_main_jellyfin_subtitle_signed_in)
             else -> context.getString(R.string.settings_main_jellyfin_subtitle_signed_out)
+        }
+        MainSettingsItem.Navidrome -> when {
+            !uiState.navidrome.hasServer ->
+                context.getString(R.string.settings_navidrome_main_subtitle_unconfigured)
+            uiState.navidrome.isSignedIn ->
+                context.getString(R.string.settings_navidrome_main_subtitle_signed_in_as, uiState.navidrome.userName)
+            else -> context.getString(R.string.settings_navidrome_main_subtitle_signed_out)
         }
         MainSettingsItem.Social -> when (uiState.social.authStatus) {
             SocialAuthStatus.CONNECTED -> context.getString(
@@ -388,14 +455,17 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
 
     fun handleClick(item: MainSettingsItem) {
         if (item !is MainSettingsItem.Header) {
-            viewModel.setFocusIndex(mainSettingsLayout.focusIndexOf(item, controls))
+            viewModel.setFocusIndex(mainSettingsLayout.focusIndexOf(item, layoutState))
         }
         when (item) {
             is MainSettingsItem.Header -> Unit
+            MainSettingsItem.Search -> viewModel.openSettingsSearch()
             MainSettingsItem.ManagedInstallers ->
                 viewModel.navigateToSection(com.nendo.argosy.ui.screens.settings.managedInstallersDestination())
             MainSettingsItem.DeviceSettings -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+            MainSettingsItem.NetworkBluetooth -> viewModel.navigateToSection(SettingsSection.NETWORK_BLUETOOTH)
             MainSettingsItem.RomM -> viewModel.navigateToSection(SettingsSection.ROMM)
+            MainSettingsItem.MetadataProviders -> viewModel.navigateToSection(SettingsSection.METADATA_PROVIDERS)
             MainSettingsItem.Saves -> viewModel.navigateToSection(SettingsSection.SAVES)
             MainSettingsItem.RetroAchievements -> viewModel.navigateToSection(SettingsSection.RETRO_ACHIEVEMENTS)
             MainSettingsItem.Storage -> viewModel.navigateToSection(SettingsSection.STORAGE)
@@ -409,8 +479,10 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
             MainSettingsItem.BuiltinEmulator -> viewModel.navigateToSection(SettingsSection.BUILTIN_EMULATOR)
             MainSettingsItem.Bios -> viewModel.navigateToSection(SettingsSection.BIOS)
             MainSettingsItem.Drivers -> viewModel.navigateToSection(SettingsSection.DRIVERS)
+            MainSettingsItem.PerformanceProfiles -> viewModel.navigateToSection(SettingsSection.PERFORMANCE_PROFILES)
             MainSettingsItem.Steam -> viewModel.navigateToSection(SettingsSection.STEAM_SETTINGS)
             MainSettingsItem.Jellyfin -> viewModel.navigateToSection(SettingsSection.JELLYFIN)
+            MainSettingsItem.Navidrome -> viewModel.navigateToSection(SettingsSection.NAVIDROME)
             MainSettingsItem.Social -> viewModel.navigateToSection(SettingsSection.SOCIAL)
             MainSettingsItem.Permissions -> viewModel.navigateToSection(SettingsSection.PERMISSIONS)
             MainSettingsItem.SteamShortcut -> viewModel.navigateToSection(SettingsSection.STEAM_SHORTCUT)
@@ -420,12 +492,31 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
         }
     }
 
-    fun pickerToken(item: MainSettingsItem): Int =
-        if (uiState.enumPickerKey == item.key) uiState.enumPickerToken else 0
+    val search = uiState.settingsSearch
+    ControllerKeyboardSession(
+        open = search.keyboardOpen,
+        label = stringResource(R.string.settings_search_keyboard_label),
+        text = search.query,
+        onTextChange = { viewModel.updateSettingsSearchQuery(it) },
+        onSubmit = { viewModel.closeSettingsSearchKeyboard() },
+        onClose = { viewModel.closeSettingsSearchKeyboard() },
+        submitLabel = stringResource(R.string.settings_search_keyboard_submit)
+    )
+
+    if (search.isActive) {
+        SettingsSearchResultsList(
+            search = search,
+            focusedIndex = uiState.focusedIndex,
+            listState = listState,
+            onSearchTap = { viewModel.openSettingsSearch() },
+            onResultTap = { viewModel.openSettingsSearchResult(it) }
+        )
+        return
+    }
 
     FocusedScroll(
         listState = listState,
-        focusedIndex = mainSettingsLayout.focusToListIndex(uiState.focusedIndex, controls),
+        focusedIndex = mainSettingsLayout.focusToListIndex(uiState.focusedIndex, layoutState),
         isTouchMode = LocalSettingsTouchFocus.current.isTouchMode
     )
 
@@ -444,6 +535,11 @@ fun MainSettingsSection(uiState: SettingsUiState, viewModel: SettingsViewModel) 
                     }
                     SectionHeader(stringResource(item.titleRes))
                 }
+                MainSettingsItem.Search -> SettingsSearchRow(
+                    query = search.query,
+                    isFocused = isFocused(item),
+                    onClick = { handleClick(item) }
+                )
                 else -> NavigationPreference(
                     icon = item.icon,
                     title = stringResource(item.titleRes),

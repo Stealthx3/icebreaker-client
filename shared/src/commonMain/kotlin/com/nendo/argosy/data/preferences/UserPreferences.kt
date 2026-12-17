@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.preferences
 
+import com.nendo.argosy.core.input.ControllerProfiles
 import com.nendo.argosy.data.cache.GradientPreset
 import com.nendo.argosy.core.input.SoundConfig
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
@@ -17,6 +18,7 @@ data class BuiltinEmulatorSettings(
     val skipDuplicateFrames: Boolean = false,
     val lowLatencyAudio: Boolean = true,
     val audioVolume: Int = 100,
+    val audioLatencyMs: Int = com.nendo.argosy.core.emulator.AudioLatencySteps.AUTO_MS,
     val forceSoftwareTiming: Boolean = false,
     val rumbleEnabled: Boolean = true,
     val motionEnabled: Boolean = true,
@@ -27,6 +29,7 @@ data class BuiltinEmulatorSettings(
     val framesEnabled: Boolean = false,
     val frame: String? = null,
     val limitHotkeysToPlayer1: Boolean = true,
+    val confirmReturnHome: Boolean = true,
     val analogAsDpad: Boolean = false,
     val dpadAsAnalog: Boolean = false,
     val fastForwardEnabled: Boolean = true,
@@ -93,6 +96,9 @@ data class BuiltinEmulatorSettings(
     val audioVolumeDisplay: String
         get() = "${audioVolume}%"
 
+    val audioLatencyDisplay: String
+        get() = com.nendo.argosy.core.emulator.AudioLatencySteps.tokenFor(audioLatencyMs)
+
     val fastForwardSpeedDisplay: String
         get() = "${fastForwardSpeed}x"
 
@@ -120,11 +126,11 @@ data class BuiltinEmulatorSettings(
 }
 
 data class UserPreferences(
-    val firstRunComplete: Boolean = false,
     val rommBaseUrl: String? = null,
     val rommUsername: String? = null,
     val rommUserId: Long? = null,
     val rommAvatarPath: String? = null,
+    val rommProfileUpdatedAt: String? = null,
     val rommToken: String? = null,
     val rommDeviceId: String? = null,
     val rommDeviceClientVersion: String? = null,
@@ -134,14 +140,14 @@ data class UserPreferences(
     val raProxyEnabled: Boolean = false,
     val raProxyAddress: String = "",
     val romStoragePath: String? = null,
-    val showStatusClock: Boolean = true,
-    val showStatusBattery: Boolean = true,
-    val showStatusNetwork: Boolean = false,
+    val statusBar: StatusBarPreferences = StatusBarPreferences(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val primaryColor: Int? = null,
     val secondaryColor: Int? = null,
     val tertiaryColor: Int? = null,
     val surfaceTintBleed: Int = 0,
+    val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.AUTO,
+    val surfaceMaterialStrength: Int = ComponentDefaults.SurfaceMaterial.strengthDefault,
     val backdropEnabled: Boolean = false,
     val backdropPreset: BackdropPreset = BackdropPreset.DOTS,
     val backdropCellSize: Int = ComponentDefaults.SurfaceBackdrop.cellSizeDefaultDp,
@@ -164,15 +170,10 @@ data class UserPreferences(
     val hapticStrength: Float = ControlsPreferences.DEFAULT_HAPTIC_STRENGTH,
     val soundEnabled: Boolean = false,
     val soundVolume: Int = 40,
-    val swapAB: Boolean = false,
-    val swapXY: Boolean = false,
-    val controllerLayout: String = "auto",
-    val swapStartSelect: Boolean = false,
+    val controllerProfiles: ControllerProfiles = ControllerProfiles(),
     val selectLCombo: String = "quick_menu",
     val selectRCombo: String = "quick_settings",
     val menuWrapMode: MenuWrapMode = MenuWrapMode.HARD_STOP,
-    val controllerInputMode: ControllerInputMode = ControllerInputMode.AUTO,
-    val navigationButtonMaps: NavigationButtonMaps = NavigationButtonMaps(),
     val selectSwapMode: SelectSwapMode = SelectSwapMode.HOLD,
     val openNavigationKey: Int = ControlsPreferences.DEFAULT_OPEN_NAVIGATION_KEY,
     val openQuickPanelKey: Int = ControlsPreferences.DEFAULT_OPEN_QUICK_PANEL_KEY,
@@ -182,6 +183,7 @@ data class UserPreferences(
     val navBarAutoHide: Boolean = true,
     val ignoreControllerTouchpad: Boolean = true,
     val systemHotkeysEnabled: Boolean = true,
+    val homeButtonInGames: Boolean = true,
     val systemHomeCombo: List<Int>? = null,
     val systemBackCombo: List<Int>? = null,
     val lastRommSync: Instant? = null,
@@ -203,6 +205,7 @@ data class UserPreferences(
     val instantDownloadThresholdMb: Int = 50,
     val stageDownloadsInternally: Boolean = true,
     val folderNameFromRom: Boolean = false,
+    val platformFoldersFromServer: Boolean = false,
     val gridDensity: GridDensity = GridDensity.NORMAL,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
     val libraryListStyle: LibraryListStyle = LibraryListStyle.RELAXED,
@@ -217,13 +220,21 @@ data class UserPreferences(
     val libraryDefaultPlayers: com.nendo.argosy.domain.model.PlayerCountBucket? = null,
     val soundConfigs: Map<SoundType, SoundConfig> = emptyMap(),
     val betaUpdatesEnabled: Boolean = false,
+    val debugUpdateChecksEnabled: Boolean = false,
     val closeEmulatorOnSessionEnd: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val preLaunchRecapsEnabled: Boolean = true,
     val monthlyRecapEnabled: Boolean = true,
     val lastMonthlyRecapShown: java.time.YearMonth? = null,
     val preLaunchRecapBaseline: java.time.Instant? = null,
+    val notificationsEnabled: Boolean = true,
+    val notifyDownloadsFinished: Boolean = true,
+    val notifyBattery: Boolean = true,
+    val notifyCharging: Boolean = true,
+    val notifyControllers: Boolean = true,
+    val noticeCorner: NoticeCorner = NoticeCorner.DEFAULT,
     val saveSyncEnabled: Boolean = false,
+    val notOnDeviceAction: NotOnDeviceAction = NotOnDeviceAction.DOWNLOAD,
     val secureSaves: Boolean = true,
     val stateCacheEnabled: Boolean = true,
     val saveCacheLimit: Int = 10,
@@ -243,9 +254,6 @@ data class UserPreferences(
     val hideSystemNavigationBar: Boolean = true,
     val hideSystemStatusBar: Boolean = true,
     val screenOrientation: ScreenOrientationMode = ScreenOrientationMode.AUTO,
-    val startFullScreen: Boolean = false,
-    val displayProfile: DisplayProfile? = null,
-    val safeAreaPercent: Int? = null,
     val lockScreenArt: Boolean = true,
     val homeAppAvailable: Boolean = true,
     val iconPack: String? = null,
@@ -281,17 +289,21 @@ data class UserPreferences(
     val ambientAudioVolume: Int = 50,
     val ambientAudioUri: String? = null,
     val ambientAudioShuffle: Boolean = false,
+    val ambientAudioRepeat: MusicRepeatMode = MusicRepeatMode.ALL,
     val ambientAudioPlayInBackground: Boolean = false,
+    val ambientAudioGameVolume: Int = ControlsPreferences.DEFAULT_AMBIENT_AUDIO_GAME_VOLUME,
     val gameDetailThemeEnabled: Boolean = false,
     val imageCachePath: String? = null,
     val screenDimmerEnabled: Boolean = true,
     val screenDimmerTimeoutMinutes: Int = 2,
     val screenDimmerLevel: Int = 50,
     val customBiosPath: String? = null,
+    val peanutsBuildPath: String? = null,
     val videoWallpaperEnabled: Boolean = false,
     val videoWallpaperDelaySeconds: Int = 3,
-    val videoWallpaperMuted: Boolean = false,
+    val videoWallpaperMuted: Boolean = com.nendo.argosy.ui.theme.generated.ComponentDefaults.Background.videoWallpaperMuted,
     val uiScale: Int = 100,
+    val reduceAnimations: Boolean = false,
     val gripReserveMode: GripReserveMode = GripReserveMode.OFF,
     val gripReservePercent: Int = 35,
     val gripAutoControllers: com.nendo.argosy.domain.model.GripAutoControllers =
@@ -354,9 +366,39 @@ data class UserPreferences(
     val mediaSubtitleLanguage: MediaSubtitleLanguage = MediaSubtitleLanguage.ENGLISH,
     val mediaBurnInImageSubtitles: Boolean = false,
     val mediaConfirmPlayerExit: Boolean = false,
-    val shareMediaPresence: Boolean = true
+    val shareMediaPresence: Boolean = true,
+    val igdbClientId: String? = null,
+    val igdbClientSecret: String? = null,
+    val hasheousEnabled: Boolean = true,
+    val libretroThumbnailsEnabled: Boolean = true,
+    val desktop: DesktopPreferences = DesktopPreferences()
 ) {
+    val controllerInputMode: ControllerInputMode get() = desktop.controllerInputMode
+    val navigationButtonMaps: NavigationButtonMaps get() = desktop.navigationButtonMaps
+    val startFullScreen: Boolean get() = desktop.startFullScreen
+    val displayProfile: DisplayProfile? get() = desktop.displayProfile
+    val safeAreaPercent: Int? get() = desktop.safeAreaPercent
+
     val isSocialLinked: Boolean get() = socialSessionToken != null
 
     val isJellyfinSignedIn: Boolean get() = !jellyfinAccessToken.isNullOrBlank()
 }
+
+data class StatusBarPreferences(
+    val showClock: Boolean = true,
+    val showBattery: Boolean = true,
+    val showNetwork: Boolean = false,
+    val compact: Boolean = false
+)
+
+/**
+ * The settings only the Linux desktop has, nested so [UserPreferences] stays under the JVM's limit
+ * of 255 parameters.
+ */
+data class DesktopPreferences(
+    val controllerInputMode: ControllerInputMode = ControllerInputMode.AUTO,
+    val navigationButtonMaps: NavigationButtonMaps = NavigationButtonMaps(),
+    val startFullScreen: Boolean = false,
+    val displayProfile: DisplayProfile? = null,
+    val safeAreaPercent: Int? = null
+)

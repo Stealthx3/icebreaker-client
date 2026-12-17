@@ -74,6 +74,7 @@ import com.nendo.argosy.platform.image.intrinsicHeight
 import com.nendo.argosy.platform.image.intrinsicWidth
 import com.nendo.argosy.platform.image.ImageRequest
 import com.nendo.argosy.ui.common.AlwaysCrossfadeFactory
+import com.nendo.argosy.ui.common.alwaysCrossfade
 import com.nendo.argosy.ui.components.boxart.UnbadgedBoxArtBorder
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
@@ -144,7 +145,7 @@ fun MediaCard(
             scaleOverride = scaleOverride,
             alphaOverride = alphaOverride,
             artworkGradient = media.gradientColors,
-            background = SolidColor(theme.surfaceRaised)
+            background = SolidColor(tileFrameFill(theme.surfaceRaised))
         ).then(interactionModifier)
     ) {
         val showLabel = maxWidth >= Dimens.mediaPosterWidth * MEDIA_LABEL_MIN_WIDTH_FRACTION
@@ -161,10 +162,11 @@ fun MediaCard(
             )
         } else {
             val context = LocalContext.current
-            val posterRequest = remember(context, media.posterUrl) {
+            val crossfade = alwaysCrossfade(ComponentDefaults.MediaCover.crossfadeMs)
+            val posterRequest = remember(context, media.posterUrl, crossfade) {
                 ImageRequest.Builder(context)
                     .data(media.posterUrl)
-                    .transitionFactory(AlwaysCrossfadeFactory(ComponentDefaults.MediaCover.crossfadeMs))
+                    .transitionFactory(crossfade)
                     .build()
             }
             AsyncImage(
@@ -222,7 +224,7 @@ private fun MediaPosterStub(title: String, showTitle: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.surfaceRaised)
+            .background(tileFrameFill(theme.surfaceRaised))
             .padding(Dimens.spacingSm),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

@@ -23,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Response
 import java.time.Instant
+import java.time.ZoneOffset
 
 class PlaySessionPullTest {
 
@@ -41,24 +42,36 @@ class PlaySessionPullTest {
     private val syncPreferencesRepository: SyncPreferencesRepository = mockk {
         coEvery { getRommUserId() } returns 7L
         coEvery { setRommPlaySessionLastPull(any()) } returns Unit
-        coEvery { getRommPlaySessionFullPull() } returns Instant.now()
+        coEvery { getRommPlaySessionFullPull() } returns Instant.parse("2026-12-05T11:00:00Z")
         coEvery { setRommPlaySessionFullPull(any()) } returns Unit
+        coEvery { getRommPlaySessionLastPull() } returns null
     }
-    private val api: RomMApi = mockk()
+    private val api: RomMApi = mockk {
+        coEvery { getPlaySessions(null, null, any(), any(), any(), any()) } returns Response.success(emptyList())
+    }
     private val connectionManager: RomMConnectionManager = mockk {
         every { getCapabilities() } returns mockk<RomMCapabilities> {
             every { supportsPlaySessionIngest } returns true
+            every { supportsStreaming } returns true
         }
         every { isConnected() } returns true
         every { getApi() } returns api
         every { getDeviceId() } returns "dev-this"
     }
+    private val remotePlayTimeFolder: RemotePlayTimeFolder = mockk {
+        coEvery { fold(any()) } returns 0
+    }
+    private val now = Instant.parse("2026-12-05T12:00:00Z")
+    private val startupFloor = Instant.parse("2026-11-01T00:00:00Z")
     private val pull = PlaySessionPull(
         playSessionDao,
         playRecordDeletionDao,
         gameDao,
         syncPreferencesRepository,
-        connectionManager
+        connectionManager,
+        remotePlayTimeFolder,
+        { now },
+        { ZoneOffset.UTC }
     )
 
     private val otherDevice = RomMDevice(
@@ -167,9 +180,8 @@ class PlaySessionPullTest {
 
     @Test
     fun `run reads the account's cutoffs once and skips the deleted game's older sessions`() = runTest {
-        coEvery { api.getDevices() } returns Response.success(listOf(otherDevice))
-        coEvery { api.getPlaySessions(null, "dev-other", null, null, 200, 0) } returns
-            Response.success(listOf(remote(1), remote(2, romId = 98L)))
+        listingReturns(remote(1), remote(2, romId = 98L))
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-12-04T20:00:00Z")
         coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns emptyList()
         coEvery { api.getRom(any()) } returns Response.error(404, okhttp3.ResponseBody.create(null, ""))
         coEvery { playRecordDeletionDao.getForOwner(7L) } returns listOf(
@@ -185,15 +197,26 @@ class PlaySessionPullTest {
         coVerify(exactly = 1) { playRecordDeletionDao.getForOwner(7L) }
     }
 
+    private val listing = "2026-11-01T00:00:00Z"
+
+    private fun listingReturns(vararg sessions: RomMPlaySession) {
+        coEvery { api.getPlaySessions(null, null, listing, null, 200, 0) } returns Response.success(sessions.toList())
+    }
+
+    private suspend fun afterStartupPull() {
+        listingReturns(remote(1))
+        coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns listOf(1L)
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-12-04T20:00:00Z")
+        coEvery { api.getPlaySessions(null, "dev-other", any(), null, 200, 0) } returns Response.success(emptyList())
+        pull.run()
+    }
+
     @Test
-    fun `run skips this device and pages the other devices until a short page`() = runTest {
-        coEvery { api.getDevices() } returns Response.success(
-            listOf(otherDevice.copy(id = "dev-this"), otherDevice)
-        )
+    fun `the full listing pages until a short page and never asks for this device's sessions`() = runTest {
         val firstPage = (1L..200L).map { remote(it) }
-        val secondPage = listOf(remote(201L))
-        coEvery { api.getPlaySessions(null, "dev-other", null, null, 200, 0) } returns Response.success(firstPage)
-        coEvery { api.getPlaySessions(null, "dev-other", null, null, 200, 200) } returns Response.success(secondPage)
+        coEvery { api.getPlaySessions(null, null, listing, null, 200, 0) } returns Response.success(firstPage)
+        coEvery { api.getPlaySessions(null, null, listing, null, 200, 200) } returns Response.success(listOf(remote(201L)))
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-12-04T20:00:00Z")
         coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns emptyList()
         coEvery { api.getRom(99L) } returns Response.error(404, okhttp3.ResponseBody.create(null, ""))
 
@@ -201,36 +224,181 @@ class PlaySessionPullTest {
 
         assertEquals(PlaySessionPull.Summary(added = 201, devices = 1), summary)
         coVerify(exactly = 0) { api.getPlaySessions(any(), "dev-this", any(), any(), any(), any()) }
+        coVerify(exactly = 0) { api.getDevices() }
         coVerify(exactly = 1) { api.getRom(99L) }
+        coVerify(exactly = 1) { syncPreferencesRepository.setRommPlaySessionLastPull(now) }
     }
 
     @Test
-    fun `run asks only for sessions newer than the latest one held for that device`() = runTest {
-        val since = Instant.parse("2026-05-01T00:00:00Z")
-        coEvery { api.getDevices() } returns Response.success(listOf(otherDevice))
-        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns since
-        coEvery { api.getPlaySessions(null, "dev-other", since.toString(), null, 200, 0) } returns Response.success(emptyList())
+    fun `a device seen for the first time in the listing is read from its first session`() = runTest {
+        listingReturns(remote(1))
+        coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns emptyList()
+        coEvery { api.getRom(any()) } returns Response.error(404, okhttp3.ResponseBody.create(null, ""))
+        coEvery { api.getPlaySessions(null, "dev-other", null, null, 200, 0) } returns
+            Response.success(listOf(remote(5).copy(startTime = "2026-03-01T10:00:00Z", endTime = "2026-03-01T11:00:00Z")))
 
         val summary = pull.run()
 
-        assertEquals(PlaySessionPull.Summary(added = 0, devices = 1), summary)
-        coVerify(exactly = 1) { syncPreferencesRepository.setRommPlaySessionLastPull(any()) }
+        assertEquals(2, summary.added)
+        coVerify(exactly = 1) { api.getPlaySessions(null, "dev-other", null, null, 200, 0) }
+    }
+
+    @Test
+    fun `the full listing stores other devices' sessions and never this device's own`() = runTest {
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-12-04T20:00:00Z")
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns
+            Response.success(listOf(remote(1), remote(2).copy(deviceId = null), remote(3).copy(deviceId = "dev-this")))
+        coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns emptyList()
+        coEvery { api.getRom(any()) } returns Response.error(404, okhttp3.ResponseBody.create(null, ""))
+
+        pull.run()
+
+        val inserted = mutableListOf<PlaySessionEntity>()
+        coVerify(exactly = 2) { playSessionDao.insert(capture(inserted)) }
+        assertEquals(setOf(1L, 2L), inserted.map { it.rommSessionId }.toSet())
+        assertEquals(
+            setOf("dev-other", PlaySessionPull.ROMM_STREAMING_DEVICE_ID),
+            inserted.map { it.deviceId }.toSet()
+        )
+    }
+
+    @Test
+    fun `a later pull asks each device found by the listing from its newest held session`() = runTest {
+        afterStartupPull()
+
+        pull.run()
+
+        coVerify(exactly = 1) {
+            api.getPlaySessions(null, "dev-other", "2026-12-04T20:00:00Z", null, 200, 0)
+        }
+        coVerify(exactly = 1) { api.getPlaySessions(null, null, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a later pull reads a device idle since before last month from the start of last month`() = runTest {
+        afterStartupPull()
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-05-01T00:00:00Z")
+
+        pull.run()
+
+        coVerify(exactly = 1) { api.getPlaySessions(null, "dev-other", startupFloor.toString(), null, 200, 0) }
+    }
+
+    @Test
+    fun `a startup pull that stops early leaves the next pull a full one`() = runTest {
+        coEvery { playSessionDao.getLatestRommStartForDevice("dev-other", 7L) } returns Instant.parse("2026-12-04T20:00:00Z")
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns
+            Response.error(500, okhttp3.ResponseBody.create(null, ""))
+        pull.run()
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns Response.success(emptyList())
+
+        val summary = pull.run()
+
+        assertNull(summary.stoppedBy)
+        coVerify(exactly = 2) { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) }
+        assertEquals(now, pull.lastFullPullAt)
+    }
+
+    @Test
+    fun `a full pull asked for later reads the full listing again`() = runTest {
+        afterStartupPull()
+
+        pull.run(full = true)
+
+        coVerify(exactly = 2) { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) }
+    }
+
+    @Test
+    fun `last month starts on its first day in the device's zone`() {
+        assertEquals(
+            Instant.parse("2026-11-01T00:00:00Z"),
+            PlaySessionPull.startOfLastMonth(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
+        )
+        assertEquals(
+            Instant.parse("2025-12-01T00:00:00Z"),
+            PlaySessionPull.startOfLastMonth(Instant.parse("2026-01-10T12:00:00Z"), ZoneOffset.UTC)
+        )
+        assertEquals(
+            Instant.parse("2026-10-31T15:00:00Z"),
+            PlaySessionPull.startOfLastMonth(Instant.parse("2026-12-05T12:00:00Z"), java.time.ZoneId.of("Asia/Tokyo"))
+        )
     }
 
     @Test
     fun `a page that fails stops the run and is reported`() = runTest {
-        coEvery { api.getDevices() } returns Response.success(listOf(otherDevice))
-        coEvery { api.getPlaySessions(null, "dev-other", null, null, 200, 0) } returns
+        coEvery { api.getPlaySessions(null, null, listing, null, 200, 0) } returns
             Response.error(500, okhttp3.ResponseBody.create(null, ""))
 
         val summary = pull.run()
 
         assertEquals("Play sessions returned 500", summary.stoppedBy)
         coVerify(exactly = 0) { syncPreferencesRepository.setRommPlaySessionLastPull(any()) }
+        coVerify(exactly = 1) { remotePlayTimeFolder.fold(7L) }
+    }
+
+    @Test
+    fun `a run without a connection still adds sessions already pulled to the totals`() = runTest {
+        every { connectionManager.isConnected() } returns false
+
+        val summary = pull.run()
+
+        assertEquals("Capability or connection unavailable", summary.stoppedBy)
+        coVerify(exactly = 1) { remotePlayTimeFolder.fold(7L) }
+    }
+
+    @Test
+    fun `sessions with no device are stored under the streaming token`() = runTest {
+        coEvery { api.getDevices() } returns Response.success(emptyList())
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns
+            Response.success(listOf(remote(1).copy(deviceId = null)))
+        coEvery { playSessionDao.getHeldRommSessionIds(any()) } returns emptyList()
+        coEvery { api.getRom(any()) } returns Response.error(404, okhttp3.ResponseBody.create(null, ""))
+        val captured = slot<PlaySessionEntity>()
+        coEvery { playSessionDao.insert(capture(captured)) } returns 1L
+
+        val summary = pull.run()
+
+        assertEquals(PlaySessionPull.Summary(added = 1, devices = 0), summary)
+        assertEquals(PlaySessionPull.ROMM_STREAMING_DEVICE_ID, captured.captured.deviceId)
+        assertEquals(1L, captured.captured.rommSessionId)
+        assertNull(captured.captured.userId)
+    }
+
+    @Test
+    fun `a streaming session whose server id is already held is not inserted again`() = runTest {
+        coEvery { api.getDevices() } returns Response.success(emptyList())
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns
+            Response.success(listOf(remote(3).copy(deviceId = null)))
+        coEvery { playSessionDao.getHeldRommSessionIds(listOf(3L)) } returns listOf(3L)
+
+        val summary = pull.run()
+
+        assertEquals(PlaySessionPull.Summary(added = 0, devices = 0), summary)
+        coVerify(exactly = 0) { playSessionDao.insert(any()) }
+    }
+
+    @Test
+    fun `a server without streaming keeps no device-less sessions from the full listing`() = runTest {
+        every { connectionManager.getCapabilities() } returns mockk<RomMCapabilities> {
+            every { supportsPlaySessionIngest } returns true
+            every { supportsStreaming } returns false
+        }
+        coEvery { api.getDevices() } returns Response.success(emptyList())
+        coEvery { api.getPlaySessions(null, null, startupFloor.toString(), null, 200, 0) } returns
+            Response.success(listOf(remote(4).copy(deviceId = null)))
+
+        val summary = pull.run()
+
+        assertNull(summary.stoppedBy)
+        coVerify(exactly = 0) { playSessionDao.insert(any()) }
     }
 
     @Test
     fun `without a completed full pass the whole account is paged, removed-device sessions included`() = runTest {
+        every { connectionManager.getCapabilities() } returns mockk<RomMCapabilities> {
+            every { supportsPlaySessionIngest } returns true
+            every { supportsStreaming } returns false
+        }
         coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns null
         coEvery { api.getDevices() } returns Response.success(listOf(otherDevice.copy(id = "dev-this"), otherDevice))
         val firstPage = (1L..199L).map { remote(it) } + remote(200L).copy(deviceId = "dev-this")
@@ -275,7 +443,7 @@ class PlaySessionPullTest {
 
     @Test
     fun `a full pass older than a day runs again`() = runTest {
-        coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns Instant.now().minusSeconds(25 * 3600)
+        coEvery { syncPreferencesRepository.getRommPlaySessionFullPull() } returns now.minusSeconds(25 * 3600)
         coEvery { api.getDevices() } returns Response.success(listOf(otherDevice))
         coEvery { api.getPlaySessions(null, null, null, null, 200, 0) } returns Response.success(emptyList())
 

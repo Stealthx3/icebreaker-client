@@ -102,6 +102,7 @@ object DimensionTokens {
         const val mediaMenuRailWidth = 56
         const val mediaMenuWidthPct = 30
         const val searchResultArtwork = 56
+        const val searchPreviewCoverHeight = 88
         const val saveSyncRowCover = 56
         const val saveSyncAttentionCover = 144
         const val screenMapCardWidth = 220
@@ -142,7 +143,15 @@ object DimensionTokens {
         const val saveTimelineFloaterWidth = 360
         const val saveTimelineFloaterThumb = 152
         const val saveTimelineHeaderCover = 56
-        const val saveTimelineBackdropBlur = 48
+        const val gameArtBackdropBlur = 48
+        const val runningCardCaptionHeight = 44
+        const val runningRaBarWidth = 56
+        const val runningFriendAvatar = 30
+        const val runningCartridgeWidth = 30
+        const val runningCartridgeHeight = 34
+        const val setupLeadColumnWidth = 280
+        const val setupContentMaxWidth = 560
+        const val setupPreviewMaxHeight = 340
     }
 
     object Elevation {

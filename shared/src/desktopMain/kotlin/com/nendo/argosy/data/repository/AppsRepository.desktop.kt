@@ -55,6 +55,8 @@ actual class AppsRepository @Inject constructor() {
     actual fun isPackageUpdating(packageName: String): Boolean = false
 
     actual fun isPackageMissing(packageName: String): Boolean = false
+
+    actual suspend fun getLauncherLabels(packageNames: Set<String>): Map<String, String> = emptyMap()
 }
 
 private val ARGOSY_DESKTOP_IDS = listOf(SandboxPermission.APP_ID, "io.github.stealthx3.IceBreaker", "io.github.stealthx3.ArgosyDesktop")

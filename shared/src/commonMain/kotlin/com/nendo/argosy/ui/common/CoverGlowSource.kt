@@ -1,0 +1,133 @@
+package com.nendo.argosy.ui.common
+
+import com.nendo.argosy.di.sharedEntryPoint
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import com.nendo.argosy.ui.components.CoverGlowPalette
+import com.nendo.argosy.ui.components.coverGlowPalette
+import com.nendo.argosy.ui.screens.common.GradientExtractionDelegate
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.util.SafeCoroutineScope
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.stateIn
+
+private class CoverGlowFocus(val gameId: Long, val hasCover: Boolean)
+
+/**
+ * The cover colours every cover glow draws, taken from the game most recently focused on any
+ * screen. One instance serves the whole process, so both displays of a dual-screen device draw the
+ * same colours. Empty until a focused game yields colours, and empty again for a focused game with
+ * no cover; empty selects the theme fallback.
+ */
+@Singleton
+class CoverGlowSource @Inject constructor(
+    private val gradientExtractionDelegate: GradientExtractionDelegate
+) {
+    private val scope = SafeCoroutineScope(Dispatchers.Default, "CoverGlowSource")
+    private val focused = MutableStateFlow<CoverGlowFocus?>(null)
+
+    val seeds: StateFlow<List<Color>> =
+        combine(focused, gradientExtractionDelegate.gradients) { focus, gradients ->
+            focus?.let { it to gradients[it.gameId] }
+        }
+            .runningFold(emptyList<Color>()) { held, step ->
+                step?.let { (focus, gradient) -> nextCoverGlowSeeds(held, gradient, focus.hasCover) } ?: held
+            }
+            .distinctUntilChanged()
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * Makes [gameId] the game the glow follows, and asks the shared gradient cache for its colours
+     * when they are not loaded yet.
+     */
+    fun focus(gameId: Long, coverPath: String?) {
+        focused.value = CoverGlowFocus(gameId, hasCover = coverPath != null)
+        if (gradientExtractionDelegate.hasGradient(gameId)) return
+        gradientExtractionDelegate.loadPersistedGradientsForGames(scope, listOf(gameId))
+        gradientExtractionDelegate.extractForGame(scope, gameId, coverPath)
+    }
+}
+
+internal fun nextCoverGlowSeeds(
+    held: List<Color>,
+    gradient: Pair<Color, Color>?,
+    hasCover: Boolean
+): List<Color> = when {
+    gradient != null -> gradient.toList()
+    !hasCover -> emptyList()
+    else -> held
+}
+
+val LocalCoverGlowSource = staticCompositionLocalOf<CoverGlowSource?> { null }
+
+interface CoverGlowSourceEntryPoint {
+    fun coverGlowSource(): CoverGlowSource
+}
+
+fun coverGlowSource(context: Context): CoverGlowSource =
+    sharedEntryPoint(context)
+        .coverGlowSource()
+
+/**
+ * Tells the shared cover glow which game this screen has focused. Null leaves the colours as they
+ * are.
+ */
+@Composable
+fun ReportCoverGlowFocus(gameId: Long?, coverPath: String?) {
+    val source = LocalCoverGlowSource.current ?: return
+    LaunchedEffect(source, gameId, coverPath) {
+        if (gameId != null) source.focus(gameId, coverPath)
+    }
+}
+
+@Composable
+fun rememberCoverGlowPalette(): CoverGlowPalette {
+    val seeds by (LocalCoverGlowSource.current?.seeds ?: NoSeeds).collectAsState()
+    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
+    val fallback = LocalArgosyTheme.current.focusAccent
+    return remember(seeds, fallback, isDarkTheme) {
+        coverGlowPalette(seeds = seeds, fallback = fallback, isDarkTheme = isDarkTheme)
+    }
+}
+
+private val NoSeeds: StateFlow<List<Color>> = MutableStateFlow(emptyList<Color>()).asStateFlow()

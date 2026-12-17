@@ -43,6 +43,7 @@
 
     <string name="library_landing_empty_title">Ainda não há plataformas</string>
     <string name="library_landing_empty_body">Sincronize sua biblioteca do Rom Manager nas configurações</string>
+    <string name="library_landing_empty_body_local">Adicione jogos à sua pasta de jogos e escaneie-a nas configurações</string>
     <string name="library_landing_hint_reorder">Reordenar</string>
     <string name="library_landing_hint_move">Mover</string>
     <string name="library_landing_hint_cancel">Cancelar</string>
@@ -50,12 +51,14 @@
     <string name="library_empty_title_platform">Nenhum jogo de %1$s encontrado</string>
     <string name="library_empty_title_all">Ainda não há jogos</string>
     <string name="library_empty_body">Sincronize sua biblioteca do Rom Manager nas configurações</string>
+    <string name="library_empty_body_local">Adicione jogos à sua pasta de jogos e escaneie-a nas configurações</string>
     <string name="library_empty_filtered_body">Filtrado por %1$s</string>
     <string name="library_empty_filtered_hint">Alterar filtros</string>
 
     <string name="library_filter_title">FILTRAR JOGOS</string>
     <string name="library_filter_active_summary">Ativos: %1$s</string>
     <string name="library_filter_search_placeholder">Digite para buscar...</string>
+    <string name="library_filter_keyboard_submit">Buscar</string>
     <string name="library_filter_recent_searches">Buscas recentes</string>
 
     <string name="library_filter_category_sort">Ordenar</string>
@@ -72,7 +75,6 @@
     <string name="library_filter_category_series">Séries</string>
 
     <string name="library_filter_hint_clear">Limpar</string>
-    <string name="library_filter_hint_type">Digitar</string>
     <string name="library_filter_hint_close_search">Fechar</string>
     <string name="library_filter_hint_reset">Redefinir</string>
     <string name="library_filter_hint_toggle">Alternar</string>
@@ -105,16 +107,20 @@
     <string name="library_quickmenu_active_variant">Variante ativa</string>
     <string name="library_quickmenu_refresh_data">Atualizar dados</string>
     <string name="library_quickmenu_resync_platform">Ressincronizar plataforma</string>
+    <string name="library_quickmenu_resync_platform_offline">Indisponível enquanto o servidor estiver offline</string>
     <string name="library_quickmenu_uninstall">Desinstalar</string>
     <string name="library_quickmenu_delete_download">Excluir download</string>
+    <string name="library_quickmenu_delete_local_game">Excluir jogo</string>
     <string name="library_quickmenu_show">Mostrar</string>
     <string name="library_quickmenu_hide">Ocultar</string>
     <string name="library_quickmenu_remove_from_library">Remover da biblioteca</string>
+    <string name="library_quickmenu_remove_original">Remover arquivo original</string>
 
     <string name="library_notice_added_to_home_grid">Adicionado à grade inicial</string>
     <string name="library_notice_game_data_refreshed">Dados do jogo atualizados</string>
     <string name="library_notice_android_data_refreshed">Dados do jogo atualizados</string>
     <string name="library_notice_download_deleted">Download excluído</string>
+    <string name="library_notice_game_deleted">Jogo excluído</string>
     <string name="library_notice_removed_from_library">Removido da biblioteca</string>
     <string name="library_notice_remove_failed">Não foi possível remover este jogo</string>
     <string name="library_notice_already_downloaded">Jogo já baixado</string>
@@ -164,6 +170,7 @@
 
     <string name="library_search_placeholder_games_and_media">Buscar jogos e mídia...</string>
     <string name="library_search_placeholder_games">Buscar jogos...</string>
+    <string name="library_search_keyboard_submit">Buscar</string>
     <plurals name="library_search_min_query_hint">
         <item quantity="one">Digite pelo menos %d caractere para buscar</item>
         <item quantity="many">Digite pelo menos %d caracteres para buscar</item>
@@ -172,7 +179,16 @@
     <string name="library_search_no_results">Nenhum resultado para \"%1$s\"</string>
     <string name="library_search_heading_games">Jogos</string>
     <string name="library_search_heading_media">Mídia</string>
-    <string name="library_search_result_platform_unknown">Desconhecida</string>
+    <string name="library_search_heading_recent_searches">Buscas recentes</string>
+    <string name="library_search_heading_recently_played">Jogados recentemente</string>
+    <plurals name="library_search_presentation_min_query_hint">
+        <item quantity="one">Digite pelo menos %d caractere para buscar</item>
+        <item quantity="many">Digite pelo menos %d caracteres para buscar</item>
+        <item quantity="other">Digite pelo menos %d caracteres para buscar</item>
+    </plurals>
+    <string name="library_search_presentation_no_results">Nenhum resultado para \"%1$s\"</string>
+    <string name="library_search_presentation_heading_recently_played">Jogados recentemente</string>
+    <string name="library_search_history_heading">Buscas recentes</string>
     <string name="library_search_result_kind_series">Série</string>
     <string name="library_search_result_kind_movie">Filme</string>
     <string name="library_search_hint_group_jump">Jogos / Mídia</string>
@@ -195,4 +211,7 @@
     <string name="library_showcase_fact_play_time">Tempo de jogo</string>
     <string name="library_showcase_play_time_minutes">%1$dm</string>
     <string name="library_showcase_play_time_hours">%1$dh</string>
+    <string name="library_quickmenu_resume_game">Retomar</string>
+    <string name="library_quickmenu_close_game">Fechar jogo</string>
+    <string name="library_quickmenu_move_to_display">Mover para a tela %1$d</string>
 </resources>

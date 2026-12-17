@@ -52,6 +52,49 @@ class DesktopMigrationsTest {
         }
     }
 
+    @Test
+    fun aMigratedDatabaseHasEveryChangeStampTrigger() = runBlocking {
+        val file = File(dir, "alauncher.db")
+        createSchema214(file)
+        val db = DesktopDatabaseFactory.create(file)
+        try {
+            db.platformDao().getAllPlatforms()
+            val triggers = db.useReaderConnection { conn ->
+                conn.usePrepared("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'") { stmt ->
+                    buildMap { while (stmt.step()) put(stmt.getText(0), stmt.getText(1)) }
+                }
+            }
+            assertEquals(emptyList(), DesktopChangeStamps.staleTriggers(DesktopChangeStamps.expected, triggers))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aStaleTriggerIsRecreatedOnOpen() = runBlocking {
+        val file = File(dir, "alauncher.db")
+        DesktopDatabaseFactory.create(file).let { db ->
+            db.platformDao().getAllPlatforms()
+            db.close()
+        }
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        connection.execSQL("DROP TRIGGER `games_change_seq_update`")
+        connection.close()
+        val db = DesktopDatabaseFactory.create(file)
+        try {
+            db.platformDao().getAllPlatforms()
+            val found = db.useReaderConnection { conn ->
+                conn.usePrepared("SELECT COUNT(*) FROM sqlite_master WHERE name = 'games_change_seq_update'") {
+                    it.step()
+                    it.getLong(0)
+                }
+            }
+            assertEquals(1L, found)
+        } finally {
+            db.close()
+        }
+    }
+
     private fun createSchema214(file: File) {
         val schema = listOf(File("../app/schemas"), File("app/schemas"))
             .map { File(it, "com.nendo.argosy.data.local.ALauncherDatabase/214.json") }

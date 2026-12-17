@@ -224,7 +224,7 @@ private fun PlatformCoreRowItem(
             text = platform.platformName,
             style = MaterialTheme.typography.titleSmall,
             color = if (isPlatformFocused) {
-                lerp(focusAccent, Color.White, 0.45f)
+                LocalArgosyTheme.current.focusLabel
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -336,7 +336,7 @@ private fun CoreChip(
 ) {
     val theme = LocalArgosyTheme.current
     val semanticColors = LocalLauncherTheme.current.semanticColors
-    val focusedContent = lerp(theme.focusAccent, Color.White, 0.45f)
+    val focusedContent = theme.focusLabel
     val statusColor = when {
         core.isActive -> semanticColors.success
         core.isInstalled -> semanticColors.info
@@ -351,10 +351,10 @@ private fun CoreChip(
     }
 
     val chipShape = RoundedCornerShape(Dimens.radiusPill)
-    val background = when {
-        isFocused -> theme.focusAccent.copy(alpha = 0.15f).compositeOver(theme.surfaceElevated)
-        core.isActive -> theme.focusAccent.copy(alpha = 0.108f).compositeOver(theme.surfaceElevated)
-        else -> theme.surfaceElevated
+    val background = if (isFocused) {
+        theme.focusAccent.copy(alpha = 0.15f).compositeOver(theme.surfaceElevated)
+    } else {
+        theme.surfaceElevated
     }
 
     Box(

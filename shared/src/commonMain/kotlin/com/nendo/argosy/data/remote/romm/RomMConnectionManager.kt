@@ -46,8 +46,10 @@ import com.nendo.argosy.platform.hasCapability
 import com.nendo.argosy.platform.PlatformNetworkCallback
 import com.nendo.argosy.platform.PlatformNetwork as Network
 import com.nendo.argosy.util.Logger
+import com.nendo.argosy.util.ServerAddress
 import com.squareup.moshi.Moshi
 import com.nendo.argosy.di.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -55,15 +57,29 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.nendo.argosy.data.remote.ssl.isCertificateTrustFailure
+import com.nendo.argosy.data.remote.ssl.isClientCertificateRejection
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -78,6 +94,7 @@ private const val MIN_DEVICE_API_VERSION = "4.7.0"
 private const val CANDIDATE_PROBE_TIMEOUT_SECONDS = 5L
 private const val TOKEN_RECHECK_WINDOW_MS = 60_000L
 private const val RECENT_CONNECT_MS = 5_000L
+private const val AWAIT_REACHABLE_INTERVAL_MS = 1_000L
 
 private val RECONNECT_BACKOFF_MS = listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
 
@@ -92,10 +109,10 @@ private val DEVICE_AUTH_SCOPES = listOf(
     "devices.read", "devices.write",
 )
 
-private const val PLAYLISTS_READ_SCOPE = "playlists.read"
+private val PLAYLISTS_SCOPES = listOf("playlists.read", "playlists.write")
 
 private fun deviceAuthScopesFor(capabilities: RomMCapabilities): List<String> =
-    if (capabilities.supportsMusicPlaylists) DEVICE_AUTH_SCOPES + PLAYLISTS_READ_SCOPE else DEVICE_AUTH_SCOPES
+    if (capabilities.supportsMusicPlaylists) DEVICE_AUTH_SCOPES + PLAYLISTS_SCOPES else DEVICE_AUTH_SCOPES
 
 sealed class ConnectionState {
     data object Disconnected : ConnectionState()
@@ -188,6 +205,25 @@ class RomMConnectionManager @Inject constructor(
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
+    private val serverConfigured: Flow<Boolean> = combine(
+        userPreferencesRepository.preferences.map { !it.rommBaseUrl.isNullOrBlank() },
+        flow { emitAll(rommAccountRepository.get().observeActiveAccount()) }
+            .map { it?.addressCandidates().orEmpty().isNotEmpty() }
+            .onStart { emit(false) }
+    ) { legacyAddress, accountAddress -> legacyAddress || accountAddress }
+
+    /**
+     * The one source for whether a server is configured and reachable; configured follows the
+     * same stored addresses a connect tries.
+     */
+    val serverState: StateFlow<ServerState> =
+        combine(serverConfigured, _connectionState, ::serverStateOf)
+            .distinctUntilChanged()
+            .stateIn(scope, SharingStarted.Eagerly, ServerState.NOT_CONFIGURED)
+
+    private val _capabilityRefreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val capabilityRefreshes: SharedFlow<Unit> = _capabilityRefreshes.asSharedFlow()
+
     fun getApi(): RomMApi? = api
 
     fun getBaseUrl(): String = baseUrl
@@ -198,6 +234,23 @@ class RomMConnectionManager @Inject constructor(
 
     suspend fun isReachable(): Boolean = withContext(Dispatchers.IO) {
         isConnected() && baseUrl.isNotEmpty() && apiFactory.reachability.isReachable(baseUrl)
+    }
+
+    /**
+     * Whether RomM answers a heartbeat within [timeoutMs], probed once a second. False at once
+     * when no server is stored, or when nothing is connected, connecting or due to reconnect.
+     */
+    suspend fun awaitReachable(timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
+        if (isReachable()) return@withContext true
+        val connecting = isConnected() || reconnectPending || initializing?.isActive == true ||
+            _connectionState.value is ConnectionState.Connecting
+        if (!connecting || storedConnection().candidates.isEmpty()) return@withContext false
+        withTimeoutOrNull(timeoutMs) {
+            while (!(isConnected() && baseUrl.isNotEmpty() && apiFactory.reachability.probeNow(baseUrl))) {
+                delay(AWAIT_REACHABLE_INTERVAL_MS)
+            }
+            true
+        } ?: false
     }
 
     fun responseMark(): Long = apiFactory.reachability.mark()
@@ -234,6 +287,20 @@ class RomMConnectionManager @Inject constructor(
     private suspend fun rememberSnapshots(url: String, capabilities: RomMCapabilities) {
         rememberedSnapshots = capabilities.supportsSnapshots
         userPreferencesRepository.setRommSnapshotSupport(serverInstanceKey(url), capabilities.supportsSnapshots)
+    }
+
+    /**
+     * Whether the current server refused a channel keyed by a physical game's `rom_id`, as
+     * recorded by [setPhysicalChannelsRejected]. False when no server address is set.
+     */
+    suspend fun physicalChannelsRejected(): Boolean {
+        val url = baseUrl.takeIf { it.isNotEmpty() } ?: return false
+        return userPreferencesRepository.getRommPhysicalChannelsRejected(serverInstanceKey(url))
+    }
+
+    suspend fun setPhysicalChannelsRejected(rejected: Boolean) {
+        val url = baseUrl.takeIf { it.isNotEmpty() } ?: return
+        userPreferencesRepository.setRommPhysicalChannelsRejected(serverInstanceKey(url), rejected)
     }
 
     fun isVersionAtLeast(minVersion: String): Boolean {
@@ -411,7 +478,7 @@ class RomMConnectionManager @Inject constructor(
                 val response = createProbeApi(normalizedUrl).heartbeat()
                 if (!response.isSuccessful) {
                     lastError = "Server returned ${response.code()}"
-                    lastKind = null
+                    lastKind = response.failureKind() ?: lastKind
                     continue
                 }
                 if (identifiesStoredUser(normalizedUrl, account)) return RomMResult.Success(normalizedUrl)
@@ -419,7 +486,7 @@ class RomMConnectionManager @Inject constructor(
                 lastKind = null
             } catch (e: Exception) {
                 lastError = e.message ?: "Connection failed"
-                lastKind = if (e.isCertificateTrustFailure()) RomMErrorKind.UNTRUSTED_CERTIFICATE else null
+                lastKind = e.failureKind(normalizedUrl) ?: lastKind
             }
         }
         return RomMResult.Error(lastError ?: "Connection failed", kind = lastKind)
@@ -466,14 +533,10 @@ class RomMConnectionManager @Inject constructor(
                     return RomMResult.Success(response.body()?.version ?: "unknown")
                 }
                 lastError = "Server returned ${response.code()}"
-                lastKind = null
+                lastKind = response.failureKind() ?: lastKind
             } catch (e: Exception) {
                 lastError = e.message ?: "Connection failed"
-                lastKind = if (e.isCertificateTrustFailure()) {
-                    RomMErrorKind.UNTRUSTED_CERTIFICATE
-                } else {
-                    null
-                }
+                lastKind = e.failureKind(normalizedUrl) ?: lastKind
             }
         }
         return RomMResult.Error(lastError ?: "Connection failed", kind = lastKind)
@@ -506,7 +569,8 @@ class RomMConnectionManager @Inject constructor(
                         }
                         return outcome
                     }
-                    is RomMResult.Error -> lastFailure = outcome
+                    is RomMResult.Error ->
+                        if (outcome.kind != null || lastFailure?.kind == null) lastFailure = outcome
                 }
             }
         }
@@ -523,16 +587,15 @@ class RomMConnectionManager @Inject constructor(
             val response = createProbeApi(normalizedUrl).heartbeat()
             if (!response.isSuccessful) {
                 Logger.info(TAG, "connect: heartbeat failed at $normalizedUrl with ${response.code()}")
-                return RomMResult.Error("Server returned ${response.code()}")
+                return RomMResult.Error("Server returned ${response.code()}", kind = response.failureKind())
             }
             apiFactory.reachability.recordReachable(normalizedUrl)
             val newApi = createApi(normalizedUrl, token)
             if (token != null) {
-                val user = verifiedUser(newApi) ?: run {
+                verifiedUser(newApi) ?: run {
                     Logger.info(TAG, "connect: server live at $normalizedUrl but the token was rejected")
                     return RomMResult.Error("Sign in again")
                 }
-                userPreferencesRepository.setRomMAvatarPath(user.avatarPath)
             }
             if (baseUrl.isNotEmpty() && baseUrl != normalizedUrl) {
                 Logger.info(TAG, "connect: moving from $baseUrl to $normalizedUrl")
@@ -550,6 +613,7 @@ class RomMConnectionManager @Inject constructor(
             _connectionState.value = ConnectionState.Connected(version, capabilities)
             saveSyncRepository.get().setCapabilities(capabilities)
             rememberSnapshots(normalizedUrl, capabilities)
+            _capabilityRefreshes.tryEmit(Unit)
             reconnectPending = false
             lastConnectedAt = SystemClock.elapsedRealtime()
             Logger.info(TAG, "connect: success at $normalizedUrl, version=$version, capabilities=$capabilities")
@@ -559,8 +623,7 @@ class RomMConnectionManager @Inject constructor(
             return RomMResult.Success(normalizedUrl)
         } catch (e: Exception) {
             Logger.info(TAG, "connect: exception at $normalizedUrl: ${e.message}")
-            val kind = if (e.isCertificateTrustFailure()) RomMErrorKind.UNTRUSTED_CERTIFICATE else null
-            return RomMResult.Error(e.message ?: "Connection failed", kind = kind)
+            return RomMResult.Error(e.message ?: "Connection failed", kind = e.failureKind(normalizedUrl))
         }
     }
 
@@ -589,6 +652,7 @@ class RomMConnectionManager @Inject constructor(
     suspend fun exchangePairingCode(url: String, code: String): RomMResult<String> {
         val urlsToTry = buildUrlsToTry(url)
         var lastError: String? = null
+        var lastKind: RomMErrorKind? = null
 
         for (candidateUrl in urlsToTry) {
             val normalizedUrl = candidateUrl.trimEnd('/') + "/"
@@ -597,6 +661,7 @@ class RomMConnectionManager @Inject constructor(
                 val hb = tempApi.heartbeat()
                 if (!hb.isSuccessful) {
                     lastError = "Server returned ${hb.code()}"
+                    lastKind = hb.failureKind() ?: lastKind
                     continue
                 }
                 val response = tempApi.exchangePairingCode(RomMPairingExchangeRequest(code))
@@ -613,15 +678,17 @@ class RomMConnectionManager @Inject constructor(
                 }
             } catch (e: Exception) {
                 lastError = e.message ?: "Connection failed"
+                lastKind = e.failureKind(normalizedUrl) ?: lastKind
             }
         }
 
-        return RomMResult.Error(lastError ?: "Pairing failed")
+        return RomMResult.Error(lastError ?: "Pairing failed", kind = lastKind)
     }
 
     suspend fun beginDeviceAuth(url: String): RomMResult<RomMDeviceAuthInitResponse> {
         val urlsToTry = buildUrlsToTry(url)
         var lastError: String? = null
+        var lastKind: RomMErrorKind? = null
 
         for (candidateUrl in urlsToTry) {
             val normalizedUrl = candidateUrl.trimEnd('/') + "/"
@@ -630,6 +697,7 @@ class RomMConnectionManager @Inject constructor(
                 val hb = tempApi.heartbeat()
                 if (!hb.isSuccessful) {
                     lastError = "Server returned ${hb.code()}"
+                    lastKind = hb.failureKind() ?: lastKind
                     continue
                 }
                 val version = hb.body()?.version ?: "unknown"
@@ -666,11 +734,12 @@ class RomMConnectionManager @Inject constructor(
                 }
             } catch (e: Exception) {
                 lastError = e.message ?: "Connection failed"
+                lastKind = e.failureKind(normalizedUrl) ?: lastKind
                 Logger.info(TAG, "beginDeviceAuth: exception at $normalizedUrl: ${e.message}")
             }
         }
 
-        return RomMResult.Error(lastError ?: "Pairing failed")
+        return RomMResult.Error(lastError ?: "Pairing failed", kind = lastKind)
     }
 
     /**
@@ -775,6 +844,7 @@ class RomMConnectionManager @Inject constructor(
         _registeredDeviceId.value = body.deviceId
         _connectionState.value = ConnectionState.Connected(version, capabilities)
         rememberSnapshots(base, capabilities)
+        _capabilityRefreshes.tryEmit(Unit)
 
         deviceAuthApi = null
         deviceAuthBaseUrl = null
@@ -833,6 +903,7 @@ class RomMConnectionManager @Inject constructor(
                 disconnect()
                 userPreferencesRepository.clearRomMCredentials()
                 rememberedSnapshots = null
+                accountRemovalService.get().turnOffSaveSyncWithoutAccounts()
                 return AccountRemovalResult.UnknownAccount
             }
         val drained = syncCoordinator.get().processQueue()
@@ -892,8 +963,10 @@ class RomMConnectionManager @Inject constructor(
         response.body()?.takeIf { response.isSuccessful }?.also {
             currentUser = it
             lastTokenVerifiedAt = SystemClock.elapsedRealtime()
+            userPreferencesRepository.refreshRomMProfile(it.id, it.username, it.avatarPath, it.updatedAt)
         }
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         Logger.info(TAG, "verifiedUser: identity call failed: ${e.message}")
         null
     }
@@ -939,6 +1012,7 @@ class RomMConnectionManager @Inject constructor(
                 _connectionState.value = ConnectionState.Connected(version, capabilities)
                 saveSyncRepository.get().setCapabilities(capabilities)
                 rememberSnapshots(baseUrl, capabilities)
+                _capabilityRefreshes.tryEmit(Unit)
                 reconnectPending = false
                 Logger.info(TAG, "checkConnection: connected, version=$version")
             } else {
@@ -1027,34 +1101,19 @@ class RomMConnectionManager @Inject constructor(
         return base.trimEnd('/') + "/" + value.trimStart('/')
     }
 
-    private fun buildUrlsToTry(url: String): List<String> {
-        val trimmed = url.trim()
-        if (hasScheme(trimmed)) return listOf(trimmed)
-        val hostPart = trimmed.removePrefix("//")
-        val preferred = withDefaultScheme(hostPart)
-        val fallback = if (preferred.startsWith("http://")) "https://$hostPart" else "http://$hostPart"
-        return listOf(preferred, fallback)
+    private fun retrofit2.Response<*>.failureKind(): RomMErrorKind? {
+        val body = runCatching { errorBody()?.string() }.getOrNull()
+        return if (isClientCertificateRejection(code(), body)) RomMErrorKind.CLIENT_CERTIFICATE_REQUIRED else null
     }
 
-    companion object {
-        private val IPV4 = Regex("""^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$""")
-
-        private fun hasScheme(url: String): Boolean =
-            url.startsWith("http://") || url.startsWith("https://")
-
-        /**
-         * A bare address gains the scheme the app tries first for it: plain http for an IP or
-         * localhost, https for a hostname. Addresses that already carry a scheme are returned as is.
-         */
-        fun withDefaultScheme(url: String): String {
-            val trimmed = url.trim()
-            if (trimmed.isBlank() || hasScheme(trimmed)) return trimmed
-            val hostPart = trimmed.removePrefix("//")
-            val host = hostPart.split("/").first().split(":").first()
-            val plain = host.matches(IPV4) || host == "localhost"
-            return if (plain) "http://$hostPart" else "https://$hostPart"
-        }
+    private fun Throwable.failureKind(url: String): RomMErrorKind? = when {
+        isClientCertificateRejection(apiFactory.requestedClientCertificate(url)) ->
+            RomMErrorKind.CLIENT_CERTIFICATE_REQUIRED
+        isCertificateTrustFailure() -> RomMErrorKind.UNTRUSTED_CERTIFICATE
+        else -> null
     }
+
+    private fun buildUrlsToTry(url: String): List<String> = ServerAddress.candidates(url).ifEmpty { listOf(url.trim()) }
 
     fun createApi(baseUrl: String, token: String?): RomMApi = apiFactory.create(baseUrl, token)
 

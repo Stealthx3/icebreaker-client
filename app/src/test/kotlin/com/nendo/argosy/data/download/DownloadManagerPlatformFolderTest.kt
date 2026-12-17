@@ -64,7 +64,7 @@ class DownloadManagerPlatformFolderTest {
         coEvery { gameDao.getById(PACKAGE_GAME) } returns game(PACKAGE_GAME, PACKAGES_ID)
         coEvery { gameDao.getById(DISC_GAME) } returns game(DISC_GAME, DISCS_ID)
         coEvery { downloadQueueDao.getByGameId(any()) } returns null
-        coEvery { downloadQueueDao.getPendingDownloads() } returns emptyList()
+        coEvery { downloadQueueDao.getRecoverableDownloads() } returns emptyList()
         coEvery { downloadQueueDao.insert(capture(inserted)) } returns 1L
 
         val romMRepository = mockk<RomMRepository>(relaxed = true)
@@ -109,21 +109,24 @@ class DownloadManagerPlatformFolderTest {
     fun `a game on the overridden platform downloads into the override`() = runTest {
         enqueue(PACKAGE_GAME)
 
-        assertEquals(File(packagesFolder, "game.pkg.tmp").absolutePath, inserted.captured.tempFilePath)
+        assertEquals(PACKAGE_GAME, inserted.captured.gameId)
+        assertEquals(packagesFolder, manager.getDownloadPath(PACKAGE_GAME, "ps3", "game.pkg")?.parentFile)
     }
 
     @Test
     fun `a game on the same-slug platform without an override downloads into the slug folder`() = runTest {
         enqueue(DISC_GAME)
 
-        assertEquals(File(File(storageRoot, "ps3"), "game.pkg.tmp").absolutePath, inserted.captured.tempFilePath)
+        assertEquals(DISC_GAME, inserted.captured.gameId)
+        assertEquals(File(storageRoot, "ps3"), manager.getDownloadPath(DISC_GAME, "ps3", "game.pkg")?.parentFile)
     }
 
     @Test
     fun `a game with no platform row downloads into the slug folder`() = runTest {
         enqueue(ORPHAN_GAME)
 
-        assertEquals(File(File(storageRoot, "ps3"), "game.pkg.tmp").absolutePath, inserted.captured.tempFilePath)
+        assertEquals(ORPHAN_GAME, inserted.captured.gameId)
+        assertEquals(File(storageRoot, "ps3"), manager.getDownloadPath(ORPHAN_GAME, "ps3", "game.pkg")?.parentFile)
     }
 
     private suspend fun enqueue(gameId: Long) = manager.enqueueDownload(

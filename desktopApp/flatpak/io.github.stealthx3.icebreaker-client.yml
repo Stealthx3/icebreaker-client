@@ -33,17 +33,20 @@ finish-args:
   - --filesystem=~/.var/app/net.pcsx2.PCSX2
   - --filesystem=~/.var/app/org.ppsspp.PPSSPP
   - --filesystem=~/.var/app/net.rpcs3.RPCS3
+  - --filesystem=~/.var/app/org.flycast.Flycast
   - --filesystem=xdg-config/retroarch
   - --filesystem=xdg-config/Ryujinx
   - --filesystem=xdg-config/PCSX2
   - --filesystem=xdg-config/ppsspp
   - --filesystem=xdg-config/rpcs3
+  - --filesystem=xdg-config/flycast
   - --filesystem=xdg-data/Cemu
   - --filesystem=xdg-data/azahar-emu
   - --filesystem=xdg-data/eden
   - --filesystem=xdg-data/duckstation
   - --filesystem=xdg-data/Vita3K
   - --filesystem=xdg-data/dolphin-emu
+  - --filesystem=xdg-data/flycast
   - --filesystem=~/.dolphin-emu
 modules:
   # libmpv for video wallpaper and trailers (Phase 4 step 9), library only: no player, no Lua.

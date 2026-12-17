@@ -3,7 +3,6 @@ package com.nendo.argosy.data.install
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.nendo.argosy.data.preferences.AppPreferencesRepository
 import com.nendo.argosy.data.preferences.StoragePreferencesRepository
 import com.nendo.argosy.data.remote.romm.ConnectionState
 import com.nendo.argosy.data.remote.romm.RomMConnectionManager
@@ -13,11 +12,14 @@ import com.nendo.argosy.data.remote.romm.RomMInstallReport
 import com.nendo.argosy.data.remote.romm.RomMInstallRequest
 import com.nendo.argosy.data.remote.romm.deviceCapabilities
 import com.nendo.argosy.data.repository.RomMAccountRepository
+import com.nendo.argosy.data.setup.SetupStateRepository
+import com.nendo.argosy.domain.model.isComplete
 import com.nendo.argosy.domain.usecase.download.PushInstallFailure
 import com.nendo.argosy.domain.usecase.download.PushInstallOutcome
 import com.nendo.argosy.domain.usecase.download.PushInstallUseCase
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SafeCoroutineScope
+import com.nendo.argosy.util.ScreenInteractivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -40,17 +42,19 @@ internal const val DRAIN_SETTLE_MS = 500L
 /**
  * Sole sender of this device's install capability; drains the claim endpoint on start, foreground,
  * socket connect and `install:queued`. A refused socket stays closed until the token or device id
- * changes. Inert below [com.nendo.argosy.data.remote.romm.RomMCapabilities.DEVICE_INSTALL_MIN_VERSION]
- * and until first-run setup completes; requests pushed before then stay queued on the server.
+ * changes. The socket is closed while the screen is off and reopened when it comes back on, so
+ * requests queued during standby are claimed on wake. Inert below [com.nendo.argosy.data.remote.romm.RomMCapabilities.DEVICE_INSTALL_MIN_VERSION]
+ * and while setup is incomplete; requests pushed before then stay queued on the server.
  */
 @Singleton
 class PushInstallCoordinator @Inject constructor(
     private val connectionManager: RomMConnectionManager,
-    private val appPreferences: AppPreferencesRepository,
+    private val setupState: SetupStateRepository,
     private val storagePreferences: StoragePreferencesRepository,
     private val accountRepository: RomMAccountRepository,
     private val deviceSocket: RomMDeviceSocket,
-    private val pushInstall: PushInstallUseCase
+    private val pushInstall: PushInstallUseCase,
+    private val screen: ScreenInteractivity
 ) {
     private data class Session(
         val baseUrl: String,
@@ -69,7 +73,8 @@ class PushInstallCoordinator @Inject constructor(
         val deviceId: String?,
         val allowRemoteInstalls: Boolean,
         val accountId: Long?,
-        val setupComplete: Boolean
+        val setupComplete: Boolean,
+        val screenOn: Boolean
     )
 
     private val scope = SafeCoroutineScope(Dispatchers.IO, TAG)
@@ -97,12 +102,12 @@ class PushInstallCoordinator @Inject constructor(
         scope.launch {
             combine(
                 combine(connectionManager.connectionState, connectionManager.baseUrlState, ::Pair),
-                connectionManager.deviceIdState,
+                combine(connectionManager.deviceIdState, screen.screenOn, ::Pair),
                 storagePreferences.preferences.map { it.allowRemoteInstalls }.distinctUntilChanged(),
                 accountRepository.observeActiveAccount().map { it?.id }.distinctUntilChanged(),
-                appPreferences.preferences.map { it.firstRunComplete }.distinctUntilChanged()
-            ) { (state, baseUrl), deviceId, allow, accountId, setupComplete ->
-                RefreshKey(state, baseUrl, deviceId, allow, accountId, setupComplete)
+                setupState.state.map { it.isComplete }.distinctUntilChanged()
+            ) { (state, baseUrl), (deviceId, screenOn), allow, accountId, setupComplete ->
+                RefreshKey(state, baseUrl, deviceId, allow, accountId, setupComplete, screenOn)
             }
                 .distinctUntilChanged()
                 .collect { refresh() }
@@ -118,7 +123,7 @@ class PushInstallCoordinator @Inject constructor(
     }
 
     private suspend fun currentSession(): Session? {
-        if (!appPreferences.preferences.first().firstRunComplete) return null
+        if (!setupState.state.first().isComplete) return null
         val connected = connectionManager.connectionState.value as? ConnectionState.Connected ?: return null
         if (!connected.capabilities.supportsDeviceInstall) return null
         if (accountRepository.activeAccount() == null) return null
@@ -139,6 +144,7 @@ class PushInstallCoordinator @Inject constructor(
             reportCapability(current)
             when {
                 !current.allowRemoteInstalls -> closeSocket()
+                !screen.screenOn.value -> closeSocket()
                 current.credentials == refusedCredentials -> closeSocket()
                 else -> {
                     refusedCredentials = null
@@ -148,7 +154,7 @@ class PushInstallCoordinator @Inject constructor(
             }
             current
         }
-        if (session?.allowRemoteInstalls == true) requestDrain()
+        if (session?.allowRemoteInstalls == true && screen.screenOn.value) requestDrain()
     }
 
     private fun closeSocket() {

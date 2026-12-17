@@ -27,13 +27,19 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.data.emulator.BiosPathConfig
 import com.nendo.argosy.data.emulator.BiosPathRegistry
+import com.nendo.argosy.data.emulator.EdenInstall
 import com.nendo.argosy.data.emulator.EmulatorRegistry
+import com.nendo.argosy.data.emulator.EmulatorResolver
+import com.nendo.argosy.data.emulator.PeanutsBiosInstaller
+import com.nendo.argosy.data.emulator.PeanutsBiosResult
+import com.nendo.argosy.data.emulator.PeanutsNative
 import com.nendo.argosy.data.emulator.SwitchKeyManager
 import com.nendo.argosy.data.local.dao.FirmwareDao
 import com.nendo.argosy.data.local.dao.getDownloadedForPlatformFamily
 import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.local.dao.PlatformDao
 import com.nendo.argosy.data.local.entity.FirmwareEntity
+import com.nendo.argosy.data.local.entity.PlatformEntity
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.remote.romm.RomMApi
 import com.nendo.argosy.data.remote.romm.RomMFirmware
@@ -51,7 +57,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -77,6 +82,7 @@ private const val HTTP_PARTIAL_CONTENT = 206
 private const val EDEN_EMULATOR_ID = "eden"
 private const val SWITCH_SLUG = "switch"
 private const val SWITCH_INSTALLED_FILES = 2
+private const val PEANUTS_INSTALLED_FILES = 1
 
 data class BiosPlatformStatus(
     val platformSlug: String,
@@ -141,7 +147,9 @@ class BiosRepository @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val switchKeyManager: SwitchKeyManager,
     private val attributionRepository: StorageAttributionRepository,
-    private val fal: FileAccessLayer
+    private val fal: FileAccessLayer,
+    private val peanutsBios: PeanutsBiosInstaller,
+    private val emulatorResolver: EmulatorResolver
 ) {
     private var api: RomMApi? = null
     private val firmwareRowsLock = Mutex()
@@ -205,7 +213,7 @@ class BiosRepository @Inject constructor(
         var copied = 0
         for (file in sourceFiles) {
             try {
-                file.copyTo(File(targetDir, file.name), overwrite = true)
+                placeFirmwareCopy(file, File(targetDir, file.name))
                 copied++
             } catch (e: Exception) {
                 Logger.error(TAG, "Failed to copy BIOS file ${file.name} to $targetPath", e)
@@ -241,15 +249,26 @@ class BiosRepository @Inject constructor(
             Logger.info(TAG, "Skipping ${missing.size} firmware files missing from the server for $platformSlug, keeping ${heldWhileMissing.size} already downloaded")
         }
         if (available.isEmpty() && heldWhileMissing.isEmpty()) {
-            Logger.info(TAG, "No firmware available for $platformSlug, clearing its entries")
-            firmwareDao.deleteByPlatform(platformId)
+            Logger.info(TAG, "No firmware available for $platformSlug, clearing its server entries")
+            firmwareDao.deleteServerFirmwareByPlatform(platformId)
             return
         }
 
         Logger.info(TAG, "Syncing ${available.size} firmware files for $platformSlug")
 
-        val entities = available.map { fw ->
-            val existing = firmwareDao.getByRommId(fw.id)
+        val localByName = firmwareDao.getLocalByPlatform(platformId).associateBy { it.fileName.lowercase() }
+        val entities = available.mapNotNull { fw ->
+            val local = localByName[fw.fileName.lowercase()]
+            if (local != null && !serverCopyWins(local, fw)) {
+                Logger.info(TAG, "${fw.fileName}: keeping the copy found on this device over the server's")
+                return@mapNotNull null
+            }
+            val existing = firmwareDao.getByRommId(fw.id) ?: local
+            val replaced = existing?.localPath != null && serverCopyChanged(existing, fw)
+            if (replaced) {
+                Logger.info(TAG, "${fw.fileName} changed on the server, its local copy needs downloading again")
+            }
+            val kept = existing?.takeUnless { replaced }
             FirmwareEntity(
                 id = existing?.id ?: 0,
                 platformId = platformId,
@@ -260,14 +279,28 @@ class BiosRepository @Inject constructor(
                 fileSizeBytes = fw.fileSizeBytes,
                 md5Hash = fw.md5Hash,
                 sha1Hash = fw.sha1Hash,
-                localPath = existing?.localPath,
-                downloadedAt = existing?.downloadedAt,
-                lastVerifiedAt = existing?.lastVerifiedAt
-            )
+                localPath = kept?.localPath,
+                downloadedAt = kept?.downloadedAt,
+                lastVerifiedAt = kept?.lastVerifiedAt
+            ).takeIf { it != existing }
         }
 
         if (entities.isNotEmpty()) firmwareDao.upsertAll(entities)
-        firmwareDao.deleteRemovedFirmware(platformId, available.map { it.id } + heldWhileMissing)
+        firmwareDao.deleteRemovedServerFirmware(platformId, available.map { it.id } + heldWhileMissing)
+    }
+
+    private fun serverCopyWins(local: FirmwareEntity, offered: RomMFirmware): Boolean =
+        local.localPath == null || BiosPathRegistry.isUpstreamMd5(offered.fileName, offered.md5Hash)
+
+    private fun serverCopyChanged(stored: FirmwareEntity, offered: RomMFirmware): Boolean {
+        val md5 = offered.md5Hash
+        val sha1 = offered.sha1Hash
+        return when {
+            md5 != null && stored.md5Hash != null -> !md5.equals(stored.md5Hash, ignoreCase = true)
+            sha1 != null && stored.sha1Hash != null -> !sha1.equals(stored.sha1Hash, ignoreCase = true)
+            else -> offered.fileSizeBytes > 0 && stored.fileSizeBytes > 0 &&
+                offered.fileSizeBytes != stored.fileSizeBytes
+        }
     }
 
     /**
@@ -298,15 +331,16 @@ class BiosRepository @Inject constructor(
         firmwareId: Long,
         onProgress: ((BiosDownloadProgress) -> Unit)? = null
     ): BiosDownloadResult = withContext(Dispatchers.IO) {
-        val currentApi = api
-        if (currentApi == null) {
-            Logger.error(TAG, "Download failed: API not connected")
-            return@withContext BiosDownloadResult.Error("Not connected")
-        }
         val firmware = firmwareDao.getByRommId(firmwareId)
         if (firmware == null) {
             Logger.error(TAG, "Download failed: Firmware not found for rommId=$firmwareId")
             return@withContext BiosDownloadResult.Error("Firmware not found")
+        }
+        if (firmware.isLocal) return@withContext restoreLocalCopy(firmware)
+        val currentApi = api
+        if (currentApi == null) {
+            Logger.error(TAG, "Download failed: API not connected")
+            return@withContext BiosDownloadResult.Error("Not connected")
         }
 
         val platformDir = getActiveBiosPlatformDir(firmware.platformSlug)
@@ -434,6 +468,9 @@ class BiosRepository @Inject constructor(
                 }
                 firmwareDao.updateLocalPath(current.id, targetFile.absolutePath, Instant.now())
             }
+            if (firmware.rommId in userPreferencesRepository.getSkippedFirmwareIds()) {
+                userPreferencesRepository.setFirmwareSkipped(firmware.rommId, skipped = false)
+            }
             Logger.info(TAG, "Downloaded firmware: ${firmware.fileName}")
 
             attributionRepository.markDirty(StorageCategory.BIOS)
@@ -476,7 +513,8 @@ class BiosRepository @Inject constructor(
         onProgress: FirmwareBulkProgress? = null
     ): FirmwareDownloadSummary = withContext(Dispatchers.IO) {
         reconcileDownloadedFirmware()
-        val missing = firmwareDao.getSyncEnabledMissing()
+        val skipped = userPreferencesRepository.getSkippedFirmwareIds()
+        val missing = firmwareDao.getSyncEnabledMissing().filterNot { it.rommId in skipped }
         if (missing.isEmpty()) return@withContext FirmwareDownloadSummary()
 
         Logger.info(TAG, "Downloading ${missing.size} missing firmware files")
@@ -504,13 +542,161 @@ class BiosRepository @Inject constructor(
         FirmwareDownloadSummary(downloaded, failed)
     }
 
+    /**
+     * The files a platform's download button fetches: the missing ones, or every one when none is
+     * missing. Files the user removed with [pruneFirmware] are left out of both.
+     */
+    suspend fun platformDownloadTargets(platformSlug: String): List<FirmwareEntity> = withContext(Dispatchers.IO) {
+        reconcileDownloadedFirmware()
+        val skipped = userPreferencesRepository.getSkippedFirmwareIds()
+        val wanted = firmwareDao.getByPlatformSlug(platformSlug).filterNot { it.rommId in skipped }
+        wanted.filter { it.localPath == null }.ifEmpty { wanted }
+    }
+
+    suspend fun getSkippedFirmwareIds(): Set<Long> = userPreferencesRepository.getSkippedFirmwareIds()
+
+    /**
+     * Deletes Argosy's downloaded copy of a firmware file and keeps bulk and platform downloads
+     * from fetching it again, until the user downloads that file by itself. Copies already
+     * distributed to emulators and the server's file are left alone.
+     */
+    suspend fun pruneFirmware(rommId: Long): Boolean = withContext(Dispatchers.IO) {
+        val ownedRoots = biosRootsArgosyWritesTo()
+        val pruned = firmwareRowsLock.withLock {
+            val firmware = firmwareDao.getByRommId(rommId) ?: return@withLock false
+            val path = firmware.localPath
+            if (path != null && ownedRoots.any { path.startsWith(it) }) {
+                val file = File(path)
+                if (file.exists() && !file.delete()) {
+                    Logger.warn(TAG, "Could not delete ${firmware.fileName} | path=$path")
+                    return@withLock false
+                }
+                File("$path$FIRMWARE_PART_SUFFIX").delete()
+            }
+            firmwareDao.updateLocalPath(firmware.id, null, null)
+            true
+        }
+        if (pruned) {
+            userPreferencesRepository.setFirmwareSkipped(rommId, skipped = true)
+            attributionRepository.markDirty(StorageCategory.BIOS)
+        }
+        pruned
+    }
+
+    /**
+     * Copies a firmware file found on the device into Argosy's BIOS folder as [fileName] on
+     * [platform] and returns whether a copy was added. A downloaded server copy, a server copy whose
+     * MD5 is the upstream one and differs from [md5], and a local row in [skipped] are kept as they are.
+     */
+    suspend fun adoptLocalFirmware(
+        platform: PlatformEntity,
+        fileName: String,
+        source: File,
+        md5: String,
+        skipped: Set<Long>
+    ): Boolean = withContext(Dispatchers.IO) {
+        val added = firmwareRowsLock.withLock {
+            val existing = firmwareDao.getByPlatformAndFileName(platform.id, fileName)
+            val existingOnDisk = existing?.localPath?.let { File(it).isFile } == true
+            val target = File(getActiveBiosPlatformDir(platform.slug), FileNames.sanitize(existing?.fileName ?: fileName))
+            when {
+                existing == null -> {
+                    placeFirmwareCopy(source, target)
+                    val id = firmwareDao.insert(localFirmwareRow(platform, fileName, source, md5, target))
+                    firmwareDao.updateRommId(id, -id)
+                    true
+                }
+                existing.isLocal -> when {
+                    existing.localPath == null && existing.rommId in skipped -> false
+                    existingOnDisk && existing.md5Hash.equals(md5, ignoreCase = true) -> false
+                    else -> {
+                        placeFirmwareCopy(source, target)
+                        firmwareDao.upsert(
+                            localFirmwareRow(platform, existing.fileName, source, md5, target)
+                                .copy(id = existing.id, rommId = existing.rommId)
+                        )
+                        true
+                    }
+                }
+                existingOnDisk -> false
+                BiosPathRegistry.isUpstreamMd5(existing.fileName, existing.md5Hash) -> {
+                    if (!existing.md5Hash.equals(md5, ignoreCase = true)) {
+                        false
+                    } else {
+                        placeFirmwareCopy(source, target)
+                        firmwareDao.updateLocalPath(existing.id, target.absolutePath, Instant.now())
+                        true
+                    }
+                }
+                else -> {
+                    placeFirmwareCopy(source, target)
+                    firmwareDao.upsert(
+                        localFirmwareRow(platform, existing.fileName, source, md5, target)
+                            .copy(id = existing.id, rommId = -existing.id)
+                    )
+                    true
+                }
+            }
+        }
+        if (added) attributionRepository.markDirty(StorageCategory.BIOS)
+        added
+    }
+
+    private fun localFirmwareRow(
+        platform: PlatformEntity,
+        fileName: String,
+        source: File,
+        md5: String,
+        target: File
+    ) = FirmwareEntity(
+        platformId = platform.id,
+        platformSlug = platform.slug,
+        rommId = 0,
+        fileName = fileName,
+        filePath = source.absolutePath,
+        fileSizeBytes = source.length(),
+        md5Hash = md5,
+        sha1Hash = null,
+        localPath = target.absolutePath,
+        downloadedAt = Instant.now(),
+        isLocal = true
+    )
+
+    private suspend fun restoreLocalCopy(firmware: FirmwareEntity): BiosDownloadResult {
+        val source = File(firmware.filePath)
+        if (!source.isFile) {
+            Logger.warn(TAG, "Local firmware source is gone | file=${firmware.fileName}, source=${firmware.filePath}")
+            return BiosDownloadResult.Error("Source file missing")
+        }
+        if (firmware.md5Hash != null && !calculateMd5(source).equals(firmware.md5Hash, ignoreCase = true)) {
+            Logger.warn(TAG, "Local firmware source changed since it was found | file=${firmware.fileName}")
+            return BiosDownloadResult.Error("Source file changed")
+        }
+        val target = File(getActiveBiosPlatformDir(firmware.platformSlug), FileNames.sanitize(firmware.fileName))
+        try {
+            firmwareRowsLock.withLock {
+                placeFirmwareCopy(source, target)
+                firmwareDao.updateLocalPath(firmware.id, target.absolutePath, Instant.now())
+            }
+        } catch (e: java.io.IOException) {
+            Logger.error(TAG, "Could not copy local firmware ${firmware.fileName}", e)
+            return BiosDownloadResult.Error(e.message ?: "Copy failed")
+        }
+        if (firmware.rommId in userPreferencesRepository.getSkippedFirmwareIds()) {
+            userPreferencesRepository.setFirmwareSkipped(firmware.rommId, skipped = false)
+        }
+        attributionRepository.markDirty(StorageCategory.BIOS)
+        return BiosDownloadResult.Success(target.absolutePath)
+    }
+
     suspend fun redownloadAll(
         onProgress: FirmwareBulkProgress? = null
     ): FirmwareDownloadSummary = withContext(Dispatchers.IO) {
         cleanupDisabledPlatformBios()
         reconcileDownloadedFirmware()
 
-        val all = firmwareDao.getSyncEnabledAll()
+        val skipped = userPreferencesRepository.getSkippedFirmwareIds()
+        val all = firmwareDao.getSyncEnabledAll().filterNot { it.rommId in skipped }
         if (all.isEmpty()) return@withContext FirmwareDownloadSummary()
 
         Logger.info(TAG, "Redownloading all ${all.size} firmware files")
@@ -656,31 +842,48 @@ class BiosRepository @Inject constructor(
     private fun copyFirmwareToEmulator(
         platformSlug: String,
         emulatorId: String,
-        downloaded: List<FirmwareEntity>
+        downloaded: List<FirmwareEntity>,
+        launchPlacement: LaunchPlacement? = null
     ): Int {
         val config = BiosPathRegistry.getEmulatorBiosPaths(emulatorId) ?: return 0
         val canonicalSlug = PlatformDefinitions.getCanonicalSlug(platformSlug)
         if (!config.supports(canonicalSlug)) return 0
-        if (downloaded.isEmpty()) return 0
+        if (downloaded.isEmpty()) {
+            Logger.debug(TAG, "No downloaded BIOS for $platformSlug to copy to $emulatorId")
+            return 0
+        }
 
         val isBuiltin = emulatorId == EmulatorRegistry.BUILTIN_PACKAGE
         val requiresExactFilenames = emulatorId.startsWith("retroarch") ||
             emulatorId == "melonds" ||
             isBuiltin
 
-        val targetPaths = if (isBuiltin) {
-            listOf(getLibretroSystemDir().absolutePath)
-        } else {
-            config.defaultPaths
+        val targetPaths = when {
+            isBuiltin -> listOf(getLibretroSystemDir().absolutePath)
+            launchPlacement != null -> listOfNotNull(launchPlacement.configuredDir) + config.defaultPaths
+            else -> config.defaultPaths
         }
 
         var copiedCount = 0
+        var presentCount = 0
         for (targetPath in targetPaths) {
+            val restricted = fal.isRestrictedPath(targetPath)
             val targetDir = File(targetPath)
-            if (!targetDir.exists()) {
-                if (!targetDir.mkdirs()) continue
+            if (launchPlacement != null) {
+                val parent = targetPath.trimEnd('/').substringBeforeLast('/')
+                val parentPresent = if (restricted) fal.isDirectory(parent) else File(parent).isDirectory
+                if (!parentPresent) {
+                    Logger.debug(TAG, "Launch BIOS check: skipping $targetPath, $parent is absent")
+                    continue
+                }
             }
-            if (!targetDir.canWrite()) continue
+            if (restricted) {
+                if (!fal.isDirectory(targetPath) && !fal.mkdirs(targetPath)) continue
+                fal.prepareSaveAccess(targetPath)
+            } else {
+                if (!targetDir.exists() && !targetDir.mkdirs()) continue
+                if (!targetDir.canWrite()) continue
+            }
 
             for (firmware in downloaded) {
                 val sourceFile = File(firmware.localPath!!)
@@ -702,40 +905,109 @@ class BiosRepository @Inject constructor(
                     continue
                 }
                 val targetFile = File(targetDir, relativeTarget)
+                if (launchPlacement != null) {
+                    val present = if (restricted) fal.exists(targetFile.path) else targetFile.exists()
+                    if (present) {
+                        presentCount++
+                        continue
+                    }
+                }
                 try {
-                    targetFile.parentFile?.mkdirs()
-                    sourceFile.copyTo(targetFile, overwrite = true)
-                    Logger.debug(TAG, "Copied ${firmware.fileName} -> $targetFileName to $targetPath")
+                    if (restricted) {
+                        val sourceMd5 = firmware.md5Hash ?: calculateMd5(sourceFile)
+                        if (!copyThroughFileAccess(sourceFile, targetFile.path, sourceMd5)) {
+                            Logger.error(TAG, "Failed to copy ${firmware.fileName} into $targetPath")
+                            continue
+                        }
+                        Logger.debug(TAG, "Copied ${firmware.fileName} -> $targetFileName to $targetPath")
+                    } else {
+                        targetFile.parentFile?.mkdirs()
+                        if (placeFirmwareCopy(sourceFile, targetFile)) {
+                            Logger.debug(TAG, "Copied ${firmware.fileName} -> $targetFileName to $targetPath")
+                        }
+                    }
                     copiedCount++
                 } catch (e: Exception) {
                     Logger.error(TAG, "Failed to copy ${firmware.fileName}: ${e.message}")
                 }
             }
 
-            if (copiedCount > 0) break
+            if (restricted && copiedCount > 0 && !fal.commitSaveAccess(targetPath)) {
+                Logger.error(TAG, "BIOS copies did not reach $targetPath")
+                copiedCount = 0
+            }
+            if (copiedCount > 0 || presentCount > 0) break
         }
 
         return copiedCount
     }
 
-    suspend fun distributeAllBiosToEmulators(): Map<String, Int> = withContext(Dispatchers.IO) {
-        val results = mutableMapOf<String, Int>()
-        val platformSlugs = firmwareDao.getPlatformSlugsWithDownloadedFirmware()
+    private data class LaunchPlacement(val configuredDir: String?)
 
-        for (slug in platformSlugs) {
-            val emulators = BiosPathRegistry.getUnpromptedEmulatorsForPlatform(slug)
-            for (config in emulators) {
-                val count = distributeOwnFirmware(slug, config.emulatorId)
-                if (count > 0) {
-                    results[config.emulatorId] = (results[config.emulatorId] ?: 0) + count
-                }
-            }
-        }
-
-        results
+    /**
+     * Places [platformSlug]'s downloaded BIOS that is missing from [emulatorId]'s BIOS folder and returns
+     * how many files were placed. An existing file is kept whatever its contents, and no folder is made
+     * unless its parent exists. [configuredDir] is tried before the registered folders. Switch firmware
+     * goes through [installSwitchFirmware].
+     */
+    suspend fun placeMissingBiosForLaunch(
+        platformSlug: String,
+        emulatorId: String,
+        configuredDir: String?
+    ): Int = withContext(Dispatchers.IO) {
+        val canonical = PlatformDefinitions.getCanonicalSlug(platformSlug)
+        if (canonical == SWITCH_SLUG || canonical == com.nendo.argosy.data.emulator.BananaNative.PLATFORM_SLUG) return@withContext 0
+        if (emulatorId == EmulatorRegistry.BUILTIN_PACKAGE || emulatorId == EmulatorRegistry.BUILTIN_ID) return@withContext 0
+        val placed = copyFirmwareToEmulator(
+            platformSlug,
+            emulatorId,
+            firmwareDao.getDownloadedForPlatformFamily(platformSlug),
+            LaunchPlacement(configuredDir)
+        )
+        Logger.info(TAG, "Launch BIOS check | emulator=$emulatorId, platform=$platformSlug, configuredDir=$configuredDir, placed=$placed")
+        placed
     }
 
-    enum class DistributeFailure { FILES_MISSING, KEYS_MISMATCH, EMULATOR_MISSING, INSTALL_FAILED }
+    private fun copyThroughFileAccess(source: File, target: String, sourceMd5: String): Boolean {
+        if (fal.exists(target) && fal.length(target) == source.length()) {
+            val held = fal.readBytes(target)
+            if (held != null && md5Of(held).equals(sourceMd5, ignoreCase = true)) return true
+        }
+        val parent = target.substringBeforeLast('/')
+        if (!fal.isDirectory(parent) && !fal.mkdirs(parent)) return false
+        val out = fal.getOutputStream(target) ?: return false
+        out.use { sink -> source.inputStream().use { it.copyTo(sink) } }
+        return true
+    }
+
+    /**
+     * Copies [platformSlug]'s downloaded BIOS to the one emulator [emulatorId] the platform launches
+     * with, as the platform's Install to Emulator does. [emulatorId] may name the built-in emulator
+     * by [EmulatorRegistry.BUILTIN_ID] or by its package.
+     */
+    suspend fun installBiosForPlatform(platformSlug: String, emulatorId: String): Int = withContext(Dispatchers.IO) {
+        val biosEmulatorId = if (emulatorId == EmulatorRegistry.BUILTIN_ID) EmulatorRegistry.BUILTIN_PACKAGE else emulatorId
+        distributeOwnFirmware(platformSlug, biosEmulatorId)
+    }
+
+    private suspend fun distributionTargets(platformSlug: String, builtinEnabled: Boolean): List<String> {
+        val unprompted = BiosPathRegistry.getUnpromptedEmulatorsForPlatform(platformSlug)
+            .map { it.emulatorId }
+            .filter { builtinEnabled || it != EmulatorRegistry.BUILTIN_PACKAGE }
+        return (unprompted + listOfNotNull(launchEmulatorBiosId(platformSlug))).distinct()
+    }
+
+    private suspend fun launchEmulatorBiosId(platformSlug: String): String? {
+        val platform = platformDao.getBySlug(platformSlug) ?: return null
+        val def = emulatorResolver.resolveEmulatorForPlatform(platform.id, platformSlug) ?: return null
+        val id = emulatorResolver.canonicalEmulatorId(def)
+        return if (id == EmulatorRegistry.BUILTIN_ID) EmulatorRegistry.BUILTIN_PACKAGE else id
+    }
+
+    enum class DistributeFailure {
+        FILES_MISSING, KEYS_MISMATCH, EMULATOR_MISSING, INSTALL_FAILED,
+        PICK_FIRMWARE_IN_EMULATOR, PICK_KEYS_AND_FIRMWARE_IN_EMULATOR
+    }
 
     data class DetailedDistributeResult(
         val emulatorId: String,
@@ -748,17 +1020,21 @@ class BiosRepository @Inject constructor(
             val results = mutableMapOf<String, MutableMap<String, Int>>()
             val platformSlugs = firmwareDao.getPlatformSlugsWithDownloadedFirmware()
 
-            val switchJob = if (isSwitchFirmwareReady() && isEdenInstalled()) {
+            val switchReady = isSwitchFirmwareReady()
+            val switchJob = if (switchReady && isEdenInstalled()) {
                 async { installSwitchFirmware() }
             } else null
+            val peanutsJob = if (switchReady) {
+                switchProdKeysPath()?.let { keys -> async { peanutsBios.install(keys) } }
+            } else null
 
+            val builtinEnabled = userPreferencesRepository.preferences.first().builtinLibretroEnabled
             val regularSlugs = platformSlugs.filter { it != "switch" }
             for (slug in regularSlugs) {
-                val emulators = BiosPathRegistry.getUnpromptedEmulatorsForPlatform(slug)
-                for (config in emulators) {
-                    val count = distributeOwnFirmware(slug, config.emulatorId)
+                for (emulatorId in distributionTargets(slug, builtinEnabled)) {
+                    val count = distributeOwnFirmware(slug, emulatorId)
                     if (count > 0) {
-                        val emulatorResults = results.getOrPut(config.emulatorId) { mutableMapOf() }
+                        val emulatorResults = results.getOrPut(emulatorId) { mutableMapOf() }
                         emulatorResults[slug] = count
                     }
                 }
@@ -774,6 +1050,12 @@ class BiosRepository @Inject constructor(
                     failures[EDEN_EMULATOR_ID] = mapOf(SWITCH_SLUG to failure)
                 }
             }
+            when (val peanuts = peanutsJob?.await()) {
+                null, PeanutsBiosResult.NOT_INSTALLED -> Unit
+                PeanutsBiosResult.READY ->
+                    results.getOrPut(PeanutsNative.EMULATOR_ID) { mutableMapOf() }[SWITCH_SLUG] = PEANUTS_INSTALLED_FILES
+                else -> failures[PeanutsNative.EMULATOR_ID] = mapOf(SWITCH_SLUG to peanutsFailure(peanuts))
+            }
 
             (results.keys + failures.keys).map { emulatorId ->
                 DetailedDistributeResult(
@@ -785,6 +1067,15 @@ class BiosRepository @Inject constructor(
         }
     }
 
+    private fun peanutsFailure(result: PeanutsBiosResult): DistributeFailure = when (result) {
+        PeanutsBiosResult.PICK_FIRMWARE -> DistributeFailure.PICK_FIRMWARE_IN_EMULATOR
+        PeanutsBiosResult.PICK_KEYS_AND_FIRMWARE -> DistributeFailure.PICK_KEYS_AND_FIRMWARE_IN_EMULATOR
+        else -> DistributeFailure.INSTALL_FAILED
+    }
+
+    private suspend fun switchProdKeysPath(): String? =
+        SwitchFirmwareFiles.prodKeys(firmwareDao.getByPlatformSlug(SWITCH_SLUG))?.localPath
+
     private fun switchDistributeFailure(result: SwitchInstallResult): DistributeFailure? = when (result) {
         SwitchInstallResult.Success -> null
         SwitchInstallResult.MissingFiles -> DistributeFailure.FILES_MISSING
@@ -794,7 +1085,8 @@ class BiosRepository @Inject constructor(
     }
 
     suspend fun getStatusByPlatform(): List<BiosPlatformStatus> = withContext(Dispatchers.IO) {
-        val allFirmware = firmwareDao.observeAll().first()
+        val skipped = userPreferencesRepository.getSkippedFirmwareIds()
+        val allFirmware = firmwareDao.observeAll().first().filterNot { it.rommId in skipped }
         val grouped = allFirmware.groupBy { it.platformSlug }
 
         grouped.map { (slug, files) ->
@@ -814,18 +1106,6 @@ class BiosRepository @Inject constructor(
 
     fun observeFirmwareByPlatform(platformSlug: String): Flow<List<FirmwareEntity>> =
         firmwareDao.observeByPlatformSlug(platformSlug)
-
-    fun observeMissingCount(): Flow<Int> = firmwareDao.observeMissingCount()
-
-    fun observeDownloadedCount(): Flow<Int> = firmwareDao.observeDownloadedCount()
-
-    fun observeTotalAndDownloaded(): Flow<Pair<Int, Int>> {
-        return firmwareDao.observeAll().map { list ->
-            val total = list.size
-            val downloaded = list.count { it.localPath != null }
-            total to downloaded
-        }
-    }
 
     suspend fun verifyBiosFiles(): Int = withContext(Dispatchers.IO) {
         val downloaded = firmwareDao.getDownloaded()
@@ -967,25 +1247,20 @@ class BiosRepository @Inject constructor(
         }
     }
 
-    fun isEdenInstalled(): Boolean = findInstalledEdenPackage() != null
+    fun isEdenInstalled(): Boolean = EdenInstall.dataRoot(context) != null
 
     suspend fun installSwitchFirmware(
         onProgress: ((current: Int, total: Int, fileName: String) -> Unit)? = null
     ): SwitchInstallResult = withContext(Dispatchers.IO) {
-        val edenPackage = findInstalledEdenPackage()
-        if (edenPackage == null) {
+        val edenBasePath = EdenInstall.dataRoot(context)
+        if (edenBasePath == null) {
             Logger.info(TAG, "Switch firmware install skipped: Eden not installed")
             return@withContext SwitchInstallResult.EdenNotInstalled
         }
-        val edenBasePath = BiosPathRegistry.getEdenDataPath(edenPackage)
 
-        val switchFirmware = firmwareDao.getByPlatformSlug("switch")
-        val prodKeysFile = switchFirmware.find {
-            it.fileName.matches(Regex("prod.*\\.keys", RegexOption.IGNORE_CASE))
-        }
-        val firmwareZipFile = switchFirmware.find {
-            it.fileName.endsWith(".zip", ignoreCase = true)
-        }
+        val switchFirmware = firmwareDao.getByPlatformSlug(SWITCH_SLUG)
+        val prodKeysFile = SwitchFirmwareFiles.prodKeys(switchFirmware)
+        val firmwareZipFile = SwitchFirmwareFiles.newestFirmwareZip(switchFirmware)
 
         if (prodKeysFile?.localPath == null || firmwareZipFile?.localPath == null) {
             Logger.warn(TAG, "Switch firmware install: missing required files | prodKeys=${prodKeysFile?.localPath}, firmwareZip=${firmwareZipFile?.localPath}")
@@ -1046,6 +1321,9 @@ class BiosRepository @Inject constructor(
                 return@withContext SwitchInstallResult.Success
             }
 
+            if (fal.exists(registeredDir) && !fal.deleteRecursively(registeredDir)) {
+                throw java.io.IOException("Cannot clear the firmware Eden already holds | path=$registeredDir")
+            }
             requireEdenDir(registeredDir)
 
             val totalFiles = firmwareNcas.size
@@ -1095,7 +1373,7 @@ class BiosRepository @Inject constructor(
     private fun firmwareAlreadyInstalled(registeredDir: String, firmwareNcas: Map<String, Long>): Boolean {
         if (firmwareNcas.isEmpty()) return false
         val installed = fal.fileSizes(registeredDir) ?: return false
-        return firmwareNcas.all { (name, size) -> installed[name] == size }
+        return installed == firmwareNcas
     }
 
     private fun createDefaultEdenProfile(edenBasePath: String) {
@@ -1144,17 +1422,12 @@ class BiosRepository @Inject constructor(
     }
 
     suspend fun isSwitchFirmwareReady(): Boolean = withContext(Dispatchers.IO) {
-        val switchFirmware = firmwareDao.getByPlatformSlug("switch")
-        val hasProdKeys = switchFirmware.any {
-            it.fileName.matches(Regex("prod.*\\.keys", RegexOption.IGNORE_CASE)) && it.localPath != null
-        }
-        val hasFirmwareZip = switchFirmware.any {
-            it.fileName.endsWith(".zip", ignoreCase = true) && it.localPath != null
-        }
-        hasProdKeys && hasFirmwareZip
+        val switchFirmware = firmwareDao.getByPlatformSlug(SWITCH_SLUG)
+        SwitchFirmwareFiles.prodKeys(switchFirmware) != null &&
+            SwitchFirmwareFiles.newestFirmwareZip(switchFirmware) != null
     }
 
-    private fun calculateMd5(file: File): String {
+    internal fun calculateMd5(file: File): String {
         val md = MessageDigest.getInstance("MD5")
         file.inputStream().use { input ->
             val buffer = ByteArray(8192)
@@ -1165,6 +1438,19 @@ class BiosRepository @Inject constructor(
         }
         return md.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private fun md5Of(bytes: ByteArray): String =
+        MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
+}
+
+internal fun placeFirmwareCopy(source: File, target: File): Boolean {
+    val current = target.isFile &&
+        target.length() == source.length() &&
+        target.lastModified() == source.lastModified()
+    if (current) return false
+    source.copyTo(target, overwrite = true)
+    target.setLastModified(source.lastModified())
+    return true
 }
 
 private object EdenProfileLayout {

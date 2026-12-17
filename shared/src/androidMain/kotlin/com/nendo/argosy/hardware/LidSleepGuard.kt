@@ -1,7 +1,7 @@
 package com.nendo.argosy.hardware
 
 import android.content.BroadcastReceiver
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -26,7 +26,7 @@ import com.nendo.argosy.platform.filesDir
 import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
-import com.nendo.argosy.platform.PlatformIntentType as Intent
+import android.content.Intent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.data
 import com.nendo.argosy.platform.flags
@@ -37,11 +37,11 @@ import com.nendo.argosy.platform.getStringExtra
 import com.nendo.argosy.platform.className
 import com.nendo.argosy.platform.PlatformIntent
 import android.content.IntentFilter
-import com.nendo.argosy.platform.PlatformHandler as Handler
-import com.nendo.argosy.platform.PlatformLooper as Looper
+import android.os.Handler
+import android.os.Looper
 import com.nendo.argosy.platform.PlatformLoopers
 import android.os.PowerManager
-import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
+import android.os.SystemClock
 import com.nendo.argosy.data.preferences.DisplayPreferencesRepository
 import com.nendo.argosy.util.AynThor
 import com.nendo.argosy.util.DisplayAffinityHelper
@@ -154,9 +154,9 @@ actual class LidSleepGuard @Inject constructor(
         return LidSleepDecision.parseLidClosed(result.output)
     }
 
-    private companion object {
-        const val TAG = "LidSleepGuard"
-        const val LID_SCRIPT = "dumpsys input"
+    companion object {
+        private const val TAG = "LidSleepGuard"
+        private const val LID_SCRIPT = "dumpsys input"
         const val SLEEP_SCRIPT = "input keyevent KEYCODE_SLEEP"
     }
 }

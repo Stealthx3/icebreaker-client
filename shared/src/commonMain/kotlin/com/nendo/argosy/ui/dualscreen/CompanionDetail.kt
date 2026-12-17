@@ -1,12 +1,10 @@
 package com.nendo.argosy.ui.dualscreen
 
 /**
- * What the showcase screen draws for the focused item of any destination: its name, a line of
- * context, artwork and facts.
- *
- * [backdropUrl] is the full-bleed image and [artUrl] the upright one; a destination with only one
- * leaves the other null. [logoUrl] is the game's clear logo, drawn in place of the title text where
- * a layout shows one. [isGameTitle] routes [title] through the series/entry formatter.
+ * What the showcase screen draws for the focused item. [backdropUrl] is the full-bleed image, [artUrl]
+ * the upright one and [logoUrl] the clear logo drawn in place of the title. [isGameTitle] routes
+ * [title] through the series/entry formatter. [videoPath] is relative to the server's resources;
+ * [youtubeVideoId] is the trailer played when it is null.
  */
 data class CompanionDetail(
     val title: String,
@@ -23,7 +21,9 @@ data class CompanionDetail(
     val box3dUrl: String? = null,
     val logoUrl: String? = null,
     val stats: CompanionGameStats? = null,
-    val gameId: Long? = null
+    val gameId: Long? = null,
+    val videoPath: String? = null,
+    val youtubeVideoId: String? = null
 )
 
 /**

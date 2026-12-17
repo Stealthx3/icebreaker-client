@@ -14,7 +14,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +95,9 @@ import com.nendo.argosy.ui.components.launch.LaunchQuestionCard
 import com.nendo.argosy.ui.components.launch.LaunchQuestionChoice
 import com.nendo.argosy.ui.primitives.ActionButton
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.generated.MotionTokens
 
 @Composable
 fun SyncOverlay(
@@ -121,7 +123,7 @@ fun SyncOverlay(
         initialValue = 0f,
         targetValue = -360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
+            animation = tween(MotionTokens.Tween.spinMs, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "rotation"
@@ -146,17 +148,17 @@ fun SyncOverlay(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = fadeIn(animationSpec = tween(300)),
-        exit = fadeOut(animationSpec = tween(300)),
+        enter = fadeIn(animationSpec = tween(Motion.durationOverlay)),
+        exit = fadeOut(animationSpec = tween(Motion.durationOverlay)),
         modifier = modifier
             .fillMaxSize()
             .focusProperties { canFocus = false }
     ) {
-        Box(
+        Scrim(
+            color = overlayColor,
             modifier = Modifier
                 .fillMaxSize()
-                .focusProperties { canFocus = false }
-                .background(overlayColor),
+                .focusProperties { canFocus = false },
             contentAlignment = Alignment.Center
         ) {
             when {
@@ -197,7 +199,7 @@ private fun ActiveSyncContent(
         Icon(
             imageVector = Icons.Default.Sync,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = LocalArgosyTheme.current.accentInk,
             modifier = Modifier
                 .size(56.dp)
                 .rotate(rotation)
@@ -221,8 +223,8 @@ private fun ActiveSyncContent(
         AnimatedContent(
             targetState = statusMessage,
             transitionSpec = {
-                slideInVertically { -it / 2 } + fadeIn(tween(200)) togetherWith
-                    slideOutVertically { it / 2 } + fadeOut(tween(150)) using
+                slideInVertically { -it / 2 } + fadeIn(tween(Motion.durationSlide)) togetherWith
+                    slideOutVertically { it / 2 } + fadeOut(tween(Motion.durationMicro)) using
                     SizeTransform(clip = true)
             },
             label = "syncStatus"
@@ -259,7 +261,8 @@ private fun BlockedSyncContent(
 
     val showGrantPermission = isPermissionIssue && onGrantPermission != null
     val showOpenSettings = isAccessDenied && onOpenSettings != null
-    val showDisableSync = !showOpenSettings && onDisableSync != null
+    val showDisableSync = !showOpenSettings && onDisableSync != null &&
+        syncProgress !is SyncProgress.BlockedReason.SaveDamaged
 
     var nextIndex = 0
     val grantIndex = if (showGrantPermission) nextIndex++ else -1
@@ -483,6 +486,28 @@ internal fun SnapshotConflictContent(
                 onClick = { onChoice(choice) }
             )
         },
+        focusIndex = focusIndex,
+        onCancel = onCancelLaunch
+    )
+}
+
+@Composable
+internal fun NoEmulatorUserContent(
+    gameTitle: String,
+    focusIndex: Int,
+    onLaunchWithoutSync: () -> Unit,
+    onCancelLaunch: () -> Unit
+) {
+    LaunchQuestionCard(
+        title = stringResource(R.string.ui_sync_overlay_no_emulator_user_title),
+        message = stringResource(R.string.ui_sync_overlay_no_emulator_user_message, gameTitle),
+        choices = listOf(
+            LaunchQuestionChoice(
+                label = stringResource(R.string.ui_sync_overlay_restore_failed_launch),
+                description = stringResource(R.string.ui_sync_overlay_no_emulator_user_launch_subtitle),
+                onClick = onLaunchWithoutSync
+            )
+        ),
         focusIndex = focusIndex,
         onCancel = onCancelLaunch
     )

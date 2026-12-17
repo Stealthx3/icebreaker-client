@@ -14,18 +14,4 @@ expect class SteamService {
         val EXTRA_CONNECT_FOR_AUTH: String
     }
 
-    val state: StateFlow<SteamServiceState>
-
-    fun connect()
-
-    fun disconnect()
-
-    fun getSteamClient(): SteamClient?
-
-    fun getSteamUser(): SteamUser?
-
-    fun getSteamApps(): SteamApps?
-
-    fun getCallbackManager(): CallbackManager?
-    fun getLibraryManager(): SteamLibraryManager
 }

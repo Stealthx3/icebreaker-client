@@ -16,6 +16,7 @@ import com.nendo.argosy.platform.PlatformBuild as Build
 import com.nendo.argosy.platform.PlatformContextCompat as ContextCompat
 import com.nendo.argosy.platform.displayId
 import com.nendo.argosy.data.cache.ImageCacheManager
+import com.nendo.argosy.data.permissions.SaveSyncGate
 import com.nendo.argosy.data.repository.PlatformRepository
 import com.nendo.argosy.data.preferences.RegionFilterMode
 import com.nendo.argosy.data.preferences.SyncFilterPreferences
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -66,16 +68,11 @@ class SyncSettingsDelegate @Inject constructor(
     private val imageCacheManager: ImageCacheManager,
     private val notificationManager: NotificationManager,
     private val attributionRepository: StorageAttributionRepository,
-    private val retroAchievementsRepository: RetroAchievementsRepository
+    private val retroAchievementsRepository: RetroAchievementsRepository,
+    private val saveSyncGate: SaveSyncGate
 ) {
     private val _state = MutableStateFlow(SyncSettingsState())
     val state: StateFlow<SyncSettingsState> = _state.asStateFlow()
-
-    private val _requestStoragePermissionEvent = MutableSharedFlow<Unit>()
-    val requestStoragePermissionEvent: SharedFlow<Unit> = _requestStoragePermissionEvent.asSharedFlow()
-
-    private val _requestNotificationPermissionEvent = MutableSharedFlow<Unit>()
-    val requestNotificationPermissionEvent: SharedFlow<Unit> = _requestNotificationPermissionEvent.asSharedFlow()
 
     private val _openImageCachePickerEvent = MutableSharedFlow<Unit>()
     val openImageCachePickerEvent: SharedFlow<Unit> = _openImageCachePickerEvent.asSharedFlow()
@@ -86,6 +83,7 @@ class SyncSettingsDelegate @Inject constructor(
     fun updateState(newState: SyncSettingsState) {
         _state.update { current ->
             newState.copy(
+                saveSyncEnabled = current.saveSyncEnabled,
                 platformFiltersAllPlatforms = current.platformFiltersAllPlatforms,
                 platformFiltersList = current.platformFiltersList,
                 enabledPlatformCount = current.enabledPlatformCount,
@@ -120,6 +118,15 @@ class SyncSettingsDelegate @Inject constructor(
         }
     }
 
+    fun observeSaveSync(scope: CoroutineScope) {
+        scope.launch {
+            preferencesRepository.preferences
+                .map { it.saveSyncEnabled }
+                .distinctUntilChanged()
+                .collect { enabled -> _state.update { it.copy(saveSyncEnabled = enabled) } }
+        }
+    }
+
     fun setDownloadCategoryDefault(scope: CoroutineScope, categoryKey: String, include: Boolean) {
         _state.update {
             it.copy(downloadDefaults = it.downloadDefaults + (categoryKey to include))
@@ -141,7 +148,6 @@ class SyncSettingsDelegate @Inject constructor(
         scope.launch {
             val prefs = preferencesRepository.preferences.first()
             val hasStoragePermission = checkStoragePermission()
-            val hasNotificationPermission = checkNotificationPermission()
             val pendingCounts = saveCacheRepository.getPendingSyncCounts()
             val cacheCounts = saveCacheRepository.getCounts()
             val downloadDefaults = preferencesRepository.getGlobalDownloadDefaults()
@@ -150,12 +156,10 @@ class SyncSettingsDelegate @Inject constructor(
                     downloadDefaults = downloadDefaults,
                     syncFilters = prefs.syncFilters,
                     regionPriority = prefs.regionPriority,
-                    saveSyncEnabled = prefs.saveSyncEnabled,
                     secureSaves = prefs.secureSaves,
                     stateCacheEnabled = prefs.stateCacheEnabled,
                     saveCacheLimit = prefs.saveCacheLimit,
                     hasStoragePermission = hasStoragePermission,
-                    hasNotificationPermission = hasNotificationPermission,
                     pendingUploadsCount = pendingCounts.pendingUploads,
                     imageCachePath = prefs.imageCachePath,
                     defaultImageCachePath = imageCacheManager.getDefaultCachePath(),
@@ -169,17 +173,6 @@ class SyncSettingsDelegate @Inject constructor(
     }
 
     fun checkStoragePermission(): Boolean = StorageAccess.isGranted(application)
-
-    fun checkNotificationPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                application,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-    }
 
     fun showSyncFiltersModal() {
         _state.update { it.copy(showSyncFiltersModal = true, syncFiltersModalFocusIndex = 0) }
@@ -447,41 +440,39 @@ class SyncSettingsDelegate @Inject constructor(
         }
     }
 
-    fun enableSaveSync(scope: CoroutineScope) {
+    fun setNotOnDeviceAction(
+        scope: CoroutineScope,
+        action: com.nendo.argosy.data.preferences.NotOnDeviceAction,
+        onChanged: (com.nendo.argosy.data.preferences.NotOnDeviceAction) -> Unit
+    ) {
         scope.launch {
-            val currentState = _state.value
-            if (!currentState.hasStoragePermission) {
-                _requestStoragePermissionEvent.emit(Unit)
-                return@launch
-            }
-            if (!currentState.hasNotificationPermission) {
-                _requestNotificationPermissionEvent.emit(Unit)
-                return@launch
-            }
-
-            preferencesRepository.setSaveSyncEnabled(true)
-            _state.update { it.copy(saveSyncEnabled = true) }
-            runSaveSyncNow(scope)
+            preferencesRepository.setNotOnDeviceAction(action)
+            onChanged(action)
         }
+    }
+
+    fun enableSaveSync(scope: CoroutineScope) {
+        scope.launch { turnSaveSyncOn(scope) }
     }
 
     fun toggleSaveSync(scope: CoroutineScope) {
         scope.launch {
-            val currentState = _state.value
-            val newValue = !currentState.saveSyncEnabled
-
-            if (newValue && !currentState.hasNotificationPermission) {
-                _requestNotificationPermissionEvent.emit(Unit)
+            if (!_state.value.saveSyncEnabled) {
+                turnSaveSyncOn(scope)
                 return@launch
             }
-
-            preferencesRepository.setSaveSyncEnabled(newValue)
-            _state.update { it.copy(saveSyncEnabled = newValue) }
-
-            if (newValue) {
-                runSaveSyncNow(scope)
-            }
+            preferencesRepository.setSaveSyncEnabled(false)
         }
+    }
+
+    fun turnSaveSyncOff(scope: CoroutineScope) {
+        scope.launch { preferencesRepository.setSaveSyncEnabled(false) }
+    }
+
+    private suspend fun turnSaveSyncOn(scope: CoroutineScope) {
+        if (!saveSyncGate.clearToEnable()) return
+        preferencesRepository.setSaveSyncEnabled(true)
+        runSaveSyncNow(scope)
     }
 
     fun toggleSecureSaves(scope: CoroutineScope) {
@@ -536,22 +527,6 @@ class SyncSettingsDelegate @Inject constructor(
                 enableSaveSync(scope)
             }
         }
-    }
-
-    fun onNotificationPermissionResult(scope: CoroutineScope, granted: Boolean) {
-        scope.launch {
-            _state.update { it.copy(hasNotificationPermission = granted) }
-            if (granted && _state.value.hasStoragePermission) {
-                preferencesRepository.setSaveSyncEnabled(true)
-                _state.update { it.copy(saveSyncEnabled = true) }
-                runSaveSyncNow(scope)
-            }
-        }
-    }
-
-    fun refreshNotificationPermission() {
-        val hasPermission = checkNotificationPermission()
-        _state.update { it.copy(hasNotificationPermission = hasPermission) }
     }
 
     fun runSaveSyncNow(scope: CoroutineScope) {
@@ -673,13 +648,14 @@ class SyncSettingsDelegate @Inject constructor(
             _state.update {
                 it.copy(
                     showPlatformFiltersModal = true,
-                    isLoadingPlatforms = true,
+                    isLoadingPlatforms = it.platformFiltersAllPlatforms.isEmpty(),
                     platformFiltersHeaderFocused = false,
                     platformFiltersHeaderIndex = 0,
                     platformFiltersSearchActive = false,
                     platformFiltersSortMenuOpen = false
                 )
             }
+            applyPlatformFilters(resetFocus = true)
 
             val result = rommRepository.syncPlatformsOnly()
             if (result.isFailure) {
@@ -692,7 +668,7 @@ class SyncSettingsDelegate @Inject constructor(
             }
 
             _state.update { it.copy(isLoadingPlatforms = false) }
-            applyPlatformFilters(resetFocus = true)
+            applyPlatformFilters()
         }
     }
 
@@ -855,9 +831,11 @@ class SyncSettingsDelegate @Inject constructor(
     fun requestResetSaveCache(scope: CoroutineScope) {
         scope.launch {
             val pendingUploads = saveCacheRepository.getPendingSyncCounts().pendingUploads
+            val localHistory = saveCacheRepository.getLocalHistoryCounts().total
             _state.update {
                 it.copy(
                     pendingUploadsCount = pendingUploads,
+                    resetSaveCacheLocalHistory = localHistory,
                     showResetSaveCacheConfirm = pendingUploads == 0
                 )
             }
@@ -893,9 +871,11 @@ class SyncSettingsDelegate @Inject constructor(
     fun requestClearStateCache(scope: CoroutineScope) {
         scope.launch {
             val pendingUploads = saveCacheRepository.getPendingSyncCounts().pendingUploads
+            val localStates = saveCacheRepository.getLocalHistoryCounts().states
             _state.update {
                 it.copy(
                     pendingUploadsCount = pendingUploads,
+                    clearStateCacheLocalHistory = localStates,
                     showClearStateCacheConfirm = pendingUploads == 0
                 )
             }

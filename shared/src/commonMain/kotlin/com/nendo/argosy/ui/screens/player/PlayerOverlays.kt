@@ -31,6 +31,7 @@ import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.Modal
 import com.nendo.argosy.ui.components.WheelPicker
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
 import com.nendo.argosy.ui.theme.Dimens
@@ -134,7 +135,7 @@ private fun QualityOverlay(
             Text(
                 text = stringResource(R.string.media_player_overlay_quality_apply_button),
                 style = MaterialTheme.typography.labelLarge,
-                color = theme.focusAccent,
+                color = theme.accentInk,
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusControl))
                     .background(theme.surfaceElevated)
@@ -278,9 +279,10 @@ private fun OverlayList(
     row: @Composable (Int) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val reduced = reducedMotion()
     LaunchedEffect(selectedIndex) {
         if (itemCount > 0) {
-            listState.animateScrollToItemCentered(selectedIndex.coerceIn(0, itemCount - 1))
+            listState.animateScrollToItemCentered(selectedIndex.coerceIn(0, itemCount - 1), reduced)
         }
     }
     LazyColumn(
@@ -304,19 +306,18 @@ private fun OverlayRow(
 ) {
     val theme = LocalArgosyTheme.current
     val shape = RoundedCornerShape(Dimens.radiusControl)
-    val tint = if (focused) theme.focusAccent else theme.textPrimary
+    val tint = if (focused || selected) theme.accentInk else theme.textPrimary
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.menuRowHeight)
+            .clip(shape)
+            .background(theme.surfaceElevated)
             .argosyFocusIndicators(
                 focused = focused,
                 indicators = FocusIndicators.ListRow,
-                selected = selected,
                 shape = shape
             )
-            .clip(shape)
-            .background(theme.surfaceElevated)
             .clickableNoFocus(onClick = onClick)
             .padding(horizontal = Dimens.spacingMd, vertical = Dimens.spacingSm),
         verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +345,7 @@ private fun OverlayRow(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = theme.focusAccent,
+                tint = theme.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
         }

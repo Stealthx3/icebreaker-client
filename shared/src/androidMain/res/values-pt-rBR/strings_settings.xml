@@ -22,6 +22,8 @@
     <string name="settings_main_section_library">BIBLIOTECA</string>
     <!-- Group heading over the rows for the servers and accounts Argosy talks to. Noun, plural. -->
     <string name="settings_main_section_connections">CONEXÕES</string>
+    <string name="settings_main_network_title">Rede e Bluetooth</string>
+    <string name="settings_main_network_subtitle">Redes Wi-Fi e controles Bluetooth</string>
     <!-- Group heading over the rows about the device and the app itself. Noun. -->
     <string name="settings_main_section_system">SISTEMA</string>
 
@@ -118,6 +120,8 @@
     <string name="settings_installers_ime_select_title">Escolher Teclado Ativo</string>
     <!-- Subtitle of that row. -->
     <string name="settings_installers_ime_select_subtitle">Selecione-o como o teclado que digita</string>
+    <string name="settings_installers_prereleases_title">Incluir pré-lançamentos</string>
+    <string name="settings_installers_prereleases_subtitle">Instalar versões beta e nightly quando forem as mais recentes</string>
     <!-- Row opening the sound settings. Noun. -->
     <string name="settings_main_audio_title">Áudio</string>
     <!-- Second line of that row, listing what is inside. -->
@@ -152,6 +156,46 @@
     <string name="settings_main_bios_title">Arquivos BIOS</string>
     <!-- Row opening the graphics driver settings. "GPU" is the graphics chip. -->
     <string name="settings_main_drivers_title">Drivers de GPU</string>
+    <string name="settings_main_performance_profiles_title">Perfis de desempenho</string>
+    <string name="settings_main_performance_profiles_subtitle_off">Usa os modos do próprio dispositivo</string>
+    <string name="settings_main_performance_profiles_subtitle_on">Limites de CPU e GPU, salvos como perfis por jogo, núcleo ou plataforma</string>
+    <string name="settings_perf_profiles_tuning_title">Ajuste de desempenho</string>
+    <string name="settings_perf_profiles_tuning_subtitle">Aplica os limites de CPU e GPU salvos enquanto um jogo roda</string>
+    <string name="settings_perf_profiles_default_title">Perfil padrão</string>
+    <string name="settings_perf_profiles_default_subtitle">Usado quando nenhum jogo, núcleo ou plataforma tem o próprio</string>
+    <string name="settings_perf_profiles_default_none">Nenhum</string>
+    <string name="settings_perf_profiles_default_stock">Original</string>
+    <string name="settings_perf_profiles_header">Perfis</string>
+    <string name="settings_perf_profiles_summary">%1$s GHz &#183; GPU %2$d MHz</string>
+    <string name="settings_perf_profiles_made_on">Criado em %1$s</string>
+    <string name="settings_perf_profiles_empty">Mova um limite no editor ou no painel rápido e salve para criar seu próprio perfil.</string>
+    <string name="settings_perf_profiles_new_title">Novo perfil</string>
+    <string name="settings_perf_profiles_new_subtitle">Começa com os limites atuais do dispositivo</string>
+    <string name="settings_perf_profiles_new_name">Perfil %1$d</string>
+    <string name="settings_perf_profiles_options_header">Perfil</string>
+    <string name="settings_perf_profiles_action_rename">Renomear</string>
+    <string name="settings_perf_profiles_action_duplicate">Duplicar</string>
+    <string name="settings_perf_profiles_action_delete">Excluir</string>
+    <string name="settings_perf_profiles_rename_title">Renomear perfil</string>
+    <string name="settings_perf_profiles_rename_label">Nome</string>
+    <string name="settings_perf_profiles_rename_confirm">Salvar</string>
+    <string name="settings_perf_profiles_rename_cancel">Cancelar</string>
+    <string name="settings_perf_profiles_delete_title">Excluir perfil?</string>
+    <string name="settings_perf_profiles_delete_message">%1$s será excluído. Jogos, núcleos e plataformas que o usam passam para o próximo perfil da ordem.</string>
+    <string name="settings_perf_profiles_delete_confirm">Excluir</string>
+    <string name="settings_perf_editor_limit_cores">Núcleos %1$d-%2$d</string>
+    <string name="settings_perf_editor_limit_core">Núcleo %1$d</string>
+    <string name="settings_perf_editor_limit_gpu">GPU</string>
+    <string name="settings_perf_editor_limit_ghz">%1$s GHz</string>
+    <string name="settings_perf_editor_limit_mhz">%1$d MHz</string>
+    <string name="settings_perf_editor_limit_stock">Original</string>
+    <string name="settings_perf_editor_save_title">Salvar</string>
+    <string name="settings_perf_editor_save_subtitle_dirty">Grava estes limites no perfil</string>
+    <string name="settings_perf_editor_save_subtitle_clean">Nenhuma alteração não salva</string>
+    <string name="settings_perf_editor_discard_title">Descartar alterações?</string>
+    <string name="settings_perf_editor_discard_message">Os limites alterados em %1$s voltam ao que estava salvo.</string>
+    <string name="settings_perf_editor_discard_confirm">Descartar</string>
+    <string name="settings_perf_editor_discard_keep">Continuar editando</string>
 
     <!-- Row opening the per-console settings. Noun, plural: the consoles Argosy knows about. -->
     <string name="settings_main_platforms_title">Plataformas</string>
@@ -165,13 +209,13 @@
     <string name="settings_main_storage_title">Armazenamento</string>
     <!-- Second line of that row, counting the games held on this device. Adjective describing the
          games, not a command. -->
-    <plurals name="settings_main_storage_subtitle_downloaded">
-        <item quantity="one">%d baixado</item>
-        <item quantity="many">%d baixados</item>
-        <item quantity="other">%d baixados</item>
+    <plurals name="settings_main_storage_subtitle_on_device">
+        <item quantity="one">%d jogo neste dispositivo</item>
+        <item quantity="many">%d jogos neste dispositivo</item>
+        <item quantity="other">%d jogos neste dispositivo</item>
     </plurals>
     <!-- Second line of that row when nothing is on the device. -->
-    <string name="settings_main_storage_subtitle_empty">Nenhum download</string>
+    <string name="settings_main_storage_subtitle_empty">Nenhum jogo neste dispositivo</string>
     <!-- Row opening the play-time hub. "Play" is the noun: time spent playing. -->
     <string name="settings_main_play_time_title">Tempo de Jogo</string>
     <!-- Second line of that row, listing what the hub shows. -->
@@ -273,6 +317,14 @@
     <string name="settings_theme_accent_footer_subtitle">Usar cor de destaque no fundo do rodapé</string>
     <!-- Row title. Noun phrase: how much of the accent colour bleeds into panels and cards. -->
     <string name="settings_theme_tint_bleed_title">Tint de Superfície</string>
+    <string name="settings_theme_section_surfaces">Superfícies</string>
+    <string name="settings_theme_material_title">Material</string>
+    <string name="settings_theme_material_subtitle">Como painéis e menus ficam sobre o plano de fundo. Automático fica translúcido sobre Brilho da capa.</string>
+    <string name="settings_theme_material_auto">Automático</string>
+    <string name="settings_theme_material_solid">Sólido</string>
+    <string name="settings_theme_material_translucent">Translúcido</string>
+    <string name="settings_theme_material_glass">Vidro</string>
+    <string name="settings_theme_material_strength_title">Intensidade do Material</string>
 
     <!-- Row opening the settings for the pattern drawn behind full screens. Noun phrase. -->
     <string name="settings_theme_backdrop_title">Plano de Fundo</string>
@@ -298,6 +350,8 @@
     <!-- Row title. Noun phrase: how large everything in the launcher is drawn. "UI" is the usual
          short form of "user interface". -->
     <string name="settings_interface_ui_scale_title">Escala da UI</string>
+    <string name="settings_interface_reduced_motion">Movimento reduzido</string>
+    <string name="settings_interface_reduced_motion_subtitle">Remove animações, prévias em vídeo e efeitos em loop para um desempenho mais suave em aparelhos mais lentos</string>
     <!-- Row title. Adjective phrase: a shorter bar along the bottom of the screen. -->
     <string name="settings_interface_compact_footer_title">Rodapé Compacto</string>
     <!-- Second line of that row. "Control guide bar" is the strip that says what each button
@@ -349,6 +403,8 @@
     <string name="settings_interface_status_network_title">Rede</string>
     <!-- Second line of that row. Wi-Fi, Ethernet and mobile data each get their own icon. -->
     <string name="settings_interface_status_network_subtitle">Mostrar a conexão atual na barra de status</string>
+    <string name="settings_interface_compact_status_bar_title">Barra de Status Compacta</string>
+    <string name="settings_interface_compact_status_bar_subtitle">Mostrar apenas ícones e o relógio na barra de status</string>
     <!-- Row title. Noun phrase: a short summary of the last play session, shown just before a
          game starts. -->
     <string name="settings_interface_pre_launch_recaps_title">Resumos Pré-Inicialização</string>
@@ -358,6 +414,23 @@
     <string name="settings_interface_monthly_recap_title">Resumo Mensal</string>
     <!-- Second line of that row. -->
     <string name="settings_interface_monthly_recap_subtitle">No início de cada mês, mostrar um resumo do mês anterior na Tela Inicial</string>
+    <string name="settings_interface_section_notifications">Notificações</string>
+    <string name="settings_interface_notifications_title">Notificações</string>
+    <string name="settings_interface_notifications_subtitle">Mostrar avisos do Argosy no launcher e sobre os jogos. Avisos de bateria continuam aparecendo</string>
+    <string name="settings_interface_notify_downloads_finished_title">Downloads concluídos</string>
+    <string name="settings_interface_notify_downloads_finished_subtitle">Mostrar um aviso quando um download terminar</string>
+    <string name="settings_interface_notify_battery_title">Bateria</string>
+    <string name="settings_interface_notify_battery_subtitle" formatted="false">Avisa em 15% e 5%. Os jogos integrados salvam em 5% mesmo assim</string>
+    <string name="settings_interface_notify_charging_title">Carregamento</string>
+    <string name="settings_interface_notify_charging_subtitle">Mostrar um aviso ao conectar ou desconectar o carregador durante o jogo</string>
+    <string name="settings_interface_notify_controllers_title">Controles</string>
+    <string name="settings_interface_notify_controllers_subtitle">Mostrar um aviso quando um controle se conecta, se desconecta ou fica com pouca bateria</string>
+    <string name="settings_interface_notice_corner_title">Posição dos avisos</string>
+    <string name="settings_interface_notice_corner_subtitle">O canto da tela onde os avisos aparecem</string>
+    <string name="settings_interface_notice_corner_top_start">Superior esquerdo</string>
+    <string name="settings_interface_notice_corner_top_end">Superior direito</string>
+    <string name="settings_interface_notice_corner_bottom_start">Inferior esquerdo</string>
+    <string name="settings_interface_notice_corner_bottom_end">Inferior direito</string>
     <!-- Row opening the settings for handhelds with a clip-on grip. Noun phrase. -->
     <string name="settings_interface_controller_grip_title">Empunhadura do controle</string>
     <!-- Second line of that row. -->
@@ -444,6 +517,8 @@
     <string name="settings_navigation_swap_start_select_title">Trocar Start/Select</string>
     <!-- Second line of that row. -->
     <string name="settings_navigation_swap_start_select_subtitle">Inverter as funções dos botões Start e Select</string>
+    <string name="settings_navigation_forget_controller_title">Esquecer este controle</string>
+    <string name="settings_navigation_forget_controller_subtitle">Voltar este controle ao layout e às inversões de botões padrão</string>
     <!-- Row title. Switch: while a game runs, the touchpad on a PlayStation-style controller does
          not act as a mouse on the launcher. -->
     <string name="settings_navigation_ignore_controller_touchpad_title">Ignorar Touchpad nos Jogos</string>
@@ -518,9 +593,11 @@
     <string name="settings_navigation_shortcut_capture_reserved">%1$s move pelos menus e não pode ser atribuído</string>
     <!-- Button hint that closes that dialog without assigning. Verb. -->
     <string name="settings_navigation_shortcut_capture_hint_cancel">Cancelar</string>
-    <string name="settings_navigation_section_system_buttons">Botões do sistema</string>
+    <string name="settings_navigation_section_system_buttons">Atalhos globais</string>
     <string name="settings_navigation_system_hotkeys_title">Combinações de Início e Voltar</string>
     <string name="settings_navigation_system_hotkeys_subtitle">Combinações do controle que funcionam como Início e Voltar enquanto outro app está aberto</string>
+    <string name="settings_navigation_home_button_in_games_title">Segurar Início para trocar de jogo</string>
+    <string name="settings_navigation_home_button_in_games_subtitle">Segure o botão Início do aparelho em um jogo aberto pelo Argosy para abrir o seletor de jogos. Desative para deixar o Início com o aparelho. Requer root</string>
     <string name="settings_navigation_system_hotkeys_access_title">Serviço de acessibilidade</string>
     <string name="settings_navigation_system_hotkeys_access_subtitle">As combinações chegam a outros apps pelo serviço de acessibilidade do Argosy</string>
     <string name="settings_navigation_system_hotkeys_access_on">Ativado</string>
@@ -528,7 +605,7 @@
     <string name="settings_navigation_system_home_title">Início</string>
     <string name="settings_navigation_system_home_subtitle">Segure juntos por 2 segundos. Tocar no botão guia também vai para o Início</string>
     <string name="settings_navigation_system_back_title">Voltar</string>
-    <string name="settings_navigation_system_back_subtitle">Segure os primeiros botões e depois aperte o último. Segurar o botão guia por 1 segundo também volta. Em um jogo, segurar a combinação por 3 segundos abre o painel rápido</string>
+    <string name="settings_navigation_system_back_subtitle">Segure os primeiros botões e depois aperte o último. Em um jogo, segurar a combinação por 3 segundos abre o painel rápido</string>
     <string name="settings_navigation_system_combo_capture_prompt">Segure 2 ou 3 botões em ordem...</string>
 
     <!-- ===== Displays section ===== -->
@@ -585,6 +662,15 @@
     <string name="settings_displays_display_roles_standard">Tela companheira</string>
     <!-- Value of that row: the device\'s main screen, the upper one on a two-screen handheld. -->
     <string name="settings_displays_display_roles_swapped">Tela principal</string>
+    <string name="settings_displays_navigation_menu_title">Menu de Navegação</string>
+    <string name="settings_displays_navigation_menu_subtitle">A tela onde o menu abre. O controle continua comandando a tela de controle.</string>
+    <string name="settings_displays_navigation_menu_control">Tela de controle</string>
+    <string name="settings_displays_navigation_menu_presentation">Tela de apresentação</string>
+    <string name="settings_displays_navigation_menu_screen">Tela %1$d</string>
+    <string name="settings_displays_dock_title">Dock de apps</string>
+    <string name="settings_displays_dock_subtitle">Na tela de apresentação, o dock responde só ao toque.</string>
+    <string name="settings_displays_dock_control">Tela de controle</string>
+    <string name="settings_displays_dock_presentation">Tela de apresentação</string>
 
     <!-- Row opening the screen-by-screen role editor. -->
     <string name="settings_displays_screens_title">Layout de Telas</string>
@@ -807,7 +893,6 @@
     <string name="settings_home_screen_background_mode_game_art">Arte do Jogo</string>
     <!-- Value of that row: the repeating theme pattern. Noun. -->
     <string name="settings_home_screen_background_mode_pattern">Padrão</string>
-
     <!-- Row title. Noun phrase: the picture that comes with a game. -->
     <string name="settings_home_screen_game_artwork_title">Arte do Jogo</string>
     <!-- Second line of that row. -->
@@ -852,6 +937,8 @@
     <string name="settings_home_screen_box_art_title">Capa do Jogo</string>
     <!-- Second line under the home screen box art setting. -->
     <string name="settings_home_screen_box_art_subtitle">Mostra uma caixa 3D para jogos que têm uma</string>
+    <string name="settings_home_screen_edit_home_title">Editar início</string>
+    <string name="settings_home_screen_edit_home_subtitle">Formato da grade, páginas e blocos, editados no próprio início</string>
     <!-- Home box art option: the flat front cover. Keep short; shown in a segmented control. -->
     <string name="settings_home_screen_box_art_option_2d">Capa 2D</string>
     <!-- Home box art option: the game\'s box drawn at an angle. Keep short; shown in a segmented control. -->
@@ -898,10 +985,6 @@
     <string name="settings_saves_secure_saves_subtitle_on">Argosy gerencia e impõe arquivos de save</string>
     <!-- Second line of that row while it is off. -->
     <string name="settings_saves_secure_saves_subtitle_off">Argosy tenta sincronizar saves gerenciados fora do launcher</string>
-    <!-- Value shown in place of the switch when no game server is connected. Adjective. -->
-    <string name="settings_saves_secure_saves_locked_value">Indisponível</string>
-    <!-- Second line of that row when it is unavailable. "RomM" is the server software's name. -->
-    <string name="settings_saves_secure_saves_locked_subtitle">Requer um servidor RomM</string>
 
     <!-- Row title. Noun phrase: how many old saves are kept on the device. -->
     <string name="settings_saves_cache_limit_title">Cache Local de Saves</string>
@@ -1050,7 +1133,7 @@
     <!-- Row title. "Web API Key" is the name RetroAchievements gives this key on its site. -->
     <string name="settings_ra_web_api_key_title">Chave Web API (opcional)</string>
     <!-- Second line of that row: where the key is found and what it does. -->
-    <string name="settings_ra_web_api_key_subtitle">Encontre-a na seção Chaves do seu painel de controle do RetroAchievements. Torna os resumos mais rápidos e ricos.</string>
+    <string name="settings_ra_web_api_key_subtitle">Encontre-a na seção Chaves do seu painel de controle do RetroAchievements. Torna os resumos mais rápidos e ricos, e mostra os comentários das conquistas.</string>
     <!-- Trailing value of that row when no key is stored. -->
     <string name="settings_ra_web_api_key_value_not_set">Não definida</string>
     <!-- Trailing value when a key is stored but too short to show its end. Adjective. -->
@@ -1109,6 +1192,7 @@
     <string name="settings_ra_play_mode_subtitle_casual">Permite save states, cheats e rewind. Ganhe conquistas softcore.</string>
     <!-- Second line of that row in the strict mode. -->
     <string name="settings_ra_play_mode_subtitle_hardcore">Desativa save states, cheats e rewind. Ganhe conquistas hardcore.</string>
+    <string name="settings_ra_play_mode_subtitle_hardcore_softcore_unlocks">Desativa save states, cheats e rewind. O RetroAchievements registra os desbloqueios como softcore até aprovar o Argosy para hardcore.</string>
     <!-- Second line of that row for any other stored value. -->
     <string name="settings_ra_play_mode_subtitle_default">Modo preferido ao iniciar um jogo</string>
 
@@ -1171,11 +1255,33 @@
     <string name="settings_bios_empty_notice">Nenhum arquivo BIOS sincronizado ainda. Sincronize sua biblioteca para descobrir o firmware disponível.</string>
     <!-- Note under the list. The word in quotes must match settings_bios_summary_distribute. -->
     <string name="settings_bios_footer_note">Arquivos BIOS são baixados do seu servidor RomM e armazenados localmente. Use \'Distribuir\' para copiá-los para os diretórios do emulador.</string>
+    <string name="settings_bios_empty_notice_local">Coloque os arquivos de BIOS em uma pasta chamada bios dentro da sua pasta de jogos ou da pasta de uma plataforma e depois selecione Procurar arquivos de BIOS neste dispositivo.</string>
+    <string name="settings_bios_footer_note_local">O Argosy copia os arquivos de BIOS da sua pasta de jogos para o emulador integrado. Emuladores externos leem o firmware das próprias pastas de BIOS.</string>
+    <string name="settings_bios_find_local_title">Procurar arquivos de BIOS neste dispositivo</string>
+    <string name="settings_bios_find_local_subtitle">Procura nas pastas bios da sua pasta de jogos e das pastas de plataforma dela</string>
+    <string name="settings_bios_find_local_searching">Procurando na sua pasta de jogos...</string>
+    <string name="settings_bios_find_local_no_folder">Nenhuma pasta de jogos definida. Escolha uma em Configurações > Armazenamento e procure de novo.</string>
+    <string name="settings_bios_find_local_none_added">Nenhum arquivo de BIOS novo encontrado</string>
+    <plurals name="settings_bios_find_local_added">
+        <item quantity="one">%d arquivo de BIOS adicionado</item>
+        <item quantity="many">%d arquivos de BIOS adicionados</item>
+        <item quantity="other">%d arquivos de BIOS adicionados</item>
+    </plurals>
+    <plurals name="settings_bios_find_local_wrong_version">
+        <item quantity="one">%1$d arquivo é uma versão diferente da que o emulador integrado lê: %2$s</item>
+        <item quantity="many">%1$d arquivos são uma versão diferente da que o emulador integrado lê: %2$s</item>
+        <item quantity="other">%1$d arquivos são uma versão diferente da que o emulador integrado lê: %2$s</item>
+    </plurals>
+    <string name="settings_bios_firmware_from_device">Deste dispositivo</string>
 
     <!-- Value beside one file that is already on the device. Adjective. -->
     <string name="settings_bios_firmware_downloaded">Baixado</string>
     <!-- Value beside one file that is being fetched right now. Verb phrase. -->
     <string name="settings_bios_firmware_downloading">Baixando...</string>
+    <string name="settings_bios_firmware_removed">Removido</string>
+    <string name="settings_bios_prune_confirm_title">Remover deste dispositivo?</string>
+    <string name="settings_bios_prune_confirm_message">%1$s será apagado deste dispositivo e ignorado ao baixar os arquivos de BIOS em conjunto. Selecione-o de novo para baixá-lo. As cópias já entregues aos emuladores continuam onde estão.</string>
+    <string name="settings_bios_prune_confirm_action">Remover</string>
 
     <!-- Heading of the card summarising the BIOS files. Noun phrase. -->
     <string name="settings_bios_summary_title">Status do BIOS</string>
@@ -1223,6 +1329,8 @@
     <string name="settings_bios_distribute_failure_keys_mismatch">As chaves não correspondem a este firmware</string>
     <string name="settings_bios_distribute_failure_emulator_missing">Emulador não instalado</string>
     <string name="settings_bios_distribute_failure_install_failed">Não foi possível instalar</string>
+    <string name="settings_bios_distribute_pick_firmware_in_emulator">Chaves instaladas. Escolha o zip do firmware da pasta BIOS nas configurações do emulador</string>
+    <string name="settings_bios_distribute_pick_keys_and_firmware_in_emulator">Escolha prod.keys e o zip do firmware da pasta BIOS nas configurações do emulador</string>
 
     <!-- Heading shown when a BIOS download run finished with some files missing. -->
     <string name="settings_bios_download_failed_title">Alguns Arquivos Não Foram Baixados</string>
@@ -1276,41 +1384,6 @@
 
     <!-- ===== Permissions section ===== -->
 
-    <!-- Paragraph at the top of the permissions list. "Argosy" is this app's name. -->
-    <string name="settings_permissions_intro">O Argosy requer certas permissões para fornecer funcionalidade completa. Toque em cada permissão para conceder acesso.</string>
-    <!-- Card title. Noun phrase naming the permission to read and write files. -->
-    <string name="settings_permissions_storage_title">Acesso ao Armazenamento</string>
-    <!-- Body of that card. "ROM" is the usual term for a game file dumped from a cartridge or
-          disc; leave it untranslated. -->
-    <string name="settings_permissions_storage_description">Necessário para baixar jogos, sincronizar arquivos de save e acessar arquivos ROM no seu dispositivo.</string>
-    <!-- Card title. Noun phrase naming Android's permission to see which app is in front. -->
-    <string name="settings_permissions_usage_stats_title">Acesso às Estatísticas de Uso</string>
-    <!-- Body of that card. -->
-    <string name="settings_permissions_usage_stats_description">Permite rastreamento preciso do tempo de jogo e retomada perfeita da sessão ao alternar entre aplicativos.</string>
-    <!-- Card title. Noun, plural, naming the permission to post notifications. -->
-    <string name="settings_permissions_notifications_title">Notificações</string>
-    <!-- Body of that card. -->
-    <string name="settings_permissions_notifications_description">Mostra o progresso do download ao baixar jogos em segundo plano.</string>
-    <!-- Card title. Noun phrase naming the permission to change device settings. -->
-    <string name="settings_permissions_write_settings_title">Acesso às Configurações do Sistema</string>
-    <!-- Body of that card. "Quick Settings panel" is Argosy's own small settings overlay. -->
-    <string name="settings_permissions_write_settings_description">Permite controlar o modo de desempenho e configurações do ventilador a partir do painel de Configurações Rápidas.</string>
-    <!-- Card title. Noun phrase naming the permission to read what is on screen. -->
-    <string name="settings_permissions_screen_capture_title">Captura de Tela</string>
-    <!-- Body of that card. "LED" is the light strip on some handhelds. -->
-    <string name="settings_permissions_screen_capture_description">Ativa iluminação LED ambiente para amostrar cores da tela enquanto joga.</string>
-    <!-- Card title. Noun phrase naming Android's permission to draw on top of other apps. -->
-    <string name="settings_permissions_display_overlay_title">Sobreposição de Tela sobre Outros Aplicativos</string>
-    <!-- Body of that card. -->
-    <string name="settings_permissions_display_overlay_description">Mostra notificações de detecção de save enquanto joga em emuladores externos.</string>
-    <!-- Card title. Names Android's accessibility service setting for Argosy. -->
-    <string name="settings_permissions_accessibility_title">Serviço de Acessibilidade</string>
-    <!-- Body of that card. "Silent" means taken without a sound or visible capture prompt. -->
-    <string name="settings_permissions_accessibility_description">Permite abrir o painel rápido sobre outros emuladores e capturas de save silenciosas</string>
-    <!-- Card title. Noun phrase naming Argosy's animated wallpaper, which Android asks the user to apply once. -->
-    <string name="settings_permissions_live_wallpaper_title">Tela de Bloqueio Animada</string>
-    <!-- Body of that card. -->
-    <string name="settings_permissions_live_wallpaper_description">Permitir que o Argosy aplique uma tela de bloqueio animada.</string>
     <!-- %1$s is a root or system-access app name, such as Magisk or Shizuku -->
     <string name="settings_permissions_privileged_title">Acesso via %1$s</string>
     <string name="settings_permissions_privileged_description_off">Permitir que o Argosy acesse as pastas de save dos emuladores em Android/data.</string>
@@ -1323,8 +1396,6 @@
     <string name="settings_lock_screen_wallpaper_label">Biblioteca Argosy</string>
     <!-- Description of that wallpaper in Android's wallpaper picker, which Argosy opens on startup while Lock Screen Art is on. -->
     <string name="settings_lock_screen_wallpaper_description">Permitir que o Argosy aplique uma tela de bloqueio animada.</string>
-    <!-- Line under the list. %1$d is how many permissions were given, %2$d how many there are. -->
-    <string name="settings_permissions_status_footer">Status: %1$d/%2$d permissões concedidas</string>
 
     <!-- ===== About section ===== -->
 
@@ -1366,7 +1437,7 @@
     <!-- Second line of that row before any check has run. Verb phrase. -->
     <string name="settings_about_update_subtitle_idle">Verificar novas versões</string>
     <!-- Button that fetches the new version. Verb. -->
-    <string name="settings_about_update_action_download">Baixar</string>
+    <string name="settings_about_update_action_install">Instalar</string>
     <!-- Button that asks the update server. Verb. -->
     <string name="settings_about_update_action_check">Verificar</string>
     <!-- Button that opens the list of what changed. Noun. -->
@@ -1396,6 +1467,9 @@
     <!-- Second line of that row. "Rooted" describes a device whose owner has full system access.
           "RAM" is the device's working memory. -->
     <string name="settings_about_systemize_subtitle">O Argosy pode ser forçado a fechar quando um emulador exigente usa a maior parte da RAM. Isso torna o Argosy um app do sistema para que não seja mais encerrado. Precisa de root.</string>
+    <string name="settings_about_unsystemize_title">Remover dos apps do sistema</string>
+    <string name="settings_about_unsystemize_subtitle">Torna o Argosy um app comum de novo para que possa ser desinstalado. Seus jogos, saves e configurações ficam. Precisa de root e de uma reinicialização.</string>
+    <string name="settings_about_system_image_subtitle">O Android deste dispositivo já inclui o Argosy como app do sistema, então ele continua rodando com emuladores exigentes.</string>
     <!-- Row that closes and reopens the app. Verb. -->
     <string name="settings_about_restart_title">Reiniciar o Argosy</string>
     <!-- Second line of that row. -->
@@ -1447,7 +1521,7 @@
     <!-- Row title. Noun phrase: the pattern drawn behind full screens. -->
     <string name="settings_backdrop_enabled_title">Plano de Fundo</string>
     <!-- Second line of that row. "Companion screen" is the second display. -->
-    <string name="settings_backdrop_enabled_subtitle">Padrão repetido atrás dos menus e da tela secundária</string>
+    <string name="settings_backdrop_enabled_subtitle">Exibido atrás dos menus e da tela secundária</string>
 
     <!-- Row title. Noun: which repeating shape is drawn. -->
     <string name="settings_backdrop_preset_title">Padrão</string>
@@ -1461,6 +1535,7 @@
     <string name="settings_backdrop_preset_icon_grid">Grade de Ícones</string>
     <!-- Value of that row: console logos. Noun, plural. -->
     <string name="settings_backdrop_preset_platforms">Plataformas</string>
+    <string name="settings_backdrop_preset_cover_glow">Brilho da capa</string>
 
     <!-- Row title. Noun: how closely the pattern is packed. -->
     <string name="settings_backdrop_density_title">Densidade</string>
@@ -1588,6 +1663,7 @@
     <string name="settings_music_toggle_subtitle">Tocar música enquanto usa o launcher</string>
     <!-- Row title. Noun: how loud that music is. -->
     <string name="settings_music_volume_title">Volume</string>
+    <string name="settings_music_game_volume_title">Volume da música nos jogos</string>
 
     <!-- Row opening the list of tracks. Noun phrase. -->
     <string name="settings_music_playlist_title">Playlist de músicas</string>
@@ -1879,6 +1955,8 @@
     <!-- Second line of that row. A game with updates or DLC is stored as a folder; some frontends
          only recognise it when the folder name matches the game file, extension included. -->
     <string name="settings_storage_folder_name_from_rom_subtitle">Nomeie a pasta do jogo pela sua ROM principal, incluindo a extensão, para que outros frontends o reconheçam. Aplica-se a novos downloads.</string>
+    <string name="settings_storage_platform_folders_from_server_title">Usar nomes de pasta do servidor</string>
+    <string name="settings_storage_platform_folders_from_server_subtitle">Nomeie cada pasta de plataforma como o seu servidor RomM faz, para que esta biblioteca siga a organização do servidor.</string>
 
     <!-- Row that empties the library records. Verb phrase. -->
     <string name="settings_storage_reset_library_title">Redefinir Biblioteca</string>
@@ -1912,9 +1990,9 @@
 
     <!-- Total at the top, counting the games on the device. Adjective describing them. -->
     <plurals name="settings_storage_games_totals_count">
-        <item quantity="one">%d baixado</item>
-        <item quantity="many">%d baixados</item>
-        <item quantity="other">%d baixados</item>
+        <item quantity="one">%d jogo neste dispositivo</item>
+        <item quantity="many">%d jogos neste dispositivo</item>
+        <item quantity="other">%d jogos neste dispositivo</item>
     </plurals>
     <!-- Line under that total. %1$s is an amount of space, already formatted. -->
     <string name="settings_storage_games_totals_used">%1$s utilizado</string>
@@ -1931,15 +2009,15 @@
     <!-- Body under that heading. -->
     <string name="settings_storage_games_empty_computing_message">Os tamanhos por plataforma aparecerão aqui após a verificação.</string>
     <!-- Heading shown when no game is on the device. -->
-    <string name="settings_storage_games_empty_title">Nenhum jogo baixado</string>
+    <string name="settings_storage_games_empty_title">Nenhum jogo neste dispositivo</string>
     <!-- Body under that heading. -->
-    <string name="settings_storage_games_empty_message">Baixe jogos da sua biblioteca e o uso por plataforma aparecerá aqui.</string>
+    <string name="settings_storage_games_empty_message">Os jogos deste dispositivo aparecem aqui com o uso por plataforma.</string>
 
     <!-- Figure on one console's row, counting its games on the device. -->
     <plurals name="settings_storage_games_platform_count">
-        <item quantity="one">%d baixado</item>
-        <item quantity="many">%d baixados</item>
-        <item quantity="other">%d baixados</item>
+        <item quantity="one">%d jogo</item>
+        <item quantity="many">%d jogos</item>
+        <item quantity="other">%d jogos</item>
     </plurals>
 
     <!-- ===== Storage: media ===== -->
@@ -2029,9 +2107,9 @@
     <!-- Shown while the per-game figures are being fetched. -->
     <string name="settings_storage_platform_games_loading">Carregando...</string>
     <!-- Heading shown when this console has no games on the device. -->
-    <string name="settings_storage_platform_games_empty_title">Nenhum jogo baixado</string>
+    <string name="settings_storage_platform_games_empty_title">Nenhum jogo neste dispositivo</string>
     <!-- Body under that heading. %1$s is the console's name. -->
-    <string name="settings_storage_platform_games_empty_message">Jogos baixados para %1$s aparecem aqui com uma divisão por categoria.</string>
+    <string name="settings_storage_platform_games_empty_message">Jogos de %1$s neste dispositivo aparecem aqui com uma divisão por categoria.</string>
     <string name="settings_storage_platform_games_tab_empty_message">Nenhum jogo de %1$s está armazenado aqui.</string>
     <plurals name="settings_storage_platform_games_summary">
         <item quantity="one">%1$d jogo, %2$s</item>
@@ -2104,6 +2182,7 @@
     <string name="settings_caches_pending_uploads_subtitle_online">Sincronizar agora antes de limpar caches de sincronização</string>
     <!-- Second line of that row while it cannot. -->
     <string name="settings_caches_pending_uploads_subtitle_offline">Reconecte ao servidor para sincronizar</string>
+    <string name="settings_caches_pending_uploads_search_label">Saves aguardando envio</string>
 
     <!-- Row that empties the stored save copies. Verb phrase. -->
     <string name="settings_caches_save_cache_title">Redefinir Cache de Saves</string>
@@ -2395,9 +2474,9 @@
     <string name="settings_steam_reset_library_subtitle">Remover todos os jogos sincronizados da Steam</string>
 
     <!-- Heading of the panel shown before the helper app is installed. -->
-    <string name="settings_steam_gn_required_title">GameNative Necessário</string>
+    <string name="settings_steam_gn_required_title">GameNative ou DroidDeck Necessário</string>
     <!-- Body of that panel. "Argosy" is this app's name. -->
-    <string name="settings_steam_gn_required_message">Os jogos da Steam são instalados e iniciados através do GameNative, DroidDeck ou GameHub. Instale um deles antes de continuar.</string>
+    <string name="settings_steam_gn_required_message">Os jogos da Steam são instalados e iniciados através do GameNative ou DroidDeck. Instale um deles antes de continuar.</string>
     <!-- Button on that panel. Verb phrase. -->
     <string name="settings_steam_gn_required_action">Instalar GameNative</string>
 
@@ -2969,6 +3048,8 @@
     <string name="settings_builtin_controls_limit_hotkeys_title">Limitar atalhos ao Jogador 1</string>
     <!-- Second line of that row. -->
     <string name="settings_builtin_controls_limit_hotkeys_subtitle">Somente o controle do jogador 1 pode acionar os atalhos</string>
+    <string name="settings_builtin_controls_confirm_return_title">Confirmar volta ao Argosy</string>
+    <string name="settings_builtin_controls_confirm_return_subtitle">Perguntar antes de sair do jogo com Home</string>
     <!-- Row title. Noun phrase: the controller's Select button reaching the app as Back. "Select"
          and "Back" are button names. -->
     <string name="settings_builtin_controls_select_as_back_title">Select como Voltar</string>
@@ -3256,6 +3337,9 @@
     <string name="settings_emulators_check_updates_subtitle">Verificar atualizações de emuladores</string>
     <string name="settings_emulators_platform_disabled">Desativada</string>
     <string name="settings_emulators_platform_no_games">Nenhum jogo</string>
+    <string name="settings_emulators_platform_source_device">Neste dispositivo</string>
+    <string name="settings_emulators_platform_source_server">Do RomM</string>
+    <string name="settings_emulators_platform_subtitle_with_source">%1$s - %2$s</string>
     <string name="settings_emulators_platform_unconfigured">Não configurado</string>
     <string name="settings_emulators_platform_update_badge">Atualizar</string>
     <string name="settings_platform_section_emulator">Emulador</string>
@@ -3271,6 +3355,7 @@
     <string name="settings_platform_core_title">Core</string>
     <string name="settings_platform_core_default">Padrão</string>
     <string name="settings_platform_core_netplay_tag">Netplay</string>
+    <string name="settings_platform_core_no_save_sync_desc">Sem sincronização de saves</string>
     <string name="settings_platform_extension_title">Extensão do arquivo</string>
     <string name="settings_platform_extension_default">Padrão</string>
     <string name="settings_platform_display_target_title">Destino da tela</string>
@@ -3291,8 +3376,70 @@
     <string name="settings_platform_builtin_saves_subtitle">Substituições de save state e pasta</string>
     <string name="settings_platform_core_options_title">Opções de core</string>
     <string name="settings_platform_core_options_subtitle">Configurações por core para esta plataforma</string>
+    <string name="settings_platform_emulator_options_title">Opções do emulador</string>
+    <string name="settings_platform_emulator_options_subtitle">Arquivos de configuração e seus valores</string>
+    <string name="settings_platform_peanuts_build_folder_title">Pasta de compilações do Peanuts</string>
+    <string name="settings_platform_peanuts_build_folder_unset">Não definida. As compilações são procuradas na pasta de jogos do Switch.</string>
+
+    <!-- ===== Emulator options submenu ===== -->
+    <string name="settings_emulator_options_header">OPÇÕES DO EMULADOR</string>
+    <string name="settings_emulator_options_section_access">Acesso</string>
+    <string name="settings_emulator_options_emulator">Emulador</string>
+    <string name="settings_emulator_options_loading">Lendo arquivos de configuração</string>
+    <string name="settings_emulator_options_unsupported_title">Sem suporte</string>
+    <string name="settings_emulator_options_unsupported_message">O Argosy não lê os arquivos de configuração deste emulador</string>
+    <string name="settings_emulator_options_failed_title">Não foi possível ler os arquivos de configuração</string>
+    <string name="settings_emulator_options_failed_retry">Tentar novamente</string>
+    <string name="settings_emulator_options_data_folder">Pasta de dados</string>
+    <string name="settings_emulator_options_data_folder_none">Nenhum volume de armazenamento encontrado</string>
+    <string name="settings_emulator_options_read_access">Acesso de leitura</string>
+    <string name="settings_emulator_options_read_none">Nenhum</string>
+    <string name="settings_emulator_options_route_file_access">Acesso direto a arquivos</string>
+    <string name="settings_emulator_options_route_alt_access">Acesso alternativo a arquivos</string>
+    <string name="settings_emulator_options_route_root">Root</string>
+    <string name="settings_emulator_options_route_app_data_shell">Acesso via shell</string>
+    <string name="settings_emulator_options_editing">Edição</string>
+    <string name="settings_emulator_options_edit_available">Disponível via root</string>
+    <string name="settings_emulator_options_edit_needs_root">Requer root</string>
+    <string name="settings_emulator_options_driver_system">Driver do sistema</string>
+    <string name="settings_emulator_options_edit_probe_failed">O root falhou na verificação de segurança</string>
+    <string name="settings_emulator_options_no_access_title">Sem acesso de leitura</string>
+    <string name="settings_emulator_options_no_access_message">O Argosy não consegue ler a pasta de dados deste emulador</string>
+    <string name="settings_emulator_options_file_read">Lido</string>
+    <string name="settings_emulator_options_file_missing">Ausente</string>
+    <string name="settings_emulator_options_file_blocked">Ilegível</string>
+    <string name="settings_emulator_options_file_modified">Modificado em %1$s</string>
+    <string name="settings_emulator_options_value_default">Padrão</string>
+    <string name="settings_emulator_options_value_with_default">%1$s (padrão)</string>
+    <string name="settings_emulator_options_value_hidden">Oculto</string>
+    <string name="settings_emulator_options_value_unknown">Desconhecido</string>
+    <string name="settings_emulator_options_other_keys_title">Outras chaves</string>
+    <plurals name="settings_emulator_options_other_keys_count">
+        <item quantity="one">%d chave</item>
+        <item quantity="many">%d chaves</item>
+        <item quantity="other">%d chaves</item>
+    </plurals>
+    <string name="settings_emulator_options_footer_files">Arquivos</string>
+    <string name="settings_emulator_options_edit_applying">Aplicando a alteração</string>
+    <string name="settings_emulator_options_option_blocked">%1$s (%2$s)</string>
+    <string name="settings_emulator_options_undo_title">Desfazer alteração</string>
+    <string name="settings_emulator_options_undo_subtitle">Voltar %1$s ao que era</string>
+    <string name="settings_emulator_options_edit_confirm_title">Fechar o emulador?</string>
+    <string name="settings_emulator_options_edit_confirm_message">O Argosy fecha o %1$s para alterar as configurações dele. O progresso não salvo de um jogo em andamento é perdido.</string>
+    <string name="settings_emulator_options_edit_confirm_action">Fechar e alterar</string>
+    <string name="settings_emulator_options_edit_failed_title">Não foi possível alterar %1$s</string>
+    <string name="settings_emulator_options_edit_failed_not_allowed">Esse valor não é permitido aqui</string>
+    <string name="settings_emulator_options_edit_failed_no_route">Alterar as configurações exige root</string>
+    <string name="settings_emulator_options_edit_failed_missing">O arquivo de configurações não existe</string>
+    <string name="settings_emulator_options_edit_failed_unreadable">Não foi possível ler o arquivo de configurações</string>
+    <string name="settings_emulator_options_edit_failed_running">O emulador não fechou</string>
+    <string name="settings_emulator_options_edit_failed_write">Não foi possível gravar o arquivo de configurações</string>
+    <string name="settings_emulator_options_edit_failed_verify">A alteração não se manteve e o arquivo voltou ao que era</string>
+    <string name="settings_emulator_options_edit_failed_no_backup">Não resta nenhuma cópia salva para desfazer</string>
+    <string name="settings_emulator_options_edit_failed_changed_since">O emulador alterou esta configuração desde então</string>
+    <string name="settings_emulator_options_edit_failed_game_running">Há um jogo em execução neste emulador. Feche o jogo primeiro</string>
     <string name="settings_platform_stat_total_games">Jogos na biblioteca</string>
-    <string name="settings_platform_stat_downloaded">Baixados</string>
+    <string name="settings_platform_stat_downloaded">Neste dispositivo</string>
     <string name="settings_platform_stat_favorites">Favoritos</string>
     <string name="settings_platform_stat_play_time">Tempo de jogo</string>
     <string name="settings_platform_stat_sync">Sincronização</string>
@@ -3335,13 +3482,19 @@
     <string name="settings_platform_memcard_unselected_subtitle">Vários cartões de memória encontrados. Escolha o que a sincronização de saves utiliza.</string>
     <string name="settings_platform_sync_toggle_title">Sincronização ativada</string>
     <string name="settings_platform_sync_toggle_subtitle">Incluir esta plataforma na sincronização da biblioteca</string>
+    <string name="settings_platform_library_visibility_title">Mostrar na biblioteca</string>
+    <string name="settings_platform_library_visibility_subtitle">Listar os jogos desta plataforma no Início e na Biblioteca</string>
+    <string name="settings_platform_stat_source">Origem</string>
     <string name="settings_platform_combine_content_title">Combinar conteúdo</string>
     <string name="settings_platform_combine_content_subtitle">Todos os jogos em uma pasta, todas as atualizações e DLCs em extcontent</string>
+    <string name="settings_platform_decompress_nsw_title">Converter NSZ e XCZ</string>
+    <string name="settings_platform_decompress_nsw_subtitle">Os downloads são descompactados para NSP e XCI</string>
     <string name="settings_platform_skip_full_sync_title">Ignorar na sincronização completa</string>
     <string name="settings_platform_skip_full_sync_subtitle">A sincronização incremental ainda verifica alterações</string>
     <string name="settings_platform_sync_now_title">Sincronizar agora</string>
     <string name="settings_platform_sync_now_busy">Sincronização em andamento...</string>
     <string name="settings_platform_sync_now_subtitle">Sincronizar esta plataforma com o RomM</string>
+    <string name="settings_platform_sync_now_offline">Indisponível enquanto o servidor estiver offline</string>
     <string name="settings_platform_download_defaults_title">Padrões de download</string>
     <string name="settings_platform_download_defaults_subtitle">Tipos de arquivo pré-selecionados</string>
     <string name="settings_platform_download_defaults_modal_title">PADRÕES DE DOWNLOAD</string>
@@ -3539,7 +3692,16 @@
     <string name="settings_platform_filters_empty">Nenhuma plataforma disponível</string>
     <string name="settings_platform_filters_no_games">Nenhum jogo</string>
     <string name="settings_romm_config_server_url_label">URL do servidor</string>
-    <string name="settings_romm_config_server_url_placeholder">https://romm.example.com</string>
+    <string name="settings_romm_config_url_keyboard_submit">Concluído</string>
+    <string name="settings_romm_config_pairing_code_keyboard_label">Código de pareamento</string>
+    <string name="settings_romm_config_pairing_code_keyboard_submit">Concluído</string>
+    <string name="settings_jellyfin_config_keyboard_submit">Salvar</string>
+    <string name="settings_jellyfin_signin_username_keyboard_submit">Concluído</string>
+    <string name="settings_jellyfin_signin_password_keyboard_submit">Entrar</string>
+    <string name="settings_ra_login_username_keyboard_submit">Concluído</string>
+    <string name="settings_ra_login_password_keyboard_submit">Concluído</string>
+    <string name="settings_ra_proxy_address_keyboard_submit">Concluído</string>
+    <string name="settings_steam_add_game_keyboard_submit">Adicionar</string>    <string name="settings_romm_config_server_url_placeholder">https://romm.example.com</string>
     <string name="settings_romm_config_auth_method_title">Método de autenticação</string>
     <string name="settings_romm_config_auth_method_device">Emparelhamento de dispositivos</string>
     <string name="settings_romm_config_auth_method_pairing_code">Código de emparelhamento</string>
@@ -3551,8 +3713,6 @@
     <string name="settings_romm_config_connect_title">Conectar</string>
     <string name="settings_romm_config_connect_device_subtitle">Gerar um código QR de emparelhamento</string>
     <string name="settings_romm_config_connect_subtitle">Conectar ao servidor RomM</string>
-    <string name="settings_romm_config_scan_title">Escanear código QR</string>
-    <string name="settings_romm_config_scan_subtitle">Escanear o código QR de emparelhamento na interface web do RomM</string>
     <string name="settings_romm_config_certificate_title">Adicionar certificado</string>
     <string name="settings_romm_config_certificate_subtitle">Confiar em um servidor com autoridade de certificação privada</string>
     <string name="settings_romm_config_certificate_import_failed">Esse arquivo não é um certificado legível.</string>
@@ -3670,6 +3830,43 @@
     <string name="settings_shader_picker_hint_cancel">Cancelar</string>
     <string name="settings_shader_picker_custom_badge">Personalizado</string>
     <string name="settings_shader_picker_download_badge">Baixar</string>
+    <string name="settings_shader_picker_failed_badge">Falhou</string>
+    <string name="settings_shader_picker_remote_loading">Carregando predefinições online</string>
+    <string name="settings_shader_picker_remote_failed">Predefinições online indisponíveis</string>
+    <string name="settings_shader_picker_sources_header">Suas fontes</string>
+    <string name="settings_shader_picker_action_add_github">Adicionar do GitHub</string>
+    <string name="settings_shader_picker_action_import_file">Importar arquivo</string>
+    <string name="settings_shader_picker_source_loading">Carregando</string>
+    <string name="settings_shader_picker_source_failed">Indisponível, selecione para tentar de novo</string>
+    <string name="settings_shader_picker_source_empty">Nenhuma predefinição compatível</string>
+    <string name="settings_shader_picker_hint_remove_source">Remover</string>
+    <string name="settings_shader_picker_importing">Importando</string>
+    <string name="settings_shader_import_error_missing">Falha na importação. Arquivos ausentes: %1$s</string>
+    <string name="settings_shader_import_error_no_presets">O arquivo compactado não tem predefinições .glslp ou .slangp</string>
+    <string name="settings_shader_import_error_failed">Não foi possível importar este arquivo</string>
+    <string name="settings_shader_import_browser_title">Importar shader</string>
+    <string name="settings_shader_source_entry_title">Adicionar do GitHub</string>
+    <string name="settings_shader_source_entry_field">URL do repositório</string>
+    <string name="settings_shader_source_entry_placeholder">github.com/owner/repo</string>
+    <string name="settings_shader_source_entry_message">Lista as predefinições .glslp e .slangp de um repositório do GitHub. Adicione /tree/branch/folder para um só branch ou pasta.</string>
+    <string name="settings_shader_source_entry_add">Adicionar</string>
+    <string name="settings_shader_source_entry_cancel">Cancelar</string>
+    <string name="settings_shader_source_error_invalid">Digite a URL de um repositório do GitHub, como github.com/owner/repo</string>
+    <string name="settings_shader_source_error_builtin">A biblioteca de shaders já inclui este repositório</string>
+    <string name="settings_shader_source_remove_title">Remover %1$s?</string>
+    <string name="settings_shader_source_remove_message">As predefinições baixadas dele continuam instaladas.</string>
+    <string name="settings_shader_source_remove_confirm">Remover</string>
+    <string name="settings_shader_picker_library_header">Biblioteca de shaders</string>
+    <plurals name="settings_shader_picker_library_presets">
+        <item quantity="one">%d predefinição</item>
+        <item quantity="many">%d predefinições</item>
+        <item quantity="other">%d predefinições</item>
+    </plurals>
+    <plurals name="settings_shader_picker_library_installed">
+        <item quantity="one">%d instalada</item>
+        <item quantity="many">%d instaladas</item>
+        <item quantity="other">%d instaladas</item>
+    </plurals>
     <string name="settings_sound_picker_hint_select">Selecionar</string>
     <string name="settings_sound_picker_hint_close">Fechar</string>
     <string name="settings_app_picker_title">Selecionar Aplicativo - %1$s</string>
@@ -3703,6 +3900,11 @@
     <string name="settings_hard_reset_keeps_synced_saves">Partidas salvas já sincronizadas no servidor</string>
     <string name="settings_hard_reset_keeps_emulator_apps">Aplicativos de emulador e seus próprios dados de save</string>
     <string name="settings_hard_reset_keeps_music">Sua pasta de músicas</string>
+    <plurals name="settings_hard_reset_local_history">
+        <item quantity="one">%1$d save ou state em cache de um jogo sem servidor não tem outra cópia e será excluído</item>
+        <item quantity="many">%1$d saves e states em cache de jogos sem servidor não têm outra cópia e serão excluídos</item>
+        <item quantity="other">%1$d saves e states em cache de jogos sem servidor não têm outra cópia e serão excluídos</item>
+    </plurals>
     <string name="settings_hard_reset_sync_first_connected">Sincronize-os primeiro; redefini-los agora os descartaria para sempre.</string>
     <string name="settings_hard_reset_sync_first_disconnected">Reconecte ao servidor e sincronize-os primeiro; redefini-los agora os descartaria para sempre.</string>
     <string name="settings_hard_reset_in_progress">Resetando...</string>
@@ -3781,7 +3983,6 @@
     <string name="settings_accounts_delegate_blocker_unknown_account">Essa conta não está mais neste dispositivo.</string>
     <string name="settings_steam_delegate_invalid_app_id">Insira um ID de aplicativo Steam válido.</string>
     <string name="settings_jellyfin_delegate_config_error_empty">Digite um endereço de servidor</string>
-    <string name="settings_jellyfin_delegate_config_error_scheme">O endereço deve começar com http:// ou https://</string>
     <string name="settings_jellyfin_delegate_signin_error_empty">Digite seu nome de usuário e senha</string>
     <string name="settings_server_delegate_signout_switch_in_progress">A troca de conta ainda está finalizando. Tente novamente em instantes.</string>
     <string name="settings_server_delegate_signout_refused">Ainda conectado: %1$s não pôde ser enviado ao seu servidor. Reconecte e sincronize, e em seguida saia.</string>
@@ -3800,7 +4001,7 @@
     <string name="settings_systemize_dialog_detected_device">Dispositivo detectado: %1$s</string>
     <string name="settings_systemize_dialog_next_steps_heading">Próximos passos</string>
     <string name="settings_systemize_dialog_step_format">%1$d. %2$s</string>
-    <string name="settings_systemize_dialog_success_footnote">Necessita de um dispositivo com root. A alteração é reversível: remova o módulo Magisk chamado &quot;Argosy Systemize&quot; e reinicie. Se o texto do menu for diferente, o arquivo do script ainda está correto; basta apontar a opção de executar como root para ele.</string>
+    <string name="settings_systemize_dialog_success_footnote">Necessita de um dispositivo com root. Para desfazer depois, use Remover dos apps do sistema nesta página; seus dados ficam. Se o texto do menu for diferente, o arquivo do script ainda está correto; basta apontar a opção de executar como root para ele.</string>
     <string name="settings_systemize_dialog_error_title">Não foi possível salvar o script</string>
     <string name="settings_systemize_dialog_error_hint">O acesso ao armazenamento pode estar indisponível. Conceda acesso a todos os arquivos nas configurações e tente novamente.</string>
     <string name="settings_root_script_write_failed">Não foi possível gravar o script</string>
@@ -3848,6 +4049,8 @@
     <string name="settings_libretro_def_skip_duplicate_frames_subtitle">Reduz o uso da CPU pulando quadros inalterados</string>
     <string name="settings_libretro_def_low_latency_audio_title">Áudio de Baixa Latência</string>
     <string name="settings_libretro_def_low_latency_audio_subtitle">Reduz o atraso do áudio para melhor resposta</string>
+    <string name="settings_libretro_def_audio_latency_title">Latência de áudio</string>
+    <string name="settings_libretro_def_audio_latency_option_auto">Automático</string>
     <string name="settings_libretro_def_audio_volume_title">Volume</string>
     <string name="settings_libretro_def_audio_volume_subtitle" formatted="false">Nível de saída do emulador (100% é o valor original)</string>
     <string name="settings_libretro_def_vsync_title">VSync</string>
@@ -3992,6 +4195,12 @@
     <string name="settings_root_script_dialog_output_heading">Saída do script</string>
     <string name="settings_root_script_dialog_reboot_hint">Reinicie para finalizar e defina o Argosy como seu launcher padrão.</string>
     <string name="settings_root_script_dialog_reboot_button">Reiniciar agora</string>
+    <string name="settings_root_script_dialog_unsystemize_reboot_hint">Reinicie para concluir. Depois disso, o Argosy funcionará como um app comum.</string>
+    <string name="settings_root_script_backup_title">Remover dos apps do sistema?</string>
+    <string name="settings_root_script_backup_body">Se a mudança para app comum falhar, você pode perder as imagens em cache e os saves não sincronizados.</string>
+    <string name="settings_root_script_backup_cancel_button">Cancelar</string>
+    <string name="settings_root_script_backup_export_note">Suas configurações foram salvas em backup em %1$s.</string>
+    <string name="settings_root_script_backup_continue_button">Continuar</string>
     <string name="settings_root_script_step_open_generic">Abra a configuração de \"executar script como root\" do seu dispositivo</string>
     <string name="settings_root_script_step_select">Selecione \"%1$s\" no armazenamento interno</string>
     <string name="settings_root_script_step_run_reboot">Execute-o e reinicie quando terminar</string>
@@ -4043,9 +4252,9 @@
         <item quantity="other">%d arquivos baixados</item>
     </plurals>
     <plurals name="settings_platform_remove_confirm_message">
-        <item quantity="one">Excluir %1$d arquivo ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar.</item>
-        <item quantity="many">Excluir %1$d arquivos ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar.</item>
-        <item quantity="other">Excluir %1$d arquivos ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar.</item>
+        <item quantity="one">Excluir %1$d arquivo ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar. Os arquivos da sua biblioteca local são mantidos.</item>
+        <item quantity="many">Excluir %1$d arquivos ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar. Os arquivos da sua biblioteca local são mantidos.</item>
+        <item quantity="other">Excluir %1$d arquivos ROM de %2$s? Os jogos permanecerão na sua biblioteca, mas precisarão ser baixados novamente para jogar. Os arquivos da sua biblioteca local são mantidos.</item>
     </plurals>
     <plurals name="settings_platform_combine_restore_message">
         <item quantity="one">Combinar Conteúdo está desativado. Mover %d jogo com atualizações ou DLC de volta para suas próprias pastas? Tudo o resto fica onde está.</item>
@@ -4172,5 +4381,66 @@
         <item quantity="other">%1$d jogos neste dispositivo que o RomM não possui</item>
         <item quantity="many">%1$d jogos neste dispositivo que o RomM não possui</item>
     </plurals>
-
+    <string name="settings_client_cert_row_title">Certificado de cliente</string>
+    <string name="settings_client_cert_row_subtitle_none">Entre em servidores que exigem um certificado de cliente (mTLS)</string>
+    <string name="settings_client_cert_row_subtitle_active">%1$s · válido até %2$s</string>
+    <string name="settings_client_cert_modal_header">Certificado de cliente</string>
+    <string name="settings_client_cert_modal_title_none">Nenhum certificado de cliente importado</string>
+    <string name="settings_client_cert_modal_title_active">%1$s · válido até %2$s</string>
+    <string name="settings_client_cert_use_romm_title">Usar no RomM</string>
+    <string name="settings_client_cert_use_romm_subtitle">Apresentar este certificado ao conectar ao seu servidor RomM</string>
+    <string name="settings_client_cert_use_jellyfin_title">Usar no Jellyfin</string>
+    <string name="settings_client_cert_use_jellyfin_subtitle">Apresentar este certificado ao conectar ao seu servidor Jellyfin</string>
+    <string name="settings_client_cert_import_subtitle">Escolha um arquivo .p12 ou .pfx que contenha o certificado e a chave privada</string>
+    <string name="settings_client_cert_replace_subtitle">Importar outro arquivo .p12 ou .pfx no lugar deste</string>
+    <string name="settings_client_cert_remove_subtitle">Apagar o certificado e a chave privada deste dispositivo</string>
+    <string name="settings_client_cert_import">Importar certificado…</string>
+    <string name="settings_client_cert_replace">Substituir certificado…</string>
+    <string name="settings_client_cert_remove">Remover certificado</string>
+    <string name="settings_client_cert_remove_title">Remover o certificado de cliente?</string>
+    <string name="settings_client_cert_remove_message">O certificado e a chave privada serão apagados deste dispositivo. Servidores que o exigem deixarão de aceitar conexões até você importar o arquivo novamente.</string>
+    <string name="settings_client_cert_remove_confirm">Remover</string>
+    <string name="settings_client_cert_filebrowser_title">Escolher certificado de cliente</string>
+    <string name="settings_romm_config_error_client_certificate_required">O servidor exige um certificado de cliente. Importe um em Certificado de cliente ou ative Usar no RomM lá.</string>
+    <string name="settings_accounts_pairing_error_client_certificate_required">O servidor exige um certificado de cliente. Importe um em Certificado de cliente ou ative Usar no RomM lá.</string>
+    <string name="settings_jellyfin_error_client_certificate_required">O servidor exige um certificado de cliente. Ative Usar no Jellyfin em Certificado de cliente.</string>
+    <string name="settings_search_row_title">Buscar nas configurações</string>
+    <string name="settings_search_keyboard_label">Buscar nas configurações</string>
+    <string name="settings_search_keyboard_submit">Concluído</string>
+    <string name="settings_search_no_results">Nenhuma configuração corresponde a \"%1$s\"</string>
+    <string name="settings_search_crumb_displays">Telas</string>
+    <string name="settings_search_crumb_ambient_led">Controle de LED</string>
+    <string name="settings_search_crumb_audio">Áudio</string>
+    <string name="settings_search_crumb_theme">Tema</string>
+    <string name="settings_search_crumb_platforms">Plataformas</string>
+    <string name="settings_search_crumb_builtin_emulator">Emulador Embutido</string>
+    <string name="settings_search_crumb_core_options">Opções do Núcleo</string>
+    <string name="settings_search_crumb_storage">Armazenamento</string>
+    <string name="settings_search_crumb_storage_caches">Caches &amp; Sistema</string>
+    <string name="settings_search_crumb_bios">Arquivos BIOS</string>
+    <string name="settings_search_crumb_sounds">Sons</string>
+    <string name="settings_search_crumb_music">Música</string>
+    <string name="settings_search_crumb_fonts">Fontes</string>
+    <string name="settings_search_crumb_backdrop">Plano de Fundo</string>
+    <string name="settings_search_crumb_interface">Interface</string>
+    <string name="settings_search_crumb_box_art">Arte da Caixa</string>
+    <string name="settings_search_crumb_controller_grip">Empunhadura do controle</string>
+    <string name="settings_search_crumb_saves">Saves</string>
+    <string name="settings_search_crumb_sync_settings">Configurações de Sincronização</string>
+    <string name="settings_search_crumb_social">Social</string>
+    <string name="settings_search_crumb_permissions">Permissões</string>
+    <string name="settings_search_crumb_about">Sobre</string>
+    <string name="settings_search_label_jellyfin_account">Conta</string>
+    <string name="settings_search_label_social_account">Conta</string>
+    <string name="settings_search_label_about_changelog">Alterações</string>
+    <string name="settings_search_crumb_home_screen">Tela Inicial</string>
+    <string name="settings_search_crumb_presentation">Apresentação</string>
+    <string name="settings_search_crumb_library_view">Biblioteca</string>
+    <string name="settings_search_crumb_navigation">Navegação</string>
+    <string name="settings_search_crumb_builtin_video">A/V &amp; Desempenho</string>
+    <string name="settings_search_crumb_builtin_controls">Controles</string>
+    <string name="settings_search_crumb_builtin_saves">Saves</string>
+    <string name="settings_search_label_home_layout_selector">Layout</string>
+    <string name="settings_search_label_platform_emulator">Emulador</string>
+    <string name="settings_permissions_status_footer">Status: %1$d/%2$d permissões concedidas</string>
 </resources>

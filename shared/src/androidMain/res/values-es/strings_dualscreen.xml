@@ -23,7 +23,11 @@
     <string name="dual_dashboard_rail_cheats">Trucos</string>
     <string name="dual_dashboard_rail_settings">Ajustes</string>
     <string name="dual_dashboard_rail_quit">Salir</string>
-    <string name="dual_dashboard_rail_quit_confirm">Toca otra vez</string>
+    <string name="dual_dashboard_exit_return">Volver a Argosy</string>
+    <string name="dual_dashboard_exit_title">¿Salir del juego?</string>
+    <string name="dual_dashboard_exit_message">Volver a Argosy deja el juego ejecutándose en segundo plano. Cerrar juego lo detiene, y se pierde todo lo que no esté guardado en el juego.</string>
+    <string name="dual_dashboard_exit_message_return_only">El juego sigue ejecutándose en segundo plano mientras estás en Argosy.</string>
+    <string name="dual_dashboard_exit_close">Cerrar juego</string>
     <string name="dual_dashboard_rail_page">pág. %1$d</string>
     <string name="dual_dashboard_rail_percent">%1$d%%</string>
     <string name="dual_dashboard_achievements_progress">%1$d / %2$d</string>
@@ -35,6 +39,7 @@
     <string name="dual_dashboard_state_just_now">Ahora mismo</string>
     <string name="dual_dashboard_state_latest">Reciente</string>
     <string name="dual_dashboard_total_play">%1$s en total</string>
+    <string name="dual_dashboard_session_play">%1$s en esta sesión</string>
     <string name="dual_dashboard_manual_resume">Continuar en la página %1$d</string>
     <string name="dual_dashboard_guide_progress">%1$d%% leído</string>
     <string name="dual_dashboard_document_open">Abrir</string>
@@ -287,7 +292,6 @@
     <string name="dual_library_grid_header">%1$s (%2$d)</string>
     <string name="dual_library_grid_active_filters_label">Filtros:</string>
     <string name="dual_library_grid_empty_title">Aún no hay juegos</string>
-    <string name="dual_library_grid_empty_body">Sincroniza tu biblioteca desde Rom Manager en Ajustes</string>
     <string name="dual_library_grid_empty_filtered_body">Filtrado por %1$s</string>
     <string name="dual_library_grid_empty_filtered_hint">Cambiar filtros</string>
     <plurals name="dual_library_grid_filter_count">
@@ -494,6 +498,10 @@
     <string name="dual_detail_option_write_review">Escribir una reseña</string>
     <string name="dual_showcase_progress_main">%1$s de %2$s de historia principal</string>
     <string name="dual_showcase_played">%1$s jugadas</string>
+    <string name="dual_showcase_running">En ejecución</string>
+    <string name="dual_showcase_running_in">En ejecución en %1$s</string>
+    <string name="dual_showcase_saving">Guardando</string>
+    <string name="dual_showcase_running_with_time">En ejecución desde hace %1$s</string>
     <string name="dual_showcase_journey_header">Tu progreso</string>
     <string name="dual_showcase_journey_main">Historia principal %1$s</string>
     <string name="dual_showcase_completionist">Completista %1$s</string>

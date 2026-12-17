@@ -1,0 +1,194 @@
+package com.nendo.argosy.hardware
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import android.content.Intent
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.data
+import com.nendo.argosy.platform.flags
+import com.nendo.argosy.platform.putExtra
+import com.nendo.argosy.platform.component
+import com.nendo.argosy.platform.`package`
+import com.nendo.argosy.platform.getStringExtra
+import com.nendo.argosy.platform.className
+import com.nendo.argosy.platform.PlatformIntent
+import android.net.ConnectivityManager
+import com.nendo.argosy.platform.activeNetwork
+import com.nendo.argosy.platform.getNetworkCapabilities
+import com.nendo.argosy.platform.registerDefaultNetworkCallback
+import com.nendo.argosy.platform.unregisterNetworkCallback
+import com.nendo.argosy.platform.hasCapability
+import android.net.NetworkCapabilities
+import com.nendo.argosy.platform.NET_CAPABILITY_INTERNET
+import android.os.Build
+import androidx.annotation.StringRes
+import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.core.notification.NotificationManager
+import com.nendo.argosy.core.notification.NotificationText
+import com.nendo.argosy.core.notification.NotificationType
+import com.nendo.argosy.data.emulator.EmulatorRegistry
+import com.nendo.argosy.data.emulator.background.RunningGames
+import com.nendo.argosy.data.emulator.background.RunningGamesSnapshot
+import com.nendo.argosy.data.permissions.PermissionRegistry
+import com.nendo.argosy.data.repository.AppsRepository
+import com.nendo.argosy.data.repository.GameRepository
+import com.nendo.argosy.data.sync.SyncCoordinator
+import com.nendo.argosy.util.Logger
+import com.nendo.argosy.util.RootScriptRunner
+import com.nendo.argosy.util.RootShell
+import com.nendo.argosy.util.SafeCoroutineScope
+import com.nendo.argosy.di.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
+
+
+/**
+ * Sleep, restart and power off for the quick panel's Power page. Restart and power off push the
+ * pending cached saves first when a network is up and leave every open game running. Each action
+ * posts its own failure notice and runs in this holder's scope, outliving the panel that asked.
+ */
+@Singleton
+actual class PowerActions @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val runningGames: RunningGames,
+    private val gameRepository: GameRepository,
+    private val appsRepository: AppsRepository,
+    private val syncCoordinator: dagger.Lazy<SyncCoordinator>,
+    private val permissionRegistry: PermissionRegistry,
+    private val notificationManager: NotificationManager
+) {
+    private val scope = SafeCoroutineScope(Dispatchers.IO, TAG)
+
+    actual val running: StateFlow<RunningGamesSnapshot> get() = runningGames.state
+
+    actual suspend fun watchRunning() = runningGames.watch()
+
+    actual suspend fun currentRoute(): PowerRoute = withContext(Dispatchers.IO) {
+        PowerRoute.select(
+            rootAvailable = RootShell.isAvailable,
+            accessibilityBound = FocusAccessibilityService.instance != null
+        )
+    }
+
+    actual suspend fun gameTitle(gameId: Long): String? = withContext(Dispatchers.IO) { gameRepository.getById(gameId)?.title }
+
+    actual suspend fun appLabel(packageName: String): String? = withContext(Dispatchers.IO) {
+        appsRepository.getAppLabel(packageName) ?: EmulatorRegistry.getByPackage(packageName)?.displayName
+    }
+
+    actual fun sleep(route: PowerRoute): Deferred<Boolean> = scope.async {
+        val slept = when (route) {
+            PowerRoute.ROOT -> RootShell.run(context, LidSleepGuard.SLEEP_SCRIPT)?.succeeded == true
+            PowerRoute.ACCESSIBILITY -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                globalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+            PowerRoute.NONE -> false
+        }
+        if (!slept) notifyFailure(R.string.ui_quick_settings_power_failed_sleep)
+        slept
+    }
+
+    actual fun restart(): Deferred<Boolean> = scope.async {
+        runAfterSavePush(R.string.ui_quick_settings_power_failed_restart) { RootScriptRunner.reboot() }
+    }
+
+    actual fun powerOff(): Deferred<Boolean> = scope.async {
+        runAfterSavePush(R.string.ui_quick_settings_power_failed_off) { RootScriptRunner.shutdown() }
+    }
+
+    /**
+     * Saves and closes every built-in game, then opens the system power menu through the
+     * accessibility service.
+     */
+    actual fun openSystemPowerMenu(): Deferred<Boolean> = scope.async {
+        val builtIn = runningGames.refresh()
+            .filter { it.packageName == EmulatorRegistry.BUILTIN_PACKAGE }
+            .map { it.taskId }
+        if (!runningGames.close(builtIn)) Logger.warn(TAG, "a built-in game outlived its close before the power menu")
+        val opened = globalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+        if (!opened) notifyFailure(R.string.ui_quick_settings_power_failed_menu)
+        opened
+    }
+
+    actual fun openAccessibilitySettings() {
+        val intent = permissionRegistry.accessibilityScreen() ?: return
+        try {
+            context.startActivity(intent.addFlags(PlatformIntent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Logger.warn(TAG, "Accessibility settings did not open", e)
+        }
+    }
+
+    private suspend fun runAfterSavePush(@StringRes failure: Int, command: () -> Boolean): Boolean {
+        pushPendingSaves()
+        val ran = withContext(Dispatchers.IO) { command() }
+        if (!ran) notifyFailure(failure)
+        return ran
+    }
+
+    private suspend fun pushPendingSaves() {
+        if (!hasNetwork()) return
+        try {
+            val result = withTimeoutOrNull(SAVE_PUSH_TIMEOUT_MS) { syncCoordinator.get().processQueue() }
+            Logger.info(TAG, "pending saves pushed before the power command: ${result ?: "timed out"}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.error(TAG, "pending save push failed before the power command", e)
+        }
+    }
+
+    private fun hasNetwork(): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return caps.hasCapability(NET_CAPABILITY_INTERNET)
+    }
+
+    private suspend fun globalAction(action: Int): Boolean = withContext(Dispatchers.Main) {
+        FocusAccessibilityService.instance?.performGlobalAction(action) == true
+    }
+
+    private fun notifyFailure(@StringRes message: Int) {
+        notificationManager.show(
+            title = NotificationText.Res(message),
+            type = NotificationType.ERROR,
+            immediate = true
+        )
+    }
+
+    private companion object {
+        const val TAG = "PowerActions"
+        const val SAVE_PUSH_TIMEOUT_MS = 60_000L
+    }
+}

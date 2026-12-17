@@ -101,24 +101,35 @@ private fun <T> orderedSections(
     sort: ActiveSort,
     props: SortableProps<T>
 ): List<Section<T>> {
-    val sections = computeGenericSections(items, sort, props)
-    return if (sort.descending) sections else sections.reversed()
+    return oriented(computeGenericSections(items, sort, props), sort.descending)
 }
 
-private fun <T> flatOrdered(
+private fun <T> oriented(sections: List<Section<T>>, descending: Boolean): List<Section<T>> =
+    if (descending) sections else sections.reversed()
+
+fun <T> flatOrdered(
     items: List<T>,
     sort: ActiveSort,
     props: SortableProps<T>
 ): List<T> = orderedSections(items, sort, props).flatMap { it.items }
 
+fun <T> titleOrdered(
+    items: List<T>,
+    descending: Boolean,
+    sortTitle: (T) -> String
+): List<T> = oriented(bucketByTitle(items, sortTitle), descending).flatMap { it.items }
+
 private val HOME_TITLE_ORDER = ActiveSort(SortOption.TITLE, descending = false)
 
-fun <T> ownershipTier(item: T, props: SortableProps<T>): Int = when {
-    props.isInstalled(item) && props.isFavorite(item) -> 0
-    props.isInstalled(item) -> 1
-    props.isFavorite(item) -> 2
+fun ownershipTier(isInstalled: Boolean, isFavorite: Boolean): Int = when {
+    isInstalled && isFavorite -> 0
+    isInstalled -> 1
+    isFavorite -> 2
     else -> 3
 }
+
+fun <T> ownershipTier(item: T, props: SortableProps<T>): Int =
+    ownershipTier(props.isInstalled(item), props.isFavorite(item))
 
 fun <T> tieredByOwnership(items: List<T>, props: SortableProps<T>): List<T> =
     items.sortedBy { ownershipTier(it, props) }
@@ -132,7 +143,7 @@ fun <T> computeGenericSections(
     props: SortableProps<T>
 ): List<Section<T>> {
     return when (sort.option) {
-        SortOption.TITLE -> bucketByTitle(items, props)
+        SortOption.TITLE -> bucketByTitle(items, props::sortTitle)
         SortOption.RATING -> bucketByRating(items, props)
         SortOption.USER_RATING -> bucketByUserRating(items, props)
         SortOption.DIFFICULTY -> bucketByDifficulty(items, props)
@@ -159,7 +170,8 @@ interface SortableProps<T> {
 }
 
 object GameEntityProps : SortableProps<com.nendo.argosy.data.local.entity.GameEntity> {
-    override fun isInstalled(item: com.nendo.argosy.data.local.entity.GameEntity) = item.localPath != null
+    override fun isInstalled(item: com.nendo.argosy.data.local.entity.GameEntity) =
+        item.localPath != null || item.playableInPeanuts
     override fun isFavorite(item: com.nendo.argosy.data.local.entity.GameEntity) = item.isFavorite
     override fun sortTitle(item: com.nendo.argosy.data.local.entity.GameEntity) = item.sortTitle
     override fun rating(item: com.nendo.argosy.data.local.entity.GameEntity) = item.rating
@@ -175,7 +187,7 @@ object GameEntityProps : SortableProps<com.nendo.argosy.data.local.entity.GameEn
 }
 
 object GameListItemProps : SortableProps<GameListItem> {
-    override fun isInstalled(item: GameListItem) = item.localPath != null
+    override fun isInstalled(item: GameListItem) = item.localPath != null || item.playableInPeanuts
     override fun isFavorite(item: GameListItem) = item.isFavorite
     override fun sortTitle(item: GameListItem) = item.sortTitle
     override fun rating(item: GameListItem) = item.rating
@@ -188,11 +200,14 @@ object GameListItemProps : SortableProps<GameListItem> {
     override fun addedAtEpochMilli(item: GameListItem) = item.addedAt.toEpochMilli()
 }
 
-private fun <T> bucketByTitle(items: List<T>, p: SortableProps<T>): List<Section<T>> {
+private fun <T> bucketByTitle(items: List<T>, sortTitle: (T) -> String): List<Section<T>> {
     val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
-    val sorted = items.sortedWith(compareBy(collator) { p.sortTitle(it) })
+    val sorted = items
+        .map { it to collator.getCollationKey(sortTitle(it)) }
+        .sortedBy { (_, key) -> key }
+        .map { (item, _) -> item }
     val grouped = sorted.groupBy { item ->
-        val first = p.sortTitle(item).uppercase().firstOrNull()
+        val first = sortTitle(item).uppercase().firstOrNull()
         if (first != null && first.isLetter()) first.toString() else "#"
     }
     val letterKeys = grouped.keys.filter { it != "#" }.sortedWith(collator.reversed())

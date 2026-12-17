@@ -115,7 +115,7 @@ expect class ImageCacheManager {
 
     suspend fun applyArtOverrideFromFile(gameId: Long, slot: ArtSlot, path: String): Boolean
 
-    suspend fun clearArtOverride(gameId: Long, slot: ArtSlot)
+    suspend fun clearArtOverride(gameId: Long, slot: ArtSlot): Unit
 
     fun queueBadgeCache(achievementId: Long, badgeUrl: String, badgeUrlLock: String?)
 
@@ -132,4 +132,6 @@ expect class ImageCacheManager {
     fun needsFlatToShardedMigration(): Boolean
 
     suspend fun migrateFlatToSharded(onProgress: (suspend (current: Int, total: Int) -> Unit)? = null)
+
+    val heroFocus: com.nendo.argosy.data.cache.HeroFocusStore
 }

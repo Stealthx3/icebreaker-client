@@ -45,6 +45,9 @@ class LibretroSettingsRepository @Inject constructor(
     suspend fun deleteByPlatformId(platformId: Long) =
         platformLibretroSettingsDao.deleteByPlatformId(platformId)
 
+    suspend fun clearFrame(frameId: String) =
+        platformLibretroSettingsDao.clearFrame(frameId)
+
     // Built-in emulator runtime configuration
 
     fun getBuiltinEmulatorSettings(): Flow<BuiltinEmulatorSettings> =
@@ -64,6 +67,12 @@ class LibretroSettingsRepository @Inject constructor(
 
     suspend fun setBuiltinShaderChain(chainJson: String) =
         builtinPrefs.setBuiltinShaderChain(chainJson)
+
+    fun getShaderSourcesJson(): Flow<String> =
+        builtinPrefs.getShaderSourcesJson()
+
+    suspend fun setShaderSourcesJson(json: String) =
+        builtinPrefs.setShaderSourcesJson(json)
 
     suspend fun setBuiltinFilter(filter: String) =
         builtinPrefs.setBuiltinFilter(filter)
@@ -100,6 +109,9 @@ class LibretroSettingsRepository @Inject constructor(
 
     suspend fun setBuiltinAudioVolume(volume: Int) =
         builtinPrefs.setBuiltinAudioVolume(volume)
+
+    suspend fun setBuiltinAudioLatencyMs(latencyMs: Int) =
+        builtinPrefs.setBuiltinAudioLatencyMs(latencyMs)
 
     suspend fun setBuiltinFastForwardMode(mode: FastForwardMode) =
         builtinPrefs.setBuiltinFastForwardMode(mode)
@@ -166,6 +178,9 @@ class LibretroSettingsRepository @Inject constructor(
 
     suspend fun setBuiltinLimitHotkeysToPlayer1(enabled: Boolean) =
         builtinPrefs.setBuiltinLimitHotkeysToPlayer1(enabled)
+
+    suspend fun setBuiltinConfirmReturnHome(enabled: Boolean) =
+        builtinPrefs.setBuiltinConfirmReturnHome(enabled)
 
     suspend fun setSpeedrunStartOnReset(enabled: Boolean) =
         builtinPrefs.setSpeedrunStartOnReset(enabled)

@@ -39,10 +39,12 @@ import com.nendo.argosy.data.remote.romm.ConnectionState
 import com.nendo.argosy.libretro.LibretroCoreRegistry
 import com.nendo.argosy.core.input.DetectedLayout
 import com.nendo.argosy.ui.screens.settings.delegates.StorageSettingsDelegate
+import com.nendo.argosy.ui.screens.settings.sections.mainSettingsFocusCarriedOver
 import com.nendo.argosy.ui.screens.settings.sections.steamMaxFocusIndex
 import com.nendo.argosy.util.AppPaths
 import com.nendo.argosy.res.ArgosyR as R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -92,6 +94,20 @@ internal fun routeObserveDelegateStates(vm: SettingsViewModel) {
         vm.installManagedInstaller(rowId)
     }.launchIn(vm.viewModelScope)
 
+    vm.performanceProfilesDelegate.state.onEach { performance ->
+        vm._uiState.update { state ->
+            val updated = state.copy(performanceProfiles = performance)
+            when {
+                state.currentSection == SettingsSection.PERFORMANCE_PROFILES ->
+                    updated.copy(focusedIndex = updated.focusedIndex.coerceIn(0, routeMaxFocusIndexOf(vm, updated)))
+                state.currentSection == SettingsSection.MAIN &&
+                    state.performanceProfiles.available != performance.available ->
+                    updated.copy(focusedIndex = mainSettingsFocusCarriedOver(state, updated))
+                else -> updated
+            }
+        }
+    }.launchIn(vm.viewModelScope)
+
     vm.soundsDelegate.state.onEach { sounds ->
         vm._uiState.update { it.copy(sounds = sounds) }
     }.launchIn(vm.viewModelScope)
@@ -118,6 +134,7 @@ internal fun routeObserveDelegateStates(vm: SettingsViewModel) {
         if (progress != null) {
             vm.emulatorDelegate.updatePickerDownloadState(progress.emulatorId, progress.state)
             vm.emulatorDelegate.updateUpdateModalProgress(progress.emulatorId, progress.state)
+            if (progress.state is EmulatorDownloadState.Installed) vm.refreshEmulators()
         } else {
             vm.emulatorDelegate.updatePickerDownloadState(null, EmulatorDownloadState.Idle)
         }
@@ -220,9 +237,33 @@ internal fun routeObserveDelegateStates(vm: SettingsViewModel) {
         vm._uiState.update { it.copy(jellyfin = jellyfin) }
     }.launchIn(vm.viewModelScope)
 
+    vm.navidromeDelegate.state.onEach { navidrome ->
+        vm._uiState.update { state ->
+            val updated = state.copy(navidrome = navidrome)
+            if (state.currentSection == SettingsSection.NAVIDROME) {
+                updated.copy(focusedIndex = state.focusedIndex.coerceIn(0, routeMaxFocusIndexOf(vm, updated)))
+            } else {
+                updated
+            }
+        }
+    }.launchIn(vm.viewModelScope)
+
     vm.raDelegate.state.onEach { ra ->
         vm._uiState.update { it.copy(retroAchievements = ra) }
     }.launchIn(vm.viewModelScope)
+
+    vm.metadataProvidersDelegate.state.onEach { providers ->
+        vm._uiState.update { it.copy(metadataProviders = providers) }
+    }.launchIn(vm.viewModelScope)
+
+    vm.missingRomsDelegate.state.onEach { missing ->
+        vm._uiState.update { it.copy(missingRoms = missing) }
+    }.launchIn(vm.viewModelScope)
+
+    vm.clientCertDelegate.state.onEach { clientCert ->
+        vm._uiState.update { it.copy(clientCert = clientCert) }
+    }.launchIn(vm.viewModelScope)
+    vm.clientCertDelegate.start(vm.viewModelScope)
 
     vm.permissionsDelegate.state.onEach { permissions ->
         vm._uiState.update { it.copy(permissions = permissions) }
@@ -239,6 +280,17 @@ internal fun routeObserveDelegateStates(vm: SettingsViewModel) {
     vm.driversDelegate.state.onEach { drivers ->
         vm._uiState.update { it.copy(drivers = drivers) }
     }.launchIn(vm.viewModelScope)
+
+    vm.emulatorOptionsDelegate.state.onEach { emulatorOptions ->
+        vm._uiState.update { state ->
+            val updated = state.copy(emulatorOptions = emulatorOptions)
+            if (state.currentSection == SettingsSection.EMULATOR_OPTIONS) {
+                updated.copy(focusedIndex = state.focusedIndex.coerceIn(0, routeMaxFocusIndexOf(vm, updated)))
+            } else {
+                updated
+            }
+        }
+    }.launchIn(vm.viewModelScope)
 }
 
 internal fun routeUpdateSteamState(vm: SettingsViewModel, steam: SteamSettingsState) {
@@ -254,15 +306,14 @@ internal fun routeUpdateSteamState(vm: SettingsViewModel, steam: SteamSettingsSt
 
 internal fun routeObserveDelegateEvents(vm: SettingsViewModel) {
     merge(
-        vm.syncDelegate.requestStoragePermissionEvent,
         vm.steamDelegate.requestStoragePermissionEvent,
         vm.storageDelegate.requestStoragePermissionEvent
     ).onEach {
         vm._requestStoragePermissionEvent.emit(Unit)
     }.launchIn(vm.viewModelScope)
 
-    vm.syncDelegate.requestNotificationPermissionEvent.onEach {
-        vm._requestNotificationPermissionEvent.emit(Unit)
+    vm.permissionsDelegate.grantRequests.onEach { permission ->
+        vm._grantPermissionEvent.emit(permission)
     }.launchIn(vm.viewModelScope)
 
     vm.emulatorDelegate.openUrlEvent.onEach { url ->
@@ -311,15 +362,8 @@ internal fun routeObserveDelegateEvents(vm: SettingsViewModel) {
 }
 
 internal fun routeObserveConnectionState(vm: SettingsViewModel) {
-    vm.romMRepository.connectionState.onEach { connectionState ->
-        val status = when (connectionState) {
-            is ConnectionState.Connected -> ConnectionStatus.ONLINE
-            else -> {
-                val prefs = vm.preferencesRepository.userPreferences.first()
-                if (prefs.rommBaseUrl.isNullOrBlank()) ConnectionStatus.NOT_CONFIGURED
-                else ConnectionStatus.OFFLINE
-            }
-        }
+    combine(vm.romMRepository.connectionState, vm.romMRepository.serverState, ::Pair).onEach { (connectionState, serverState) ->
+        val status = serverState.toConnectionStatus()
         val connected = connectionState as? ConnectionState.Connected
         val version = connected?.version
         val capabilities = connected?.capabilities
@@ -336,6 +380,10 @@ internal fun routeObserveConnectionState(vm: SettingsViewModel) {
         vm.soundsDelegate.setMusicApiSupported(musicApi)
     }.launchIn(vm.viewModelScope)
 
+    vm.streamingConfigStore.enabled.onEach { available ->
+        vm.serverDelegate.updateState(vm._uiState.value.server.copy(streamingAvailable = available))
+    }.launchIn(vm.viewModelScope)
+
     vm.jellyfinConnectionManager.connectionState.onEach { jellyfinState ->
         val capabilities = (jellyfinState as? JellyfinConnectionState.Connected)?.capabilities
         vm.jellyfinDelegate.onServerCapabilities(
@@ -346,8 +394,13 @@ internal fun routeObserveConnectionState(vm: SettingsViewModel) {
 }
 
 internal fun routeObservePlatformLibretroSettings(vm: SettingsViewModel) {
-    vm.libretroSettingsRepo.observeAll().onEach { settingsList ->
-        val settingsMap = settingsList.associateBy { it.platformId }
+    combine(
+        vm.libretroSettingsRepo.observeAll(),
+        vm.platformRepository.observeSettingsPlatformIds()
+    ) { settingsList, settingsRows ->
+        val byRow = settingsList.associateBy { it.platformId }
+        settingsRows.mapNotNull { (platformId, settingsRow) -> byRow[settingsRow]?.let { platformId to it } }.toMap()
+    }.onEach { settingsMap ->
         vm._uiState.update { current ->
             val platformContext = current.builtinVideo.currentPlatformContext
             val hasControlOverrides = platformContext?.let {
@@ -581,11 +634,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
         }
 
         val connectionState = vm.romMRepository.connectionState.value
-        val connectionStatus = when {
-            prefs.rommBaseUrl.isNullOrBlank() -> ConnectionStatus.NOT_CONFIGURED
-            connectionState is ConnectionState.Connected -> ConnectionStatus.ONLINE
-            else -> ConnectionStatus.OFFLINE
-        }
+        val connectionStatus = vm.romMRepository.serverState.value.toConnectionStatus()
         val rommVersion = (connectionState as? ConnectionState.Connected)?.version
         val rommCapabilities = (connectionState as? ConnectionState.Connected)?.capabilities
 
@@ -602,6 +651,8 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             primaryColor = prefs.primaryColor,
             secondaryColor = prefs.secondaryColor,
             surfaceTintBleed = prefs.surfaceTintBleed,
+            surfaceMaterial = prefs.surfaceMaterial,
+            surfaceMaterialStrength = prefs.surfaceMaterialStrength,
             surfaceBackdrop = com.nendo.argosy.ui.theme.backdrop.BackdropConfig(
                 enabled = prefs.backdropEnabled,
                 preset = prefs.backdropPreset,
@@ -661,6 +712,12 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             isDefaultHome = vm.displayDelegate.isDefaultHome(),
             preLaunchRecaps = prefs.preLaunchRecapsEnabled,
             monthlyRecap = prefs.monthlyRecapEnabled,
+            notificationsEnabled = prefs.notificationsEnabled,
+            notifyDownloadsFinished = prefs.notifyDownloadsFinished,
+            notifyBattery = prefs.notifyBattery,
+            notifyCharging = prefs.notifyCharging,
+            notifyControllers = prefs.notifyControllers,
+            noticeCorner = prefs.noticeCorner,
             iconPack = prefs.iconPack,
             iconPacks = iconPacks,
             boxArtShape = prefs.boxArtShape,
@@ -693,6 +750,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             videoWallpaperDelaySeconds = prefs.videoWallpaperDelaySeconds,
             videoWallpaperMuted = prefs.videoWallpaperMuted,
             uiScale = prefs.uiScale,
+            reduceAnimations = prefs.reduceAnimations,
             gripReserveMode = prefs.gripReserveMode,
             gripReservePercent = prefs.gripReservePercent,
             gripAutoControllers = prefs.gripAutoControllers,
@@ -723,11 +781,13 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             installedOnlyHome = prefs.installedOnlyHome,
             recentNewGamesLimit = prefs.recentNewGamesLimit,
             newBadgePlacement = prefs.newBadgePlacement,
-            showStatusClock = prefs.showStatusClock,
-            showStatusBattery = prefs.showStatusBattery,
-            showStatusNetwork = prefs.showStatusNetwork
+            showStatusClock = prefs.statusBar.showClock,
+            showStatusBattery = prefs.statusBar.showBattery,
+            showStatusNetwork = prefs.statusBar.showNetwork,
+            compactStatusBar = prefs.statusBar.compact
         ))
         routeRefreshLaunchTargets(vm)
+        routeRefreshScreenPins(vm)
 
         val detectionResult = vm.controlsDelegate.detectActiveController()
         val detectedLayoutName = when (detectionResult.layout) {
@@ -735,15 +795,17 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             DetectedLayout.NINTENDO -> "Nintendo"
             null -> null
         }
+        val activeController = vm.controlsDelegate.activeControllerProfile(prefs)
         vm.controlsDelegate.updateState(ControlsState(
             hapticEnabled = prefs.hapticEnabled,
             vibrationStrength = prefs.hapticStrength,
-            controllerLayout = prefs.controllerLayout,
+            controllerLayout = activeController.profile.controllerLayout,
             detectedLayout = detectedLayoutName,
             detectedDeviceName = detectionResult.deviceName,
-            swapAB = prefs.swapAB,
-            swapXY = prefs.swapXY,
-            swapStartSelect = prefs.swapStartSelect,
+            swapAB = activeController.profile.swapAB,
+            swapXY = activeController.profile.swapXY,
+            swapStartSelect = activeController.profile.swapStartSelect,
+            controllerProfileSaved = activeController.saved,
             selectLCombo = prefs.selectLCombo,
             selectRCombo = prefs.selectRCombo,
             hasSecondaryDisplay = vm.displayAffinityHelper.hasSecondaryDisplay,
@@ -758,10 +820,12 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             openNavigationKey = prefs.openNavigationKey,
             openQuickPanelKey = prefs.openQuickPanelKey,
             navRingRoutes = com.nendo.argosy.ui.navigation.NavRing.resolve(prefs.navRingRoutes),
+            navRingHidden = vm.controlsDelegate.navRingHiddenNow(),
             quickNavigation = prefs.quickNavigation,
             navBarAutoHide = prefs.navBarAutoHide,
             ignoreControllerTouchpad = prefs.ignoreControllerTouchpad,
             systemHotkeysEnabled = prefs.systemHotkeysEnabled,
+            homeButtonInGames = prefs.homeButtonInGames,
             systemHomeCombo = prefs.systemHomeCombo,
             systemBackCombo = prefs.systemBackCombo
         ))
@@ -777,6 +841,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
         vm.ambientAudioDelegate.updateState(AmbientAudioState(
             enabled = prefs.ambientAudioEnabled,
             volume = prefs.ambientAudioVolume,
+            gameVolume = prefs.ambientAudioGameVolume,
             shuffle = prefs.ambientAudioShuffle,
             gameDetailThemeEnabled = prefs.gameDetailThemeEnabled,
             currentTrackName = vm.ambientAudioDelegate.state.value.currentTrackName,
@@ -815,6 +880,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             emulatorUpdateVersions = currentEmulatorState.emulatorUpdateVersions,
             coreUpdatesAvailable = currentEmulatorState.coreUpdatesAvailable
         ))
+        vm.emulatorDelegate.reopenPickerAfterReload(currentEmulatorState, filteredPlatformConfigs)
         vm.emulatorDelegate.updateCoreCounts()
         anchoredPlatformId?.let { anchorId ->
             val reanchored = filteredPlatformConfigs.indexOfFirst { it.platform.id == anchorId }
@@ -836,7 +902,9 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             boxArtCacheEnabled = prefs.boxArtCacheEnabled,
             screenshotUploadSupported = rommCapabilities?.supportsScreenshotUpload == true,
             musicApiSupported = rommCapabilities?.supportsMusicApi == true,
-            deviceInstallSupported = rommCapabilities?.supportsDeviceInstall == true
+            deviceInstallSupported = rommCapabilities?.supportsDeviceInstall == true,
+            streamingAvailable = vm.streamingConfigStore.isEnabled(),
+            notOnDeviceAction = prefs.notOnDeviceAction
         ))
 
         val jellyfinInFlight = vm.jellyfinDelegate.state.value
@@ -874,6 +942,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             librarySyncError = jellyfinInFlight.librarySyncError
         ))
         vm.jellyfinDelegate.refreshMediaDirPath(vm.viewModelScope)
+        vm.navidromeDelegate.hydrate()
 
         vm.storageDelegate.updateState(StorageState(
             romStoragePath = prefs.romStoragePath ?: "",
@@ -886,11 +955,13 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
             instantDownloadThresholdMb = prefs.instantDownloadThresholdMb,
             stageDownloadsInternally = prefs.stageDownloadsInternally,
             folderNameFromRom = prefs.folderNameFromRom,
+            platformFoldersFromServer = prefs.platformFoldersFromServer,
             availableSpace = availableSpace,
             screenDimmerEnabled = prefs.screenDimmerEnabled,
             screenDimmerTimeoutMinutes = prefs.screenDimmerTimeoutMinutes,
             screenDimmerLevel = prefs.screenDimmerLevel,
-            weeklyIntegrityCheckEnabled = prefs.weeklyIntegrityCheckEnabled
+            weeklyIntegrityCheckEnabled = prefs.weeklyIntegrityCheckEnabled,
+            peanutsBuildPath = prefs.peanutsBuildPath
         ))
         vm.storageDelegate.checkAllFilesAccess()
         val platformEmulatorInfoMap = mutableMapOf<Long, StorageSettingsDelegate.PlatformEmulatorInfo>()
@@ -976,7 +1047,6 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
         vm.syncDelegate.updateState(SyncSettingsState(
             syncFilters = prefs.syncFilters,
             regionPriority = prefs.regionPriority,
-            saveSyncEnabled = prefs.saveSyncEnabled,
             secureSaves = prefs.secureSaves,
             stateCacheEnabled = prefs.stateCacheEnabled,
             saveCacheLimit = prefs.saveCacheLimit,
@@ -992,6 +1062,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
         vm._uiState.update {
             it.copy(
                 betaUpdatesEnabled = prefs.betaUpdatesEnabled,
+                debugUpdateChecksEnabled = prefs.debugUpdateChecksEnabled,
                 appLanguage = prefs.appLanguage,
                 fileLoggingEnabled = prefs.fileLoggingEnabled,
                 fileLoggingPath = prefs.fileLoggingPath,
@@ -1012,6 +1083,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
                     overscanCrop = refreshSettings.overscanCropDisplay,
                     lowLatencyAudio = refreshSettings.lowLatencyAudio,
                     audioVolume = refreshSettings.audioVolumeDisplay,
+                    audioLatency = refreshSettings.audioLatencyDisplay,
                     vsync = !refreshSettings.forceSoftwareTiming,
                     rewindEnabled = refreshSettings.rewindEnabled,
                     rewindSpeed = refreshSettings.rewindSpeedDisplay,
@@ -1036,6 +1108,7 @@ internal fun routeLoadSettings(vm: SettingsViewModel) {
                     gyroAimInvertY = refreshSettings.gyroAimInvertY,
                     gyroAimSensitivity = refreshSettings.gyroAimSensitivity,
                     limitHotkeysToPlayer1 = refreshSettings.limitHotkeysToPlayer1,
+                    confirmReturnHome = refreshSettings.confirmReturnHome,
                     speedrunStartOnReset = refreshSettings.speedrunStartOnReset,
                     speedrunPanelSide = refreshSettings.speedrunPanelSide,
                     speedrunPanelWidthPercent = refreshSettings.speedrunPanelWidthPercent,

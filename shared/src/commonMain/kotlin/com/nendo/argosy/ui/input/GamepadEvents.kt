@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.input
 
+import com.nendo.argosy.core.input.ControllerProfile
 import com.nendo.argosy.core.input.AndroidKeyCodes as KeyEvent
 
 data class GamepadInput(
@@ -33,6 +34,11 @@ sealed interface GamepadEvent {
     data object LongConfirm : GamepadEvent
     data object LongSelect : GamepadEvent
 }
+
+const val LONG_PRESS_THRESHOLD_MS = 500L
+
+fun ControllerProfile.gamepadEventFor(keyCode: Int): GamepadEvent? =
+    mapKeycodeToGamepadEvent(keyCode, swapAB, swapXY, swapStartSelect)
 
 fun mapKeycodeToGamepadEvent(
     keyCode: Int,

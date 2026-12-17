@@ -772,7 +772,7 @@ private fun EventMetadata(
                 Text(
                     text = parseInlineMarkdown(
                         text = body,
-                        linkColor = MaterialTheme.colorScheme.primary
+                        linkColor = LocalArgosyTheme.current.accentInk
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -834,7 +834,7 @@ private fun EventMetadata(
                         Text(
                             text = event.game?.title ?: event.fallbackTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = LocalArgosyTheme.current.accentInk
                         )
                         val platform = event.game?.platform
                         if (platform != null) {
@@ -855,7 +855,7 @@ private fun EventMetadata(
                 Text(
                     text = parseInlineMarkdown(
                         text = displayText,
-                        linkColor = MaterialTheme.colorScheme.primary
+                        linkColor = LocalArgosyTheme.current.accentInk
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -917,7 +917,7 @@ private fun EventMetadata(
                         Text(
                             text = event.game?.title ?: event.fallbackTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = LocalArgosyTheme.current.accentInk
                         )
                         val platform = event.game?.platform
                         if (platform != null) {
@@ -1096,7 +1096,7 @@ private fun CommentInput(
                 Icons.Default.Send,
                 contentDescription = stringResource(R.string.social_eventdetail_comment_send_desc),
                 tint = if (commentText.isNotBlank()) {
-                    MaterialTheme.colorScheme.primary
+                    LocalArgosyTheme.current.accentInk
                 } else {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                 }
@@ -1150,7 +1150,7 @@ private fun CommentCard(
             Text(
                 text = parseInlineMarkdown(
                     text = comment.content,
-                    linkColor = MaterialTheme.colorScheme.primary
+                    linkColor = LocalArgosyTheme.current.accentInk
                 ),
                 style = MaterialTheme.typography.bodyMedium
             )

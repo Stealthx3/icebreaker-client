@@ -126,7 +126,7 @@ private fun ActiveFilterChip(chip: ActiveFilterChipUi) {
         Icon(
             imageVector = chip.kind.glyph,
             contentDescription = null,
-            tint = theme.focusAccent,
+            tint = theme.accentInk,
             modifier = Modifier.size(Dimens.iconXs)
         )
         Text(

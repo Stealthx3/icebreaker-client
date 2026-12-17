@@ -40,19 +40,21 @@ expect class PermissionHelper {
 
     fun openUsageStatsSettings(context: Context)
 
-    fun isPackageInForeground(context: Context, packageName: String, withinMs: Long = 5000): Boolean
-
     fun lastForegroundTimestamp(context: Context, packageName: String): Long?
 
     fun lastForegroundTimestamps(context: Context, packageNames: Set<String>, lookbackMs: Long = 24 * 60 * 60 * 1000L): Map<String, Long>
 
-    fun isPackageOnScreen(context: Context, packageName: String): Boolean?
-
-    fun isPackageOnScreenOrRecent(context: Context, packageName: String, recencyMs: Long = 15_000): Boolean
+    fun isPackageOnScreenOrRecent(
+        context: Context,
+        packageName: String,
+        recencyMs: Long = RECENT_USE_WINDOW_MS
+    ): Boolean?
 
     fun presenceEvents(context: Context, fromMs: Long, toMs: Long): List<PresenceEvent>
 
     fun currentForegroundPackage(context: Context, lookbackMs: Long = 5 * 60 * 1000L): String?
 
     fun getSessionDurations(context: Context, packageName: String, fromMs: Long, toMs: Long): SessionDurations
+
+    fun usageStatsAvailability(context: Context): UsageStatsAvailability
 }

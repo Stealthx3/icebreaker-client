@@ -1,0 +1,43 @@
+package com.nendo.argosy.libretro.slot
+
+import com.nendo.argosy.platform.PlatformApplication as Application
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.PlatformBuild as Build
+import com.nendo.argosy.data.platform.PlatformDefinitions
+import java.io.File
+
+/**
+ * The separate processes built-in games run in, so several games stay open at once. Each slot is
+ * its own activity class declared with its own `android:process`; slot 0 is the plain
+ * [com.nendo.argosy.libretro.LibretroActivity] in Argosy's main process.
+ */
+object GameSlots {
+
+    const val PROCESS_PREFIX = ":game"
+
+    val activities: List<Class<*>> = slotActivityClasses()
+
+    /**
+     * The room the open games share. A game takes [weightOf] its platform: the platforms whose
+     * built-in cores hold the most memory take two, the rest one.
+     */
+    const val CAPACITY_UNITS = 5
+
+    private val heavyPlatforms = setOf("gc", "wii", "ps2", "dreamcast", "psp", "3ds")
+
+    fun weightOf(platformSlug: String?): Int =
+        if (platformSlug != null && PlatformDefinitions.getCanonicalSlug(platformSlug) in heavyPlatforms) 2 else 1
+
+    val isSlotProcess: Boolean by lazy { currentProcessName().contains(PROCESS_PREFIX) }
+
+    fun isSlotActivity(className: String?): Boolean =
+        className != null && activities.any { it.name == className }
+}

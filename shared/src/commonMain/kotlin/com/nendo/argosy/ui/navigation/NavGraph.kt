@@ -1,11 +1,12 @@
 package com.nendo.argosy.ui.navigation
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.nendo.argosy.ui.theme.reducedMotion
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -13,13 +14,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.nendo.argosy.ui.ArgosyViewModel
 import com.nendo.argosy.ui.common.settingsSection
+import com.nendo.argosy.ui.components.OwnFrostedBackdrop
 import com.nendo.argosy.ui.screens.apps.AppsScreen
 import com.nendo.argosy.ui.screens.collections.CollectionDetailScreen
 import com.nendo.argosy.ui.screens.collections.CollectionsScreen
 import com.nendo.argosy.ui.screens.collections.VirtualBrowserScreen
 import com.nendo.argosy.ui.screens.collections.VirtualCategoryScreen
 import com.nendo.argosy.ui.screens.downloads.DownloadsScreen
-import com.nendo.argosy.ui.screens.firstrun.FirstRunScreen
 import com.nendo.argosy.ui.screens.gamedetail.GameDetailScreen
 import com.nendo.argosy.ui.screens.home.HomeScreen
 import com.nendo.argosy.ui.screens.quaypass.QuayPassCheckInScreen
@@ -27,11 +28,17 @@ import com.nendo.argosy.ui.screens.running.RunningAppsScreen
 import com.nendo.argosy.ui.screens.library.LibraryScreen
 import com.nendo.argosy.ui.screens.media.MediaDetailScreen
 import com.nendo.argosy.ui.screens.media.MediaLibraryScreen
+import com.nendo.argosy.ui.screens.music.MUSIC_SETTINGS_SECTION
+import com.nendo.argosy.ui.screens.music.MusicScreen
 import com.nendo.argosy.ui.screens.doodle.DoodleScreen
+import com.nendo.argosy.ui.screens.musicstats.MusicStatsScreen
+import com.nendo.argosy.ui.screens.nowplaying.NowPlayingScreen
 import com.nendo.argosy.ui.screens.savetimeline.SaveTimelineScreen
 import com.nendo.argosy.ui.screens.search.SearchScreen
 import com.nendo.argosy.ui.screens.settings.ManagePinsScreen
 import com.nendo.argosy.ui.screens.settings.SettingsScreen
+import com.nendo.argosy.ui.screens.settings.SettingsSection
+import com.nendo.argosy.ui.screens.setup.SetupScreen
 import com.nendo.argosy.ui.screens.social.FeedEventDetailScreen
 import com.nendo.argosy.ui.screens.social.PostEditorScreen
 import com.nendo.argosy.ui.screens.social.SocialScreen
@@ -54,26 +61,29 @@ fun NavGraph(
             }
         }
     }
+    val transitionOrigin = remember { NavTransitionOrigin() }
+    val reduced = reducedMotion()
+    CompositionLocalProvider(LocalNavTransitionOrigin provides transitionOrigin) {
     NavHost(
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { transitionOrigin.updateHost(it.boundsInWindow()) },
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { fadeIn(animationSpec = tween(150)) },
-        exitTransition = { fadeOut(animationSpec = tween(150)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(150)) },
-        popExitTransition = { fadeOut(animationSpec = tween(150)) }
+        enterTransition = { navEnter(transitionOrigin, reduced) },
+        exitTransition = { navExit(transitionOrigin, reduced) },
+        popEnterTransition = { navPopEnter(transitionOrigin, reduced) },
+        popExitTransition = { navPopExit(transitionOrigin, reduced) }
     ) {
         composable(Screen.FirstRun.route) {
-            FirstRunScreen(
+            SetupScreen(
                 onComplete = {
                     navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.FirstRun.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable(Screen.Home.route) {
+        composable(Screen.Home.route) { OwnFrostedBackdrop {
             HomeScreen(
                 isDefaultView = true,
                 videoPreviewBlocked = videoPreviewBlocked,
@@ -88,6 +98,9 @@ fun NavGraph(
                 },
                 onGameSelect = { gameId ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId))
+                },
+                onOpenGameAchievements = { gameId, achievementRaId ->
+                    navController.navigate(Screen.GameDetail.achievementsRoute(gameId, achievementRaId))
                 },
                 onNavigateToLibrary = { platformId, sourceFilter, filters ->
                     navController.navigate(
@@ -111,7 +124,7 @@ fun NavGraph(
                     navController.navigate(Screen.MediaDetail.createRoute(itemId))
                 }
             )
-        }
+        } }
 
         composable(
             route = Screen.Library.route,
@@ -221,6 +234,14 @@ fun NavGraph(
             )
         }
 
+        composable(Screen.BuildingLibrary.route) {
+            com.nendo.argosy.ui.screens.buildinglibrary.BuildingLibraryScreen(
+                onBrowse = navigateToDefault,
+                onBack = { if (!navController.popBackStack()) navigateToDefault() },
+                onFinished = navigateToDefault
+            )
+        }
+
         composable(Screen.SaveSync.route) {
             com.nendo.argosy.ui.screens.savesync.SaveSyncScreen(
                 onBack = { if (!navController.popBackStack()) navigateToDefault() },
@@ -241,7 +262,8 @@ fun NavGraph(
         composable(route = Screen.Running.route) {
             RunningAppsScreen(
                 onBack = navigateToDefault,
-                onOpenGame = { gameId -> navController.navigate(Screen.GameDetail.createRoute(gameId)) }
+                onOpenGame = { gameId -> navController.navigate(Screen.GameDetail.createRoute(gameId)) },
+                onOpenNowPlaying = { navController.navigate(Screen.NowPlaying.route) }
             )
         }
 
@@ -267,7 +289,7 @@ fun NavGraph(
             val section = backStackEntry.arguments?.getString("section")
             val action = backStackEntry.arguments?.getString("action")
             val platformId = backStackEntry.arguments?.getLong("platformId")?.takeIf { it >= 0 }
-            SettingsScreen(
+            OwnFrostedBackdrop { SettingsScreen(
                 onBack = {
                     if (platformId != null) navController.popBackStack() else navigateToDefault()
                 },
@@ -277,17 +299,30 @@ fun NavGraph(
                 onNavigateToAvatarEditor = {
                     navController.navigate(Screen.AvatarDoodle.route)
                 },
-                onNavigate = { route -> navController.navigate(route) }
-            )
+                onNavigate = { route -> navController.navigate(route) },
+                onOpenHome = {
+                    if (!navController.popBackStack(Screen.Home.route, inclusive = false)) navigateToDefault()
+                }
+            ) }
         }
 
         composable(
-            route = Screen.GameDetail.route,
-            arguments = listOf(navArgument("gameId") { type = NavType.LongType })
+            route = Screen.GameDetail.ROUTE_WITH_ARGS,
+            arguments = listOf(
+                navArgument("gameId") { type = NavType.LongType },
+                navArgument(Screen.GameDetail.ARG_ACHIEVEMENT) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
         ) { backStackEntry ->
             val gameId = backStackEntry.arguments?.getLong("gameId") ?: return@composable
             GameDetailScreen(
                 gameId = gameId,
+                initialAchievementRaId = backStackEntry.arguments
+                    ?.getString(Screen.GameDetail.ARG_ACHIEVEMENT)
+                    ?.toLongOrNull(),
                 argosyViewModel = argosyViewModel,
                 onBack = { navController.popBackStack() },
                 onNavigateToPlatformSettings = { platformId ->
@@ -300,6 +335,14 @@ fun NavGraph(
                 },
                 onOpenSaveTimeline = { timelineGameId ->
                     navController.navigate(Screen.SaveTimeline.createRoute(timelineGameId))
+                },
+                onOpenRAWebApiKeySettings = {
+                    navController.navigate(
+                        Screen.Settings.createRoute(
+                            section = com.nendo.argosy.ui.screens.settings.SettingsSection.RETRO_ACHIEVEMENTS.name,
+                            action = com.nendo.argosy.ui.screens.settings.SETTINGS_ACTION_RA_WEB_API_KEY
+                        )
+                    )
                 }
             )
         }
@@ -346,15 +389,46 @@ fun NavGraph(
             )
         }
 
-        composable(Screen.Search.route) {
+        composable(Screen.Music.route) { OwnFrostedBackdrop {
+            MusicScreen(
+                onBack = navigateToDefault,
+                onOpenNowPlaying = { navController.navigate(Screen.NowPlaying.route) },
+                onOpenMusicSettings = {
+                    navController.navigate(Screen.Settings.createRoute(section = MUSIC_SETTINGS_SECTION))
+                },
+                onOpenListening = { navController.navigate(Screen.MusicStats.route) },
+                onOpenRommSettings = {
+                    navController.navigate(Screen.Settings.createRoute(section = SettingsSection.ROMM.name))
+                }
+            )
+        } }
+
+        composable(Screen.MusicStats.route) { OwnFrostedBackdrop {
+            MusicStatsScreen(
+                onBack = { if (!navController.popBackStack()) navigateToDefault() },
+                onOpenNowPlaying = { navController.navigate(Screen.NowPlaying.route) }
+            )
+        } }
+
+        composable(
+            route = Screen.Search.ROUTE_WITH_ARGS,
+            arguments = listOf(
+                navArgument(Screen.Search.ARG_QUERY) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
             SearchScreen(
+                initialQuery = backStackEntry.arguments?.getString(Screen.Search.ARG_QUERY),
                 onGameSelect = { gameId ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId))
                 },
                 onMediaSelect = { itemId ->
                     navController.navigate(Screen.MediaDetail.createRoute(itemId))
                 },
-                onBack = navigateToDefault
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -486,5 +560,15 @@ fun NavGraph(
         composable(Screen.QuayPass.route) {
             QuayPassCheckInScreen(onBack = navigateToDefault)
         }
+
+        composable(Screen.NowPlaying.route) { OwnFrostedBackdrop {
+            NowPlayingScreen(
+                onBack = { if (!navController.popBackStack()) navigateToDefault() },
+                onOpenRommSettings = {
+                    navController.navigate(Screen.Settings.createRoute(section = SettingsSection.ROMM.name))
+                }
+            )
+        } }
+    }
     }
 }

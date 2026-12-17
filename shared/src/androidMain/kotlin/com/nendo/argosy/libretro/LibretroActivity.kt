@@ -25,11 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,9 +44,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
-import com.nendo.argosy.libretro.ui.RAConnectionNotification
+import androidx.annotation.StringRes
+import com.nendo.argosy.core.notification.NotificationText
+import com.nendo.argosy.libretro.ui.RAConnectionStatus
+import com.nendo.argosy.libretro.ui.toInGameNotice
+import com.nendo.argosy.ui.notification.InGameNotice
+import com.nendo.argosy.ui.notification.InGameNoticeHost
+import com.nendo.argosy.ui.notification.InGameNoticeOverlay
+import com.nendo.argosy.ui.notification.NotificationSeverity
+import com.nendo.argosy.ui.notification.asInGameNotice
+import com.nendo.argosy.ui.notification.bandEdgeInsets
+import com.nendo.argosy.data.preferences.NoticeCorner
+import com.nendo.argosy.ui.common.OverlayKind
+import com.nendo.argosy.ui.common.OverlayRequest
+import com.nendo.argosy.ui.common.overlayAlignment
+import com.nendo.argosy.ui.common.overlayCorner
+import com.nendo.argosy.ui.common.placeOverlays
+import com.nendo.argosy.ui.components.launch.LaunchStatusLine
+import com.nendo.argosy.ui.components.launch.LaunchStatusPhase
+import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.core.input.ConnectedControllerTracker
 import com.nendo.argosy.core.input.ControllerDetector
+import com.nendo.argosy.core.input.HomeKeys
 import com.nendo.argosy.core.input.controllerIdOf
 import com.nendo.argosy.core.input.isPhysicalGamepad
 import com.nendo.argosy.core.input.VirtualPad
@@ -59,12 +76,14 @@ import com.nendo.argosy.ui.input.buttonGlyphSwaps
 import androidx.lifecycle.lifecycleScope
 import com.nendo.argosy.config.AppBuildConfig as BuildConfig
 import com.nendo.argosy.shared.R
+import androidx.lifecycle.repeatOnLifecycle
 import com.nendo.argosy.data.cheats.CheatsRepository
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.emulator.LaunchOrigin
 import com.nendo.argosy.data.emulator.PlaySessionTracker
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.hardware.AmbientLedManager
+import com.nendo.argosy.hardware.SystemHotkeyDetector
 import com.nendo.argosy.data.local.dao.AchievementDao
 import com.nendo.argosy.data.local.dao.CheatDao
 import com.nendo.argosy.data.local.dao.GameDao
@@ -90,7 +109,6 @@ import com.nendo.argosy.libretro.ui.cheats.CheatDisplayItem
 import com.nendo.argosy.libretro.ui.cheats.CheatVariantInfo
 import com.nendo.argosy.libretro.ui.cheats.CheatsScreen
 import com.nendo.argosy.libretro.ui.cheats.CheatsTab
-import com.nendo.argosy.libretro.ui.AchievementPopup
 import com.nendo.argosy.libretro.ui.AutoRestorePrompt
 import com.nendo.argosy.data.emulator.M3uManager
 import com.nendo.argosy.libretro.ui.DiscMenu
@@ -126,6 +144,7 @@ import com.nendo.argosy.libretro.frame.FrameDownloader
 import com.nendo.argosy.libretro.frame.FrameManager
 import com.nendo.argosy.libretro.frame.FrameRegistry
 import com.nendo.argosy.libretro.ui.InGameFrameScreen
+import com.nendo.argosy.libretro.shader.ShaderChainConfig
 import com.nendo.argosy.libretro.shader.ShaderChainManager
 import com.nendo.argosy.libretro.shader.ShaderDownloader
 import com.nendo.argosy.libretro.shader.ShaderPreviewRenderer
@@ -139,6 +158,8 @@ import com.nendo.argosy.ui.theme.GRIP_RESERVE_MIN_PERCENT
 import com.nendo.argosy.ui.theme.resolveGripReserveFraction
 import com.nendo.argosy.data.preferences.BuiltinEmulatorSettings
 import com.nendo.argosy.util.AppPaths
+import com.nendo.argosy.util.SafeCoroutineScope
+import com.nendo.argosy.data.emulator.background.TaskSnapshots
 import com.nendo.argosy.util.fixedRequest
 import com.nendo.argosy.util.hideSystemBars
 import com.nendo.argosy.util.installImmersiveMode
@@ -163,6 +184,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.nendo.argosy.libretro.ui.GameArrivalController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -172,7 +194,7 @@ import java.io.File
 import javax.inject.Inject
 
 @AndroidEntryPoint
-actual class LibretroActivity : ComponentActivity() {
+actual open class LibretroActivity : ComponentActivity() {
 
     private var languageTag: String = com.nendo.argosy.core.locale.LocaleHelper.SYSTEM_LANGUAGE_TAG
 
@@ -196,6 +218,10 @@ actual class LibretroActivity : ComponentActivity() {
     @Inject lateinit var playSessionTracker: PlaySessionTracker
     @Inject lateinit var keepAlivePolicy: com.nendo.argosy.data.emulator.background.KeepAlivePolicy
     @Inject lateinit var quickPanelOverlay: com.nendo.argosy.ui.quickpanel.QuickPanelOverlay
+    @Inject lateinit var performanceProfileSession: com.nendo.argosy.hardware.PerformanceProfileSession
+    @Inject lateinit var resumeOverlay: dagger.Lazy<com.nendo.argosy.ui.screens.running.ResumeOverlay>
+    @Inject lateinit var hapticManager: com.nendo.argosy.ui.input.HapticFeedbackManager
+    @Inject lateinit var soundManager: com.nendo.argosy.ui.input.SoundFeedbackManager
     @Inject lateinit var preferencesRepository: UserPreferencesRepository
     @Inject lateinit var touchLayoutRepository: com.nendo.argosy.data.repository.TouchLayoutRepository
     @Inject lateinit var inputConfigRepository: InputConfigRepository
@@ -230,19 +256,29 @@ actual class LibretroActivity : ComponentActivity() {
     @Inject lateinit var romMRepository: com.nendo.argosy.data.remote.romm.RomMRepository
     @Inject lateinit var gameDocumentLoader: com.nendo.argosy.data.repository.GameDocumentLoader
     @Inject lateinit var documentHighlightStore: com.nendo.argosy.data.repository.DocumentHighlightStore
+    @Inject lateinit var achievementCommentsFactory: com.nendo.argosy.ui.common.achievements.AchievementCommentsController.Factory
+    private val achievementComments by lazy { achievementCommentsFactory.create(lifecycleScope) }
+    private var keyboardMenuHandler: InputHandler? = null
 
     private val inGameDocuments by lazy {
         com.nendo.argosy.libretro.ui.InGameDocuments(
             scope = lifecycleScope,
             gameRepository = gameRepository,
-            romMRepository = romMRepository,
+            remote = (sessionLink as? com.nendo.argosy.libretro.slot.RemoteGameSessionLink)
+                ?.let { com.nendo.argosy.libretro.slot.SlotDocumentRemote(it) }
+                ?: com.nendo.argosy.ui.screens.gamedetail.components.RomMDocumentRemote(gameRepository, romMRepository),
             loader = gameDocumentLoader,
             highlightStore = documentHighlightStore
         )
     }
+    private val slotTuningControls by lazy {
+        (sessionLink as? com.nendo.argosy.libretro.slot.RemoteGameSessionLink)
+            ?.let { com.nendo.argosy.libretro.slot.SlotTuningControls(it) }
+    }
     private var readerKind by mutableStateOf<com.nendo.argosy.libretro.ui.InGameDocumentKind?>(null)
 
-    private var coreLoadedSuccessfully = false
+    @Volatile private var coreLoadedSuccessfully = false
+    private var tuningSignalsJob: kotlinx.coroutines.Job? = null
 
     /**
      * Set when the core rejected the content, which the GL surface coming up does not tell us.
@@ -250,10 +286,13 @@ actual class LibretroActivity : ComponentActivity() {
      * aborts the process inside `retro_serialize_size` rather than reporting an error.
      */
     private var gameLoadFailed = false
-    @Volatile private var coreDestroyed = false
-    private var autoSaveStateCaptured = false
+    private val coreGate = CoreGate()
+    private val coreDestroyed: Boolean
+        get() = coreGate.isDestroyed
+    private val autoSaveStateCaptured = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var retroView: GLRetroView
     private val portResolver = ControllerPortResolver()
+    private lateinit var padSeats: PadSeatPublisher
     private val inputMapper = ControllerInputMapper()
     private lateinit var inputConfig: InputConfigCoordinator
     private val controllerSeats by lazy {
@@ -265,6 +304,7 @@ actual class LibretroActivity : ComponentActivity() {
     }
     private var seatPromptVisible by mutableStateOf(false)
     private var quickPanelOpen by mutableStateOf(false)
+    private var resumeOverlayOpen by mutableStateOf(false)
     private lateinit var hotkeyDispatcher: LibretroHotkeyDispatcher
     private lateinit var motionProcessor: MotionEventProcessor
     private var vibrator: Vibrator? = null
@@ -274,6 +314,8 @@ actual class LibretroActivity : ComponentActivity() {
     private var saveWrittenAt by mutableStateOf(0L)
     private var backHoldJob: Job? = null
     private var backHoldFired = false
+    private var guideHoldJob: Job? = null
+    private var guideHoldFired = false
     private lateinit var romPath: String
 
     private lateinit var saveStateManager: SaveStateManager
@@ -286,6 +328,26 @@ actual class LibretroActivity : ComponentActivity() {
     private var platformId: Long = -1L
     private var platformSlug: String = ""
     private val gyroAim by lazy { GyroAim(this, { retroView }) }
+    private val microphonePermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        Log.i(TAG, "[Startup] Microphone permission answered | granted=$granted core=$resolvedCoreId")
+    }
+
+    private fun isMicrophoneGranted(): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun requestMicrophoneOnFirstUse(granted: Boolean) {
+        if (granted || isGuestJoinedSession || !MicrophoneCores.usesHostMicrophone(resolvedCoreId)) return
+        lifecycleScope.launch {
+            val alreadyAsked = preferencesRepository.isBuiltinMicPermissionAsked().first()
+            if (!MicrophoneCores.shouldRequest(resolvedCoreId, granted, alreadyAsked)) return@launch
+            preferencesRepository.setBuiltinMicPermissionAsked()
+            showNotice(NotificationSeverity.INFO, R.string.ingame_libretro_microphone_request_reason)
+            microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     private fun gyroAimWanted(): Boolean =
         videoSettings.currentMotionEnabled &&
@@ -312,17 +374,27 @@ actual class LibretroActivity : ComponentActivity() {
     private var inGameFrameManager: FrameManager? = null
     private var capturedGameFrame: Bitmap? = null
     private var lastCheatsTab by mutableStateOf(CheatsTab.CHEATS)
-    private var inGameMessage by mutableStateOf<String?>(null)
+    private val inGameNotices = InGameNoticeHost()
+    private lateinit var controllerNotices: InGameControllerNotices
+    private var controllerPauseHeld by mutableStateOf(false)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val seatClaimedListener: (String, Int) -> Unit = { controllerId, port ->
+        mainHandler.post {
+            if (::controllerNotices.isInitialized) controllerNotices.onSeatClaimed(controllerId, port)
+        }
+    }
     private var gameName: String = ""
     private var canEnableBFI = false
 
     private var limitHotkeysToPlayer1 by mutableStateOf(true)
+    private var confirmReturnHome = true
     private var selectAsBack by mutableStateOf(com.nendo.argosy.data.local.entity.SelectAsBackMode.AUTO)
     private val backAsSelect = BackAsSelectTranslator { selectAsBack }
     private var dualScreenMatchSize = false
     private var matchedScreens: MatchedScreens? = null
     private var firstFrameRendered = false
-    private var arrivalRevealed by mutableStateOf(false)
+    private val arrival by lazy { GameArrivalController(this, lifecycleScope, gameRepository) }
+    private var launchStatus by mutableStateOf<LaunchStatusPhase?>(LaunchStatusPhase.STARTING)
     private var framesSinceSample = 0
     private var measuredFps by mutableIntStateOf(0)
     private lateinit var audioController: LibretroAudioController
@@ -352,6 +424,8 @@ actual class LibretroActivity : ComponentActivity() {
     private var launchOrigin = LaunchOrigin.INTERNAL
     private var playSessionOpened = false
     private var ownLiveGame: LiveGame? = null
+    private val slotIndex: Int by lazy { com.nendo.argosy.libretro.slot.GameSlots.activities.indexOf(javaClass) + 1 }
+    private lateinit var sessionLink: com.nendo.argosy.libretro.slot.GameSessionLink
     private var keepsGameOpen = false
     private var statesSupported = true
     private val stateSupportChecked = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -360,6 +434,9 @@ actual class LibretroActivity : ComponentActivity() {
     private var menuWrapMode = com.nendo.argosy.data.preferences.MenuWrapMode.HARD_STOP
     private var autoRestorePromptVisible by mutableStateOf(false)
     private var autoRestorePromptFocusIndex by mutableStateOf(0)
+    private var returnPromptVisible by mutableStateOf(false)
+    private var returnPromptFocusIndex by mutableStateOf(0)
+    private var leavingForHome by mutableStateOf(false)
 
     private var stateManagerFocusIndex by mutableStateOf(0)
     private var stateManagerViewMode by mutableStateOf(StateManagerViewMode.SPLIT)
@@ -374,7 +451,8 @@ actual class LibretroActivity : ComponentActivity() {
     private var quickHistoryLoadJob: Job? = null
     private var menuDiscCount = 0
     private var discPaths: List<File> = emptyList()
-    private var currentDiscIndex = 0
+    private var coreDiscCount = 0
+    private val discCount: Int get() = if (discPaths.isNotEmpty()) discPaths.size else coreDiscCount
     private var discMenuVisible by mutableStateOf(false)
     private var discMenuFocusIndex by mutableStateOf(0)
     private var discMenuCurrentIndex by mutableStateOf(0)
@@ -447,11 +525,29 @@ actual class LibretroActivity : ComponentActivity() {
 
     private val isAnyMenuOpen: Boolean
         get() = menuVisible || shaderChainEditorVisible || frameEditorVisible || autoRestorePromptVisible || discMenuVisible ||
-            seatPromptVisible || quickPanelOpen ||
+            seatPromptVisible || returnPromptVisible || leavingForHome || quickPanelOpen || resumeOverlayOpen ||
             speedrunPickerVisible || readerKind != null || isClosing || netplay.isAnyDialogVisible
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sessionLink = if (slotIndex > 0) {
+            com.nendo.argosy.libretro.slot.RemoteGameSessionLink(
+                this,
+                slotIndex,
+                onCloseRequested = ::saveAndCloseForHost,
+                onGuideKey = ::onSystemGuideKey,
+                onNotice = ::showLauncherNotice
+            ).also { it.connect() }
+        } else {
+            com.nendo.argosy.libretro.slot.LocalGameSessionLink(
+                playSessionTracker,
+                performanceProfileSession,
+                lifecycleScope,
+                onGuideKey = ::onSystemGuideKey,
+                onNotice = ::showLauncherNotice,
+                resumeOverlay = { resumeOverlay.get() }
+            )
+        }
         liveInstances.incrementAndGet()
         Log.d(TAG, "onCreate: savedInstanceState=${savedInstanceState != null}")
         allowContentIntoDisplayCutout()
@@ -469,7 +565,9 @@ actual class LibretroActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (isAnyMenuOpen) {
-                    activeMenuHandler?.onBack()
+                    if (::gamepadInputBridge.isInitialized) gamepadInputBridge.dispatch(
+                        com.nendo.argosy.ui.input.GamepadInput(com.nendo.argosy.ui.input.GamepadEvent.Back)
+                    )
                 } else {
                     showMenu()
                 }
@@ -503,7 +601,7 @@ actual class LibretroActivity : ComponentActivity() {
             argosSocialService = argosSocialService,
             preferencesRepository = preferencesRepository,
             scope = lifecycleScope,
-            showToast = { msg -> inGameMessage = msg },
+            showNotice = { notice -> inGameNotices.show(notice) },
             onFastForwardRelease = { hotkeyDispatcher.releaseFastForward() },
             getRetroView = { retroView },
             getResolvedCoreId = { resolvedCoreId },
@@ -542,6 +640,17 @@ actual class LibretroActivity : ComponentActivity() {
         platformId = game?.platformId ?: -1L
         platformSlug = intent.getStringExtra(EXTRA_PLATFORM_SLUG)?.takeIf { it.isNotBlank() }
             ?: game?.platformSlug ?: ""
+        inputMapper.platformSlug = platformSlug.takeIf { it.isNotEmpty() }
+        ownLiveGame?.let { live ->
+            (sessionLink as? com.nendo.argosy.libretro.slot.RemoteGameSessionLink)?.register(
+                taskId = taskId,
+                gameId = live.gameId,
+                variantFileId = live.variantFileId,
+                platformSlug = platformSlug,
+                startedAtMillis = live.startedAtMillis,
+                hardcore = live.hardcore
+            )
+        }
         activeSaveChannel = kotlinx.coroutines.runBlocking {
             activeSaveRepository.getActiveChannel(gameId)
         }
@@ -554,6 +663,9 @@ actual class LibretroActivity : ComponentActivity() {
         }
         val globalSettings = kotlinx.coroutines.runBlocking {
             preferencesRepository.getBuiltinEmulatorSettings().first()
+        }
+        val settings = kotlinx.coroutines.runBlocking {
+            effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug, globalSettings)
         }
         touchSettingsState = globalSettings
         var lastLockOrientation = globalSettings.touchControlsLockOrientation
@@ -591,10 +703,6 @@ actual class LibretroActivity : ComponentActivity() {
                     applyOrientationLock(touchSettingsState.touchControlsLockOrientation)
                 }
         }
-        val settings = kotlinx.coroutines.runBlocking {
-            effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug)
-        }
-
         autoSaveEnabled = settings.autoSaveState && !isGuestJoinedSession
         hwCoreSaveStatesEnabled = settings.hwCoreSaveStatesEnabled
         initializeInputHandlers()
@@ -608,7 +716,9 @@ actual class LibretroActivity : ComponentActivity() {
         }
         loadCoreOptionOverrides()
         loadControllerTypes()
-        createRetroView(corePath, systemDir, savesDir, settings, restoredSram)
+        val microphoneGranted = isMicrophoneGranted()
+        createRetroView(corePath, systemDir, savesDir, settings, restoredSram, microphoneGranted)
+        requestMicrophoneOnFirstUse(microphoneGranted)
         achievementBridge = LibretroAchievementBridge(
             gameDao = gameDao,
             overlayWriter = gameOverlayWriter,
@@ -644,7 +754,10 @@ actual class LibretroActivity : ComponentActivity() {
             controllerId = intent.getStringExtra(EXTRA_LAUNCH_CONTROLLER_ID),
             isDocked = isDockedDark()
         )
+        padSeats = PadSeatPublisher(filesDir, portResolver, lifecycleScope)
+        portResolver.addPortClaimedListener { _, _ -> padSeats.publish() }
         inputConfig.initialize(onControllerOrderLoaded = ::promptForSeatsIfNeeded)
+        initializeControllerNotices()
         lifecycleScope.launch {
             quickPanelOverlay.isOpen.collect { open -> if (!open) quickPanelOpen = false }
         }
@@ -669,6 +782,7 @@ actual class LibretroActivity : ComponentActivity() {
             gyroAim = gyroAim
         )
 
+        arrival.start(gameId, intent.getStringExtra(EXTRA_LAUNCH_BACKDROP))
         buildContentView()
         setUpSecondScreen()
 
@@ -677,7 +791,87 @@ actual class LibretroActivity : ComponentActivity() {
             cheatManager.loadCheats(hardcoreMode)
             achievementBridge.start(gameId, romPath, hardcoreMode, retroView)
             observeRaSessionMode()
+            observeRaNotices()
             observeInGameAchievements()
+            offerRaSignIn()
+        }
+    }
+
+    private fun offerRaSignIn() {
+        lifecycleScope.launch {
+            if (raRepository.isLoggedIn()) return@launch
+            val game = withContext(Dispatchers.IO) { gameDao.getById(gameId) } ?: return@launch
+            if (game.achievementCount <= 0) return@launch
+            if (!preferencesRepository.claimRaSignInNotice()) return@launch
+            showNotice(NotificationSeverity.INFO, R.string.ingame_ra_sign_in_notice)
+        }
+    }
+
+    private fun initializeControllerNotices() {
+        controllerNotices = InGameControllerNotices(
+            host = controllerNoticeHost,
+            informational = launchPreferences.notificationsEnabled && launchPreferences.notifyControllers
+        )
+        portResolver.addPortClaimedListener(seatClaimedListener)
+        lifecycleScope.launch(Dispatchers.Main) {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                launch { connectedControllerTracker.controllerEvents.collect { controllerNotices.onEvent(it) } }
+                launch { connectedControllerTracker.controllers.collect { controllerNotices.onControllers(it) } }
+            }
+        }
+    }
+
+    private val controllerNoticeHost = object : InGameControllerHost {
+        override val isNetplay: Boolean get() = netplay.inSession
+        override val isMenuOpen: Boolean get() = isAnyMenuOpen
+        override fun seatOf(controllerId: String): Int? = portResolver.seatOf(controllerId)
+        override fun takeSeat(controllerId: String, port: Int) {
+            portResolver.takeSeat(controllerId, port)
+        }
+        override fun holdPause(held: Boolean) {
+            controllerPauseHeld = held
+            if (held) pauseForMenu()
+        }
+        override fun openMenu() {
+            showMenu()
+        }
+        override fun show(notice: InGameNotice, onDismissed: () -> Unit) {
+            inGameNotices.show(notice, onDismissed)
+        }
+    }
+
+    private fun padIntentOf(event: KeyEvent): PadIntent = when (menuInputHandler.mapKeyToEvent(event.keyCode, event.deviceId)) {
+        com.nendo.argosy.ui.input.GamepadEvent.Confirm -> PadIntent.CONFIRM
+        com.nendo.argosy.ui.input.GamepadEvent.Back -> PadIntent.BACK
+        else -> PadIntent.OTHER
+    }
+
+    private fun consumedByControllerNotices(event: KeyEvent): Boolean {
+        val device = event.device ?: return false
+        if (!::controllerNotices.isInitialized || !device.isPhysicalGamepad()) return false
+        return controllerNotices.consumesKey(
+            controllerId = controllerIdOf(device),
+            name = device.name.orEmpty(),
+            keyCode = event.keyCode,
+            isDown = event.action == KeyEvent.ACTION_DOWN,
+            intent = padIntentOf(event)
+        )
+    }
+
+    private fun showNotice(severity: NotificationSeverity, @StringRes title: Int, vararg args: Any) {
+        inGameNotices.show(InGameNotice(severity = severity, title = NotificationText.Res(title, args.toList())))
+    }
+
+    private fun showLauncherNotice(notice: com.nendo.argosy.core.notification.ResolvedNotice) {
+        runOnUiThread { inGameNotices.show(notice.asInGameNotice()) }
+    }
+
+    private fun observeRaNotices() {
+        lifecycleScope.launch {
+            snapshotFlow { achievementBridge.currentUnlock }.collect { unlock ->
+                unlock ?: return@collect
+                inGameNotices.show(unlock.toInGameNotice()) { achievementBridge.showNextUnlock() }
+            }
         }
     }
 
@@ -693,10 +887,10 @@ actual class LibretroActivity : ComponentActivity() {
                 if (confirmed == hardcoreConfirmed) return@collect
                 hardcoreConfirmed = confirmed
                 Log.d(TAG, "[Startup] gameId=$gameId, hardcore confirmed=$confirmed (requested=$hardcoreMode)")
-                playSessionTracker.updateSessionHardcore(gameId, confirmed)
+                sessionLink.updateHardcore(gameId, confirmed)
                 val sramLoaded = ::retroView.isInitialized && !retroView.sramLoadFailed
                 if (confirmed && casualSaveInHardcore && sramLoaded) {
-                    inGameMessage = getString(R.string.ingame_libretro_casual_save_in_hardcore)
+                    showNotice(NotificationSeverity.INFO, R.string.ingame_libretro_casual_save_in_hardcore)
                 }
             }
         }
@@ -729,7 +923,12 @@ actual class LibretroActivity : ComponentActivity() {
         inGameDocuments.load(gameId)
         variantFileId = intent.getLongExtra(EXTRA_VARIANT_FILE_ID, -1L)
         if (gameId != -1L) {
-            ownLiveGame = LiveGame(gameId, variantFileId.takeIf { it >= 0 }).also { liveGame = it }
+            ownLiveGame = LiveGame(
+                gameId = gameId,
+                variantFileId = variantFileId.takeIf { it >= 0 },
+                startedAtMillis = System.currentTimeMillis(),
+                hardcore = false
+            ).also { liveGame = it }
         }
         discPaths =intent.getStringExtra(EXTRA_DISC_M3U_PATH)
             ?.let { M3uManager.parseAllDiscs(File(it)) } ?: emptyList()
@@ -758,13 +957,13 @@ actual class LibretroActivity : ComponentActivity() {
     private fun validateRomFile(romFile: File): Boolean {
         if (!romFile.exists()) {
             Log.e(TAG, "ROM file not found: $romPath")
-            inGameMessage = getString(R.string.ingame_libretro_rom_not_found)
+            showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_rom_not_found)
             finish()
             return false
         }
         if (!romFile.canRead()) {
             Log.e(TAG, "ROM file not readable: $romPath")
-            inGameMessage = getString(R.string.ingame_libretro_rom_not_readable)
+            showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_rom_not_readable)
             finish()
             return false
         }
@@ -844,6 +1043,15 @@ actual class LibretroActivity : ComponentActivity() {
             channelName = channelName,
             isVariant = variantFileId >= 0,
             primarySavePath = primarySavePath,
+            formRepair = if (isGuestJoinedSession) null else SaveStateManager.FormRepair(
+                needed = { length ->
+                    com.nendo.argosy.data.sync.platform.SigilSaveHandler.needsFormRepair(platformSlug, length)
+                },
+                repair = { file ->
+                    sigilSaveHandler.repairForm(gameId, EmulatorRegistry.BUILTIN_ID, file) is
+                        com.nendo.argosy.data.sync.platform.SigilRestore.Restored
+                }
+            ),
             onLiveStateWritten = { slot, file ->
                 recordStateOwnership(slot, file, channelName)
                 publishSessionControls()
@@ -875,7 +1083,7 @@ actual class LibretroActivity : ComponentActivity() {
             snapshotFlow { isAnyMenuOpen }.collect { open -> if (open) releaseCoreHeldKeys() }
         }
         lifecycleScope.launch {
-            playSessionTracker.saveWrites.collect {
+            sessionLink.saveWrites.collect {
                 val now = System.currentTimeMillis()
                 if (now - saveWrittenAt > SAVE_INDICATOR_MERGE_MS) saveWrittenAt = now
             }
@@ -892,20 +1100,18 @@ actual class LibretroActivity : ComponentActivity() {
         val inputPrefs = launchPreferences
         menuWrapMode = inputPrefs.menuWrapMode
         lifecycleScope.launch {
-            connectedControllerTracker.activeLayout.collect { layout ->
-                applyGlyphSwaps(inputPrefs.buttonGlyphSwaps(layout))
+            connectedControllerTracker.activePad.collect { pad ->
+                applyGlyphSwaps(inputPrefs.buttonGlyphSwaps(pad))
             }
         }
         connectedControllers = inputConfigRepository.observeConnectedControllers()
             .stateIn(lifecycleScope, SharingStarted.Eagerly, emptyList())
-        menuInputHandler = LibretroMenuInputHandler(
-            inputPrefs.swapAB,
-            inputPrefs.swapXY,
-            inputPrefs.swapStartSelect
-        )
+        menuInputHandler = LibretroMenuInputHandler(inputPrefs.controllerProfiles)
+        com.nendo.argosy.ui.input.applyFeedbackPreferences(inputPrefs, hapticManager, soundManager)
         gamepadInputBridge = LibretroGamepadInputHandler(
             menuInputHandler = menuInputHandler,
-            getActiveHandler = { activeMenuHandler }
+            dispatcher = com.nendo.argosy.ui.input.InputDispatcher(hapticManager, soundManager),
+            getActiveHandler = { keyboardMenuHandler ?: activeMenuHandler }
         )
     }
 
@@ -929,6 +1135,7 @@ actual class LibretroActivity : ComponentActivity() {
         videoSettings.applySettings(settings)
         videoSettings.resolveCustomShader(settings)
         limitHotkeysToPlayer1 = settings.limitHotkeysToPlayer1
+        confirmReturnHome = settings.confirmReturnHome
         selectAsBack = settings.selectAsBack
         dualScreenMatchSize = settings.dualScreenMatchSize
         videoSettings.onRewindToggled = { enabled ->
@@ -1024,7 +1231,8 @@ actual class LibretroActivity : ComponentActivity() {
         systemDir: File,
         savesDir: File,
         settings: com.nendo.argosy.data.preferences.BuiltinEmulatorSettings,
-        existingSram: ByteArray?
+        existingSram: ByteArray?,
+        microphoneGranted: Boolean
     ) {
         val effectiveShader = if (settings.shader == "Custom") videoSettings.resolvedCustomShader else settings.shaderConfig
         Log.d(TAG, "[Startup] Creating GLRetroView: core=$coreName, effectiveShader=${effectiveShader::class.simpleName}")
@@ -1043,7 +1251,9 @@ actual class LibretroActivity : ComponentActivity() {
                     DualScreenOutput.forCore(coreName) == null
                 timingFollowsGeometry = coreName == "dolphin"
                 preferLowLatencyAudio = settings.lowLatencyAudio
+                audioLatencyMs = settings.audioLatencyMs
                 forceSoftwareTiming = settings.forceSoftwareTiming
+                enableMicrophone = microphoneGranted
                 rumbleEventsEnabled = settings.rumbleEnabled
                 motionSensorsEnabled = settings.motionEnabled
                 coreAccelerometerScale = CoreSensorUnits.accelerometerScale(coreName)
@@ -1053,32 +1263,42 @@ actual class LibretroActivity : ComponentActivity() {
             }
         )
         retroView.illuminance = SunLevel.lux(sunLevel)
+        if (coreVariablesFromIntent().any { it.key == DOLPHIN_WAIT_FOR_SHADERS && it.value == ENABLED_VALUE }) {
+            launchStatus = LaunchStatusPhase.COMPILING_SHADERS
+        }
         lifecycle.addObserver(retroView)
     }
 
     private fun stepSunLevel(direction: Int) {
         sunLevel = SunLevel.step(sunLevel, direction)
         retroView.illuminance = SunLevel.lux(sunLevel)
-        inGameMessage = getString(R.string.ingame_libretro_sun_level, sunLevel, SunLevel.MAX)
+        inGameNotices.show(
+            InGameNotice(
+                severity = NotificationSeverity.INFO,
+                title = NotificationText.Res(R.string.ingame_libretro_sun_level, listOf(sunLevel, SunLevel.MAX)),
+                key = SUN_LEVEL_NOTICE_KEY
+            )
+        )
     }
 
     private fun setupRetroViewListeners() {
         lifecycleScope.launch {
             retroView.getGLRetroErrors().collect { errorCode ->
-                val errorMessage = when (errorCode) {
-                    LibretroDroid.ERROR_LOAD_LIBRARY -> getString(R.string.ingame_libretro_core_error_load_library)
-                    LibretroDroid.ERROR_LOAD_GAME -> getString(R.string.ingame_libretro_core_error_load_game)
-                    LibretroDroid.ERROR_GL_NOT_COMPATIBLE -> getString(R.string.ingame_libretro_core_error_gl_incompatible)
-                    LibretroDroid.ERROR_SERIALIZATION -> getString(R.string.ingame_libretro_core_error_serialization)
-                    LibretroDroid.ERROR_CHEAT -> getString(R.string.ingame_libretro_core_error_cheat)
-                    else -> getString(R.string.ingame_libretro_core_error_unknown)
+                val errorRes = when (errorCode) {
+                    LibretroDroid.ERROR_LOAD_LIBRARY -> R.string.ingame_libretro_core_error_load_library
+                    LibretroDroid.ERROR_LOAD_GAME -> R.string.ingame_libretro_core_error_load_game
+                    LibretroDroid.ERROR_GL_NOT_COMPATIBLE -> R.string.ingame_libretro_core_error_gl_incompatible
+                    LibretroDroid.ERROR_SERIALIZATION -> R.string.ingame_libretro_core_error_serialization
+                    LibretroDroid.ERROR_CHEAT -> R.string.ingame_libretro_core_error_cheat
+                    else -> R.string.ingame_libretro_core_error_unknown
                 }
-                Log.e(TAG, "GLRetroView error: code=$errorCode, message=$errorMessage")
+                Log.e(TAG, "GLRetroView error: code=$errorCode, message=${getString(errorRes)}")
                 Log.e(TAG, "Context: gameId=$gameId, core=$coreName, rom=$romPath")
                 gameLoadFailed = true
-                arrivalRevealed = true
+                arrival.revealed = true
+                launchStatus = null
                 coreLoadedSuccessfully = false
-                inGameMessage = errorMessage
+                showNotice(NotificationSeverity.ERROR, errorRes)
                 finish()
             }
         }
@@ -1094,6 +1314,7 @@ actual class LibretroActivity : ComponentActivity() {
                         if (gameLoadFailed) return@collect
                         coreLoadedSuccessfully = true
                         Log.i(TAG, "[Startup] GL surface created - render pipeline ready")
+                        watchTuningSignals()
                         videoSettings.applyFrame(videoSettings.currentFrame)
                         videoSettings.applyAspectRatio()
                         videoSettings.applyOverscanCrop()
@@ -1102,17 +1323,25 @@ actual class LibretroActivity : ComponentActivity() {
                     is GLRetroView.GLRetroEvents.FrameRendered -> {
                         if (!firstFrameRendered) {
                             firstFrameRendered = true
-                            arrivalRevealed = true
+                            arrival.revealed = true
                             audioController.riseFromFirstFrame(lifecycleScope)
                             if (seatPromptVisible) retroView.pauseEmulation()
                             Log.i(TAG, "[Startup] First frame rendered - emulation running successfully")
                             Log.d(TAG, "[Startup] gameId=$gameId, core=$coreName, hardcore=$hardcoreMode")
                             checkStateSupport()
+                            readCoreDiscCount()
                             enforceHardcoreCoreSettings()
                             cheatManager.applyAllEnabledCheats(hardcoreMode)
                             if (retroView.sramLoadFailed) {
                                 Log.w(TAG, "[Startup] SRAM failed to load (size mismatch); booting with a fresh save")
-                                inGameMessage = getString(R.string.ingame_libretro_sram_load_failed_fresh_save)
+                                lifecycleScope.launch {
+                                    val coreHasSaveMemory = withContext(Dispatchers.IO) {
+                                        withLiveCore { view -> view.serializeSRAM().isNotEmpty() } == true
+                                    }
+                                    if (coreHasSaveMemory) {
+                                        showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_sram_load_failed_fresh_save)
+                                    }
+                                }
                                 saveStateManager.holdWritesForRefusedSave()
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     val kept = saveStateManager.preserveUnloadedSave()
@@ -1121,7 +1350,11 @@ actual class LibretroActivity : ComponentActivity() {
                             }
                             corePortDevices = readCorePortDevices()
                             applyControllerTypes()
-                            attemptAutoRestore()
+                            try {
+                                attemptAutoRestore()
+                            } finally {
+                                launchStatus = null
+                            }
                             netplay.triggerPendingNetplayJoin()
                             startRollingSave()
                         }
@@ -1147,28 +1380,26 @@ actual class LibretroActivity : ComponentActivity() {
             cheatsRepository = cheatsRepository,
             canSerialize = { canSerialize },
             isHardcore = { hardcoreMode },
-            scope = lifecycleScope
+            scope = lifecycleScope,
+            withLiveCore = { block -> withLiveCore(block) != null }
         )
-        cheatManager.setRetroView(retroView)
         netplay.attachCheatSessionManager(cheatManager)
     }
 
     private fun initializeHotkeyDispatcher() {
         hotkeyDispatcher = LibretroHotkeyDispatcher(
             hotkeyManager = inputConfig.hotkeyManager,
-            saveStateManager = saveStateManager,
             videoSettings = videoSettings,
             getRetroView = { retroView },
-            showToast = { msg -> inGameMessage = msg },
+            showNotice = { notice -> runOnUiThread { inGameNotices.show(notice) } },
             isHardcoreMode = { hardcoreMode },
             canSerialize = { canSerialize },
             isNetplayInSession = { netplay.inSession },
             getNetplayRole = { netplay.role },
             onShowMenu = ::showMenu,
-            onAutoSaveState = ::performAutoSaveState,
+            onQuickSuspend = { quitWithAutoSave {} },
             onCycleCoreOption = { key, direction, values -> cycleCoreOption(key, direction, values) },
             onSendCoreInput = ::sendCoreInput,
-            onQuit = ::finish,
             onGameReset = { speedrunTimer.onGameReset(speedrunStartOnReset) },
             onSpeedrunSplit = { speedrunTimer.split() },
             onSpeedrunUndoSplit = { speedrunTimer.undoSplit() },
@@ -1177,6 +1408,8 @@ actual class LibretroActivity : ComponentActivity() {
             onSpeedrunResetTimer = { speedrunTimer.resetRun() },
             onStepSunLevel = ::stepSunLevel,
             onRecenterGyroAim = { gyroAim.recenter() },
+            quickSave = ::quickSaveOffMain,
+            quickLoad = { onResult -> loadStateOffMain(saveStateManager::performQuickLoad, onResult) },
             onHotkeyFired = { deferredCoreKeys.clear() }
         )
     }
@@ -1282,7 +1515,7 @@ actual class LibretroActivity : ComponentActivity() {
     private fun rememberHudState(): com.nendo.argosy.ui.components.InGameStatusHudState {
         val settings = touchSettingsState
         val battery = com.nendo.argosy.ui.components.rememberBatteryState().value
-        val sessionStart = playSessionTracker.activeSession.collectAsState().value?.startTime
+        val sessionStart = sessionLink.sessionStart.collectAsState().value
         var nowMs by androidx.compose.runtime.remember { mutableLongStateOf(System.currentTimeMillis()) }
         var nowRealtimeMs by androidx.compose.runtime.remember {
             mutableLongStateOf(android.os.SystemClock.elapsedRealtime())
@@ -1553,7 +1786,14 @@ actual class LibretroActivity : ComponentActivity() {
                 LocalXYIconsSwapped provides swapXY,
                 LocalSwapStartSelect provides swapStartSelect
             ) {
-                com.nendo.argosy.libretro.ui.GameArrival(revealed = arrivalRevealed)
+                com.nendo.argosy.libretro.ui.GameArrival(
+                    revealed = arrival.revealed,
+                    gameId = gameId.takeIf { it > 0 },
+                    gameTitle = gameName.ifBlank { null },
+                    coverPath = arrival.coverPath,
+                    backdropPath = arrival.backdropPath,
+                    contentReady = arrival.ready
+                )
                 com.nendo.argosy.libretro.touch.OnScreenControlsHost(
                     retroView = retroView,
                     platformSlug = platformSlug,
@@ -1668,11 +1908,10 @@ actual class LibretroActivity : ComponentActivity() {
                         onFocusChange = { discMenuFocusIndex = it },
                         onSelect = { index ->
                             if (index != discMenuCurrentIndex) {
-                                discPaths.getOrNull(index)?.let { retroView.changeDisk(index, it.absolutePath) }
-                                currentDiscIndex = index
+                                swapToDisc(index)
                                 val discName = discMenuLabels.getOrNull(index)
                                     ?: getString(R.string.ingame_libretro_disc_swap_fallback_name, index + 1)
-                                inGameMessage = getString(R.string.ingame_libretro_disc_swap_inserted, discName)
+                                showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_disc_swap_inserted, discName)
                             }
                             discMenuVisible = false
                             hideMenu()
@@ -1807,16 +2046,49 @@ actual class LibretroActivity : ComponentActivity() {
                         drawsOwnFooter = true
                     )
                 }
+                if (returnPromptVisible) {
+                    activeMenuHandler = returnPromptInputHandler
+                }
+                com.nendo.argosy.ui.primitives.ArgosyConfirmModal(
+                    visible = returnPromptVisible,
+                    title = stringResource(R.string.ingame_return_title),
+                    message = stringResource(
+                        when {
+                            netplay.inSession -> R.string.ingame_return_message_netplay
+                            keepsGameOpen -> R.string.ingame_return_message_keeps_open
+                            else -> R.string.ingame_return_message_closes
+                        }
+                    ),
+                    confirmLabel = stringResource(R.string.ingame_return_confirm),
+                    onConfirm = ::returnToArgosy,
+                    onDismiss = ::dismissReturnPrompt,
+                    focusedIndex = returnPromptFocusIndex
+                )
                 if (!isAnyMenuOpen) {
                     activeMenuHandler = null
                 }
-                androidx.compose.runtime.LaunchedEffect(isAnyMenuOpen) {
-                    if (!isAnyMenuOpen && !netplay.inSession) {
+                androidx.compose.runtime.LaunchedEffect(isAnyMenuOpen, controllerPauseHeld) {
+                    if (!isAnyMenuOpen && !controllerPauseHeld && !netplay.inSession) {
                         retroView.suppressAutoResume = false
                         retroView.resumeEmulation()
                     }
                 }
 
+                var saveMarkShowing by androidx.compose.runtime.remember(saveWrittenAt) {
+                    mutableStateOf(saveWrittenAt != 0L)
+                }
+                com.nendo.argosy.ui.common.OverlayPanelEffect(open = resumeOverlayOpen)
+                val overlayPlacements = placeOverlays(
+                    listOfNotNull(
+                        OverlayRequest(OverlayKind.NOTICES, launchPreferences.noticeCorner),
+                        OverlayRequest(OverlayKind.LAUNCH_STATUS, NoticeCorner.BOTTOM_START)
+                            .takeIf { launchStatus != null },
+                        OverlayRequest(OverlayKind.SAVE_WRITTEN, NoticeCorner.BOTTOM_START)
+                            .takeIf { saveMarkShowing },
+                        OverlayRequest(OverlayKind.STATUS_HUD, hudCornerFor(touchSettingsState.hudCorner).overlayCorner)
+                            .takeIf { touchSettingsState.hudEnabled }
+                    )
+                )
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (netplay.inSession && !menuVisible) {
                         val playerCount = if (netplay.peerConnected) 2 else 1
@@ -1838,44 +2110,53 @@ actual class LibretroActivity : ComponentActivity() {
                                 .padding(start = 4.dp, top = 4.dp)
                         )
                     }
-                    AchievementPopup(
-                        achievement = achievementBridge.currentUnlock,
-                        onDismiss = { achievementBridge.showNextUnlock() },
+                    val noticePlacement = overlayPlacements.getValue(OverlayKind.NOTICES)
+                    InGameNoticeOverlay(
+                        host = inGameNotices,
+                        corner = noticePlacement.corner,
+                        isSecondaryDisplay = onSecondaryDisplayState,
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
+                            .align(noticePlacement.corner.overlayAlignment)
+                            .padding(noticePlacement.bandEdgeInsets())
                     )
-                    RAConnectionNotification(
+                    LaunchStatusLine(
+                        phase = launchStatus,
+                        placement = overlayPlacements[OverlayKind.LAUNCH_STATUS]
+                    )
+                    RAConnectionStatus(
                         connectionInfo = achievementBridge.connectionInfo,
-                        onDismiss = { achievementBridge.dismissConnectionInfo() },
+                        onDismissed = achievementBridge::dismissConnectionInfo,
+                        isSecondaryDisplay = onSecondaryDisplayState,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .statusBarsPadding()
+                            .padding(Dimens.spacingMd)
                     )
-                    InGameMessageOverlay(
-                        message = inGameMessage,
-                        onDismiss = { inGameMessage = null },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
-                    )
-                    com.nendo.argosy.libretro.ui.SaveWrittenIndicator(
-                        writtenAt = saveWrittenAt,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .navigationBarsPadding()
-                    )
+                    overlayPlacements[OverlayKind.SAVE_WRITTEN]?.let { placement ->
+                        com.nendo.argosy.libretro.ui.SaveWrittenIndicator(
+                            writtenAt = saveWrittenAt,
+                            onHidden = { saveMarkShowing = false },
+                            modifier = Modifier
+                                .align(placement.corner.overlayAlignment)
+                                .navigationBarsPadding()
+                        )
+                    }
                 }
 
-                if (touchSettingsState.hudEnabled && !isAnyMenuOpen) {
+                val hudPlacement = overlayPlacements[OverlayKind.STATUS_HUD]
+                if (hudPlacement != null && !isAnyMenuOpen) {
                     com.nendo.argosy.ui.components.InGameStatusHud(
                         state = rememberHudState(),
-                        corner = hudCornerFor(touchSettingsState.hudCorner),
+                        placement = hudPlacement,
                         modifier = Modifier
                             .fillMaxSize()
                             .safeDrawingPadding()
                     )
                 }
+
+                com.nendo.argosy.ui.components.keyboard.ControllerKeyboardHost(
+                    routeInput = { keyboardMenuHandler = it }
+                )
 
                 if (isClosing) {
                     ClosingSaveOverlay()
@@ -1906,42 +2187,6 @@ actual class LibretroActivity : ComponentActivity() {
                     text = stringResource(R.string.ingame_libretro_closing_overlay_validating),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White
-                )
-            }
-        }
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun InGameMessageOverlay(
-        message: String?,
-        onDismiss: () -> Unit,
-        modifier: Modifier = Modifier
-    ) {
-        androidx.compose.animation.AnimatedVisibility(
-            visible = message != null,
-            enter = androidx.compose.animation.fadeIn(
-                animationSpec = androidx.compose.animation.core.tween(150)
-            ),
-            exit = androidx.compose.animation.fadeOut(
-                animationSpec = androidx.compose.animation.core.tween(150)
-            ),
-            modifier = modifier
-        ) {
-            message?.let { msg ->
-                LaunchedEffect(msg) {
-                    kotlinx.coroutines.delay(2000)
-                    onDismiss()
-                }
-                Text(
-                    text = msg,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier
-                        .background(
-                            Color.Black.copy(alpha = 0.7f),
-                            RoundedCornerShape(6.dp)
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
         }
@@ -2102,7 +2347,11 @@ actual class LibretroActivity : ComponentActivity() {
         val manifest = CoreOptionManifestRegistry.getManifest(coreId) ?: return emptyList()
         val perGame = perGameSettingsEnabled && gameId != -1L
         val held = splitHeldCoreOptions()
-        return manifest.options.map { def ->
+        val rendererKey = (GraphicsBackendRegistry.forCore(coreId) as? GraphicsBackend.CoreOption)?.optionKey
+        val launchedRenderer = rendererKey?.let { key -> coreVariablesFromIntent().firstOrNull { it.key == key }?.value }
+        return manifest.options.filter { def ->
+            def.appliesWith { key -> launchedRenderer.takeIf { key == rendererKey } }
+        }.map { def ->
             val gameOverride = if (perGame) gameCoreOptionOverrides[def.key] else null
             val globalOverride = coreOptionOverrides[def.key]
             val heldValue = held[def.key]
@@ -2140,7 +2389,7 @@ actual class LibretroActivity : ComponentActivity() {
         val currentIndex = rotation.indexOf(current).coerceAtLeast(0)
         val newValue = rotation[(currentIndex + direction).mod(rotation.size)]
         if (hardcoreBlocks(optionKey, newValue)) {
-            inGameMessage = getString(R.string.ingame_libretro_core_option_blocked_hardcore)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_core_option_blocked_hardcore)
             return
         }
         val inherited = (if (perGame) coreOptionOverrides[optionKey] else null)
@@ -2184,7 +2433,7 @@ actual class LibretroActivity : ComponentActivity() {
         val perGame = perGameSettingsEnabled && gameId != -1L
         val target = if (perGame) coreOptionOverrides[optionKey] ?: def.defaultValue else def.defaultValue
         if (hardcoreBlocks(optionKey, target)) {
-            inGameMessage = getString(R.string.ingame_libretro_core_option_blocked_hardcore)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_core_option_blocked_hardcore)
             return
         }
         if (perGame) {
@@ -2214,7 +2463,7 @@ actual class LibretroActivity : ComponentActivity() {
             Variable(def.key, held[def.key] ?: stored?.let { def.resolveStored(it) } ?: def.defaultValue)
         }.orEmpty()
         if (effective.any { hardcoreBlocks(it.key, it.value) }) {
-            inGameMessage = getString(R.string.ingame_libretro_core_option_blocked_hardcore)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_core_option_blocked_hardcore)
             return
         }
         perGameSettingsEnabled = enabled
@@ -2247,6 +2496,7 @@ actual class LibretroActivity : ComponentActivity() {
                 achievements = inGameAchievements,
                 focusedIndex = achievementsFocusIndex,
                 onFocusChange = { achievementsFocusIndex = it },
+                comments = achievementComments,
                 onDismiss = ::closeMenuSection
             )
             com.nendo.argosy.libretro.ui.InGameMenuSection.CHEATS -> CheatsScreen(
@@ -2403,7 +2653,7 @@ actual class LibretroActivity : ComponentActivity() {
                     inGameDocuments.reader(com.nendo.argosy.libretro.ui.InGameDocumentKind.WALKTHROUGH).dismiss()
                 }
             }
-            com.nendo.argosy.libretro.ui.InGameMenuSection.ACHIEVEMENTS,
+            com.nendo.argosy.libretro.ui.InGameMenuSection.ACHIEVEMENTS -> achievementComments.close()
             com.nendo.argosy.libretro.ui.InGameMenuSection.SETTINGS,
             com.nendo.argosy.libretro.ui.InGameMenuSection.NETPLAY,
             null -> Unit
@@ -2583,11 +2833,12 @@ actual class LibretroActivity : ComponentActivity() {
     private fun startRollingSave() {
         if (!firstFrameRendered || coreDestroyed || isGuestJoinedSession) return
         if (rollingSaveJob?.isActive == true) return
+        batterySaveGuard.start()
         rollingSaveJob = lifecycleScope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(ROLLING_SAVE_INTERVAL_MS)
                 if (coreDestroyed) break
-                saveStateManager.saveSram(retroView)
+                withLiveCore { view -> saveStateManager.saveSram(view) }
             }
         }
         saveWriteWatchJob = lifecycleScope.launch(Dispatchers.IO) {
@@ -2601,7 +2852,7 @@ actual class LibretroActivity : ComponentActivity() {
     private fun reportNewlyWrittenSaves() {
         if (coreDestroyed || isGuestJoinedSession) return
         if (saveStateManager.takeNewlyWrittenSaves()) {
-            playSessionTracker.reportSaveWritten()
+            sessionLink.reportSaveWritten()
             captureSaveScreenshot()
         }
     }
@@ -2619,7 +2870,15 @@ actual class LibretroActivity : ComponentActivity() {
         }
     }
 
+    private val batterySaveGuard by lazy { BatterySaveGuard(this, lifecycleScope) { writeSramForLowBattery() } }
+
+    private suspend fun writeSramForLowBattery() {
+        if (isGuestJoinedSession || isClosing) return
+        withContext(Dispatchers.IO) { withLiveCore { view -> saveStateManager.saveSram(view) } }
+    }
+
     private fun stopRollingSave() {
+        batterySaveGuard.stop()
         rollingSaveJob?.cancel()
         rollingSaveJob = null
         saveWriteWatchJob?.cancel()
@@ -2684,59 +2943,85 @@ actual class LibretroActivity : ComponentActivity() {
 
     private fun loadQuickHistorySlot(slotNumber: Int) {
         if (!canSerialize) {
-            inGameMessage = getString(R.string.ingame_libretro_quicktimeline_load_unsupported_core)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_quicktimeline_load_unsupported_core)
             hideMenu()
             return
         }
-        lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                try {
-                    saveStateManager.performSlotLoad(retroView, slotNumber)
-                } catch (_: Exception) {
-                    false
-                }
-            }
-            inGameMessage = if (loaded) {
-                getString(R.string.ingame_libretro_quicktimeline_load_success)
+        loadStateOffMain({ view -> saveStateManager.performSlotLoad(view, slotNumber) }) { loaded ->
+            if (loaded) {
+                showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_quicktimeline_load_success)
             } else {
-                getString(R.string.ingame_libretro_quicktimeline_load_failure)
+                showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_quicktimeline_load_failure)
             }
             hideMenu()
         }
     }
 
+    private fun readCoreDiscCount() {
+        if (discPaths.isNotEmpty()) return
+        lifecycleScope.launch {
+            coreDiscCount = withContext(Dispatchers.IO) { retroView.getAvailableDisks() }
+        }
+    }
+
+    private fun discLabels(): List<String> =
+        if (discPaths.isNotEmpty()) {
+            discPaths.map { it.nameWithoutExtension }
+        } else {
+            (1..coreDiscCount).map { getString(R.string.ingame_libretro_disc_swap_fallback_name, it) }
+        }
+
+    private fun openDiscMenu() {
+        lifecycleScope.launch {
+            val current = withContext(Dispatchers.IO) { retroView.getCurrentDisk() }
+            val labels = discLabels()
+            discMenuLabels = labels
+            discMenuCurrentIndex = current.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+            discMenuFocusIndex = discMenuCurrentIndex
+            menuVisible = false
+            discMenuVisible = true
+        }
+    }
+
+    private fun swapToDisc(index: Int) {
+        val path = discPaths.getOrNull(index)?.absolutePath
+        lifecycleScope.launch(Dispatchers.IO) {
+            if (path != null) retroView.changeDisk(index, path) else retroView.changeDisk(index)
+        }
+    }
+
     private fun handleMenuAction(action: InGameMenuAction) {
         when (action) {
-            InGameMenuAction.SwapDisc -> {
-                menuVisible = false
-                discMenuLabels = discPaths.map { it.nameWithoutExtension }
-                discMenuCurrentIndex = currentDiscIndex.coerceIn(0, (discPaths.size - 1).coerceAtLeast(0))
-                discMenuFocusIndex = discMenuCurrentIndex
-                discMenuVisible = true
-            }
+            InGameMenuAction.SwapDisc -> openDiscMenu()
             InGameMenuAction.Resume -> hideMenu()
             InGameMenuAction.QuickSave -> {
-                inGameMessage = if (!canSerialize) {
-                    getString(R.string.ingame_libretro_menu_quicksave_unsupported_core)
+                if (!canSerialize) {
+                    showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_menu_quicksave_unsupported_core)
                 } else {
-                    val stateData = try { retroView.serializeState() } catch (_: Exception) { null }
-                    if (stateData != null && saveStateManager.performQuickSave(stateData, pendingSaveScreenshot)) {
-                        getString(R.string.ingame_libretro_menu_quicksave_success)
-                    } else {
-                        getString(R.string.ingame_libretro_menu_quicksave_failure)
+                    quickSaveOffMain(pendingScreenshotCopy()) { saved ->
+                        if (saved) {
+                            showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_menu_quicksave_success)
+                        } else {
+                            showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_menu_quicksave_failure)
+                        }
                     }
                 }
                 hideMenu()
             }
             InGameMenuAction.QuickLoad -> {
-                inGameMessage = if (!canSerialize) {
-                    getString(R.string.ingame_libretro_menu_quickload_unsupported_core)
-                } else if (saveStateManager.performQuickLoad(retroView)) {
-                    getString(R.string.ingame_libretro_menu_quickload_success)
+                if (!canSerialize) {
+                    showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_menu_quickload_unsupported_core)
+                    hideMenu()
                 } else {
-                    getString(R.string.ingame_libretro_menu_quickload_failure)
+                    loadStateOffMain(saveStateManager::performQuickLoad) { loaded ->
+                        if (loaded) {
+                            showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_menu_quickload_success)
+                        } else {
+                            showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_menu_quickload_failure)
+                        }
+                        hideMenu()
+                    }
                 }
-                hideMenu()
             }
             InGameMenuAction.ManageStates -> openMenuSection(com.nendo.argosy.libretro.ui.InGameMenuSection.STATES)
             InGameMenuAction.Settings -> openMenuSection(com.nendo.argosy.libretro.ui.InGameMenuSection.SETTINGS)
@@ -2769,35 +3054,9 @@ actual class LibretroActivity : ComponentActivity() {
                 }
                 hideMenu()
             }
-            InGameMenuAction.Quit -> {
-                isClosing = true
-                deferredMenuPause?.cancel()
-                lifecycleScope.launch {
-                    try {
-                        withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
-                            awaitSaveFlushWindow()
-                            withContext(kotlinx.coroutines.Dispatchers.Main) { menuVisible = false }
-                            performAutoSaveState()
-                            if (!isGuestJoinedSession) {
-                                saveStateManager.saveSram(retroView)
-                            }
-                            coreDestroyed = true
-                            retroView.destroyNative()
-                            try {
-                                playSessionTracker.cacheCurrentSessionForQuit()
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Pre-quit save cache failed", e)
-                            }
-                            try {
-                                playSessionTracker.cacheCurrentSessionStatesForQuit()
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Pre-quit state cache failed", e)
-                            }
-                        }
-                    } finally {
-                        finish()
-                    }
-                }
+            InGameMenuAction.Quit -> quitWithAutoSave {
+                awaitSaveFlushWindow()
+                withContext(Dispatchers.Main) { menuVisible = false }
             }
             InGameMenuAction.Netplay -> if (!hardcoreMode) {
                 openMenuSection(com.nendo.argosy.libretro.ui.InGameMenuSection.NETPLAY)
@@ -2824,21 +3083,123 @@ actual class LibretroActivity : ComponentActivity() {
     private val canSerialize: Boolean
         get() = statesSupported && !hardcoreMode && coreLoadedSuccessfully && !coreDestroyed
 
-    private fun performAutoSaveState(fallbackScreenshot: Bitmap? = null) {
-        if (isGuestJoinedSession) return
-        if (!canSerialize || !autoSaveEnabled) return
-        if (autoSaveStateCaptured) return
-        try {
-            val stateData = retroView.serializeState()
-            autoSaveStateCaptured = true
-            saveStateManager.performSlotSave(
-                SaveStateManager.AUTO_SLOT,
-                stateData,
-                pendingSaveScreenshot ?: fallbackScreenshot
-            )
-            Log.d(TAG, "Auto-saved state on close")
-        } catch (e: Exception) {
-            Log.w(TAG, "Auto-save state failed", e)
+    private fun <T> withLiveCore(block: (GLRetroView) -> T): T? = coreGate.withLiveCore {
+        if (coreLoadedSuccessfully && ::retroView.isInitialized) block(retroView) else null
+    }
+
+    private fun <T> withSerializableCore(block: (GLRetroView) -> T): T? =
+        withLiveCore { view -> if (canSerialize) block(view) else null }
+
+    private fun destroyCore() {
+        coreGate.destroy { if (::retroView.isInitialized) retroView.destroyNative() }
+    }
+
+    private fun endNetplayBeforeCoreDestroy() {
+        if (!::netplay.isInitialized) return
+        netplay.gracefullyEndIfActive()
+        netplay.shutdown()
+    }
+
+    private fun runReservedOffMain(work: () -> Unit) {
+        val reservation = coreGate.reserve()
+        lifecycleScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            try {
+                work()
+            } finally {
+                reservation.release()
+            }
+        }
+    }
+
+    private fun quickSaveOffMain(screenshot: Bitmap?, onResult: (Boolean) -> Unit) {
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    quickSaveLiveCore(screenshot)
+                } finally {
+                    screenshot?.recycle()
+                }
+            }
+            onResult(saved)
+        }
+    }
+
+    private fun quickSaveLiveCore(screenshot: Bitmap?): Boolean {
+        val captured = withSerializableCore { view ->
+            saveStateManager.serializeStateOf(view)?.let { state -> state to saveStateManager.saveMemoryOf(view) }
+        } ?: return false
+        return saveStateManager.performQuickSave(captured.first, screenshot, captured.second)
+    }
+
+    private fun loadStateOffMain(load: (GLRetroView) -> Boolean, onResult: (Boolean) -> Unit) {
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                withSerializableCore { view ->
+                    try {
+                        load(view)
+                    } catch (_: Exception) {
+                        false
+                    }
+                } == true
+            }
+            onResult(loaded)
+        }
+    }
+
+    private fun claimAutoState(): Boolean =
+        !isGuestJoinedSession && canSerialize && autoSaveEnabled && autoSaveStateCaptured.compareAndSet(false, true)
+
+    private fun autoSaveScreenshot(fallback: Bitmap?): Bitmap? =
+        pendingScreenshotCopy() ?: fallback?.let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }
+
+    private fun performAutoSaveStateAndSram(stateClaimed: Boolean, screenshot: Bitmap?) {
+        val captured = withLiveCore { view -> captureAutoSave(view, stateClaimed) }
+        val stateData = captured?.first
+        if (captured == null || stateData == null) {
+            if (stateClaimed) autoSaveStateCaptured.set(false)
+            return
+        }
+        saveStateManager.performSlotSave(SaveStateManager.AUTO_SLOT, stateData, screenshot) { captured.second }
+        Log.d(TAG, "Auto-saved state on close")
+    }
+
+    private fun captureAutoSave(view: GLRetroView, stateClaimed: Boolean): Pair<ByteArray?, ByteArray?> {
+        val stateData = if (stateClaimed) saveStateManager.serializeStateOf(view) else null
+        val sram = if (isGuestJoinedSession) {
+            SaveStateManager.SramCapture.NotAsked
+        } else {
+            saveStateManager.saveSramCapturingMemory(view)
+        }
+        val saveMemory = when (sram) {
+            is SaveStateManager.SramCapture.Captured -> sram.bytes
+            SaveStateManager.SramCapture.Empty -> null
+            SaveStateManager.SramCapture.NotAsked ->
+                if (stateData == null || isFinishing) null else saveStateManager.saveMemoryOf(view)
+        }
+        return stateData to saveMemory
+    }
+
+    private fun quitWithAutoSave(beforeSave: suspend () -> Unit) {
+        if (isClosing) return
+        isClosing = true
+        deferredMenuPause?.cancel()
+        val screenshot = pendingScreenshotCopy()
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                    try {
+                        beforeSave()
+                        performAutoSaveStateAndSram(claimAutoState(), screenshot)
+                    } finally {
+                        screenshot?.recycle()
+                    }
+                    endNetplayBeforeCoreDestroy()
+                    destroyCore()
+                    sessionLink.cacheForQuit()
+                }
+            } finally {
+                finish()
+            }
         }
     }
 
@@ -2912,42 +3273,56 @@ actual class LibretroActivity : ComponentActivity() {
     private fun handleStateManagerSave(slotNumber: Int) {
         if (slotNumber >= SaveStateManager.QUICK_SLOT_BASE) return
         if (!canSerialize) {
-            inGameMessage = getString(R.string.ingame_libretro_state_save_unsupported_core)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_state_save_unsupported_core)
             return
         }
-        val stateData = try { retroView.serializeState() } catch (_: Exception) { null }
-        if (stateData != null) {
-            val saved = saveStateManager.performSlotSave(slotNumber, stateData, pendingSaveScreenshot)
-            inGameMessage = if (saved) {
-                if (slotNumber == SaveStateManager.AUTO_SLOT) {
-                    getString(R.string.ingame_libretro_state_saved_to_auto)
-                } else {
-                    getString(R.string.ingame_libretro_state_saved_to_slot, slotNumber)
+        val screenshot = pendingScreenshotCopy()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val saved = try {
+                val stateData = withSerializableCore { view -> saveStateManager.serializeStateOf(view) }
+                stateData?.let {
+                    saveStateManager.performSlotSave(slotNumber, it, screenshot) {
+                        withLiveCore { view -> saveStateManager.saveMemoryOf(view) }
+                    }
                 }
-            } else {
-                getString(R.string.ingame_libretro_state_save_failure)
+            } finally {
+                screenshot?.recycle()
             }
-        } else {
-            inGameMessage = getString(R.string.ingame_libretro_state_save_serialize_failed)
+            val slots = saveStateManager.getSlotInfoList()
+            withContext(Dispatchers.Main) {
+                when {
+                    saved == null ->
+                        showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_state_save_serialize_failed)
+                    !saved -> showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_state_save_failure)
+                    slotNumber == SaveStateManager.AUTO_SLOT ->
+                        showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_state_saved_to_auto)
+                    else ->
+                        showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_state_saved_to_slot, slotNumber)
+                }
+                stateManagerSlots = slots
+            }
         }
-        stateManagerSlots = saveStateManager.getSlotInfoList()
     }
+
+    private fun pendingScreenshotCopy(): Bitmap? =
+        pendingSaveScreenshot?.let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }
 
     private fun handleStateManagerLoad(slotNumber: Int) {
         if (!canSerialize) {
-            inGameMessage = getString(R.string.ingame_libretro_state_load_unsupported_core)
+            showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_state_load_unsupported_core)
             return
         }
-        val loaded = saveStateManager.performSlotLoad(retroView, slotNumber)
-        if (loaded) {
-            inGameMessage = if (slotNumber == SaveStateManager.AUTO_SLOT) {
-                getString(R.string.ingame_libretro_state_loaded_from_auto)
+        loadStateOffMain({ view -> saveStateManager.performSlotLoad(view, slotNumber) }) { loaded ->
+            if (loaded) {
+                if (slotNumber == SaveStateManager.AUTO_SLOT) {
+                    showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_state_loaded_from_auto)
+                } else {
+                    showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_state_loaded_from_slot, slotNumber)
+                }
+                hideMenu()
             } else {
-                getString(R.string.ingame_libretro_state_loaded_from_slot, slotNumber)
+                showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_state_load_failure)
             }
-            hideMenu()
-        } else {
-            inGameMessage = getString(R.string.ingame_libretro_state_load_failure)
         }
     }
 
@@ -2959,10 +3334,14 @@ actual class LibretroActivity : ComponentActivity() {
                 Log.w(TAG, "One-shot resume state kept: core=$resolvedCoreId cannot load it in this session")
                 return
             }
-            if (saveStateManager.performSlotLoad(retroView, SaveStateManager.RESUME_SLOT)) {
-                inGameMessage = getString(R.string.ingame_libretro_resume_success)
+            launchStatus = LaunchStatusPhase.RESTORING_STATE
+            val resumed = withContext(Dispatchers.IO) {
+                withSerializableCore { view -> saveStateManager.performSlotLoad(view, SaveStateManager.RESUME_SLOT) }
+            } ?: return
+            if (resumed) {
+                showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_resume_success)
             } else {
-                inGameMessage = getString(R.string.ingame_libretro_resume_restore_failure)
+                showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_resume_restore_failure)
                 Log.w(TAG, "Failed to restore one-shot resume state")
             }
             resumeFile.delete()
@@ -2978,18 +3357,21 @@ actual class LibretroActivity : ComponentActivity() {
 
         if (!settings.autoRestoreState || hardcoreMode || coreDestroyed) return
 
-        val outcome = withContext(Dispatchers.IO) { saveStateManager.loadAutoSlotMatchingSave(retroView) }
+        launchStatus = LaunchStatusPhase.RESTORING_STATE
+        val outcome = withContext(Dispatchers.IO) {
+            withSerializableCore { view -> saveStateManager.loadAutoSlotMatchingSave(view) }
+        } ?: return
         when (outcome) {
             SaveStateManager.AutoLoadOutcome.LOADED -> {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_success)
+                showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_auto_restore_success)
                 Log.d(TAG, "Auto-restored state from auto slot")
             }
             SaveStateManager.AutoLoadOutcome.KEPT_SAVE -> {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_skipped_for_save)
+                showNotice(NotificationSeverity.INFO, R.string.ingame_libretro_auto_restore_skipped_for_save)
                 Log.i(TAG, "Auto state does not match the save; started from the save")
             }
             SaveStateManager.AutoLoadOutcome.FAILED -> {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_failure)
+                showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_auto_restore_failure)
                 Log.w(TAG, "Failed to auto-restore state from auto slot")
             }
         }
@@ -2999,13 +3381,15 @@ actual class LibretroActivity : ComponentActivity() {
         autoRestorePromptVisible = false
         if (restore) {
             if (!canSerialize) {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_response_unsupported_core)
+                showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_auto_restore_response_unsupported_core)
                 return
             }
-            if (saveStateManager.performSlotLoad(retroView, SaveStateManager.AUTO_SLOT)) {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_response_success)
-            } else {
-                inGameMessage = getString(R.string.ingame_libretro_auto_restore_response_failure)
+            loadStateOffMain({ view -> saveStateManager.performSlotLoad(view, SaveStateManager.AUTO_SLOT) }) { loaded ->
+                if (loaded) {
+                    showNotice(NotificationSeverity.SUCCESS, R.string.ingame_libretro_auto_restore_response_success)
+                } else {
+                    showNotice(NotificationSeverity.ERROR, R.string.ingame_libretro_auto_restore_response_failure)
+                }
             }
         }
     }
@@ -3024,28 +3408,30 @@ actual class LibretroActivity : ComponentActivity() {
                 val frame = capturedGameFrame
                 frame?.copy(frame.config ?: Bitmap.Config.ARGB_8888, false)
             },
-            onChainChanged = { config ->
-                val shaderConfig = ShaderRegistry(this).resolveChain(config)
-                videoSettings.resolvedCustomShader = shaderConfig
-                retroView.shader = shaderConfig
-            }
+            sourceStore = com.nendo.argosy.libretro.shader.ShaderSourceStore(
+                read = { preferencesRepository.getShaderSourcesJson().first() },
+                write = { json -> preferencesRepository.setShaderSourcesJson(json) }
+            ),
+            canImportFiles = false,
+            onChainChanged = { config -> applyShaderChain(config) }
         )
 
         val settings = kotlinx.coroutines.runBlocking {
-            effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug)
+            effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug, touchSettingsState)
         }
         manager.loadChain(settings.shaderChainJson)
         inGameShaderChainManager = manager
         shaderChainEditorVisible = true
     }
 
+    private fun applyShaderChain(config: ShaderChainConfig) {
+        videoSettings.applyCustomChain(config)
+    }
+
     private fun closeInGameShaderChainEditor() {
         val manager = inGameShaderChainManager ?: return
         val config = manager.getChainConfig()
-        val shaderConfig = ShaderRegistry(this).resolveChain(config)
-        Log.d(TAG, "closeInGameShaderChainEditor: resolved shader type=${shaderConfig::class.simpleName}")
-        videoSettings.resolvedCustomShader = shaderConfig
-        retroView.shader = shaderConfig
+        applyShaderChain(config)
         videoSettings.persistShaderChain(config.toJson())
         manager.destroy()
         inGameShaderChainManager = null
@@ -3270,7 +3656,7 @@ actual class LibretroActivity : ComponentActivity() {
         deferredMenuPause?.cancel()
         deferredMenuPause = lifecycleScope.launch {
             kotlinx.coroutines.delay(window)
-            if (isAnyMenuOpen && !isClosing && !coreDestroyed) retroView.pauseEmulation()
+            if ((isAnyMenuOpen || controllerPauseHeld) && !isClosing && !coreDestroyed) retroView.pauseEmulation()
         }
     }
 
@@ -3291,7 +3677,7 @@ actual class LibretroActivity : ComponentActivity() {
         }
         pendingSaveScreenshot?.recycle()
         pendingSaveScreenshot = try { retroView.captureRawFrame() } catch (_: Exception) { null }
-        menuDiscCount = if (netplay.inSession) 0 else discPaths.size
+        menuDiscCount = if (netplay.inSession) 0 else discCount
         val discSwapShown = menuDiscCount > 1
         menuFocusIndex = if (discSwapShown) 1 else 0
         collapseQuickHistory()
@@ -3307,6 +3693,7 @@ actual class LibretroActivity : ComponentActivity() {
         closeMenuSection()
         pendingSaveScreenshot?.recycle()
         pendingSaveScreenshot = null
+        if (controllerPauseHeld) return
         deferredMenuPause?.cancel()
         deferredMenuPause = null
         if (!netplay.inSession) {
@@ -3355,7 +3742,7 @@ actual class LibretroActivity : ComponentActivity() {
 
     private fun exitTouchEditMode() {
         touchEditMode = false
-        if (!netplay.inSession) {
+        if (!netplay.inSession && !controllerPauseHeld) {
             retroView.suppressAutoResume = false
             retroView.resumeEmulation()
         }
@@ -3380,6 +3767,7 @@ actual class LibretroActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         observeVirtualPad(event)
         connectedControllerTracker.noteInput(event)
+        if (consumedByControllerNotices(event)) return true
         return dispatchKeyFrom(backAsSelect.translate(event), KeyPressGate.Source.Key, coreBound = true)
     }
 
@@ -3410,7 +3798,7 @@ actual class LibretroActivity : ComponentActivity() {
                 return true
             }
             if (gamepadInputBridge.handleKeyEvent(event)) return true
-            if (menuInputHandler.mapKeyToEvent(event.keyCode) != null) return true
+            if (menuInputHandler.mapKeyToEvent(event.keyCode, event.deviceId) != null) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -3469,9 +3857,116 @@ actual class LibretroActivity : ComponentActivity() {
             if (event.repeatCount == 0) startBackHold()
             return true
         }
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return true
+        if (HomeKeys.isHome(event)) {
+            if (event.repeatCount == 0) startGuideHold()
+            return true
+        }
 
         return super.onKeyDown(keyCode, event)
+    }
+
+    private val backgroundsOnReturn: Boolean
+        get() = keepsGameOpen && !netplay.inSession
+
+    private fun onSystemGuideKey(pressed: Boolean) {
+        if (pressed) startGuideHold() else releaseGuideHold()
+    }
+
+    private fun startGuideHold() {
+        guideHoldJob?.cancel()
+        guideHoldFired = false
+        guideHoldJob = lifecycleScope.launch {
+            delay(SystemHotkeyDetector.GUIDE_HOLD_MS)
+            guideHoldFired = true
+            onGuideHeld()
+        }
+    }
+
+    private fun releaseGuideHold(): Boolean {
+        val job = guideHoldJob ?: return false
+        job.cancel()
+        guideHoldJob = null
+        if (!guideHoldFired && !isAnyMenuOpen) requestReturn()
+        return true
+    }
+
+    private fun onGuideHeld() {
+        if (isAnyMenuOpen) return
+        if (backgroundsOnReturn) openResumeOverlay() else requestReturn()
+    }
+
+    private fun requestReturn() {
+        if (confirmReturnHome || netplay.inSession) showReturnPrompt() else returnToArgosy()
+    }
+
+    private fun openResumeOverlay() {
+        resumeOverlayOpen = true
+        pauseForMenu()
+        sessionLink.showResumeOverlay(gameDisplayId()) { shown ->
+            if (!shown && !isFinishing) leaveForArgosy(openRunning = true)
+            resumeOverlayOpen = false
+        }
+    }
+
+    private fun showReturnPrompt() {
+        if (!netplay.inSession) {
+            menuOpenedAtMs = System.currentTimeMillis()
+            pauseForMenu()
+        }
+        returnPromptFocusIndex = 0
+        returnPromptVisible = true
+    }
+
+    private fun dismissReturnPrompt() {
+        returnPromptVisible = false
+    }
+
+    private fun returnToArgosy() {
+        returnPromptVisible = false
+        if (!backgroundsOnReturn) {
+            handleMenuAction(InGameMenuAction.Quit)
+            return
+        }
+        leaveForArgosy(openRunning = false)
+    }
+
+    private fun leaveForArgosy(openRunning: Boolean) {
+        leavingForHome = true
+        lifecycleScope.launch {
+            delay(com.nendo.argosy.ui.theme.Motion.durationDrawer / 2 + PROMPT_CLEAR_MARGIN_MS)
+            if (isFinishing) return@launch
+            val home = com.nendo.argosy.ArgosyHomeIntent.create(this@LibretroActivity, openRunning)
+            runCatching { startActivity(home) }.onFailure {
+                leavingForHome = false
+                Log.w(TAG, "Argosy home could not be shown: ${it.message}")
+            }
+        }
+    }
+
+    private val returnPromptInputHandler = object : InputHandler {
+        override fun onLeft(): InputResult {
+            returnPromptFocusIndex = 0
+            return InputResult.HANDLED
+        }
+
+        override fun onRight(): InputResult {
+            returnPromptFocusIndex = 1
+            return InputResult.HANDLED
+        }
+
+        override fun onConfirm(): InputResult {
+            if (returnPromptFocusIndex == 1) returnToArgosy() else dismissReturnPrompt()
+            return InputResult.HANDLED
+        }
+
+        override fun onBack(): InputResult {
+            dismissReturnPrompt()
+            return InputResult.HANDLED
+        }
+
+        override fun onUp(): InputResult = InputResult.HANDLED
+        override fun onDown(): InputResult = InputResult.HANDLED
+        override fun onMenu(): InputResult = InputResult.HANDLED
     }
 
     private fun startBackHold() {
@@ -3494,7 +3989,7 @@ actual class LibretroActivity : ComponentActivity() {
 
     private fun onBackHeld() {
         if (isAnyMenuOpen) return
-        if (!quickPanelOverlay.show(gameDisplayId(), resultOwner = this)) {
+        if (!quickPanelOverlay.show(gameDisplayId(), resultOwner = this, tuningControls = slotTuningControls)) {
             showMenu()
             return
         }
@@ -3510,6 +4005,7 @@ actual class LibretroActivity : ComponentActivity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && releaseBackHold()) return true
+        if (HomeKeys.isHome(event) && releaseGuideHold()) return true
         if (isAnyMenuOpen) return super.onKeyUp(keyCode, event)
 
         if (deferredCoreKeys.release(keyCode, event)) return true
@@ -3518,7 +4014,7 @@ actual class LibretroActivity : ComponentActivity() {
 
         coreHeldKeys.remove(keyCode)
         return retroView.onKeyUp(keyCode, event) ||
-            keyCode == KeyEvent.KEYCODE_BUTTON_MODE ||
+            HomeKeys.isHome(event) ||
             super.onKeyUp(keyCode, event)
     }
 
@@ -3526,6 +4022,11 @@ actual class LibretroActivity : ComponentActivity() {
         observeVirtualPad(event)
         connectedControllerTracker.noteInput(event)
         val device = event.device
+        if (device != null && ::controllerNotices.isInitialized && device.isPhysicalGamepad() &&
+            controllerNotices.consumesMotion(controllerIdOf(device))
+        ) {
+            return true
+        }
         triggerAxisKeyEmitter.emitByAxis(event).forEach { (axis, key) ->
             val analogMapped = device != null && inputMapper.hasAnalogMappingForAxis(device, axis)
             if (!analogMapped || !isAnyMenuOpen) {
@@ -3543,23 +4044,66 @@ actual class LibretroActivity : ComponentActivity() {
         return retroView.onGenericMotionEvent(event) || super.onGenericMotionEvent(event)
     }
 
+    private fun watchTuningSignals() {
+        if (tuningSignalsJob != null) return
+        tuningSignalsJob = lifecycleScope.launch {
+            launch {
+                androidx.compose.runtime.snapshotFlow { videoSettings.currentBFI }.collect { reportContentFps() }
+            }
+            androidx.compose.runtime.snapshotFlow { (isAnyMenuOpen || controllerPauseHeld) && !netplay.inSession }
+                .collect { paused -> if (gameId != -1L) sessionLink.reportMenuPause(gameId, paused) }
+        }
+    }
+
+    private fun reportContentFps() {
+        if (gameId == -1L) return
+        val fps = if (videoSettings.currentBFI) {
+            null
+        } else {
+            LibretroDroid.getContentFps().takeIf { it > 0 }?.let { kotlin.math.round(it).toInt() }
+        }
+        sessionLink.reportContentFps(gameId, fps)
+    }
+
     private fun openPlaySession(isNewGame: Boolean) {
         playSessionOpened = true
-        playSessionTracker.startSession(
-            gameId,
-            EmulatorRegistry.BUILTIN_PACKAGE,
-            coreName,
-            hardcoreConfirmed,
-            isNewGame,
-            isNetplayGuest = isGuestJoinedSession,
-            variantFileId = variantFileId.takeIf { it >= 0 },
-            origin = launchOrigin
+        ownLiveGame?.let { own ->
+            val updated = own.copy(hardcore = hardcoreConfirmed)
+            if (liveGame === own) liveGame = updated
+            ownLiveGame = updated
+        }
+        sessionLink.startSession(
+            com.nendo.argosy.libretro.slot.SessionStartRequest(
+                gameId = gameId,
+                coreName = coreName,
+                isHardcore = hardcoreConfirmed,
+                isNewGame = isNewGame,
+                isNetplayGuest = isGuestJoinedSession,
+                variantFileId = variantFileId.takeIf { it >= 0 },
+                origin = launchOrigin
+            )
         )
+        if (coreLoadedSuccessfully) reportContentFps()
+    }
+
+    private fun saveAndCloseForHost() {
+        val onScreen = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        if (!onScreen && slotIndex > 0) {
+            sessionLink.endSessionIfOwned(gameId, skipSaveSync = isGuestJoinedSession)
+            sessionLink.release()
+            android.os.Process.killProcess(android.os.Process.myPid())
+            return
+        }
+        if (coreDestroyed || isClosing || !onScreen) {
+            finish()
+            return
+        }
+        handleMenuAction(InGameMenuAction.Quit)
     }
 
     private fun reopenPlaySessionIfEnded() {
         if (!playSessionOpened || gameId == -1L || isFinishing) return
-        if (playSessionTracker.activeSession.value != null) return
+        if (sessionLink.hasActiveSession()) return
         Log.d(TAG, "Game returned after its session ended, opening a new session")
         com.nendo.argosy.DualScreenManagerHolder.instance?.setEmulatorDisplay(currentDisplayId())
         openPlaySession(isNewGame = false)
@@ -3573,10 +4117,12 @@ actual class LibretroActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        leavingForHome = false
         reopenPlaySessionIfEnded()
-        playSessionTracker.onBuiltInGameResumed()
+        sessionLink.onResumed()
+        if (::padSeats.isInitialized) padSeats.publish()
         refreshKeepsGameOpen()
-        autoSaveStateCaptured = false
+        autoSaveStateCaptured.set(false)
         window.hideSystemBars()
         retroView.onResume()
         syncGyroAim()
@@ -3607,7 +4153,7 @@ actual class LibretroActivity : ComponentActivity() {
         output.coreOptions.forEach { (key, value) ->
             if (hardcoreBlocks(key, value)) {
                 achievementBridge.sessionManager?.abandonHardcore("$key=$value")
-                inGameMessage = getString(R.string.ingame_libretro_hardcore_off_core_setting, key, value)
+                showNotice(NotificationSeverity.WARNING, R.string.ingame_libretro_hardcore_off_core_setting, key, value)
             }
             retroView.updateVariables(Variable(key, value))
         }
@@ -3678,7 +4224,7 @@ actual class LibretroActivity : ComponentActivity() {
         val presentation = SecondScreenPresentation(
             context = this,
             display = display,
-            arrivesCovered = !arrivalRevealed,
+            arrivesCovered = !arrival.revealed,
             pictureHeightPx = matchedScreens?.secondary?.height,
             onSurfaceChanged = { surface ->
                 if (::retroView.isInitialized) retroView.setSecondaryOutput(surface)
@@ -3698,9 +4244,9 @@ actual class LibretroActivity : ComponentActivity() {
             .isSuccess
         secondScreen = presentation.takeIf { shown }
         Log.i(TAG, "Second screen: show on display ${display.displayId} shown=$shown")
-        if (shown && !arrivalRevealed) {
+        if (shown && !arrival.revealed) {
             lifecycleScope.launch {
-                snapshotFlow { arrivalRevealed }.first { it }
+                snapshotFlow { arrival.revealed }.first { it }
                 if (secondScreen === presentation) presentation.reveal()
             }
         }
@@ -3722,9 +4268,20 @@ actual class LibretroActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (keepsGameOpen) return
+        if (backgroundsOnReturn) return
         com.nendo.argosy.DualScreenManagerHolder.instance?.onSessionChanged(-1L)
         finish()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun finish() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            super.finish()
+        } else {
+            super.finish()
+            overridePendingTransition(0, 0)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -3743,7 +4300,8 @@ actual class LibretroActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        playSessionTracker.onBuiltInGamePaused()
+        sessionLink.onPaused()
+        if (::padSeats.isInitialized) padSeats.clear()
         gyroAim.stop()
         releaseCoreHeldKeys()
         hideSecondScreen()
@@ -3767,22 +4325,28 @@ actual class LibretroActivity : ComponentActivity() {
             if (!isFinishing && !coreDestroyed && isHwCore && !isGuestJoinedSession &&
                 !(::netplay.isInitialized && netplay.inSession)
             ) {
-                saveStateManager.saveSram(retroView)
+                runReservedOffMain { withLiveCore { view -> saveStateManager.saveSram(view) } }
+                captureFrameOrNull()?.let { persistPauseFrame(it, touchBackdrop = false) }
                 retroView.onPause()
                 super.onPause()
                 return
             }
             val pauseFrame = if (coreDestroyed) null else captureFrameOrNull()
-            performAutoSaveState(pauseFrame)
-            if (!isGuestJoinedSession && !coreDestroyed) {
-                saveStateManager.saveSram(retroView)
+            val stateClaimed = claimAutoState()
+            val autoSaveShot = if (stateClaimed) autoSaveScreenshot(pauseFrame) else null
+            runReservedOffMain {
+                try {
+                    performAutoSaveStateAndSram(stateClaimed, autoSaveShot)
+                } finally {
+                    autoSaveShot?.recycle()
+                }
             }
             if (pauseFrame != null) {
-                cacheTouchBackdrop(pauseFrame)
+                persistPauseFrame(pauseFrame, touchBackdrop = true)
             }
-            if (isFinishing && !coreDestroyed) {
-                coreDestroyed = true
-                retroView.destroyNative()
+            if (isFinishing) {
+                endNetplayBeforeCoreDestroy()
+                destroyCore()
             }
             retroView.onPause()
         }
@@ -3808,8 +4372,10 @@ actual class LibretroActivity : ComponentActivity() {
 
     private fun captureFrameOrNull(): Bitmap? = try { retroView.captureRawFrame() } catch (_: Exception) { null }
 
-    private fun cacheTouchBackdrop(bmp: Bitmap) {
-        if (platformSlug.isBlank()) {
+    private fun persistPauseFrame(bmp: Bitmap, touchBackdrop: Boolean) {
+        val backdropSlug = platformSlug.takeIf { touchBackdrop && it.isNotBlank() }
+        val resumeTaskId = taskId.takeIf { !isFinishing }
+        if (backdropSlug == null && resumeTaskId == null) {
             bmp.recycle()
             return
         }
@@ -3817,7 +4383,8 @@ actual class LibretroActivity : ComponentActivity() {
         val ctx = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                com.nendo.argosy.libretro.touch.TouchBackdropCache.save(ctx, platformSlug, orientation, bmp)
+                resumeTaskId?.let { TaskSnapshots.saveGameFrame(ctx, it, bmp) }
+                backdropSlug?.let { com.nendo.argosy.libretro.touch.TouchBackdropCache.save(ctx, it, orientation, bmp) }
             } finally {
                 bmp.recycle()
             }
@@ -3834,6 +4401,11 @@ actual class LibretroActivity : ComponentActivity() {
         splitRow?.let { applySidePanelSplit(it) }
     }
 
+    private fun refreshMappingsForDeviceChange() {
+        if (!::inputConfig.isInitialized) return
+        lifecycleScope.launch { inputConfig.refreshInputMappings() }
+    }
+
     private fun refreshGamepadPresence() {
         val connected = com.nendo.argosy.core.input.ControllerDetector.isAnyGamepadConnected()
         if (connected != isGamepadConnectedState) {
@@ -3846,13 +4418,27 @@ actual class LibretroActivity : ComponentActivity() {
     private fun registerGamepadDetection() {
         val im = getSystemService(android.hardware.input.InputManager::class.java) ?: return
         val listener = object : android.hardware.input.InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
+            override fun onInputDeviceAdded(deviceId: Int) {
+                refreshGamepadPresence()
+                refreshMappingsForDeviceChange()
+            }
             override fun onInputDeviceRemoved(deviceId: Int) {
                 releaseCoreHeldKeys()
-                if (::inputConfig.isInitialized) inputConfig.releaseDisconnectedControllers()
+                if (::inputConfig.isInitialized) {
+                    val released = inputConfig.releaseDisconnectedControllers()
+                    if (::controllerNotices.isInitialized) controllerNotices.onSeatsReleased(released)
+                }
+                if (::padSeats.isInitialized &&
+                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                ) {
+                    padSeats.publish()
+                }
                 refreshGamepadPresence()
             }
-            override fun onInputDeviceChanged(deviceId: Int) = refreshGamepadPresence()
+            override fun onInputDeviceChanged(deviceId: Int) {
+                refreshGamepadPresence()
+                refreshMappingsForDeviceChange()
+            }
         }
         inputDeviceListener = listener
         im.registerInputDeviceListener(listener, null)
@@ -3935,9 +4521,7 @@ actual class LibretroActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 val frame = try { retroView.captureRawFrame() } catch (_: Exception) { null }
-                lifecycleScope.launch(Dispatchers.IO) {
-                    val stateData = try { retroView.serializeState() } catch (_: Exception) { null }
-                    val ok = stateData != null && saveStateManager.performQuickSave(stateData, frame)
+                quickSaveOffMain(frame) { ok ->
                     notifyQuickAction(
                         ok,
                         getString(R.string.ingame_libretro_quickaction_save_success),
@@ -3968,11 +4552,13 @@ actual class LibretroActivity : ComponentActivity() {
                         notifyQuickAction(false, "", getString(R.string.ingame_libretro_quickaction_load_replaced))
                         return@launch
                     }
-                    val ok = try {
-                        saveStateManager.performSlotLoad(retroView, slotNumber)
-                    } catch (_: Exception) {
-                        false
-                    }
+                    val ok = withSerializableCore { view ->
+                        try {
+                            saveStateManager.performSlotLoad(view, slotNumber)
+                        } catch (_: Exception) {
+                            false
+                        }
+                    } == true
                     notifyQuickAction(
                         ok,
                         getString(R.string.ingame_libretro_quickaction_load_success),
@@ -4031,8 +4617,17 @@ actual class LibretroActivity : ComponentActivity() {
     }
 
     private fun notifyQuickAction(ok: Boolean, successTitle: String, failureTitle: String) {
-        com.nendo.argosy.data.social.SocialOverlayService.show(
-            this, if (ok) successTitle else failureTitle
+        com.nendo.argosy.core.notification.NoticeRelayService.relay(
+            this,
+            com.nendo.argosy.core.notification.ResolvedNotice(
+                title = if (ok) successTitle else failureTitle,
+                type = if (ok) {
+                    com.nendo.argosy.core.notification.NotificationType.SUCCESS
+                } else {
+                    com.nendo.argosy.core.notification.NotificationType.WARNING
+                },
+                category = com.nendo.argosy.core.notification.NotificationCategory.SAVE
+            )
         )
     }
 
@@ -4065,9 +4660,11 @@ actual class LibretroActivity : ComponentActivity() {
         if (liveGame === ownLiveGame) liveGame = null
         quickPanelOverlay.hideNow()
         hideSecondScreen()
-        if (!coreDestroyed && ::retroView.isInitialized) retroView.destroyNative()
-        coreDestroyed = true
+        endNetplayBeforeCoreDestroy()
+        destroyCore()
         if (isFinishing) speedrunTimer.disarm()
+        portResolver.removePortClaimedListener(seatClaimedListener)
+        mainHandler.removeCallbacksAndMessages(null)
         unregisterGamepadDetection()
         unregisterOrientationListener()
         unregisterDockDisplayListener()
@@ -4079,16 +4676,14 @@ actual class LibretroActivity : ComponentActivity() {
             dsm.sessionRefocus = null
             dsm.unregisterLiveMoveHost(liveMoveHost)
         }
-        if (::netplay.isInitialized) netplay.shutdown()
         if (::achievementBridge.isInitialized) achievementBridge.destroy()
-        val ownsActiveSession = playSessionTracker.activeSession.value?.let {
-            it.gameId == gameId && it.emulatorPackage == EmulatorRegistry.BUILTIN_PACKAGE
-        } ?: false
-        if (isFinishing && gameId != -1L && ownsActiveSession) {
-            com.nendo.argosy.DualScreenManagerHolder.instance
-                ?.onSessionChanged(-1L)
-            playSessionTracker.endSessionInBackground(skipSaveSync = isGuestJoinedSession)
+        if (isFinishing) {
+            sessionLink.endSessionIfOwned(gameId, skipSaveSync = isGuestJoinedSession)
+            val ctx = applicationContext
+            val finishedTaskId = taskId
+            SafeCoroutineScope(Dispatchers.IO, TAG).launch { TaskSnapshots.deleteGameFrame(ctx, finishedTaskId) }
         }
+        sessionLink.release()
         super.onDestroy()
     }
 
@@ -4108,7 +4703,12 @@ actual class LibretroActivity : ComponentActivity() {
             !LibretroDroid.isCoreSettingAllowed(key, value)
         } ?: return
         achievementBridge.sessionManager?.abandonHardcore("${blocked.key}=${blocked.value}")
-        inGameMessage = getString(R.string.ingame_libretro_hardcore_off_core_setting, blocked.key, blocked.value)
+        showNotice(
+            NotificationSeverity.WARNING,
+            R.string.ingame_libretro_hardcore_off_core_setting,
+            blocked.key.orEmpty(),
+            blocked.value.orEmpty()
+        )
     }
 
     private fun coreVariablesFromIntent(): Array<Variable> {
@@ -4164,7 +4764,12 @@ actual class LibretroActivity : ComponentActivity() {
 
         private val liveInstances = java.util.concurrent.atomic.AtomicInteger(0)
 
-        data class LiveGame(val gameId: Long, val variantFileId: Long?)
+        data class LiveGame(
+            val gameId: Long,
+            val variantFileId: Long?,
+            val startedAtMillis: Long,
+            val hardcore: Boolean
+        )
 
         /**
          * Whether a game screen exists in this process. A task left in recents after the process
@@ -4180,12 +4785,16 @@ actual class LibretroActivity : ComponentActivity() {
             private set
 
         private const val CORE_INPUT_PULSE_MS = 50L
+        private const val SUN_LEVEL_NOTICE_KEY = "sun-level"
+        private const val DOLPHIN_WAIT_FOR_SHADERS = "dolphin_wait_for_shaders"
+        private const val ENABLED_VALUE = "enabled"
 
         private const val ROLLING_SAVE_INTERVAL_MS = 30_000L
         private const val SAVE_SCREENSHOT_DELAY_MS = 250L
         private const val SAVE_WRITE_CHECK_INTERVAL_MS = 5_000L
         private const val SAVE_INDICATOR_MERGE_MS = 5_000L
         private const val BACK_HOLD_MS = 500L
+        private const val PROMPT_CLEAR_MARGIN_MS = 50L
 
         private const val FPS_SAMPLE_INTERVAL_MS = 1_000L
 
@@ -4216,6 +4825,7 @@ actual class LibretroActivity : ComponentActivity() {
         actual const val EXTRA_NETPLAY_JOIN_SESSION_ID = "netplay_join_session_id"
         actual const val EXTRA_NETPLAY_JOIN_HOST_USER_ID = "netplay_join_host_user_id"
         actual const val EXTRA_LAUNCH_CONTROLLER_ID = "launch_controller_id"
+        actual const val EXTRA_LAUNCH_BACKDROP = "launch_backdrop"
         actual const val ACTION_SHOW_MENU = "com.nendo.argosy.action.SHOW_MENU"
         actual const val ACTION_QUIT = "com.nendo.argosy.action.QUIT"
 

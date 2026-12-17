@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator.background
 
+import kotlinx.coroutines.flow.SharedFlow
 import com.nendo.argosy.data.emulator.ActiveSession
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,7 +21,13 @@ actual class BackgroundGames @Inject constructor() {
 
     actual suspend fun liveApp(packageName: String): RunningApp? = null
 
-    actual fun bringToFront(taskId: Int): Boolean = false
+    actual suspend fun bringToFront(taskId: Int): Boolean = false
 
-    actual suspend fun close(packageName: String) = Unit
+    actual suspend fun close(app: RunningApp) = Unit
+
+    actual fun builtInApps(): List<RunningApp> = emptyList()
+
+    actual fun hasRoomFor(platformSlug: String?): Boolean = true
+
+    actual val recorded: SharedFlow<Unit> = kotlinx.coroutines.flow.MutableSharedFlow()
 }

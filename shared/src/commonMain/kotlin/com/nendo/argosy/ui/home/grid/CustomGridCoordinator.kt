@@ -27,36 +27,58 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.repository.HomeTileRepository
+import com.nendo.argosy.domain.model.CustomGridConfig
 import com.nendo.argosy.domain.model.CustomGridLayout
 import com.nendo.argosy.domain.model.CustomGridMove
 import com.nendo.argosy.domain.model.CustomGridShape
 import com.nendo.argosy.domain.model.GridCell
 import com.nendo.argosy.domain.model.GridDirection2D
 import com.nendo.argosy.domain.model.FeatureTileKind
-import com.nendo.argosy.domain.model.HomeScrollAxis
+import com.nendo.argosy.domain.model.HomeGridKind
 import com.nendo.argosy.domain.model.HomeTile
+import com.nendo.argosy.domain.model.LibraryLinkFilters
 import com.nendo.argosy.domain.model.TileCoverScale
+import com.nendo.argosy.domain.model.TileImageSource
+import com.nendo.argosy.ui.components.DecorKind
 import com.nendo.argosy.ui.components.FeatureFilterOptions
 import com.nendo.argosy.domain.model.HomeTileTargetRef
 import com.nendo.argosy.domain.model.TileRect
+import com.nendo.argosy.domain.model.claimedRect
 import com.nendo.argosy.domain.model.customGridStep
+import com.nendo.argosy.domain.model.overflowPlacements
 import com.nendo.argosy.domain.model.settleAfterEdit
+import com.nendo.argosy.domain.model.tileLook
+import com.nendo.argosy.domain.model.withCustomCover
+import com.nendo.argosy.domain.model.withTileLook
+import com.nendo.argosy.data.local.entity.HomeGridPageEntity
 import com.nendo.argosy.data.local.entity.PageAudioKind
 import com.nendo.argosy.data.local.entity.PageBackgroundKind
 import com.nendo.argosy.ui.components.AppMenuRow
+import com.nendo.argosy.ui.components.PAGE_LOOK_PERCENT_MAX
 import com.nendo.argosy.ui.components.CustomGridState
 import com.nendo.argosy.ui.components.CustomTileMenuAction
+import com.nendo.argosy.ui.components.EditorArea
+import com.nendo.argosy.ui.components.EditorCardId
+import com.nendo.argosy.ui.components.EditorLevel
+import com.nendo.argosy.ui.components.GridBackdrop
 import com.nendo.argosy.ui.components.GridPageSettings
+import com.nendo.argosy.ui.components.toBackdrop
+import com.nendo.argosy.data.repository.HomeGridPageRepository
+import com.nendo.argosy.ui.components.PicturePurpose
 import com.nendo.argosy.ui.components.PageChooserAction
 import com.nendo.argosy.ui.components.PageChooserEntry
 import com.nendo.argosy.ui.components.PageChooserKind
 import com.nendo.argosy.ui.components.PageChooserState
+import com.nendo.argosy.ui.components.initialChooserFocus
 import com.nendo.argosy.ui.components.RaTileStatus
 import com.nendo.argosy.ui.components.TileEditMode
 import com.nendo.argosy.ui.components.TilePickerAction
 import com.nendo.argosy.ui.components.TilePickerCategory
 import com.nendo.argosy.ui.components.TilePickerEntry
 import com.nendo.argosy.ui.components.TilePickerPurpose
+import com.nendo.argosy.ui.components.clampLibraryStackIndex
+import com.nendo.argosy.ui.components.libraryStackCardCount
+import com.nendo.argosy.ui.components.libraryStackJumpTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -85,32 +107,50 @@ class CustomGridCoordinator(
     private val featureFilterOptions: (suspend () -> FeatureFilterOptions)? = null,
     private val raGamePickerEntries: (suspend (String) -> List<TilePickerEntry>)? = null,
     private val onOpenOnScreen: ((HomeTileTargetRef, AppMenuRow.OpenOnScreen) -> Unit)? = null,
+    private val autoFolderGames: (suspend (LibraryLinkFilters) -> List<Long>)? = null,
+    private val onGridConfig: ((CustomGridConfig) -> Unit)? = null,
+    private val onNotice: ((Int) -> Unit)? = null,
     private val read: () -> CustomGridState,
     private val write: ((CustomGridState) -> CustomGridState) -> Unit
 ) {
 
     val state: CustomGridState get() = read()
 
-    private val featureSetupController = FeatureTileSetupController(
+    internal val folderController = FolderController(
         scope = scope,
-        filterOptions = {
-            featureFilterOptions?.invoke() ?: FeatureFilterOptions(emptyList(), emptyList())
-        },
+        repository = repository,
+        ownerUserId = ownerUserId,
+        autoFolderGames = autoFolderGames,
+        defaultFolderName = { context.getString(R.string.ui_folder_default_name) },
+        onNotice = onNotice,
         read = read,
-        write = write,
-        onPlace = { target ->
-            placeOnFocusedCell(target)
-            closePicker()
-        },
-        onEdit = { tileId, target ->
-            retargetTile(tileId, target, emptyList())
-            closePicker()
-        },
-        onTrackGame = { openRaGamePicker() }
+        write = write
     )
 
+    internal val tileLook = TileLookController(
+        scope = scope,
+        repository = repository,
+        read = read,
+        write = write
+    )
+
+    val filters = TileFilterController(
+        scope = scope,
+        filterOptions = featureFilterOptions,
+        read = read,
+        write = write,
+        retarget = { tileId, target -> applyTarget(tileId, target) }
+    )
+
+    val pickers = GridPickerController(grid = this, filters = filters, read = read, write = write)
+
     init {
-        write { it.copy(supportsRaTileSetup = raGamePickerEntries != null) }
+        write {
+            it.copy(
+                supportsRaTileSetup = raGamePickerEntries != null,
+                supportsFolderRules = featureFilterOptions != null
+            )
+        }
     }
 
     private val mediaSetupController = MediaTileSetupController(
@@ -136,55 +176,68 @@ class CustomGridCoordinator(
      */
     private var recuratingTileId: Long? = null
 
+    private val sections = GridSectionController(
+        scope = scope,
+        pageRepository = pageRepository,
+        ownerUserId = ownerUserId,
+        read = read,
+        write = write
+    )
+
+    private val sharedBackdrop = GridDefaultBackdropController(
+        scope = scope,
+        pageRepository = pageRepository,
+        ownerUserId = ownerUserId,
+        read = read,
+        write = write
+    )
+
+    val editor = GridEditorController(
+        grid = this,
+        read = read,
+        write = write,
+        applySlider = ::applyEditorSlider,
+        writeGridConfig = onGridConfig?.let { store ->
+            { config: CustomGridConfig ->
+                applyConfig(config)
+                store(config)
+            }
+        },
+        scope = scope
+    )
+
+    private fun applyEditorSlider(id: EditorCardId, value: Int?) {
+        when (id) {
+            EditorCardId.BLUR -> setPageBlur(value)
+            EditorCardId.DIM -> setPageDim(value)
+            else -> Unit
+        }
+    }
+
     fun setTiles(tiles: List<HomeTile>) = write { it.copy(tiles = tiles) }
 
     fun setTilePlayback(playback: Map<Long, String>) = write { it.copy(tilePlayback = playback) }
 
     /**
-     * What the grid needs to know about the RetroAchievements tile's content, refreshed whenever
-     * the surface re-reads that content.
+     * What the grid needs to know about each RetroAchievements tile's content, keyed by tile id,
+     * refreshed whenever the surface re-reads that content.
      */
-    fun setRaTile(status: RaTileStatus) = write { it.copy(raTile = status) }
+    fun setRaTiles(statuses: Map<Long, RaTileStatus>) = write { it.copy(raTiles = statuses) }
 
     /**
-     * Hands the d-pad to the focused tile. Answers false when it has nothing to step through, so the
-     * caller can fall back to whatever a press on that tile otherwise means. A tile playing a file
-     * takes the d-pad for its transport; the account RetroAchievements tile takes it to browse its
-     * unlocks. A tracked RetroAchievements tile does not engage on a press, because a press on it
-     * plays the game; browsing that one is a menu entry.
+     * Hands the d-pad to the focused tile: a tile playing a file for its transport, a stack tile with
+     * games to step through its cards from the one it was last left on. False when the tile has
+     * nothing to step through.
      */
     fun engageFocusedTile(): Boolean {
         val current = read()
         val tile = current.focusedTile ?: return false
-        val browsesOnPress = current.isFocusedRaTile &&
-            !current.raTile.tracksGame &&
-            current.raTile.browseCount > 0
-        if (tile.id !in current.tilePlayback && !browsesOnPress) return false
+        if (current.libraryStackCardsOf(tile.id) > 0) {
+            engage(tile.id, index = current.libraryStackPosition(tile.id))
+            return true
+        }
+        if (tile.id !in current.tilePlayback) return false
         engage(tile.id, index = 0)
-        return true
-    }
-
-    /**
-     * Hands the d-pad to the focused RetroAchievements tile whichever mode it is in, which is what
-     * the tile menu's browse entry does.
-     */
-    fun browseFocusedRaTile(): Boolean {
-        val current = read()
-        val tile = current.focusedTile ?: return false
-        if (!current.isFocusedRaTile || current.raTile.browseCount == 0) return false
-        engage(tile.id, index = 0)
-        return true
-    }
-
-    /**
-     * Touch's way in: a tapped badge engages the tile with that badge already selected.
-     */
-    fun engageRaTileAt(index: Int): Boolean {
-        val current = read()
-        val tile = current.focusedTile ?: return false
-        val count = current.raTile.browseCount
-        if (!current.isFocusedRaTile || count == 0) return false
-        engage(tile.id, index = index.coerceIn(0, count - 1))
         return true
     }
 
@@ -212,15 +265,64 @@ class CustomGridCoordinator(
     }
 
     /**
-     * Moves an engaged RetroAchievements tile's cursor along its browse list, wrapping at either
-     * end. Answers false when the engaged tile is not that one, so a playing tile keeps its seek.
+     * Takes the game counts of every library link stack, keyed by tile id. Each remembered card
+     * stays where it was, or moves onto the last card of a stack now shorter than that. An engaged
+     * stack left with nothing in it lets go of the d-pad.
      */
-    fun stepEngaged(delta: Int): Boolean {
+    fun setLibraryStacks(gameCounts: Map<Long, Int>) = write { state ->
+        val positions = state.libraryStackPositions.mapValues { (tileId, index) ->
+            clampLibraryStackIndex(index, libraryStackCardCount(gameCounts[tileId] ?: 0))
+        }
+        val engaged = state.engagedTileId?.takeIf { it in state.libraryStackSizes }
+        val resized = state.copy(libraryStackSizes = gameCounts, libraryStackPositions = positions)
+        when {
+            engaged == null -> resized
+            resized.libraryStackCardsOf(engaged) == 0 -> resized.copy(engagedTileId = null, engagedIndex = 0)
+            else -> resized.copy(engagedIndex = resized.libraryStackPosition(engaged))
+        }
+    }
+
+    /**
+     * Moves the engaged stack one card at a time, stopping at either end. Answers false when there
+     * is no engaged stack or it is already against the end it was pushed toward.
+     */
+    fun stepLibraryStack(delta: Int): Boolean {
         val current = read()
-        if (!current.engagedRaTile) return false
-        val count = current.raTile.browseCount
+        if (!current.engagedLibraryStack) return false
+        return moveLibraryStackTo(current.engagedIndex + delta)
+    }
+
+    /**
+     * Moves the engaged stack a jump of cards toward [delta]'s sign from the card now on top,
+     * stopping at the first card and at the trailing card. Answers false when there is no engaged
+     * stack or it is already against that end.
+     */
+    fun jumpLibraryStack(delta: Int): Boolean {
+        val current = read()
+        if (!current.engagedLibraryStack) return false
+        val tileId = current.engagedTileId ?: return false
+        return moveLibraryStackTo(
+            libraryStackJumpTarget(current.engagedIndex, delta, current.libraryStackCardsOf(tileId))
+        )
+    }
+
+    /**
+     * Puts [index] on top of the engaged stack, clamped to its cards. Answers false when nothing
+     * moved, which for a tap means the card was already on top.
+     */
+    fun moveLibraryStackTo(index: Int): Boolean {
+        val current = read()
+        val tileId = current.engagedTileId ?: return false
+        val count = current.libraryStackCardsOf(tileId)
         if (count == 0) return false
-        write { it.copy(engagedIndex = (it.engagedIndex + delta).mod(count)) }
+        val target = clampLibraryStackIndex(index, count)
+        if (target == current.engagedIndex) return false
+        write {
+            it.copy(
+                engagedIndex = target,
+                libraryStackPositions = it.libraryStackPositions + (tileId to target)
+            )
+        }
         return true
     }
 
@@ -256,24 +358,37 @@ class CustomGridCoordinator(
      * than read from preferences at each decision point, so a placement and the page it lands on
      * cannot disagree about the rules mid-edit.
      */
-    fun applyConfig(autoFit: Boolean, storedPages: Int, scrollAxis: HomeScrollAxis?) = write {
+    fun applyConfig(config: CustomGridConfig) = write {
+        val scrollAxis = config.scrollAxis
         if (it.scrollAxis == scrollAxis) {
-            it.copy(autoFit = autoFit, storedPages = storedPages)
+            it.copy(gridConfig = config, autoFit = config.autoFit, storedPages = config.pageCount)
         } else {
             it.copy(
-                autoFit = autoFit,
-                storedPages = storedPages,
+                gridConfig = config,
+                autoFit = config.autoFit,
+                storedPages = config.pageCount,
                 scrollAxis = scrollAxis,
                 page = 0,
                 cell = GridCell(0, 0),
                 editMode = TileEditMode.NONE,
                 editingTileId = null,
                 editingRect = null,
+                editingFillRow = null,
                 editingPage = null,
                 pendingPage = null,
                 engagedTileId = null,
+                heardSectionStart = null,
                 showMenu = false,
-                menuListsHidden = false
+                menuListsHidden = false,
+                folderOverlay = null,
+                folderChooser = null,
+                editor = it.editor?.let { editor ->
+                    editor.copy(
+                        level = if (editor.level == EditorLevel.FOLDER) EditorLevel.TILE else editor.level,
+                        solo = null,
+                        thumbIndex = 0
+                    )
+                }
             )
         }
     }
@@ -312,7 +427,9 @@ class CustomGridCoordinator(
 
     fun setShape(columns: Int, rows: Int) = write { it.copy(columns = columns, rows = rows) }
 
-    fun setCell(cell: GridCell) = write { it.copy(cell = cell) }
+    fun setCell(cell: GridCell) = write {
+        it.copy(cell = cell, editor = it.editor?.copy(area = EditorArea.GRID, solo = null))
+    }
 
     fun focusedTile(): HomeTile? = read().focusedTile
 
@@ -325,7 +442,8 @@ class CustomGridCoordinator(
             tiles = current.tilesOnPage(current.page),
             columns = current.canvasColumns,
             rows = current.canvasRows,
-            direction = direction
+            direction = direction,
+            isFocusable = current::isFocusable
         )
         return when (move) {
             is CustomGridMove.Focus -> {
@@ -364,11 +482,11 @@ class CustomGridCoordinator(
     }
 
     /**
-     * Opens the tile menu. [screens] are listed above the tile's own actions and launch the
-     * focused tile on that screen through [onOpenOnScreen].
+     * Opens the hold menu. [screens] launch the focused tile on that screen through [onOpenOnScreen]
+     * and are followed by the row that enters edit mode.
      */
-    fun openMenu(screens: List<AppMenuRow.OpenOnScreen> = emptyList()) {
-        if (read().menuActions.isEmpty() && screens.isEmpty()) return
+    fun openMenu(screens: List<AppMenuRow.OpenOnScreen>) {
+        if (screens.isEmpty()) return
         write {
             it.copy(showMenu = true, menuFocusIndex = 0, menuListsHidden = false, menuScreens = screens)
         }
@@ -411,21 +529,7 @@ class CustomGridCoordinator(
         val action = current.menuActionAt(current.menuFocusIndex) ?: return
         closeMenu()
         when (action) {
-            CustomTileMenuAction.HIDDEN_TILES -> openHiddenTiles()
-            CustomTileMenuAction.ARRANGE -> enterMoveMode()
-            CustomTileMenuAction.RECURATE -> recurateFocusedTile()
-            CustomTileMenuAction.FIT_COVER -> setFocusedCoverScale(TileCoverScale.FIT)
-            CustomTileMenuAction.CROP_COVER -> setFocusedCoverScale(TileCoverScale.CROP)
-            CustomTileMenuAction.EDIT_FILTERS -> editFocusedFeature()
-            CustomTileMenuAction.EDIT_TILE -> editFocusedFeature()
-            CustomTileMenuAction.BROWSE_ACHIEVEMENTS -> browseFocusedRaTile()
-            CustomTileMenuAction.REMOVE -> removeFocusedTile()
-            CustomTileMenuAction.START_GAME_QUEUE -> startGameQueue()
-            CustomTileMenuAction.SET_FOCUS_GAME -> openPageChooser(PageChooserKind.FOCUS_GAME)
-            CustomTileMenuAction.ADVANCE_FOCUS_GAME -> advanceFocusGame()
-            CustomTileMenuAction.PAGE_BACKDROP -> openPageChooser(PageChooserKind.BACKDROP)
-            CustomTileMenuAction.PAGE_MUSIC -> openPageChooser(PageChooserKind.MUSIC)
-            CustomTileMenuAction.DELETE_PAGE -> deleteCurrentPage()
+            CustomTileMenuAction.EDIT_HOME -> editor.enter(EditorLevel.TILE)
         }
     }
 
@@ -458,11 +562,12 @@ class CustomGridCoordinator(
     fun moveFocusedTile(direction: GridDirection2D): Boolean {
         val current = read()
         val tile = current.focusedTile ?: return false
+        val base = claimedRect(tile, current.layoutColumns)
         val moved = when (direction) {
-            GridDirection2D.LEFT -> tile.rect.copy(columnIndex = tile.rect.columnIndex - 1)
-            GridDirection2D.RIGHT -> tile.rect.copy(columnIndex = tile.rect.columnIndex + 1)
-            GridDirection2D.UP -> tile.rect.copy(rowIndex = tile.rect.rowIndex - 1)
-            GridDirection2D.DOWN -> tile.rect.copy(rowIndex = tile.rect.rowIndex + 1)
+            GridDirection2D.LEFT -> base.copy(columnIndex = base.columnIndex - 1)
+            GridDirection2D.RIGHT -> base.copy(columnIndex = base.columnIndex + 1)
+            GridDirection2D.UP -> base.copy(rowIndex = base.rowIndex - 1)
+            GridDirection2D.DOWN -> base.copy(rowIndex = base.rowIndex + 1)
         }
         if (moved.withinBounds(current.layoutColumns, current.layoutRows)) {
             write {
@@ -515,7 +620,7 @@ class CustomGridCoordinator(
         val current = read()
         val tile = current.editingTile ?: return false
         val floor = tile.minSpan
-        val columnCeiling = (current.layoutColumns - tile.rect.columnIndex).coerceAtLeast(1)
+        val columnCeiling = current.columnSpanCeiling(tile.rect.columnIndex)
         val rowCeiling = (current.layoutRows - tile.rect.rowIndex).coerceAtLeast(1)
         val columnSpan = (target.columnIndex - tile.rect.columnIndex + 1)
             .coerceIn(floor.coerceAtMost(columnCeiling), columnCeiling)
@@ -580,21 +685,29 @@ class CustomGridCoordinator(
         val floor = tile.minSpan
         if (resized.columnSpan < floor || resized.rowSpan < floor) return false
         if (!resized.withinBounds(current.layoutColumns, current.layoutRows)) return false
+        if (horizontal && grow && resized.columnSpan > current.columnSpanCeiling(resized.columnIndex)) return false
         write { it.copy(editingRect = resized) }
         return true
     }
 
     /**
-     * Commits the arrangement, settling anything the edited tile came to rest on top of. Overlap is
-     * allowed while dragging so a full page can be rearranged at all; this is where the page is made
-     * consistent again.
-     *
-     * A tile the settle cannot find room for is left exactly where it is rather than deleted. The
-     * page tolerates an overlap - the schema no longer forbids one - and a curated tile is the
-     * user's work: losing one to a full page would be a far worse outcome than a page that still
-     * needs tidying.
+     * Commits the arrangement. Overlap is allowed while a tile is held; on drop the held tile keeps
+     * the spot it was dropped on and the tiles it covers settle around it. A covered tile with no room
+     * left on the page moves to the next page with a free spot for it ([overflowPlacements]). A
+     * scrolling grid has no pages and leaves such a tile where it is.
      */
     fun commitEdit() {
+        when (folderController.dropHeldTile()) {
+            FolderDrop.FILED -> {
+                clearEdit()
+                return
+            }
+            FolderDrop.REFUSED -> {
+                cancelEdit()
+                return
+            }
+            FolderDrop.NONE -> Unit
+        }
         val current = read()
         val draft = current.editingRect
         val stored = current.editingTileId?.let { id -> current.tiles.firstOrNull { it.id == id } }
@@ -603,11 +716,12 @@ class CustomGridCoordinator(
             return
         }
         val page = current.editingPage ?: stored.pageIndex
-        if (draft == stored.rect && page == stored.pageIndex) {
+        val fillRow = current.editingFillRow ?: stored.fillRow
+        if (draft == stored.rect && page == stored.pageIndex && fillRow == stored.fillRow) {
             clearEdit()
             return
         }
-        if (!storeArrangement(current, stored, draft, page)) {
+        if (!storeArrangement(current, stored, draft, page, fillRow)) {
             cancelEdit()
             return
         }
@@ -618,24 +732,47 @@ class CustomGridCoordinator(
         current: CustomGridState,
         stored: HomeTile,
         rect: TileRect,
-        page: Int
+        page: Int,
+        fillRow: Boolean = stored.fillRow
     ): Boolean {
         val tiles = repository ?: return false
         val others = current.tiles.filter {
             it.pageIndex == page && it.kind == current.kind && it.id != stored.id
         }
-        if (!current.autoFit && others.any { it.rect.overlaps(rect) }) return false
+        val columns = current.layoutColumns
+        val editing = stored.copy(rect = rect, pageIndex = page, fillRow = fillRow)
+        if (!current.autoFit && others.any { claimedRect(it, columns).overlaps(claimedRect(editing, columns)) }) {
+            return false
+        }
         val settled = settleAfterEdit(
-            editing = stored.copy(rect = rect, pageIndex = page),
+            editing = editing,
             others = others,
-            columns = current.layoutColumns,
+            columns = columns,
             rows = current.layoutRows
         )
+        val landed = settled.placed.firstOrNull { it.id == stored.id }?.rect ?: rect
+        val overflow = if (current.isScrolling) {
+            emptyList()
+        } else {
+            overflowPlacements(
+                dropped = settled.displaced,
+                tilesByPage = current.tiles
+                    .filter { it.kind == current.kind && it.id != stored.id && it.pageIndex != page }
+                    .groupBy { it.pageIndex } + (page to settled.placed),
+                startPage = page,
+                columns = columns,
+                rows = current.layoutRows
+            )
+        }
         scope.launch {
-            tiles.move(stored, rect, page)
+            if (fillRow != stored.fillRow) tiles.setFillRow(stored.id, fillRow)
+            tiles.move(stored, landed, page)
             settled.placed.filter { it.id != stored.id }.forEach { moved ->
                 val was = others.firstOrNull { it.id == moved.id }
                 if (was != null && was.rect != moved.rect) tiles.move(was, moved.rect)
+            }
+            overflow.forEach { pushed ->
+                others.firstOrNull { it.id == pushed.id }?.let { tiles.move(it, pushed.rect, pushed.pageIndex) }
             }
         }
         return true
@@ -693,20 +830,58 @@ class CustomGridCoordinator(
             editMode = TileEditMode.NONE,
             editingTileId = null,
             editingRect = null,
+            editingFillRow = null,
             editingPage = null
         )
     }
 
+    /**
+     * Removes the focused tile. A hand-filled folder returns its members to the grid first.
+     */
     fun removeFocusedTile() {
         val tile = read().focusedTile ?: return
         val tiles = repository ?: return
+        val folder = tile.target as? HomeTileTargetRef.Folder
+        if (folder != null && folder.rule == null) {
+            folderController.deleteFolder(tile)
+            return
+        }
         scope.launch { tiles.remove(tile.id) }
     }
 
-    private fun setFocusedCoverScale(scale: TileCoverScale) {
-        val tile = read().focusedTile ?: return
+    internal fun stepOffDecor() {
+        val current = read()
+        if (!current.isCellOccupied || current.focusedTile != null) return
+        if (!moveFocus(GridDirection2D.RIGHT)) moveFocus(GridDirection2D.LEFT)
+    }
+
+    internal fun openFolderChooser() = folderController.openChooser()
+
+    internal fun beginFolderRename() = folderController.beginRename()
+
+    fun openFolder(tile: HomeTile) = folderController.open(tile)
+
+    fun closeFolder(): Boolean = folderController.close()
+
+    fun moveFolderFocus(direction: GridDirection2D): Boolean = folderController.moveFocus(direction)
+
+    fun focusFolderMember(index: Int) = folderController.focusMember(index)
+
+    fun removeFocusedFolderMember(): Boolean = folderController.removeFocusedMember()
+
+    fun closeFolderChooser() = folderController.closeChooser()
+
+    fun moveFolderChooserFocus(delta: Int) = folderController.moveChooserFocus(delta)
+
+    fun confirmFolderChooser(index: Int? = null) = folderController.confirmChooser(index)
+
+    fun submitFolderName(name: String) = folderController.submitName(name)
+
+    fun cancelFolderNaming() = folderController.cancelNaming()
+
+    internal fun setTileCoverScale(tileId: Long, scale: TileCoverScale) {
         val tiles = repository ?: return
-        scope.launch { tiles.setCoverScale(tile.id, scale) }
+        scope.launch { tiles.setCoverScale(tileId, scale) }
     }
 
     /**
@@ -753,7 +928,8 @@ class CustomGridCoordinator(
                 menuFocusIndex = 0,
                 showPicker = false,
                 pickerQuery = "",
-                pickerSearchActive = false,
+                pickerSearchFocused = false,
+                pickerKeyboardOpen = false,
                 pickerFocusIndex = 0
             )
         }
@@ -767,14 +943,23 @@ class CustomGridCoordinator(
         onPageRemoved?.invoke(remaining)
     }
 
+    /**
+     * Opens the add-tile picker on the empty cell under the cursor, entering edit mode first when
+     * the grid is not already in it.
+     */
     fun openPicker() {
-        if (read().focusedTile != null) return
+        if (read().isCellOccupied) return
+        if (read().editor == null) editor.enter(EditorLevel.TILE)
         write {
             it.copy(
                 showPicker = true,
                 pickerQuery = "",
                 pickerFocusIndex = 0,
-                pickerSearchActive = false,
+                pickerSearchFocused = false,
+                pickerKeyboardOpen = false,
+                pickerTabsFocused = false,
+                pickerTileId = null,
+                pickerPurpose = TilePickerPurpose.PLACE,
                 pickerCategory = TilePickerCategory.GAMES
             )
         }
@@ -785,54 +970,34 @@ class CustomGridCoordinator(
         it.copy(
             showPicker = false,
             pickerQuery = "",
-            pickerSearchActive = false,
+            pickerSearchFocused = false,
+            pickerKeyboardOpen = false,
+            pickerTabsFocused = false,
+            pickerTileId = null,
             pickerPurpose = TilePickerPurpose.PLACE,
             mediaSetup = null,
-            featureSetup = null,
             showFileBrowser = false
         )
     }
 
     /**
-     * What Back means in the picker. Naming a game for the RetroAchievements tile is a step inside
-     * that tile's setup, so leaving it returns to the setup's question rather than to the grid; and
-     * the picker it came from is only there to come back to when it was open in the first place,
-     * which is when a new tile is being placed rather than an existing one edited.
+     * Leaves the game list of a new RetroAchievements tile for the Features tab it was opened from;
+     * every other list closes.
      */
     fun backFromPicker() {
         val current = read()
-        if (current.pickerPurpose != TilePickerPurpose.TRACK_RA_GAME) {
+        if (current.pickerPurpose != TilePickerPurpose.TRACK_RA_GAME || current.pickerTileId != null) {
             closePicker()
             return
         }
-        val placing = current.featureSetup?.editingTileId == null
         write {
             it.copy(
-                showPicker = placing,
                 pickerPurpose = TilePickerPurpose.PLACE,
                 pickerCategory = TilePickerCategory.FEATURES,
                 pickerQuery = "",
-                pickerSearchActive = false,
-                pickerFocusIndex = 0,
-                pickerEntries = emptyList()
-            )
-        }
-        if (placing) refreshPicker()
-    }
-
-    /**
-     * Turns the picker into the list of games the RetroAchievements tile can follow. The setup
-     * that asked stays underneath, so the pick and Back both land on it.
-     */
-    private fun openRaGamePicker() {
-        if (raGamePickerEntries == null) return
-        write {
-            it.copy(
-                showPicker = true,
-                pickerPurpose = TilePickerPurpose.TRACK_RA_GAME,
-                pickerCategory = TilePickerCategory.GAMES,
-                pickerQuery = "",
-                pickerSearchActive = false,
+                pickerSearchFocused = false,
+                pickerKeyboardOpen = false,
+                pickerTabsFocused = false,
                 pickerFocusIndex = 0,
                 pickerEntries = emptyList()
             )
@@ -840,20 +1005,76 @@ class CustomGridCoordinator(
         refreshPicker()
     }
 
-    /**
-     * Opens the search field, which is the one place the grid hands focus to Compose: a soft
-     * keyboard has to reach a text field, and there is nothing else on the modal competing for it.
-     * Closing it clears the query so the list a dismissed search leaves behind is the full one.
-     */
-    fun togglePickerSearch() {
-        val active = !read().pickerSearchActive
-        write { it.copy(pickerSearchActive = active, pickerQuery = if (active) it.pickerQuery else "") }
-        if (!active) refreshPicker()
+    private fun openRaGamePicker(tileId: Long?) {
+        if (raGamePickerEntries == null) return
+        write {
+            it.copy(
+                showPicker = true,
+                pickerPurpose = TilePickerPurpose.TRACK_RA_GAME,
+                pickerTileId = tileId,
+                pickerCategory = TilePickerCategory.GAMES,
+                pickerQuery = "",
+                pickerSearchFocused = false,
+                pickerKeyboardOpen = false,
+                pickerTabsFocused = false,
+                pickerFocusIndex = 0,
+                pickerEntries = emptyList()
+            )
+        }
+        refreshPicker()
     }
 
+    internal fun chooseRaGame() {
+        val tile = read().focusedTile ?: return
+        if ((tile.target as? HomeTileTargetRef.Feature)?.kind != FeatureTileKind.RA_SUMMARY) return
+        openRaGamePicker(tile.id)
+    }
+
+    internal fun showRaAccount() {
+        val tile = read().focusedTile ?: return
+        val feature = tile.target as? HomeTileTargetRef.Feature ?: return
+        if (feature.kind != FeatureTileKind.RA_SUMMARY || feature.pickedGameId == null) return
+        applyTarget(tile.id, feature.copy(pickedGameId = null))
+    }
+
+    private fun trackRaGame(gameId: Long) {
+        val current = read()
+        val tileId = current.pickerTileId
+        val existing = tileId?.let { id -> current.tiles.firstOrNull { it.id == id }?.target as? HomeTileTargetRef.Feature }
+        closePicker()
+        if (tileId != null && existing != null) {
+            applyTarget(tileId, existing.copy(pickedGameId = gameId))
+            return
+        }
+        placeOnFocusedCell(HomeTileTargetRef.Feature(FeatureTileKind.RA_SUMMARY, pickedGameId = gameId))
+    }
+
+    internal fun applyTarget(tileId: Long, target: HomeTileTargetRef) {
+        val tile = read().tiles.firstOrNull { it.id == tileId } ?: return
+        write { state ->
+            state.copy(tiles = state.tiles.map { if (it.id == tileId) it.copy(target = target) else it })
+        }
+        retargetTile(tileId, target, tile.playlist)
+    }
+
+    fun openPickerSearch() = write { it.copy(pickerSearchFocused = true, pickerKeyboardOpen = true) }
+
+    fun closePickerKeyboard() = write { it.copy(pickerKeyboardOpen = false) }
+
     fun movePickerFocus(delta: Int) = write {
-        val maxIndex = (it.pickerFocusCount - 1).coerceAtLeast(0)
-        it.copy(pickerFocusIndex = (it.pickerFocusIndex + delta).coerceIn(0, maxIndex))
+        when {
+            it.pickerSearchFocused ->
+                if (delta > 0 && it.pickerFocusCount > 0) {
+                    it.copy(pickerSearchFocused = false, pickerFocusIndex = 0)
+                } else {
+                    it
+                }
+            delta < 0 && it.pickerFocusIndex == 0 -> it.copy(pickerSearchFocused = true)
+            else -> {
+                val maxIndex = (it.pickerFocusCount - 1).coerceAtLeast(0)
+                it.copy(pickerFocusIndex = (it.pickerFocusIndex + delta).coerceIn(0, maxIndex))
+            }
+        }
     }
 
     /**
@@ -900,9 +1121,12 @@ class CustomGridCoordinator(
             val entries = if (current.pickerPurpose == TilePickerPurpose.TRACK_RA_GAME) {
                 raGamePickerEntries?.invoke(query).orEmpty()
             } else {
-                withLocalVideoRow(
+                withOrganizeRows(
                     current,
-                    pickerEntries(current.pickerCategory, query, current.pickerLibraryId)
+                    withLocalVideoRow(
+                        current,
+                        pickerEntries(current.pickerCategory, query, current.pickerLibraryId)
+                    )
                 )
             }
             write { state ->
@@ -977,10 +1201,51 @@ class CustomGridCoordinator(
         ) + entries
     }
 
+    private fun withOrganizeRows(
+        current: CustomGridState,
+        entries: List<TilePickerEntry>
+    ): List<TilePickerEntry> {
+        if (current.pickerCategory != TilePickerCategory.FEATURES) return entries
+        val newFolderRow = TilePickerEntry(
+            target = HomeTileTargetRef.Folder(name = ""),
+            title = context.getString(R.string.home_grid_picker_folder_title),
+            subtitle = context.getString(R.string.home_grid_picker_folder_subtitle)
+        )
+        val trackRow = TilePickerEntry(
+            target = HomeTileTargetRef.Feature(FeatureTileKind.RA_SUMMARY),
+            title = context.getString(R.string.home_grid_picker_ra_track_title),
+            subtitle = context.getString(R.string.home_grid_picker_ra_track_subtitle),
+            action = TilePickerAction.TRACK_RA_GAME
+        ).takeIf { raGamePickerEntries != null }
+        val raIndex = entries.indexOfFirst { (it.target as? HomeTileTargetRef.Feature)?.kind == FeatureTileKind.RA_SUMMARY }
+        val features = if (trackRow == null || raIndex < 0) {
+            entries
+        } else {
+            entries.take(raIndex + 1) + trackRow + entries.drop(raIndex + 1)
+        }
+        return listOf(newFolderRow) + features + listOfNotNull(
+            TilePickerEntry(
+                target = HomeTileTargetRef.Folder(name = "", rule = LibraryLinkFilters()),
+                title = context.getString(R.string.home_grid_picker_auto_folder_title),
+                subtitle = context.getString(R.string.home_grid_picker_auto_folder_subtitle)
+            ).takeIf { featureFilterOptions != null },
+            TilePickerEntry(
+                target = HomeTileTargetRef.Image(TileImageSource.File("")),
+                title = context.getString(R.string.home_grid_picker_image_title),
+                subtitle = context.getString(R.string.home_grid_picker_image_subtitle)
+            ).takeIf { pageChooserEntries != null },
+            TilePickerEntry(
+                target = HomeTileTargetRef.Sticker(TileImageSource.File("")),
+                title = context.getString(R.string.home_grid_picker_sticker_title),
+                subtitle = context.getString(R.string.home_grid_picker_sticker_subtitle)
+            ).takeIf { pageChooserEntries != null }
+        )
+    }
+
     fun confirmPickerSelection() {
         val current = read()
-        if (current.isPickerDeletePageFocused) {
-            deleteCurrentPage()
+        if (current.pickerSearchFocused) {
+            openPickerSearch()
             return
         }
         val entry = current.pickerEntries.getOrNull(current.pickerFocusIndex) ?: return
@@ -988,15 +1253,17 @@ class CustomGridCoordinator(
     }
 
     /**
-     * Acts on a chosen row. Three of the kinds go straight onto the page; the two media kinds do not,
-     * because one needs a file naming and the other needs to be asked what part of a show it stands
-     * for, and the two feature kinds with a setup ask their questions first. While the picker is
-     * naming a game for the RetroAchievements tile, the row is that game and the setup underneath
-     * settles it. Both a tap and a press of confirm arrive here, so neither can behave differently.
+     * Acts on a chosen row, by tap or by confirm. Most rows place their tile on the cursor's cell
+     * with its defaults, a folder empty under the default name; a media file or series and a
+     * picture ask for one more thing first, and a followed RetroAchievements tile lists its games.
      */
     fun selectPickerEntry(entry: TilePickerEntry) {
         if (read().pickerPurpose == TilePickerPurpose.TRACK_RA_GAME) {
-            entry.gameId?.let { featureSetupController.trackGame(it) }
+            entry.gameId?.let(::trackRaGame)
+            return
+        }
+        if (entry.action == TilePickerAction.TRACK_RA_GAME) {
+            openRaGamePicker(tileId = null)
             return
         }
         if (entry.action == TilePickerAction.BROWSE_LOCAL_FILE) {
@@ -1008,6 +1275,22 @@ class CustomGridCoordinator(
             refreshPicker()
             return
         }
+        when (val target = entry.target) {
+            is HomeTileTargetRef.Folder -> {
+                closePicker()
+                placeOnFocusedCell(folderController.newFolder(target.rule))
+                return
+            }
+            is HomeTileTargetRef.Image -> {
+                beginDecor(DecorKind.IMAGE)
+                return
+            }
+            is HomeTileTargetRef.Sticker -> {
+                beginDecor(DecorKind.STICKER)
+                return
+            }
+            else -> Unit
+        }
         if (entry.target is HomeTileTargetRef.Media) {
             if (entry.isSeries) {
                 mediaSetupController.begin(entry)
@@ -1016,20 +1299,8 @@ class CustomGridCoordinator(
             }
             return
         }
-        val feature = entry.target as? HomeTileTargetRef.Feature
-        val filterKind = feature?.kind?.takeIf {
-            it == FeatureTileKind.RANDOM_GAME || it == FeatureTileKind.LIBRARY_LINK
-        }
-        if (filterKind != null && featureFilterOptions != null) {
-            featureSetupController.begin(kind = filterKind)
-            return
-        }
-        if (feature?.kind == FeatureTileKind.RA_SUMMARY && raGamePickerEntries != null) {
-            featureSetupController.begin(kind = FeatureTileKind.RA_SUMMARY)
-            return
-        }
-        placeOnFocusedCell(entry.target)
         closePicker()
+        placeOnFocusedCell(entry.target)
     }
 
     /**
@@ -1037,24 +1308,109 @@ class CustomGridCoordinator(
      * because both the soundtrack library and the games with artwork change while the app runs.
      */
     fun openPageChooser(kind: PageChooserKind) {
-        val page = read().page
+        val current = read()
         write {
             it.copy(
                 showMenu = false,
-                pageChooser = PageChooserState(kind = kind, page = page, isLoading = true)
+                pageChooser = PageChooserState(
+                    kind = kind,
+                    page = current.page,
+                    sectionStart = current.currentSectionStart,
+                    isLoading = true
+                )
             )
         }
         loadChooserEntries()
     }
 
-    fun closePageChooser() = write { it.copy(pageChooser = null) }
+    private fun beginDecor(kind: DecorKind) {
+        closePicker()
+        choosePicture(PicturePurpose.Decor(kind))
+    }
+
+    internal fun choosePicture(purpose: PicturePurpose) {
+        write { it.copy(pendingPicture = purpose) }
+        openPageChooser(PageChooserKind.DECOR)
+    }
+
+    private fun usePicture(source: TileImageSource) {
+        val purpose = read().pendingPicture ?: return
+        write { it.copy(pendingPicture = null) }
+        when (purpose) {
+            is PicturePurpose.Decor -> placeOnFocusedCell(
+                when (purpose.kind) {
+                    DecorKind.IMAGE -> HomeTileTargetRef.Image(source)
+                    DecorKind.STICKER -> HomeTileTargetRef.Sticker(source)
+                }
+            )
+            is PicturePurpose.FolderCover -> tileLook.setFolderCover(purpose.folderId, source)
+            is PicturePurpose.FolderBackdrop -> tileLook.setFolderBackdrop(purpose.folderId, source)
+            is PicturePurpose.TileCover -> setTileCover(purpose.tileId, source)
+            is PicturePurpose.DecorPicture -> tileLook.setDecorSource(purpose.tileId, source)
+        }
+    }
+
+    internal fun setFocusedCollectionShowsName(shows: Boolean) {
+        val tile = read().focusedTile ?: return
+        val collection = tile.target as? HomeTileTargetRef.Collection ?: return
+        val retargeted = collection.copy(showName = shows)
+        write { state ->
+            state.copy(tiles = state.tiles.map { if (it.id == tile.id) it.copy(target = retargeted) else it })
+        }
+        retargetTile(tile.id, retargeted, tile.playlist)
+    }
+
+    internal fun setTileLook(
+        tileId: Long,
+        look: com.nendo.argosy.domain.model.TileLook,
+        coverScale: TileCoverScale?
+    ) {
+        val tile = read().tiles.firstOrNull { it.id == tileId } ?: return
+        val current = tile.target.tileLook ?: return
+        val retargeted = tile.target.withTileLook(look) ?: return
+        val lookChanged = current != look
+        val scale = coverScale?.takeIf { it != tile.coverScale }
+        if (!lookChanged && scale == null) return
+        write { state ->
+            state.copy(
+                tiles = state.tiles.map {
+                    if (it.id == tileId) it.copy(target = retargeted, coverScale = scale ?: it.coverScale) else it
+                }
+            )
+        }
+        val tiles = repository ?: return
+        scope.launch {
+            if (lookChanged) tiles.retarget(tileId, retargeted, tile.playlist)
+            if (scale != null) tiles.setCoverScale(tileId, scale)
+        }
+    }
+
+    internal fun setTileCover(tileId: Long, source: TileImageSource?) {
+        val tile = read().tiles.firstOrNull { it.id == tileId } ?: return
+        val retargeted = tile.target.withCustomCover(source) ?: return
+        write { state ->
+            state.copy(tiles = state.tiles.map { if (it.id == tileId) it.copy(target = retargeted) else it })
+        }
+        retargetTile(tileId, retargeted, tile.playlist)
+    }
+
+    fun closePageChooser() = write { it.copy(pageChooser = null, pendingPicture = null) }
 
     /**
      * Steps the cursor over headers, which label a group rather than being something to choose.
      */
     fun movePageChooserFocus(delta: Int) = write { state ->
         val chooser = state.pageChooser ?: return@write state
-        if (chooser.entries.isEmpty() || delta == 0) return@write state
+        if (delta == 0) return@write state
+        val firstEntry = chooser.entries.indexOfFirst { !it.isHeader }
+        if (chooser.searchFocused) {
+            if (delta < 0 || firstEntry < 0) return@write state
+            return@write state.copy(pageChooser = chooser.copy(searchFocused = false, focusIndex = firstEntry))
+        }
+        if (chooser.offersSearch && delta < 0 && (firstEntry < 0 || chooser.focusIndex <= firstEntry)) {
+            return@write state.copy(pageChooser = chooser.copy(searchFocused = true))
+        }
+        if (chooser.entries.isEmpty()) return@write state
         val step = if (delta > 0) 1 else -1
         var index = chooser.focusIndex
         repeat(kotlin.math.abs(delta)) {
@@ -1065,6 +1421,22 @@ class CustomGridCoordinator(
             if (next in chooser.entries.indices) index = next
         }
         state.copy(pageChooser = chooser.copy(focusIndex = index))
+    }
+
+    fun focusPageChooserEntry(index: Int) = write { state ->
+        val chooser = state.pageChooser ?: return@write state
+        if (index !in chooser.entries.indices || chooser.entries[index].isHeader) return@write state
+        state.copy(pageChooser = chooser.copy(focusIndex = index, searchFocused = false))
+    }
+
+    fun openPageChooserKeyboard() = write { state ->
+        val chooser = state.pageChooser?.takeIf { it.offersSearch } ?: return@write state
+        state.copy(pageChooser = chooser.copy(searchFocused = true, searchKeyboardOpen = true))
+    }
+
+    fun closePageChooserKeyboard() = write { state ->
+        val chooser = state.pageChooser ?: return@write state
+        state.copy(pageChooser = chooser.copy(searchKeyboardOpen = false))
     }
 
     fun setPageChooserQuery(query: String) {
@@ -1096,7 +1468,9 @@ class CustomGridCoordinator(
                     gameId = null,
                     gameTitle = null,
                     focusIndex = 0,
-                    isLoading = true
+                    isLoading = true,
+                    searchFocused = false,
+                    searchKeyboardOpen = false
                 )
             )
         }
@@ -1115,7 +1489,7 @@ class CustomGridCoordinator(
                     pageChooser = current.copy(
                         entries = entries,
                         isLoading = false,
-                        focusIndex = entries.indexOfFirst { !it.isHeader }.coerceAtLeast(0)
+                        focusIndex = state.initialChooserFocus(current, entries)
                     )
                 )
             }
@@ -1124,10 +1498,29 @@ class CustomGridCoordinator(
 
     fun confirmPageChooser() {
         val chooser = read().pageChooser ?: return
+        if (chooser.searchFocused) {
+            openPageChooserKeyboard()
+            return
+        }
         val entry = chooser.entries.getOrNull(chooser.focusIndex) ?: return
         when (val action = entry.action ?: return) {
-            PageChooserAction.OpenFileBrowser ->
-                write { it.copy(showFileBrowser = true, pendingBackgroundPage = chooser.page) }
+            PageChooserAction.OpenFileBrowser -> if (chooser.kind == PageChooserKind.DECOR) {
+                write { it.copy(showFileBrowser = true, pageChooser = null) }
+            } else {
+                write {
+                    it.copy(
+                        showFileBrowser = true,
+                        pendingBackgroundPage = chooser.page,
+                        pendingBackgroundSection = chooser.sectionStart
+                    )
+                }
+            }
+
+            is PageChooserAction.UseDecorArt -> {
+                val gameId = chooser.gameId ?: return
+                usePicture(TileImageSource.GameArt(gameId, action.slot))
+                closePageChooser()
+            }
 
             PageChooserAction.BrowseGameArt -> {
                 write {
@@ -1150,7 +1543,9 @@ class CustomGridCoordinator(
                             gameId = action.gameId,
                             gameTitle = action.title,
                             focusIndex = 0,
-                            isLoading = true
+                            isLoading = true,
+                            searchFocused = false,
+                            searchKeyboardOpen = false
                         )
                     )
                 }
@@ -1158,18 +1553,38 @@ class CustomGridCoordinator(
             }
 
             is PageChooserAction.UseArt -> {
-                applyBackdrop(chooser.page, PageBackgroundKind.GAME_ART, action.path, chooser.gameId)
+                applyBackdrop(chooser,PageBackgroundKind.GAME_ART, action.path, chooser.gameId)
                 closePageChooser()
             }
 
             PageChooserAction.UseGameBackground -> {
                 val gameId = chooser.gameId ?: return
-                applyBackdrop(chooser.page, PageBackgroundKind.GAME_ART, null, gameId)
+                applyBackdrop(chooser,PageBackgroundKind.GAME_ART, null, gameId)
                 closePageChooser()
             }
 
             PageChooserAction.ClearBackdrop -> {
-                applyBackdrop(chooser.page, PageBackgroundKind.NONE, null, null)
+                applyBackdrop(chooser,PageBackgroundKind.NONE, null, null)
+                closePageChooser()
+            }
+
+            PageChooserAction.UseCoverGlow -> {
+                applyBackdrop(chooser,PageBackgroundKind.COVER_GLOW, null, null)
+                closePageChooser()
+            }
+
+            PageChooserAction.UseBackdropForAllPages -> {
+                sharedBackdrop.shareFrom(chooser)
+                closePageChooser()
+            }
+
+            PageChooserAction.UseDefaultBackdrop -> {
+                applyBackdrop(chooser, PageBackgroundKind.NONE, null, null)
+                closePageChooser()
+            }
+
+            PageChooserAction.ClearDefaultBackdrop -> {
+                sharedBackdrop.clear()
                 closePageChooser()
             }
 
@@ -1179,17 +1594,22 @@ class CustomGridCoordinator(
             }
 
             is PageChooserAction.UseTrack -> {
-                applyAudio(chooser.page, PageAudioKind.THEME, action.path)
+                applyAudio(chooser,PageAudioKind.THEME, action.path)
                 closePageChooser()
             }
 
             PageChooserAction.UseTileAudio -> {
-                applyAudio(chooser.page, PageAudioKind.TILE, null)
+                applyAudio(chooser,PageAudioKind.TILE, null)
                 closePageChooser()
             }
 
             PageChooserAction.UseLauncherMusic -> {
-                applyAudio(chooser.page, PageAudioKind.GLOBAL, null)
+                applyAudio(chooser,PageAudioKind.GLOBAL, null)
+                closePageChooser()
+            }
+
+            PageChooserAction.UseSilence -> {
+                applyAudio(chooser, PageAudioKind.SILENT, null)
                 closePageChooser()
             }
         }
@@ -1264,26 +1684,52 @@ class CustomGridCoordinator(
         }
     }
 
-    private fun applyBackdrop(page: Int, kind: PageBackgroundKind, path: String?, gameId: Long?) {
+    private fun applyBackdrop(chooser: PageChooserState, kind: PageBackgroundKind, path: String?, gameId: Long?) {
+        val section = chooser.sectionStart
+        if (section != null) {
+            sections.setBackdrop(section, kind, path, gameId)
+            return
+        }
+        val page = chooser.page
         applyPageSettings(page) {
             it.copy(backgroundKind = kind, backgroundPath = path, backgroundGameId = gameId)
         }
         scope.launch { pageRepository?.setBackground(ownerUserId(), page, kind, path, gameId) }
     }
 
-    private fun applyAudio(page: Int, kind: PageAudioKind, path: String?) {
+    private fun applyAudio(chooser: PageChooserState, kind: PageAudioKind, path: String?) {
+        val section = chooser.sectionStart
+        if (section != null) {
+            sections.setAudio(section, kind, path)
+            return
+        }
+        val page = chooser.page
         applyPageSettings(page) { it.copy(audioKind = kind, audioPath = path ?: it.audioPath) }
         scope.launch { pageRepository?.setAudio(ownerUserId(), page, kind, path) }
     }
 
+    fun createSectionAtCursor(): Boolean = sections.createAtCursor()
+
+    fun deleteCurrentSection(): Boolean = sections.deleteCurrent()
+
     /**
-     * Applies a chosen file to the page that asked for it. A page already carrying a background is
-     * cleared instead, so the same action both sets and removes one.
+     * Hands a scrolling grid's music to the section starting at [start].
+     */
+    fun setHeardSection(start: Int?) = write { it.copy(heardSectionStart = start) }
+
+    /**
+     * Applies a chosen file to the page or section that asked for it.
      */
     fun setPageBackground(path: String) {
-        val page = read().pendingBackgroundPage ?: return
-        write { it.copy(showFileBrowser = false, pendingBackgroundPage = null) }
+        val current = read()
+        val page = current.pendingBackgroundPage ?: return
+        val section = current.pendingBackgroundSection
+        write { it.copy(showFileBrowser = false, pendingBackgroundPage = null, pendingBackgroundSection = null) }
         if (path.isBlank()) return
+        if (section != null) {
+            sections.setBackdrop(section, PageBackgroundKind.FILE, path, null)
+            return
+        }
         applyPageSettings(page) {
             it.copy(
                 backgroundKind = PageBackgroundKind.FILE,
@@ -1314,8 +1760,42 @@ class CustomGridCoordinator(
             state.copy(pageSettings = state.pageSettings + (page to transform(existing)))
         }
 
-    fun setPageSettings(settings: Map<Int, GridPageSettings>) = write {
-        it.copy(pageSettings = settings)
+    /**
+     * Sets the blur of the page shown, or of the section holding the cursor on a scrolling grid, as
+     * a percentage; null follows the launcher's background blur. A page or section showing the shared
+     * backdrop sets the shared backdrop's blur.
+     */
+    fun setPageBlur(percent: Int?) = applyLook { it.copy(blurPercent = percent?.coerceIn(0, PAGE_LOOK_PERCENT_MAX)) }
+
+    /**
+     * Sets the dim of the page shown, or of the section holding the cursor on a scrolling grid, as a
+     * percentage; null draws no dim. A page or section showing the shared backdrop sets the shared
+     * backdrop's dim.
+     */
+    fun setPageDim(percent: Int?) = applyLook { it.copy(dimPercent = percent?.coerceIn(0, PAGE_LOOK_PERCENT_MAX)) }
+
+    private fun applyLook(transform: (GridPageSettings) -> GridPageSettings) {
+        if (sharedBackdrop.setLookIfShown(transform)) return
+        val current = read()
+        if (!current.isScrolling) {
+            val page = current.page
+            val updated = transform(current.pageSettings[page] ?: GridPageSettings())
+            applyPageSettings(page) { updated }
+            scope.launch {
+                pageRepository?.setLook(ownerUserId(), page, updated.blurPercent, updated.dimPercent)
+            }
+            return
+        }
+        val start = current.currentSectionStart ?: return
+        sections.setLook(start, transform)
+    }
+
+    fun setPageSettings(
+        pages: Map<Int, GridPageSettings>,
+        sections: Map<Int, GridPageSettings>,
+        defaultBackdrop: GridBackdrop?
+    ) = write {
+        it.copy(pageSettings = pages, sectionSettings = sections, defaultBackdrop = defaultBackdrop)
     }
 
     /**
@@ -1330,15 +1810,15 @@ class CustomGridCoordinator(
         scope.launch {
             pages.observePages(ownerUserId()).collect { rows ->
                 setPageSettings(
-                    rows.associate { page ->
-                        page.sortOrder to GridPageSettings(
-                            backgroundKind = PageBackgroundKind.fromString(page.backgroundKind),
-                            backgroundPath = page.backgroundPath,
-                            backgroundGameId = page.backgroundGameId,
-                            audioKind = PageAudioKind.fromString(page.audioKind),
-                            audioPath = page.audioPath
-                        )
-                    }
+                    pages = rows.filter { it.gridKind == HomeGridKind.PAGED.name }
+                        .associate { it.sortOrder to it.toGridPageSettings() },
+                    sections = rows.filter { it.gridKind == HomeGridKind.SCROLL.name }
+                        .associate { it.startLine to it.toGridPageSettings() },
+                    defaultBackdrop = rows
+                        .firstOrNull { it.gridKind == HomeGridPageRepository.DEFAULT_BACKDROP_KIND }
+                        ?.toGridPageSettings()
+                        ?.takeIf { it.backgroundKind != PageBackgroundKind.NONE }
+                        ?.toBackdrop()
                 )
                 onChanged()
             }
@@ -1348,7 +1828,12 @@ class CustomGridCoordinator(
     fun openFileBrowser() = write { it.copy(showFileBrowser = true) }
 
     fun closeFileBrowser() = write {
-        it.copy(showFileBrowser = false, pendingBackgroundPage = null)
+        it.copy(
+            showFileBrowser = false,
+            pendingBackgroundPage = null,
+            pendingBackgroundSection = null,
+            pendingPicture = null
+        )
     }
 
     /**
@@ -1358,6 +1843,15 @@ class CustomGridCoordinator(
     fun placeLocalVideo(path: String) {
         if (read().pendingBackgroundPage != null) {
             setPageBackground(path)
+            return
+        }
+        if (read().pendingPicture != null) {
+            write { it.copy(showFileBrowser = false) }
+            if (path.isBlank()) {
+                write { it.copy(pendingPicture = null) }
+            } else {
+                usePicture(TileImageSource.File(path))
+            }
             return
         }
         write { it.copy(showFileBrowser = false) }
@@ -1383,26 +1877,6 @@ class CustomGridCoordinator(
         if (mediaSetupController.back()) return true
         mediaSetupController.close()
         return true
-    }
-
-    fun moveFeatureSetupFocus(delta: Int) = featureSetupController.moveFocus(delta)
-
-    fun confirmFeatureSetup(index: Int? = null) = featureSetupController.confirm(index)
-
-    fun backFromFeatureSetup(): Boolean {
-        if (read().featureSetup == null) return false
-        if (featureSetupController.back()) return true
-        featureSetupController.close()
-        return true
-    }
-
-    /**
-     * Reopens the focused feature tile's setup: filters for a random game tile, the mode question
-     * for the RetroAchievements tile.
-     */
-    fun editFocusedFeature() {
-        val tile = read().focusedTile ?: return
-        featureSetupController.begin(tile)
     }
 
     fun confirmMediaTileNotice() = mediaSetupController.confirmNotice()
@@ -1435,11 +1909,7 @@ class CustomGridCoordinator(
         write { it.copy(pendingAdd = null) }
         entry.gameId?.let(onResolved)
         if (tiles == null) return
-        val current = read()
-        val layout = CustomGridLayout(
-            shape = CustomGridShape(current.columns.coerceAtLeast(1), current.rows.coerceAtLeast(1)),
-            scrollAxis = current.scrollAxis
-        )
+        val layout = read().layout
         scope.launch {
             tiles.append(
                 ownerUserId = ownerUserId(),
@@ -1475,18 +1945,49 @@ class CustomGridCoordinator(
         }
     }
 
+    /**
+     * Places [target] on the cursor's cell. In edit mode the new tile arrives lifted, as if confirm
+     * had picked it up, so it can be moved and sized at once; Back leaves it where it landed.
+     */
     fun placeOnFocusedCell(target: HomeTileTargetRef, playlist: List<String> = emptyList()) {
         val current = read()
         val tiles = repository ?: return
+        val page = current.page
         scope.launch {
-            tiles.place(
+            val id = tiles.place(
                 ownerUserId = ownerUserId(),
                 kind = current.kind,
-                pageIndex = current.page,
+                pageIndex = page,
                 rect = TileRect(current.cell.columnIndex, current.cell.rowIndex),
                 target = target,
                 playlist = playlist
             )
+            holdPlaced(id, page)
+        }
+    }
+
+    internal fun holdPlaced(tileId: Long, page: Int) = write {
+        if (it.editor == null || it.isEditing) {
+            it
+        } else {
+            it.copy(
+                editMode = TileEditMode.MOVE,
+                editingTileId = tileId,
+                editingRect = null,
+                editingFillRow = null,
+                editingPage = page,
+                engagedTileId = null
+            )
         }
     }
 }
+
+private fun HomeGridPageEntity.toGridPageSettings(): GridPageSettings = GridPageSettings(
+    backgroundKind = PageBackgroundKind.fromString(backgroundKind),
+    backgroundPath = backgroundPath,
+    backgroundGameId = backgroundGameId,
+    audioKind = PageAudioKind.fromString(audioKind),
+    audioPath = audioPath,
+    blurPercent = blurPercent,
+    dimPercent = dimPercent
+)

@@ -20,8 +20,4 @@ actual class AppInstaller @Inject constructor() {
     actual fun installApk(context: Context, apkFile: File) {
     }
 
-    actual fun getApkCacheFile(context: Context, version: String): File = TODO("desktop: getApkCacheFile")
-
-    actual fun clearCachedApks(context: Context) {
-    }
 }

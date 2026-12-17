@@ -1,8 +1,33 @@
 package com.nendo.argosy.ui.screens.gamedetail.components
 
-import androidx.compose.foundation.background
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,9 +35,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,9 +58,16 @@ import com.nendo.argosy.platform.image.bitmap
 import com.nendo.argosy.platform.image.intrinsicHeight
 import com.nendo.argosy.platform.image.intrinsicWidth
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import com.nendo.argosy.data.remote.romm.RomMVideoSource
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.Scrim
 import com.nendo.argosy.ui.screens.gamedetail.ScreenshotPair
 
 @Composable
@@ -38,36 +76,40 @@ fun ScreenshotViewerOverlay(
     currentIndex: Int,
     onNavigate: (delta: Int) -> Unit,
     onDismiss: () -> Unit,
-    onSetBackground: () -> Unit = {}
+    onSetBackground: () -> Unit = {},
+    videoPaused: Boolean = false,
+    onToggleVideo: () -> Unit = {}
 ) {
     if (screenshots.isEmpty()) return
 
     val screenshot = screenshots[currentIndex.coerceIn(0, screenshots.size - 1)]
     var cacheLoadFailed by remember(currentIndex) { mutableStateOf(false) }
     val useRemote = cacheLoadFailed || screenshot.cachedPath == null
+    val mediaModifier = Modifier
+        .fillMaxSize()
+        .padding(bottom = Dimens.settingsItemMinHeight * 2)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.95f))
+    Scrim(
+        color = Color.Black.copy(alpha = 0.95f),
+        modifier = Modifier.fillMaxSize()
     ) {
-        if (useRemote) {
-            AsyncImage(
+        when {
+            screenshot.isVideo -> ViewerVideo(
+                resourcePath = screenshot.remoteUrl,
+                paused = videoPaused,
+                modifier = mediaModifier
+            )
+            useRemote -> AsyncImage(
                 model = screenshot.remoteUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = Dimens.settingsItemMinHeight * 2)
+                modifier = mediaModifier
             )
-        } else {
-            AsyncImage(
+            else -> AsyncImage(
                 model = java.io.File(screenshot.cachedPath!!),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = Dimens.settingsItemMinHeight * 2),
+                modifier = mediaModifier,
                 onError = { cacheLoadFailed = true }
             )
         }
@@ -83,7 +125,7 @@ fun ScreenshotViewerOverlay(
                 modifier = Modifier
                     .weight(0.5f)
                     .fillMaxHeight()
-                    .clickableSurfaceNoFocus(onClick = onDismiss)
+                    .clickableSurfaceNoFocus(onClick = if (screenshot.isVideo) onToggleVideo else onDismiss)
             )
             Box(
                 modifier = Modifier
@@ -111,22 +153,60 @@ fun ScreenshotViewerOverlay(
             )
         }
 
+        val navigateHint = stringResource(R.string.gamedetail_screenshot_viewer_footer_navigate)
+        val closeHint = stringResource(R.string.gamedetail_screenshot_viewer_footer_close)
+        val backgroundHint = stringResource(R.string.gamedetail_screenshot_viewer_footer_set_background)
+        val playbackHint = stringResource(
+            if (videoPaused) R.string.gamedetail_screenshot_viewer_footer_play
+            else R.string.gamedetail_screenshot_viewer_footer_pause
+        )
         FooterHints(
-            hints = listOf(
-                InputButton.DPAD_HORIZONTAL to
-                    stringResource(R.string.gamedetail_screenshot_viewer_footer_navigate),
-                InputButton.B to
-                    stringResource(R.string.gamedetail_screenshot_viewer_footer_close),
-                InputButton.X to
-                    stringResource(R.string.gamedetail_screenshot_viewer_footer_set_background)
-            ),
+            hints = buildList {
+                add(InputButton.DPAD_HORIZONTAL to navigateHint)
+                if (screenshot.isVideo) add(InputButton.A to playbackHint)
+                add(InputButton.B to closeHint)
+                if (!screenshot.isVideo) add(InputButton.X to backgroundHint)
+            },
             onHintClick = { button ->
                 when (button) {
+                    InputButton.A -> if (screenshot.isVideo) onToggleVideo()
                     InputButton.B -> onDismiss()
-                    InputButton.X -> onSetBackground()
+                    InputButton.X -> if (!screenshot.isVideo) onSetBackground()
                     else -> {}
                 }
             }
         )
     }
 }
+
+@Composable
+internal fun VideoEntryPlaceholder(
+    iconSize: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingXs, Alignment.CenterVertically)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.PlayArrow,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
+        Text(
+            text = stringResource(R.string.gamedetail_section_screenshots_video_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = tint
+        )
+    }
+}
+
+@Composable
+internal expect fun ViewerVideo(
+    resourcePath: String,
+    paused: Boolean,
+    modifier: Modifier
+)

@@ -28,7 +28,7 @@
     <string name="error_restore_cached_save_restore_failed">Falha ao restaurar o save</string>
 
     <string name="error_download_game_not_found">Jogo não encontrado</string>
-    <string name="error_download_game_not_synced">O jogo não está sincronizado do RomM</string>
+    <string name="error_download_game_not_synced">Este jogo está só neste dispositivo, então não há nada para baixar</string>
     <string name="error_download_invalid_file_type">Tipo de arquivo inválido: .%1$s</string>
     <string name="error_download_rom_info_fetch_failed">Falha ao obter informações do ROM: %1$s</string>
     <string name="error_download_no_discs_found">Nenhum disco encontrado para jogo de múltiplos discos</string>
@@ -36,8 +36,17 @@
     <string name="error_download_no_discs_queued">Falha ao enfileirar o download de qualquer disco</string>
     <string name="error_download_game_not_found_for_repair">Jogo não encontrado</string>
     <string name="error_download_not_multi_disc">Não é um jogo de múltiplos discos</string>
+    <string name="error_download_game_no_rom_folder">Escolha uma pasta de jogos antes de baixar</string>
 
     <string name="error_download_invalid_content_type">Tipo de arquivo inválido: %1$s</string>
+    <string name="error_download_http">Falha no download (HTTP %1$d)</string>
+    <string name="error_download_http_unauthorized">O login no RomM expirou ou é necessário (HTTP %1$d)</string>
+    <string name="error_download_http_forbidden">O RomM negou acesso a este download (HTTP %1$d)</string>
+    <string name="error_download_http_not_found">Download não encontrado no RomM (HTTP %1$d)</string>
+    <string name="error_download_integrity_check_failed">A verificação de integridade do download falhou. Tente baixar novamente.</string>
+    <string name="error_download_invalid_response">O RomM retornou uma resposta de download inválida.</string>
+    <string name="error_download_storage_access_failed">Não foi possível acessar o armazenamento de downloads. Verifique o espaço livre e as permissões.</string>
+    <string name="error_download_tls_verification_failed">Não foi possível verificar o certificado do servidor. Verifique as configurações do servidor e do certificado.</string>
     <string name="error_download_file_too_small">Arquivo pequeno demais para ser um ROM</string>
     <string name="error_download_unexpected">Falha no download</string>
     <string name="error_download_insufficient_unpack_space_internal">A extração precisa de %1$d MB no armazenamento interno, %2$d MB livres</string>
@@ -50,6 +59,7 @@
     <string name="error_download_downloaded_file_missing">Arquivo do download não encontrado</string>
     <string name="error_download_no_download_entry">Nenhuma entrada de download encontrada</string>
     <string name="error_download_no_longer_exists">O arquivo do download não existe mais</string>
+    <string name="error_download_no_rom_folder">Escolha uma pasta de jogos antes de baixar</string>
     <string name="error_download_extraction_failed">Falha na extração</string>
 
     <string name="error_filepicker_already_downloaded">Jogo já baixado</string>

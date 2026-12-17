@@ -22,10 +22,9 @@ import kotlinx.coroutines.withContext
 private const val TAG = "GameLauncher"
 
 /**
- * Launches a single-file game on a host emulator found by [EmulatorDetector]. The emulator comes
- * from [EmulatorResolver.getEmulatorPackageForGame], so the launcher and every screen that names
- * the game's emulator agree. Variants, multi-disc games, Steam, GameNative and Android apps are
- * not launched on desktop yet.
+ * Launches a game on the host emulator [EmulatorResolver.getEmulatorPackageForGame] names, found by
+ * [EmulatorDetector]. A multi-disc game launches its playlist when the emulator takes one, else one
+ * chosen disc ([DiscDecision]). Variants, Steam and GameNative games are not launched on desktop.
  */
 @Singleton
 actual class GameLauncher @Inject constructor(
@@ -36,13 +35,14 @@ actual class GameLauncher @Inject constructor(
     private val overlayWriter: GameUserOverlayWriter,
     private val accountSwitchMarkerStore: AccountSwitchMarkerStore,
     private val baseRomFileResolver: BaseRomFileResolver,
-    private val volumeHealth: StorageVolumeHealth
+    private val volumeHealth: StorageVolumeHealth,
+    private val m3uManager: M3uManager
 ) {
     actual suspend fun launch(gameId: Long, discId: Long?, forResume: Boolean, selectedDiscPath: String?, variantFileId: Long?, skipVariantPrompt: Boolean, allowVariantPrompt: Boolean, prefetchedGame: GameEntity?): LaunchResult = withContext(Dispatchers.IO) {
-        launchInternal(gameId, forResume, prefetchedGame)
+        launchInternal(gameId, forResume, selectedDiscPath, prefetchedGame)
     }
 
-    private suspend fun launchInternal(gameId: Long, forResume: Boolean, prefetchedGame: GameEntity?): LaunchResult {
+    private suspend fun launchInternal(gameId: Long, forResume: Boolean, selectedDiscPath: String?, prefetchedGame: GameEntity?): LaunchResult {
         if (accountSwitchMarkerStore.isSwitching()) {
             Logger.warn(TAG, "launch() refused: an account switch is in progress")
             return LaunchResult.Error("Finishing the account switch - try again in a moment")
@@ -55,7 +55,6 @@ actual class GameLauncher @Inject constructor(
             game.source == GameSource.STEAM -> return LaunchResult.Error("Steam games cannot be launched on desktop yet")
             game.source == GameSource.GAMENATIVE -> return LaunchResult.Error("GameNative games cannot be launched on desktop")
             game.source == GameSource.ANDROID_APP || game.platformSlug == "android" -> return launchHostApp(game)
-            game.isMultiDisc -> return LaunchResult.Error("Multi-disc games cannot be launched on desktop yet")
         }
 
         val romPath = game.localPath ?: return LaunchResult.NoRomFile(null)
@@ -85,11 +84,19 @@ actual class GameLauncher @Inject constructor(
             return LaunchResult.NoEmulator(game.platformSlug)
         }
 
+        romFile = when (val choice = discChoice(game, romFile, emulator, selectedDiscPath)) {
+            is DiscChoice.Launch -> choice.file
+            is DiscChoice.Stop -> return choice.result
+        }
+
         val command = when (emulator.launchConfig) {
             is LaunchConfig.RetroArch -> {
                 val coreName = resolveCoreName(game) ?: return LaunchResult.NoCore(game.platformSlug)
                 val corePath = findRetroArchCore(install, coreName)
-                    ?: return LaunchResult.NoCore(game.platformSlug, "${coreName}_libretro.so is not installed in RetroArch")
+                    ?: installRetroArchCore(install, coreName).getOrElse { error ->
+                        Logger.warn(TAG, "launch() failed: ${coreName}_libretro.so missing and its download failed", error)
+                        return LaunchResult.NoCore(game.platformSlug)
+                    }
                 LinuxLaunch.retroArch(install, corePath, romFile.absolutePath)
             }
             else -> LinuxLaunch.standalone(emulator.id, install, romFile.absolutePath)
@@ -102,6 +109,28 @@ actual class GameLauncher @Inject constructor(
         }
         Logger.info(TAG, "[Launch] ${romFile.name} via ${emulator.displayName} | gameId=$gameId | platform=${game.platformSlug} | ${install.kind} ${install.target}")
         return LaunchResult.Success(LinuxLaunch.intent(emulator.packageName, command))
+    }
+
+    private suspend fun discChoice(game: GameEntity, romFile: File, emulator: EmulatorDef, selectedDiscPath: String?): DiscChoice {
+        val isPlaylist = romFile.extension.equals("m3u", ignoreCase = true)
+        if (!game.isMultiDisc && !isPlaylist) return DiscChoice.Launch(romFile)
+        val playlist = when (val result = m3uManager.ensureM3u(game)) {
+            is M3uResult.Valid -> result.m3uFile
+            is M3uResult.Generated -> result.m3uFile
+            is M3uResult.SingleDisc -> return DiscChoice.Launch(result.discFile)
+            is M3uResult.NotApplicable, is M3uResult.Error -> romFile.takeIf { isPlaylist } ?: return DiscChoice.Launch(romFile)
+        }
+        val accepts = DiscDecision.acceptsPlaylist(
+            isRetroArch = emulator.launchConfig is LaunchConfig.RetroArch,
+            platformSupportsM3u = M3uManager.supportsM3u(game.platformSlug),
+            emulatorTakesM3u = LinuxEmulators.byId(emulator.id)?.m3u == true
+        )
+        val discs = if (accepts || selectedDiscPath != null) emptyList() else M3uManager.parseAllDiscs(playlist).filter { it.exists() }
+        return DiscDecision.choose(game.id, playlist, accepts, selectedDiscPath, discs).also {
+            if (it is DiscChoice.Stop && it.result is LaunchResult.SelectDisc) {
+                Logger.info(TAG, "${emulator.displayName} takes one disc; asking which of ${discs.size} | gameId=${game.id}")
+            }
+        }
     }
 
     private suspend fun launchHostApp(game: GameEntity): LaunchResult {
@@ -127,6 +156,15 @@ actual class GameLauncher @Inject constructor(
             candidates
         )
         return found?.takeIf { it.isNotBlank() }
+    }
+
+    private fun installRetroArchCore(install: LinuxInstall, coreName: String): Result<String> {
+        val dir = File(LinuxLaunch.retroArchCoreInstallDir(install, System.getProperty("user.home")))
+        Logger.info(TAG, "[Launch] ${coreName}_libretro.so is missing; downloading it from the libretro buildbot")
+        return RetroArchCoreInstaller.install(coreName, dir)
+            .map { it.absolutePath }
+            .onSuccess { Logger.info(TAG, "[Launch] installed ${coreName}_libretro.so for RetroArch") }
+            .onFailure { Logger.warn(TAG, "[Launch] ${coreName}_libretro.so download failed: ${it.message}") }
     }
 
     private suspend fun resolveCoreName(game: GameEntity): String? {

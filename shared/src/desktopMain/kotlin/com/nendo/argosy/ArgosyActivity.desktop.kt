@@ -9,4 +9,6 @@ actual class ArgosyActivity @Inject constructor() {
     }
 
     actual var isOnHomeScreen: Boolean = false
+
+    actual fun holdStatusBarHidden(hold: Boolean) = Unit
 }

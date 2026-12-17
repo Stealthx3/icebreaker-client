@@ -99,5 +99,5 @@ expect class DisplayAffinityHelper {
 
     fun launchDisplayId(forEmulator: Boolean, rolesSwapped: Boolean = false, overrideDisplayId: Int? = null): Int?
 
-    fun bothScreensDisplayId(host: com.nendo.argosy.data.emulator.BothScreensHost): Int?
+    fun bothScreensDisplayId(): Int?
 }

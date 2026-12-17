@@ -35,19 +35,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
 import com.nendo.argosy.platform.getLaunchIntentForPackage
@@ -89,8 +83,10 @@ import com.nendo.argosy.ui.components.FooterHintsWithState
 import com.nendo.argosy.ui.components.FooterHintItem
 import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.NestedModal
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.TextEntryFocus
+import com.nendo.argosy.ui.components.TextEntryModal
 import com.nendo.argosy.ui.primitives.ArgosyProgressBar
-import com.nendo.argosy.ui.primitives.ModalActionButton
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.primitives.ProgressBarStyle
 import com.nendo.argosy.ui.common.StateScreenshotViewer
@@ -142,10 +138,10 @@ fun SaveChannelModal(
         Color.White.copy(alpha = 0.5f)
     }
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
@@ -255,6 +251,7 @@ fun SaveChannelModal(
             RenameChannelOverlay(
                 mode = state.renameMode,
                 text = state.renameText,
+                focus = state.renameFocus,
                 onTextChange = onRenameTextChange,
                 onConfirm = onRenameConfirm,
                 onCancel = onRenameCancel
@@ -615,7 +612,7 @@ private fun SlotRow(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val accentColor = MaterialTheme.colorScheme.primary
+    val accentColor = LocalArgosyTheme.current.accentInk
     val textColor = if (slot.isActive) accentColor
         else MaterialTheme.colorScheme.onSurface
 
@@ -673,13 +670,13 @@ private fun NewSlotRow(
         Icon(
             imageVector = Icons.Filled.Add,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = LocalArgosyTheme.current.accentInk,
             modifier = Modifier.size(18.dp)
         )
         Text(
             text = stringResource(R.string.ui_save_channel_slot_new),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = LocalArgosyTheme.current.accentInk
         )
     }
 }
@@ -759,7 +756,7 @@ private fun HistoryRow(
                         contentDescription = stringResource(
                             R.string.ui_save_channel_history_active_point
                         ),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = LocalArgosyTheme.current.accentInk,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -767,7 +764,7 @@ private fun HistoryRow(
                     Text(
                         text = stringResource(R.string.ui_save_channel_history_latest),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalArgosyTheme.current.accentInk
                     )
                 }
             }
@@ -815,7 +812,7 @@ private fun ActiveSaveIndicator(activeChannel: String?) {
         Text(
             text = SaveSyncApiClient.syncKeyOf(activeChannel),
             style = MaterialTheme.typography.labelMedium,
-            color = accent,
+            color = LocalArgosyTheme.current.accentInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1003,6 +1000,7 @@ private fun RestoreConfirmationOverlay(onHintClick: (InputButton) -> Unit) {
 internal fun RenameChannelOverlay(
     mode: RenameMode,
     text: String,
+    focus: TextEntryFocus,
     onTextChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit
@@ -1022,68 +1020,19 @@ internal fun RenameChannelOverlay(
         RenameMode.NEW_SLOT -> stringResource(R.string.ui_save_channel_rename_prompt_new_slot)
         RenameMode.RENAME -> stringResource(R.string.ui_save_channel_rename_prompt_rename)
     }
-    val theme = LocalArgosyTheme.current
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-
-    NestedModal(
+    TextEntryModal(
         title = title,
-        footerHints = listOf(
-            InputButton.A to stringResource(R.string.ui_save_channel_rename_footer_confirm),
-            InputButton.B to stringResource(R.string.ui_save_channel_rename_footer_cancel)
-        )
-    ) {
-        Text(
-            text = prompt,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-
-        OutlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester),
-            placeholder = {
-                Text(stringResource(R.string.ui_save_channel_rename_placeholder))
-            },
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline
-            )
-        )
-
-        Spacer(modifier = Modifier.height(Dimens.spacingMd))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSm)
-        ) {
-            ModalActionButton(
-                label = stringResource(R.string.ui_save_channel_rename_cancel_button),
-                tint = theme.textDim,
-                restLabelColor = theme.textPrimary,
-                focused = false,
-                onClick = onCancel,
-                modifier = Modifier.weight(1f)
-            )
-            ModalActionButton(
-                label = confirmLabel,
-                tint = theme.focusAccent,
-                restLabelColor = theme.textPrimary,
-                focused = false,
-                onClick = onConfirm,
-                enabled = text.isNotBlank(),
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
+        label = title,
+        confirmLabel = confirmLabel,
+        cancelLabel = stringResource(R.string.ui_save_channel_rename_cancel_button),
+        text = text,
+        onTextChange = onTextChange,
+        onDismiss = onCancel,
+        onSubmit = onConfirm,
+        focus = focus,
+        placeholder = stringResource(R.string.ui_save_channel_rename_placeholder),
+        message = prompt
+    )
 }
 
 @Composable
@@ -1128,7 +1077,7 @@ private fun SlotPickerRow(
 ) {
     val labelColor = when {
         item.isBlocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-        item.isNewSave -> MaterialTheme.colorScheme.primary
+        item.isNewSave -> LocalArgosyTheme.current.accentInk
         else -> MaterialTheme.colorScheme.onSurface
     }
 

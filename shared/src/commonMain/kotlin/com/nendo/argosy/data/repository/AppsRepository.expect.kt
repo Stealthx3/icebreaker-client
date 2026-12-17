@@ -28,4 +28,6 @@ expect class AppsRepository {
     fun isPackageUpdating(packageName: String): Boolean
 
     fun isPackageMissing(packageName: String): Boolean
+
+    suspend fun getLauncherLabels(packageNames: Set<String>): Map<String, String>
 }

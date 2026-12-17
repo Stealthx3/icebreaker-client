@@ -19,7 +19,11 @@
     <string name="dual_dashboard_rail_cheats">Читы</string>
     <string name="dual_dashboard_rail_settings">Настройки</string>
     <string name="dual_dashboard_rail_quit">Выйти</string>
-    <string name="dual_dashboard_rail_quit_confirm">Ещё раз</string>
+    <string name="dual_dashboard_exit_return">Вернуться в Argosy</string>
+    <string name="dual_dashboard_exit_title">Выйти из игры?</string>
+    <string name="dual_dashboard_exit_message">При возврате в Argosy игра продолжит работать в фоне. Закрытие игры остановит её, и всё, что не сохранено в игре, будет потеряно.</string>
+    <string name="dual_dashboard_exit_message_return_only">Игра продолжает работать в фоне, пока вы в Argosy.</string>
+    <string name="dual_dashboard_exit_close">Закрыть игру</string>
     <string name="dual_dashboard_rail_page">стр. %1$d</string>
     <string name="dual_dashboard_rail_percent">%1$d%%</string>
     <string name="dual_dashboard_achievements_progress">%1$d / %2$d</string>
@@ -31,6 +35,7 @@
     <string name="dual_dashboard_state_just_now">Только что</string>
     <string name="dual_dashboard_state_latest">Новое</string>
     <string name="dual_dashboard_total_play">всего %1$s</string>
+    <string name="dual_dashboard_session_play">%1$s за этот сеанс</string>
     <string name="dual_dashboard_manual_resume">Продолжить со страницы %1$d</string>
     <string name="dual_dashboard_guide_progress">Прочитано %1$d%%</string>
     <string name="dual_dashboard_document_open">Открыть</string>
@@ -264,7 +269,6 @@
     <string name="dual_library_grid_header">%1$s (%2$d)</string>
     <string name="dual_library_grid_active_filters_label">Фильтры:</string>
     <string name="dual_library_grid_empty_title">Пока нет игр</string>
-    <string name="dual_library_grid_empty_body">Синхронизируйте библиотеку с Rom Manager в настройках</string>
     <string name="dual_library_grid_empty_filtered_body">Фильтрация: %1$s</string>
     <string name="dual_library_grid_empty_filtered_hint">Изменить фильтры</string>
     <plurals name="dual_library_grid_filter_count">
@@ -467,6 +471,10 @@
     <string name="dual_detail_option_write_review">Написать отзыв</string>
     <string name="dual_showcase_progress_main">%1$s из %2$s основного сюжета</string>
     <string name="dual_showcase_played">Сыграно %1$s</string>
+    <string name="dual_showcase_running">Запущена</string>
+    <string name="dual_showcase_running_in">Запущена в %1$s</string>
+    <string name="dual_showcase_saving">Сохранение</string>
+    <string name="dual_showcase_running_with_time">В игре %1$s</string>
     <string name="dual_showcase_journey_header">Ваш прогресс</string>
     <string name="dual_showcase_journey_main">Основной сюжет %1$s</string>
     <string name="dual_showcase_completionist">Полное прохождение %1$s</string>

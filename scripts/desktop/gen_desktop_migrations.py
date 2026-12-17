@@ -5,7 +5,8 @@ Generates the desktop Room migrations from upstream's Android migrations.
 The desktop database started at schema 214, so it needs every migration from 214 upward. Each one
 in app/.../migrations/Migrations.kt must consist only of db.execSQL(...) calls; their SQL
 expressions are copied verbatim into connection.execSQL(...) calls. Anything else stops the
-generator, so a migration with logic is ported by hand instead of silently skipped.
+generator, so a migration with logic is ported by hand instead of silently skipped; the ones
+already ported to DesktopHandMigrations.kt are listed in HAND_PORTED.
 
 usage: python3 -I scripts/desktop/gen_desktop_migrations.py
 """
@@ -14,6 +15,7 @@ import sys
 from pathlib import Path
 
 FIRST = 214
+HAND_PORTED = {(231, 232), (233, 234), (234, 235)}
 SRC = Path("app/src/main/kotlin/com/nendo/argosy/data/local/migrations/Migrations.kt")
 OUT = Path("shared/src/desktopMain/kotlin/com/nendo/argosy/data/local/DesktopMigrations.kt")
 
@@ -22,6 +24,9 @@ found = {}
 for m in re.finditer(r"^object Migration_(\d+)_(\d+) : Migration\(\d+, \d+\) \{\n", text, re.M):
     start, end = int(m.group(1)), int(m.group(2))
     if start < FIRST:
+        continue
+    if (start, end) in HAND_PORTED:
+        found[(start, end)] = None
         continue
     i, depth = m.end(), 1
     while depth:
@@ -85,6 +90,9 @@ lines = [
 names = []
 for start, end in steps:
     name = f"MIGRATION_{start}_{end}"
+    if found[(start, end)] is None:
+        names.append(f"DesktopHandMigrations.{name}")
+        continue
     names.append(name)
     lines.append(f"    val {name} = object : Migration({start}, {end}) {{")
     lines.append("        override fun migrate(connection: SQLiteConnection) {")

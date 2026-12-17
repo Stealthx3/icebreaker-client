@@ -60,7 +60,7 @@ class LibraryGameStartTest {
         every { gameRepository.observeAllList() } returns flowOf(emptyList())
         every { mediaRepository.isSignedIn } returns flowOf(false)
         every { mediaRepository.observeLibraries() } returns flowOf(emptyList())
-        every { platformRepository.observeVisiblePlatforms() } returns MutableStateFlow(emptyList())
+        every { platformRepository.observePlatformSystemsWithGames() } returns MutableStateFlow(emptyList())
         every { preferences.userPreferences } returns flowOf(UserPreferences())
     }
 
@@ -95,7 +95,7 @@ class LibraryGameStartTest {
                     title = any(),
                     subtitle = NotificationText.Res(R.string.notif_gamelaunch_launch_failed),
                     type = NotificationType.ERROR,
-                    imagePath = any(),
+                    images = any(),
                     platformSlug = any(),
                     duration = any(),
                     key = any(),
@@ -140,6 +140,9 @@ class LibraryGameStartTest {
         showcaseSource = mockk(relaxed = true),
         reorderPlatforms = mockk(relaxed = true),
         quickNavigation = mockk { io.mockk.every { enabled } returns MutableStateFlow(true) },
-        launchProgressTracker = mockk { io.mockk.every { launchLive } returns MutableStateFlow(false) }
+        launchProgressTracker = mockk { io.mockk.every { launchLive } returns MutableStateFlow(false) },
+        runningGameMenu = mockk(relaxed = true),
+        streamLaunch = com.nendo.argosy.ui.screens.stream.noStreamLaunch(),
+        filterMemory = LibraryFilterMemory()
     ).also { it.listDispatcher = dispatcher }
 }

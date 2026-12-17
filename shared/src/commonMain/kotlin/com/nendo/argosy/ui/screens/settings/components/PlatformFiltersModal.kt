@@ -1,6 +1,5 @@
 package com.nendo.argosy.ui.screens.settings.components
 
-import androidx.compose.foundation.background
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +36,11 @@ import com.nendo.argosy.ui.components.platformFilterHints
 import com.nendo.argosy.ui.screens.settings.PlatformFilterItem
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.util.PlatformFilterLogic
 
 @Composable
@@ -64,15 +67,14 @@ fun PlatformFiltersModal(
 ) {
     val listState = rememberLazyListState()
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
     FocusedScroll(listState = listState, focusedIndex = focusIndex)
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
@@ -80,7 +82,7 @@ fun PlatformFiltersModal(
             modifier = Modifier
                 .width(Dimens.modalWidthXl)
                 .clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusLg))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -88,7 +90,7 @@ fun PlatformFiltersModal(
             Text(
                 text = stringResource(R.string.settings_platform_filters_title),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = stringResource(R.string.settings_platform_filters_subtitle),

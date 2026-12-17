@@ -45,6 +45,7 @@ import com.nendo.argosy.hardware.FocusDirectorActivity
 import com.nendo.argosy.hardware.SecondaryHomeActivity
 import com.nendo.argosy.hardware.withLiveQuickActionState
 import com.nendo.argosy.ui.dualscreen.CompanionDetail
+import com.nendo.argosy.ui.dualscreen.withGridEditor
 import com.nendo.argosy.util.DisplayAffinityHelper
 import com.nendo.argosy.util.SecondaryDisplayType
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -121,6 +123,7 @@ actual class DualScreenManager(
     internal val steamRepository: com.nendo.argosy.data.repository.SteamRepository,
     internal val playSessionTracker: com.nendo.argosy.data.emulator.PlaySessionTracker,
     internal val permissionHelper: com.nendo.argosy.util.PermissionHelper,
+    private val slotRegistry: com.nendo.argosy.libretro.slot.SlotRegistry,
     internal val repairImageCacheUseCase: com.nendo.argosy.domain.usecase.cache.RepairImageCacheUseCase? = null,
     internal val downloadFileStatusRepository: com.nendo.argosy.data.repository.DownloadFileStatusRepository,
     internal val gradientExtractionDelegate: com.nendo.argosy.ui.screens.common.GradientExtractionDelegate,
@@ -147,6 +150,8 @@ actual class DualScreenManager(
         com.nendo.argosy.ui.screens.media.delegates.MediaSeriesDelegate? = null,
     internal val mediaSiblingsDelegate:
         com.nendo.argosy.ui.screens.media.delegates.MediaSiblingsDelegate? = null,
+    internal val runningGames: com.nendo.argosy.data.emulator.background.RunningGames? = null,
+    internal val setupStateRepository: com.nendo.argosy.data.setup.SetupStateRepository? = null,
     initialRolesSwapped: Boolean = false,
     private val gameWindowMover: com.nendo.argosy.hardware.GameWindowMover =
         com.nendo.argosy.hardware.ThorGameWindowMover(context),
@@ -196,6 +201,8 @@ actual class DualScreenManager(
     actual val hasPresentationScreen: StateFlow<Boolean> = _hasPresentationScreen
 
     private val screenEventTick = MutableStateFlow(0)
+
+    private val appliedLayoutTick = MutableStateFlow(0)
 
     /**
      * True while a lit external display mirrors the built-in panel: one is attached, dual screen
@@ -253,6 +260,7 @@ actual class DualScreenManager(
         }
         _hasPresentationScreen.value = hasPresentation
         setPrimaryDisplayId(primaryDisplayId)
+        appliedLayoutTick.update { it + 1 }
     }
 
     private val _unconfiguredScreenSet = MutableStateFlow<String?>(null)
@@ -294,6 +302,18 @@ actual class DualScreenManager(
     actual fun hideScreenNumbers() {
         _screenNumbers.value = emptyMap()
         displayBadges.hide()
+    }
+
+    private val _homeVideoGameId = MutableStateFlow<Long?>(null)
+
+    /**
+     * The game whose preview clip Home is playing as its takeover, or null. The showcase does not
+     * play its own clip for that game while this names it.
+     */
+    val homeVideoGameId: StateFlow<Long?> = _homeVideoGameId
+
+    actual fun setHomeVideoGameId(gameId: Long?) {
+        _homeVideoGameId.value = gameId
     }
 
     private val _focusPickerOpen = MutableStateFlow(false)
@@ -376,9 +396,9 @@ actual class DualScreenManager(
                 appTargetDisplayId = attached.find { it.key == layout.appTargetKey }?.displayId,
                 hasPresentation = !layout.isSingleDisplay
             )
-            _unconfiguredScreenSet.value = setKey.takeIf {
-                promptWhenUnknown && known == null && attached.size > 1
-            }
+            val prompts = promptWhenUnknown && !isWizardActive.value && known == null && attached.size > 1
+            if (prompts) preferencesRepository.setScreenLayouts(resolved.stored.with(setKey, layout))
+            _unconfiguredScreenSet.value = setKey.takeIf { prompts }
             ensureAppScreenLaunched()
         }
     }
@@ -468,6 +488,17 @@ actual class DualScreenManager(
      */
     actual fun showcaseDisplayId(): Int? =
         displayAffinityHelper.getRoleDisplayIds(_isRolesSwapped.value)?.second
+
+    /**
+     * The role [displayId] holds in the live arrangement, or null for a display holding none.
+     */
+    actual fun liveRoleOf(displayId: Int): com.nendo.argosy.domain.model.ScreenRole? = when (displayId) {
+        in displayAffinityHelper.offDisplayIds -> com.nendo.argosy.domain.model.ScreenRole.OFF
+        displayAffinityHelper.appTargetDisplayId -> com.nendo.argosy.domain.model.ScreenRole.APP_TARGET
+        interactiveDisplayId() -> com.nendo.argosy.domain.model.ScreenRole.PRIMARY
+        showcaseDisplayId() -> com.nendo.argosy.domain.model.ScreenRole.PRESENTATION
+        else -> null
+    }
 
     /**
      * Pixel area of the interactive display, then of the showcase display. Each is null while its
@@ -569,7 +600,7 @@ actual class DualScreenManager(
     }
 
     /** Live in-memory session check; unlike SessionStateStore.hasActiveSession this flips false the moment session teardown begins, not after save sync completes. */
-    actual fun hasLiveSession(): Boolean = playSessionTracker.activeSession.value != null
+    actual fun hasLiveSession(): Boolean = playSessionTracker.activeSession.value?.isStream == false
 
     actual fun teardownCompanion() {
         stopStartupGuard()
@@ -838,6 +869,12 @@ actual class DualScreenManager(
         fun quit()
     }
 
+    interface StreamDashboardActions {
+        fun nextDisc()
+    }
+
+    var streamDashboardActions: StreamDashboardActions? = null
+
     var sessionQuickActions: SessionQuickActions? = null
         set(value) {
             field = value
@@ -846,30 +883,68 @@ actual class DualScreenManager(
         }
 
     /**
-     * Quits the running game from the dashboard. A built-in game quits itself. An external one is
-     * covered by the launcher on its display, which ends the session the way leaving any game does.
+     * Closes the running game from the dashboard: a built-in game saves and closes itself, whether
+     * it runs in Argosy's process or in a game slot, and an external emulator is force-stopped
+     * through root.
      */
-    fun quitSession() {
+    fun closeGame() {
         sessionQuickActions?.let {
             it.quit()
             return
         }
+        if (_swappedCompanionState.value.externalEmulator) {
+            forceCloseExternalGame()
+            return
+        }
+        val gameId = _swappedCompanionState.value.gameId
+        val slot = slotRegistry.slots.value.values.firstOrNull { it.gameId == gameId }
+        if (slot == null || !slotRegistry.requestClose(slot.slotIndex)) {
+            Log.w(TAG, "Close game: no game slot holds game $gameId")
+        }
+    }
+
+    /**
+     * Returns to Argosy from the running game, the way Home does: the launcher covers the game's
+     * display, the session ends, and the game stays in the background unless
+     * [SessionEndCoordinator.stopsAfterLeavingScreen] closes it.
+     */
+    fun returnToArgosy() {
+        if (!_swappedIsGameActive.value) return
+        val gameDisplay = emulatorDisplayId ?: sessionStateStore.getEmulatorDisplayId() ?: run {
+            Log.w(TAG, "Return to Argosy: the external game's display is unknown")
+            return
+        }
+        val roles = displayAffinityHelper.getRoleDisplayIds(_isRolesSwapped.value)
+        if (roles == null || (gameDisplay != roles.first && gameDisplay != roles.second)) {
+            Log.w(TAG, "Return to Argosy: game display $gameDisplay holds no launcher role ($roles)")
+            return
+        }
+        coverGameDisplay(gameDisplay)
+    }
+
+    private fun forceCloseExternalGame() {
         if (!_swappedCompanionState.value.externalEmulator) return
-        val gameDisplay = emulatorDisplayId ?: return
-        val roles = displayAffinityHelper.getRoleDisplayIds(_isRolesSwapped.value) ?: return
-        if (gameDisplay != roles.first && gameDisplay != roles.second) return
+        val emulatorPackage = sessionStateStore.getEmulatorPackage() ?: return
+        activityIndependentScope.launch {
+            sessionEndCoordinator.stopBackgroundEmulator(emulatorPackage)
+            withContext(Dispatchers.Main) { returnToArgosy() }
+        }
+    }
+
+    private fun coverGameDisplay(gameDisplay: Int) {
         val launcher = if (gameDisplay == android.view.Display.DEFAULT_DISPLAY) {
             ArgosyActivity::class.java
         } else {
             SecondaryHomeActivity::class.java
         }
-        Log.d(TAG, "Quitting the external game on display $gameDisplay")
+        Log.d(TAG, "Covering the external game on display $gameDisplay")
         activityContext.startActivity(
             Intent(activityContext, launcher).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
                 )
             },
             displayAffinityHelper.getActivityOptions(forEmulator = false, overrideDisplayId = gameDisplay)
@@ -888,7 +963,7 @@ actual class DualScreenManager(
     val dashboardReader = com.nendo.argosy.ui.screens.gamedetail.components.DocumentReaderController(
         scope = dashboardScope,
         loader = gameDocumentLoader,
-        romMRepository = romMRepository,
+        remote = com.nendo.argosy.ui.screens.gamedetail.components.RomMDocumentRemote(gameRepository, romMRepository),
         highlightStore = documentHighlightStore
     ).also { reader ->
         dashboardScope.launch {
@@ -1111,6 +1186,36 @@ actual class DualScreenManager(
         _presentationSlots.update { entries -> entries.filterNot { it.first == owner } }
     }
 
+    /**
+     * Replaces [owner]'s published slot where it stands, leaving any slot presented after it on
+     * top. Does nothing while [owner] has nothing published.
+     */
+    actual fun refreshSlot(
+        owner: com.nendo.argosy.ui.dualscreen.SlotOwner,
+        slot: com.nendo.argosy.ui.dualscreen.PresentationSlot
+    ) {
+        _presentationSlots.update { entries ->
+            entries.map { entry -> if (entry.first == owner) owner to slot else entry }
+        }
+    }
+
+    private val _presentationTap = MutableStateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?>(null)
+
+    /**
+     * The latest tap on an item of a published slot, held until the slot's owner consumes it. The
+     * owner runs the tap on the control surface, and the launcher window is refocused so the pad
+     * keeps driving it.
+     */
+    actual val presentationTap: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?> = _presentationTap
+
+    fun tapPresentation(tap: com.nendo.argosy.ui.dualscreen.PresentationTap) {
+        _presentationTap.value = tap
+        refocusMain()
+    }
+
+    actual fun consumePresentationTap(tap: com.nendo.argosy.ui.dualscreen.PresentationTap): Boolean =
+        _presentationTap.compareAndSet(tap, null)
+
     private val _primaryOnHome = MutableStateFlow(true)
 
     /**
@@ -1136,6 +1241,12 @@ actual class DualScreenManager(
     actual fun setPrimaryRoute(route: String?) {
         _primaryRoute.value = route
     }
+
+    /**
+     * The Music browser position, handed to the browser the other activity composes after a role
+     * swap so it opens where the previous one was left.
+     */
+    actual val musicBrowserCarrier = com.nendo.argosy.ui.screens.music.MusicBrowserCarrier()
 
     /**
      * What the player has open, mirrored here so the companion reads playback the same way it reads
@@ -1501,6 +1612,16 @@ actual class DualScreenManager(
         return gameDisplay == showcase
     }
 
+    /**
+     * The grid editor's controls as the editing Home publishes them, and the touches the screen
+     * drawing them sends back. A touch other than a slider drag hands the pad back to the launcher.
+     */
+    actual val gridEditorChannel = com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay(
+        onSent = { command ->
+            if (command !is com.nendo.argosy.ui.dualscreen.GridEditorCommand.Slide) refocusMain()
+        }
+    )
+
     actual val presentationSlot: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationSlot> =
         kotlinx.coroutines.flow.combine(
             kotlinx.coroutines.flow.combine(
@@ -1521,17 +1642,98 @@ actual class DualScreenManager(
             },
             _mediaPanelItemId
         ) { slot, mediaItemId ->
-            if (mediaItemId != null && slot !is com.nendo.argosy.ui.dualscreen.PresentationSlot.InGame) {
+            if (
+                mediaItemId != null &&
+                slot !is com.nendo.argosy.ui.dualscreen.PresentationSlot.InGame &&
+                slot !is com.nendo.argosy.ui.dualscreen.PresentationSlot.NavigationMenu
+            ) {
                 com.nendo.argosy.ui.dualscreen.PresentationSlot.MediaPlayback(mediaItemId)
             } else {
                 slot
             }
         }
+            .let { described ->
+                kotlinx.coroutines.flow.combine(
+                    described,
+                    gridEditorChannel.chrome,
+                    presentationShowsHints,
+                    _isDualScreenDevice,
+                    _swappedIsGameActive
+                ) { slot, chrome, presentationUp, dualScreen, gameActive ->
+                    slot.withGridEditor(chrome, presentationUp, dualScreen, gameActive)
+                }
+            }
             .stateIn(
                 activityIndependentScope,
                 kotlinx.coroutines.flow.SharingStarted.Eagerly,
                 com.nendo.argosy.ui.dualscreen.PresentationSlot.Fallback
             )
+
+    /**
+     * Whether the presentation screen is drawing the grid editor's controls now. The one reader of
+     * where those controls go: the edited screen leaves them off exactly while this holds, and draws
+     * them itself on a single screen, with the second screen off or down, or while a game is live.
+     */
+    actual val gridEditorChromeOnPresentation: StateFlow<Boolean> =
+        presentationSlot
+            .map { it is com.nendo.argosy.ui.dualscreen.PresentationSlot.GridEditor }
+            .distinctUntilChanged()
+            .stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    /**
+     * Whether the navigation menu draws on the presentation screen: the attached set's stored pin
+     * resolves to the screen holding PRESENTATION now, the presentation surface is up and no
+     * session is live. False keeps the menu on the control screen.
+     */
+    actual val navigationMenuOnPresentation: StateFlow<Boolean> =
+        kotlinx.coroutines.flow.combine(
+            preferencesRepository.userPreferences.map { it.screenLayouts }.distinctUntilChanged(),
+            kotlinx.coroutines.flow.combine(_isRolesSwapped, appliedLayoutTick) { swapped, _ -> swapped },
+            presentationShowsHints,
+            _isDualScreenDevice,
+            _swappedIsGameActive
+        ) { layouts, swapped, presentationUp, dualScreen, gameActive ->
+            if (!dualScreen || !presentationUp || gameActive) return@combine false
+            val placement = presentationPlacement(layouts, swapped) ?: return@combine false
+            val pin = placement.layout?.navigationMenuPin
+                ?: com.nendo.argosy.domain.model.NavigationMenuPin.Control
+            pin.drawsOnPresentation(placement.presentationScreenKey)
+        }
+            .distinctUntilChanged()
+            .stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    actual val dockOnPresentation: StateFlow<Boolean> =
+        kotlinx.coroutines.flow.combine(
+            preferencesRepository.userPreferences.map { it.screenLayouts }.distinctUntilChanged(),
+            kotlinx.coroutines.flow.combine(_isRolesSwapped, appliedLayoutTick) { swapped, _ -> swapped },
+            presentationShowsHints,
+            _isDualScreenDevice
+        ) { layouts, swapped, presentationUp, dualScreen ->
+            val placement = presentationPlacement(layouts, swapped)
+            val pin = placement?.layout?.dockPin ?: com.nendo.argosy.domain.model.DockPin.CONTROL
+            pin.drawsOnPresentation(dualScreen && presentationUp, placement?.presentationScreenKey)
+        }
+            .distinctUntilChanged()
+            .stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    private class PresentationPlacement(
+        val layout: com.nendo.argosy.domain.model.ScreenLayout?,
+        val presentationScreenKey: String
+    )
+
+    private fun presentationPlacement(
+        layouts: com.nendo.argosy.domain.model.ScreenLayouts,
+        swapped: Boolean
+    ): PresentationPlacement? {
+        if (!displayAffinityHelper.hasSecondaryDisplay) return null
+        val (primaryDisplayId, presentationDisplayId) =
+            displayAffinityHelper.getRoleDisplayIds(swapped) ?: return null
+        if (primaryDisplayId == presentationDisplayId) return null
+        val attached = attachedScreens()
+        val presentationKey = attached.find { it.displayId == presentationDisplayId }?.key ?: return null
+        val setKey = com.nendo.argosy.domain.model.ScreenLayouts.setKeyOf(attached.map { it.key })
+        return PresentationPlacement(layouts.layoutFor(setKey), presentationKey)
+    }
 
     /**
      * A running built-in game whose core survives a display move. Called on the main thread around
@@ -1599,6 +1801,30 @@ actual class DualScreenManager(
             capable && host != null && gameActive &&
                 liveMoveTarget(gameDisplay, swapped, !swapped) != null
         }.stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    /**
+     * Whether this device can carry a task to another display without relaunching it.
+     */
+    actual val taskMoveAvailable: StateFlow<Boolean> = _taskMoveCapable.asStateFlow()
+
+    /**
+     * The display a role swap would carry the running built-in game to right now; null when
+     * [liveSwapAvailable] is false.
+     */
+    actual fun liveMoveTargetDisplayId(): Int? {
+        if (!liveSwapAvailable.value) return null
+        val swapped = _isRolesSwapped.value
+        return liveMoveTarget(emulatorDisplayId, swapped, !swapped)
+    }
+
+    /**
+     * Carries background task [taskId] to [displayId] as it is, for when it next comes forward.
+     * False when the device has no task mover or the move was refused.
+     */
+    actual suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean {
+        if (!_taskMoveCapable.value) return false
+        return gameWindowMover.moveTask(taskId, displayId)
+    }
 
     private fun probeTaskMover() {
         if (_taskMoveCapable.value) return
@@ -1803,13 +2029,19 @@ actual class DualScreenManager(
         Log.d(TAG, "HDMI disconnected: cleaned up swapped state")
     }
 
-    private fun isEmulatorStillOnScreen(context: Context): Boolean {
+    private fun isEmulatorStillOnScreen(context: Context, launcherDisplay: Int): Boolean {
         val emulatorPackage = sessionStateStore.getEmulatorPackage() ?: return false
         if (emulatorPackage == com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_PACKAGE) {
             return isBuiltInGameAlive(context)
         }
         return permissionHelper.isPackageOnScreenOrRecent(context, emulatorPackage)
+            ?: (expectedGameDisplay() != launcherDisplay)
     }
+
+    private fun expectedGameDisplay(): Int =
+        emulatorDisplayId
+            ?: sessionStateStore.getEmulatorDisplayId()
+            ?: displayAffinityHelper.getEmulatorDisplayId(_isRolesSwapped.value)
 
     private fun isBuiltInGameAlive(context: Context): Boolean {
         val activityManager = context.getSystemService(android.app.ActivityManager::class.java)
@@ -1826,6 +2058,7 @@ actual class DualScreenManager(
      */
     actual suspend fun emulatorLeftScreen(
         context: Context,
+        launcherDisplay: Int,
         onGameDisplay: Boolean,
         launcherStillInFront: () -> Boolean
     ): Boolean {
@@ -1836,7 +2069,7 @@ actual class DualScreenManager(
             return true
         }
         return awaitEmulatorLeft(
-            stillOnScreen = { isEmulatorStillOnScreen(context) },
+            stillOnScreen = { isEmulatorStillOnScreen(context, launcherDisplay) },
             launcherStillInFront = launcherStillInFront,
             checks = EMULATOR_SETTLE_CHECKS,
             intervalMs = EMULATOR_SETTLE_MS
@@ -1911,11 +2144,16 @@ actual class DualScreenManager(
         val gameDisplay = emulatorDisplayId
         if (gameDisplay != null && gameDisplay != ownDisplay) return
         focusCheck = scope.launch {
-            if (playSessionTracker.activeSession.value == null &&
-                preferencesRepository.getPersistedSession() == null
-            ) return@launch
+            val live = playSessionTracker.activeSession.value
+            if (live?.isStream == true) return@launch
+            if (live == null && preferencesRepository.getPersistedSession()?.takeUnless { it.isStream } == null) return@launch
             closeBackgroundedBuiltInGame(activity)
-            if (!emulatorLeftScreen(activity, onGameDisplay = gameDisplay == ownDisplay) { activity.hasWindowFocus() }) {
+            val left = emulatorLeftScreen(
+                activity,
+                launcherDisplay = ownDisplay,
+                onGameDisplay = gameDisplay == ownDisplay
+            ) { activity.hasWindowFocus() }
+            if (!left) {
                 return@launch
             }
             if (launchProgressTracker.launchLive.value) return@launch
@@ -2133,6 +2371,9 @@ actual class DualScreenManager(
                         isLoaded = true,
                         externalEmulator = sessionStateStore.getEmulatorPackage()
                             ?.let { it != com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_PACKAGE } == true,
+                        builtInGame = sessionStateStore.getEmulatorPackage() ==
+                            com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_PACKAGE,
+                        canForceClose = com.nendo.argosy.util.RootShell.isAvailable,
                         backgroundPath = art.backgroundPath,
                         manual = documents.firstOrNull {
                             it.category == com.nendo.argosy.data.model.VariantCategory.MANUAL.key
@@ -2207,18 +2448,16 @@ actual class DualScreenManager(
         }
     }
 
-    private val _isWizardActive = MutableStateFlow(!sessionStateStore.isFirstRunComplete())
-
     /**
-     * Whether the first-run wizard is showing on the launcher, for surfaces on the other screen
-     * that must stay out of its way.
+     * Whether setup is incomplete or its wizard is showing on the launcher, for surfaces on the
+     * other screen that must stay out of its way.
      */
-    actual val isWizardActive: StateFlow<Boolean> = _isWizardActive
-
-    actual fun recordWizardState(isActive: Boolean) {
-        _isWizardActive.value = isActive
-        if (!isActive) sessionStateStore.setFirstRunComplete(true)
-    }
+    actual val isWizardActive: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        setupStateRepository?.needsSetup ?: kotlinx.coroutines.flow.flowOf(false),
+        _primaryRoute.map { it == com.nendo.argosy.ui.navigation.Screen.FirstRun.route }
+    ) { incomplete, onWizard -> incomplete || onWizard }
+        .distinctUntilChanged()
+        .stateIn(activityIndependentScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
     private var lastSwapTimeMs = 0L
 

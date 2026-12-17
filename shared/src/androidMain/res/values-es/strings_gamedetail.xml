@@ -34,6 +34,8 @@
     <string name="gamedetail_menu_play_button_download">Descargar</string>
     <string name="gamedetail_menu_play_button_progress_percent">%1$d%%</string>
     <string name="gamedetail_menu_play_button_waiting_for_server">Esperando al servidor&#8230;</string>
+    <string name="gamedetail_menu_play_button_retrying">Reintentando&#8230;</string>
+    <string name="gamedetail_menu_play_button_waiting_for_network">Esperando red&#8230;</string>
 
     <string name="gamedetail_menu_saves_syncing">Sincronizando...</string>
 
@@ -69,6 +71,7 @@
 
     <string name="gamedetail_footer_saves_syncing">Sincronizando...</string>
     <string name="gamedetail_footer_saves_sync">Sincronizar</string>
+    <string name="gamedetail_footer_saves_manage">Gestionar</string>
 
     <string name="gamedetail_footer_menu_unfavorite">Quitar de favoritos</string>
     <string name="gamedetail_footer_menu_favorite">Favorito</string>
@@ -95,6 +98,7 @@
 
     <string name="gamedetail_section_description_heading">DESCRIPCIÓN</string>
     <string name="gamedetail_section_screenshots_heading">CAPTURAS DE PANTALLA</string>
+    <string name="gamedetail_section_screenshots_video_label">Vídeo de juego</string>
     <string name="gamedetail_section_related_heading">JUEGOS RELACIONADOS</string>
     <string name="gamedetail_section_reviews_heading">RESEÑAS</string>
     <string name="gamedetail_section_achievements_heading">LOGROS</string>
@@ -158,6 +162,23 @@
     </plurals>
     <string name="gamedetail_achievement_list_footer_navigate">Navegar</string>
     <string name="gamedetail_achievement_list_footer_back">Atrás</string>
+    <string name="gamedetail_achievement_list_footer_comments">Comentarios</string>
+    <string name="achievement_comments_heading">Comentarios</string>
+    <string name="achievement_comments_loading">Cargando comentarios...</string>
+    <string name="achievement_comments_empty">Nadie ha comentado este logro todavía.</string>
+    <string name="achievement_comments_unavailable">No se pudo contactar con RetroAchievements.</string>
+    <string name="achievement_comments_retry">Reintentar</string>
+    <string name="achievement_comments_not_signed_in">Inicia sesión en RetroAchievements en Ajustes para leer los comentarios.</string>
+    <string name="achievement_comments_needs_key">Los comentarios vienen de RetroAchievements y necesitan tu clave de API web.</string>
+    <string name="achievement_comments_key_rejected">RetroAchievements no aceptó la clave de API web que guardaste.</string>
+    <string name="achievement_comments_open_settings">Añadir clave de API web</string>
+    <string name="achievement_comments_enter_key">Introducir clave de API web</string>
+    <string name="achievement_comments_key_field_label">Clave de API web</string>
+    <string name="achievement_comments_key_save">Guardar</string>
+    <string name="achievement_comments_key_checking">Comprobando la clave con RetroAchievements...</string>
+    <string name="achievement_comments_key_status_rejected">RetroAchievements no aceptó esta clave.</string>
+    <string name="achievement_comments_key_status_unreachable">No se pudo contactar con RetroAchievements. Inténtalo de nuevo.</string>
+    <string name="achievement_comments_back">Atrás</string>
 
     <!-- ============================= Screenshot viewer ================================= -->
 
@@ -165,6 +186,8 @@
     <string name="gamedetail_screenshot_viewer_footer_navigate">Navegar</string>
     <string name="gamedetail_screenshot_viewer_footer_close">Cerrar</string>
     <string name="gamedetail_screenshot_viewer_footer_set_background">Fijar como fondo</string>
+    <string name="gamedetail_screenshot_viewer_footer_play">Reproducir</string>
+    <string name="gamedetail_screenshot_viewer_footer_pause">Pausar</string>
 
     <!-- ================================ Option rows =================================== -->
 
@@ -212,7 +235,9 @@
     <string name="gamedetail_more_options_unlink_from_launcher">Desvincular de %1$s</string>
     <string name="gamedetail_more_options_unlink_launcher_fallback">Launcher</string>
     <string name="gamedetail_more_options_delete_download">Eliminar descarga</string>
+    <string name="gamedetail_more_options_delete_local_game">Eliminar juego</string>
     <string name="gamedetail_more_options_remove_from_library">Quitar de la biblioteca</string>
+    <string name="gamedetail_more_options_remove_original">Quitar archivo original</string>
     <string name="gamedetail_more_options_show">Mostrar</string>
     <string name="gamedetail_more_options_hide">Ocultar</string>
 
@@ -277,6 +302,7 @@
     <string name="gamedetail_play_options_new_hardcore">Hardcore</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_online">Solo en línea, sin estados guardados ni trucos</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_offline">Requiere conexión a internet</string>
+    <string name="gamedetail_play_options_hardcore_softcore_notice">Se aplican las reglas hardcore, pero RetroAchievements registra estos desbloqueos como softcore hasta que apruebe Argosy para hardcore.</string>
 
     <!-- ============================== Permission modal ================================= -->
 
@@ -312,10 +338,15 @@
 
     <string name="gamedetail_core_picker_title">SELECCIONAR NÚCLEO</string>
     <string name="gamedetail_core_picker_subtitle">Los núcleos deben estar instalados primero en RetroArch</string>
+    <string name="gamedetail_core_picker_no_save_sync_desc">Sin sincronización de guardados</string>
     <string name="gamedetail_core_picker_platform_default">Usar el predeterminado de la plataforma</string>
 
     <string name="gamedetail_emulator_picker_title">SELECCIONAR EMULADOR</string>
     <string name="gamedetail_emulator_picker_platform_default">Usar el predeterminado de la plataforma</string>
+    <string name="gamedetail_emulator_picker_other_app">Otra app...</string>
+    <string name="gamedetail_emulator_picker_other_app_subtitle">Abrir este juego con cualquier app instalada</string>
+    <string name="gamedetail_app_picker_title">Abrir %1$s con</string>
+    <string name="gamedetail_app_picker_intro">Elige cualquier app instalada para este juego. El resto de la plataforma mantiene su emulador.</string>
     <string name="gamedetail_emulator_picker_builtin_core_build">%1$s (compilación del %2$s)</string>
 
     <string name="gamedetail_variant_picker_title">SELECCIONAR VARIANTE</string>
@@ -354,6 +385,13 @@
     <string name="gamedetail_file_picker_footer_confirm">Confirmar</string>
     <string name="gamedetail_file_picker_expand_description">Expandir</string>
     <string name="gamedetail_file_picker_collapse_description">Contraer</string>
+    <string name="gamedetail_file_picker_footer_fold">Expandir / Contraer</string>
+    <string name="gamedetail_file_picker_folder_select_description">Seleccionar todo en la carpeta</string>
+    <plurals name="gamedetail_file_picker_folder_file_count">
+        <item quantity="one">%1$d archivo</item>
+        <item quantity="many">%1$d archivos</item>
+        <item quantity="other">%1$d archivos</item>
+    </plurals>
     <string name="gamedetail_file_picker_pending_remove">Se eliminará</string>
     <string name="gamedetail_file_picker_pending_add">Se descargará</string>
     <string name="gamedetail_file_picker_on_device">En el dispositivo</string>
@@ -417,6 +455,8 @@
     <string name="gamedetail_speedrun_empty_suffix">para crear una, o impórtala desde la comunidad.</string>
     <string name="gamedetail_speedrun_category_summary">%1$d segmentos · %2$d intentos</string>
     <string name="gamedetail_speedrun_import_row">Importar segmentos...</string>
+    <string name="gamedetail_speedrun_new_category_row">Nueva categoría</string>
+    <string name="gamedetail_speedrun_add_segment_row">Agregar segmento</string>
     <string name="gamedetail_speedrun_import_loading_title">Buscando...</string>
     <string name="gamedetail_speedrun_import_loading_message">Buscando categorías en therun.gg y speedrun.com</string>
     <string name="gamedetail_speedrun_import_importing_title">Importando...</string>
@@ -435,8 +475,7 @@
     <string name="gamedetail_speedrun_source_speedruncom">speedrun.com · solo nombre</string>
     <string name="gamedetail_speedrun_prompt_confirm">Confirmar</string>
     <string name="gamedetail_speedrun_prompt_cancel">Cancelar</string>
-    <string name="gamedetail_speedrun_prompt_placeholder">Nombre</string>
-    <string name="gamedetail_speedrun_confirm_delete_title">¿Eliminar \"%1$s\"?</string>
+    <string name="gamedetail_speedrun_prompt_placeholder">Nombre</string>    <string name="gamedetail_speedrun_confirm_delete_title">¿Eliminar \"%1$s\"?</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_delete">Eliminar</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_cancel">Cancelar</string>
     <string name="gamedetail_speedrun_confirm_delete_category_message">Esto elimina la categoría, sus segmentos y todos los intentos registrados.</string>
@@ -498,6 +537,7 @@
     <string name="gamedetail_notice_redownload_started">Nueva descarga iniciada</string>
     <string name="gamedetail_notice_apk_install_failed">No se pudo instalar el APK</string>
     <string name="gamedetail_notice_download_deleted">Descarga eliminada</string>
+    <string name="gamedetail_notice_game_deleted">Juego eliminado</string>
     <string name="gamedetail_notice_removed_from_library">Quitado de la biblioteca</string>
     <string name="gamedetail_notice_remove_failed">No se pudo quitar este juego</string>
     <string name="gamedetail_notice_game_data_refreshed">Datos del juego actualizados</string>
@@ -581,4 +621,40 @@
     <string name="gamedetail_per_game_gpu_driver_reason_core_unknown">este núcleo</string>
     <string name="gamedetail_per_game_gpu_driver_reason_backend">Se aplica cuando el motor de renderizado es Vulkan</string>
     <string name="gamedetail_per_game_gpu_driver_reason_device">Los controladores personalizados requieren una GPU Adreno</string>
+    <string name="gamedetail_menu_play_button_resume_game">Reanudar</string>
+    <string name="gamedetail_menu_play_button_saving">Guardando</string>
+    <string name="gamedetail_menu_play_sub_running">En ejecución</string>
+    <string name="gamedetail_menu_play_sub_running_in">En ejecución en %1$s</string>
+    <string name="gamedetail_menu_play_sub_closing">Cerrando el juego</string>
+    <string name="gamedetail_menu_play_sub_running_with_time">En ejecución desde hace %1$s</string>
+    <string name="gamedetail_menu_close_game">Cerrar juego</string>
+    <string name="gamedetail_menu_move_to_display">Mover a la pantalla %1$d</string>
+    <string name="gamedetail_running_frame_saved">Guardado %1$s</string>
+    <string name="gamedetail_footer_play_resume_game">Reanudar</string>
+    <string name="gamedetail_footer_play_closing_game">Guardando</string>
+    <string name="gamedetail_footer_close_game">Cerrar juego</string>
+    <string name="gamedetail_more_options_steam_backups">Copias de Steam Cloud</string>
+    <string name="gamedetail_steam_backups_title">Copias de Steam Cloud</string>
+    <string name="gamedetail_steam_backups_back_up_now">Hacer copia ahora</string>
+    <string name="gamedetail_steam_backups_backing_up">Haciendo copia&#8230;</string>
+    <string name="gamedetail_steam_backups_empty">No hay copias en este dispositivo</string>
+    <string name="gamedetail_steam_backups_load_failed">No se pudieron leer las copias de este dispositivo. Vuelve a abrir la lista.</string>
+    <string name="gamedetail_steam_backups_result_backed_up">Copia creada</string>
+    <string name="gamedetail_steam_backups_result_current">Ya está al día</string>
+    <string name="gamedetail_steam_backups_result_no_cloud_files">Steam Cloud no tiene archivos de este juego</string>
+    <string name="gamedetail_steam_backups_result_in_progress">Ya hay una copia en curso</string>
+    <string name="gamedetail_steam_backups_result_not_connected">Steam no está conectado. Inicia sesión en Steam e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_romm_signed_out">No hay ninguna cuenta de RomM iniciada. Inicia sesión en RomM e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_not_on_server">Este juego aún no está en RomM. Sincroniza la biblioteca e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_cloud_failed">No se pudo leer Steam Cloud. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_cache_failed">No se pudo guardar la copia en este dispositivo. Comprueba el espacio libre e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_upload_failed">Guardada en este dispositivo, no enviada a RomM. Comprueba la conexión con RomM e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_result_failed">La copia falló. Comprueba las conexiones con Steam y RomM e inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_delete_title">¿Eliminar copia?</string>
+    <string name="gamedetail_steam_backups_delete_message">Elimina la copia del %1$s de este dispositivo.</string>
+    <string name="gamedetail_steam_backups_delete_confirm">Eliminar</string>
+    <string name="gamedetail_steam_backups_delete_cancel">Cancelar</string>
+    <string name="gamedetail_steam_backups_delete_failed">No se pudo eliminar la copia. Inténtalo de nuevo.</string>
+    <string name="gamedetail_steam_backups_hint_delete">Eliminar</string>
+    <string name="gamedetail_steam_backups_delete_description">Eliminar copia</string>
 </resources>

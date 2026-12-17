@@ -32,6 +32,8 @@
     <string name="gamedetail_menu_play_button_download">Скачать</string>
     <string name="gamedetail_menu_play_button_progress_percent">%1$d%%</string>
     <string name="gamedetail_menu_play_button_waiting_for_server">Ожидание сервера…</string>
+    <string name="gamedetail_menu_play_button_retrying">Повторная попытка…</string>
+    <string name="gamedetail_menu_play_button_waiting_for_network">Ожидание сети…</string>
 
     <string name="gamedetail_menu_saves_syncing">Синхронизация...</string>
 
@@ -65,6 +67,7 @@
 
     <string name="gamedetail_footer_saves_syncing">Синхронизация...</string>
     <string name="gamedetail_footer_saves_sync">Синхро</string>
+    <string name="gamedetail_footer_saves_manage">Управление</string>
 
     <string name="gamedetail_footer_menu_unfavorite">Убрать из избранного</string>
     <string name="gamedetail_footer_menu_favorite">В избранное</string>
@@ -89,6 +92,7 @@
 
     <string name="gamedetail_section_description_heading">ОПИСАНИЕ</string>
     <string name="gamedetail_section_screenshots_heading">СКРИНШОТЫ</string>
+    <string name="gamedetail_section_screenshots_video_label">Видео геймплея</string>
     <string name="gamedetail_section_related_heading">ПОХОЖИЕ ИГРЫ</string>
     <string name="gamedetail_section_reviews_heading">ОТЗЫВЫ</string>
     <string name="gamedetail_section_achievements_heading">ДОСТИЖЕНИЯ</string>
@@ -147,11 +151,30 @@
     </plurals>
     <string name="gamedetail_achievement_list_footer_navigate">Навигация</string>
     <string name="gamedetail_achievement_list_footer_back">Назад</string>
+    <string name="gamedetail_achievement_list_footer_comments">Комментарии</string>
+    <string name="achievement_comments_heading">Комментарии</string>
+    <string name="achievement_comments_loading">Загрузка комментариев...</string>
+    <string name="achievement_comments_empty">К этому достижению пока никто не оставил комментариев.</string>
+    <string name="achievement_comments_unavailable">Не удалось связаться с RetroAchievements.</string>
+    <string name="achievement_comments_retry">Повторить</string>
+    <string name="achievement_comments_not_signed_in">Войдите в RetroAchievements в разделе Настройки, чтобы читать комментарии.</string>
+    <string name="achievement_comments_needs_key">Комментарии загружаются из RetroAchievements, и для них нужен ваш ключ веб-API.</string>
+    <string name="achievement_comments_key_rejected">RetroAchievements не принял сохранённый ключ веб-API.</string>
+    <string name="achievement_comments_open_settings">Добавить ключ веб-API</string>
+    <string name="achievement_comments_enter_key">Ввести ключ веб-API</string>
+    <string name="achievement_comments_key_field_label">Ключ веб-API</string>
+    <string name="achievement_comments_key_save">Сохранить</string>
+    <string name="achievement_comments_key_checking">Проверка ключа в RetroAchievements...</string>
+    <string name="achievement_comments_key_status_rejected">RetroAchievements не принял этот ключ.</string>
+    <string name="achievement_comments_key_status_unreachable">Не удалось связаться с RetroAchievements. Попробуйте ещё раз.</string>
+    <string name="achievement_comments_back">Назад</string>
 
     <string name="gamedetail_screenshot_viewer_position">%1$d / %2$d</string>
     <string name="gamedetail_screenshot_viewer_footer_navigate">Навигация</string>
     <string name="gamedetail_screenshot_viewer_footer_close">Закрыть</string>
     <string name="gamedetail_screenshot_viewer_footer_set_background">Сделать фоном</string>
+    <string name="gamedetail_screenshot_viewer_footer_play">Воспроизвести</string>
+    <string name="gamedetail_screenshot_viewer_footer_pause">Пауза</string>
 
     <string name="gamedetail_option_item_current_description">Текущий</string>
     <string name="gamedetail_option_item_value">[%1$s]</string>
@@ -191,7 +214,9 @@
     <string name="gamedetail_more_options_unlink_from_launcher">Отвязать от %1$s</string>
     <string name="gamedetail_more_options_unlink_launcher_fallback">Лаунчер</string>
     <string name="gamedetail_more_options_delete_download">Удалить загрузку</string>
+    <string name="gamedetail_more_options_delete_local_game">Удалить игру</string>
     <string name="gamedetail_more_options_remove_from_library">Удалить из библиотеки</string>
+    <string name="gamedetail_more_options_remove_original">Удалить исходный файл</string>
     <string name="gamedetail_more_options_show">Показать</string>
     <string name="gamedetail_more_options_hide">Скрыть</string>
 
@@ -248,6 +273,7 @@
     <string name="gamedetail_play_options_new_hardcore">Хардкор</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_online">Только онлайн, без состояний и читов</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_offline">Требуется подключение к интернету</string>
+    <string name="gamedetail_play_options_hardcore_softcore_notice">Действуют правила хардкора, но RetroAchievements засчитывает эти достижения как софткор, пока не одобрит Argosy для хардкора.</string>
 
     <string name="gamedetail_permission_storage_title">Требуется разрешение</string>
     <string name="gamedetail_permission_storage_message">Синхронизация сохранений включена, но разрешение на доступ к файлам не предоставлено. Предоставьте разрешение для синхронизации сохранений или отключите синхронизацию, чтобы продолжить.</string>
@@ -276,10 +302,15 @@
 
     <string name="gamedetail_core_picker_title">ВЫБОР ЯДРА</string>
     <string name="gamedetail_core_picker_subtitle">Ядра нужно сначала установить в RetroArch</string>
+    <string name="gamedetail_core_picker_no_save_sync_desc">Без синхронизации сохранений</string>
     <string name="gamedetail_core_picker_platform_default">Использовать значение платформы по умолчанию</string>
 
     <string name="gamedetail_emulator_picker_title">ВЫБОР ЭМУЛЯТОРА</string>
     <string name="gamedetail_emulator_picker_platform_default">Использовать значение платформы по умолчанию</string>
+    <string name="gamedetail_emulator_picker_other_app">Другое приложение...</string>
+    <string name="gamedetail_emulator_picker_other_app_subtitle">Запускать эту игру любым установленным приложением</string>
+    <string name="gamedetail_app_picker_title">Запускать %1$s через</string>
+    <string name="gamedetail_app_picker_intro">Выберите любое установленное приложение для этой игры. Остальные игры платформы сохранят свой эмулятор.</string>
     <string name="gamedetail_emulator_picker_builtin_core_build">%1$s (сборка от %2$s)</string>
 
     <string name="gamedetail_variant_picker_title">ВЫБОР ВАРИАНТА</string>
@@ -314,6 +345,14 @@
     <string name="gamedetail_file_picker_footer_confirm">Подтвердить</string>
     <string name="gamedetail_file_picker_expand_description">Развернуть</string>
     <string name="gamedetail_file_picker_collapse_description">Свернуть</string>
+    <string name="gamedetail_file_picker_footer_fold">Развернуть / Свернуть</string>
+    <string name="gamedetail_file_picker_folder_select_description">Выбрать всё в папке</string>
+    <plurals name="gamedetail_file_picker_folder_file_count">
+        <item quantity="one">%1$d файл</item>
+        <item quantity="few">%1$d файла</item>
+        <item quantity="many">%1$d файлов</item>
+        <item quantity="other">%1$d файла</item>
+    </plurals>
     <string name="gamedetail_file_picker_pending_remove">Будет удалён</string>
     <string name="gamedetail_file_picker_pending_add">Будет загружен</string>
     <string name="gamedetail_file_picker_on_device">На устройстве</string>
@@ -373,6 +412,8 @@
     <string name="gamedetail_speedrun_empty_suffix">чтобы создать её, или импортируйте из сообщества.</string>
     <string name="gamedetail_speedrun_category_summary">%1$d сегментов · %2$d попыток</string>
     <string name="gamedetail_speedrun_import_row">Импортировать сплиты...</string>
+    <string name="gamedetail_speedrun_new_category_row">Новая категория</string>
+    <string name="gamedetail_speedrun_add_segment_row">Добавить сегмент</string>
     <string name="gamedetail_speedrun_import_loading_title">Поиск...</string>
     <string name="gamedetail_speedrun_import_loading_message">Поиск категорий на therun.gg и speedrun.com</string>
     <string name="gamedetail_speedrun_import_importing_title">Импорт...</string>
@@ -391,8 +432,7 @@
     <string name="gamedetail_speedrun_source_speedruncom">speedrun.com · только название</string>
     <string name="gamedetail_speedrun_prompt_confirm">Подтвердить</string>
     <string name="gamedetail_speedrun_prompt_cancel">Отмена</string>
-    <string name="gamedetail_speedrun_prompt_placeholder">Название</string>
-    <string name="gamedetail_speedrun_confirm_delete_title">Удалить \"%1$s\"?</string>
+    <string name="gamedetail_speedrun_prompt_placeholder">Название</string>    <string name="gamedetail_speedrun_confirm_delete_title">Удалить \"%1$s\"?</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_delete">Удалить</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_cancel">Отмена</string>
     <string name="gamedetail_speedrun_confirm_delete_category_message">Это удалит категорию, её сегменты и все записанные попытки.</string>
@@ -457,6 +497,7 @@
     <string name="gamedetail_notice_redownload_started">Повторная загрузка началась</string>
     <string name="gamedetail_notice_apk_install_failed">Не удалось установить APK</string>
     <string name="gamedetail_notice_download_deleted">Загрузка удалена</string>
+    <string name="gamedetail_notice_game_deleted">Игра удалена</string>
     <string name="gamedetail_notice_removed_from_library">Удалено из библиотеки</string>
     <string name="gamedetail_notice_remove_failed">Не удалось удалить эту игру</string>
     <string name="gamedetail_notice_game_data_refreshed">Данные игры обновлены</string>
@@ -544,4 +585,40 @@
     <string name="gamedetail_per_game_gpu_driver_reason_core_unknown">этом ядре</string>
     <string name="gamedetail_per_game_gpu_driver_reason_backend">Действует, когда рендерер Vulkan</string>
     <string name="gamedetail_per_game_gpu_driver_reason_device">Свои драйверы требуют GPU Adreno</string>
+    <string name="gamedetail_menu_play_button_resume_game">Продолжить</string>
+    <string name="gamedetail_menu_play_button_saving">Сохранение</string>
+    <string name="gamedetail_menu_play_sub_running">Запущена</string>
+    <string name="gamedetail_menu_play_sub_running_in">Запущена в %1$s</string>
+    <string name="gamedetail_menu_play_sub_closing">Игра закрывается</string>
+    <string name="gamedetail_menu_play_sub_running_with_time">В игре %1$s</string>
+    <string name="gamedetail_menu_close_game">Закрыть игру</string>
+    <string name="gamedetail_menu_move_to_display">Перенести на дисплей %1$d</string>
+    <string name="gamedetail_running_frame_saved">Сохранено %1$s</string>
+    <string name="gamedetail_footer_play_resume_game">Продолжить</string>
+    <string name="gamedetail_footer_play_closing_game">Сохранение</string>
+    <string name="gamedetail_footer_close_game">Закрыть игру</string>
+    <string name="gamedetail_more_options_steam_backups">Резервные копии Steam Cloud</string>
+    <string name="gamedetail_steam_backups_title">Резервные копии Steam Cloud</string>
+    <string name="gamedetail_steam_backups_back_up_now">Создать копию сейчас</string>
+    <string name="gamedetail_steam_backups_backing_up">Создание копии&#8230;</string>
+    <string name="gamedetail_steam_backups_empty">На этом устройстве нет резервных копий</string>
+    <string name="gamedetail_steam_backups_load_failed">Не удалось прочитать резервные копии на этом устройстве. Откройте список заново.</string>
+    <string name="gamedetail_steam_backups_result_backed_up">Копия создана</string>
+    <string name="gamedetail_steam_backups_result_current">Уже актуально</string>
+    <string name="gamedetail_steam_backups_result_no_cloud_files">В Steam Cloud нет файлов этой игры</string>
+    <string name="gamedetail_steam_backups_result_in_progress">Резервное копирование уже выполняется</string>
+    <string name="gamedetail_steam_backups_result_not_connected">Steam не подключён. Войдите в Steam и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_romm_signed_out">Нет входа в аккаунт RomM. Войдите в RomM и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_not_on_server">Этой игры ещё нет в RomM. Синхронизируйте библиотеку и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_cloud_failed">Не удалось прочитать Steam Cloud. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_cache_failed">Не удалось сохранить копию на этом устройстве. Проверьте свободное место и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_upload_failed">Копия сохранена на этом устройстве, но не отправлена в RomM. Проверьте подключение к RomM и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_result_failed">Не удалось создать копию. Проверьте подключение к Steam и RomM и попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_delete_title">Удалить копию?</string>
+    <string name="gamedetail_steam_backups_delete_message">Удаляет копию от %1$s с этого устройства.</string>
+    <string name="gamedetail_steam_backups_delete_confirm">Удалить</string>
+    <string name="gamedetail_steam_backups_delete_cancel">Отмена</string>
+    <string name="gamedetail_steam_backups_delete_failed">Не удалось удалить копию. Попробуйте ещё раз.</string>
+    <string name="gamedetail_steam_backups_hint_delete">Удалить</string>
+    <string name="gamedetail_steam_backups_delete_description">Удалить копию</string>
 </resources>

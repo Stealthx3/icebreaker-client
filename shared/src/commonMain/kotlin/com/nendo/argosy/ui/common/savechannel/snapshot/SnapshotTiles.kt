@@ -276,7 +276,7 @@ internal fun SnapshotNewSaveTile(isFocused: Boolean, onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = null,
-                tint = if (isFocused) theme.focusAccent else theme.textDim,
+                tint = if (isFocused) theme.accentInk else theme.textDim,
                 modifier = Modifier.size(Dimens.iconXl)
             )
         }
@@ -312,7 +312,7 @@ private fun StackedThumb(tile: SnapshotTileUi, coverPath: String?) {
         if (tile.isDeviceChannel) {
             SnapshotOverlayBadge(
                 text = stringResource(R.string.save_channels_tile_chip_this_device),
-                color = theme.focusAccent,
+                color = theme.accentInk,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(top = offset + Dimens.spacingXs, start = Dimens.spacingXs)
@@ -380,7 +380,7 @@ internal fun SnapshotCard(
             if (card.isCurrent) {
                 SnapshotOverlayBadge(
                     text = stringResource(R.string.save_channels_card_badge_current),
-                    color = theme.focusAccent,
+                    color = theme.accentInk,
                     modifier = Modifier.align(Alignment.TopStart).padding(Dimens.spacingXs)
                 )
             }
@@ -433,7 +433,7 @@ internal fun SnapshotCardBadges(card: SnapshotCardUi, hardcoreColor: Color, show
             SnapshotChip(stringResource(R.string.save_channels_card_badge_older_client), theme.textDim, outlined = true)
         }
         if (current) {
-            SnapshotChip(stringResource(R.string.save_channels_card_badge_current), theme.focusAccent)
+            SnapshotChip(stringResource(R.string.save_channels_card_badge_current), theme.accentInk)
         }
         if (card.isBranch) {
             SnapshotChip(stringResource(R.string.save_channels_card_badge_branch), theme.textDim, outlined = true)
@@ -509,7 +509,7 @@ internal fun SnapshotBackupRow(
         Text(
             text = stringResource(R.string.save_channels_backup_action_copy_to),
             style = MaterialTheme.typography.labelMedium,
-            color = if (isFocused) theme.focusAccent else theme.textDim
+            color = if (isFocused) theme.accentInk else theme.textDim
         )
     }
 }

@@ -20,4 +20,12 @@ actual object RootShell {
     actual fun execute(command: String): kotlin.Result<String?> = kotlin.Result.failure(UnsupportedOperationException("not available on desktop"))
 
     actual fun run(context: Context, body: String): Result? = null
+
+    actual var enabledRoot: RootCommandRunner? = null
+        private set
+
+    actual var appDataShell: AppDataShell? = null
+        private set
 }
+
+actual interface AppDataShell

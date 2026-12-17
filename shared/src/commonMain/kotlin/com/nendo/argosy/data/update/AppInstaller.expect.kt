@@ -34,7 +34,4 @@ expect class AppInstaller {
 
     fun installApk(context: Context, apkFile: File)
 
-    fun getApkCacheFile(context: Context, version: String): File
-
-    fun clearCachedApks(context: Context)
 }

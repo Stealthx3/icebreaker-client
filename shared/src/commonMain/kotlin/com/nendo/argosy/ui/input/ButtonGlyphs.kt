@@ -6,10 +6,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.nendo.argosy.core.input.ActivePad
 import com.nendo.argosy.core.input.ControllerDetector
+import com.nendo.argosy.core.input.ControllerProfile
 import com.nendo.argosy.core.input.DetectedLayout
 import com.nendo.argosy.data.preferences.NavigationButtonMaps
 import com.nendo.argosy.data.preferences.UserPreferences
+import com.nendo.argosy.ui.components.InputButton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,7 +22,30 @@ data class ButtonGlyphSwaps(
     val startSelect: Boolean
 )
 
-fun UserPreferences.buttonGlyphSwaps(detected: DetectedLayout?): ButtonGlyphSwaps {
+enum class ControllerPosition { TOP, LEFT, RIGHT, BOTTOM, MENU_LEFT, MENU_RIGHT }
+
+private val POSITIONED_BUTTONS = listOf(
+    InputButton.A, InputButton.B, InputButton.X, InputButton.Y, InputButton.START, InputButton.SELECT
+)
+
+/**
+ * The physical position an intent button sits at under [swaps], or null for a button with no face
+ * or menu position. The one home of the swap mapping: glyphs and the controller diagram both read it.
+ */
+fun InputButton.positionUnder(swaps: ButtonGlyphSwaps): ControllerPosition? = when (this) {
+    InputButton.A -> if (swaps.ab) ControllerPosition.RIGHT else ControllerPosition.BOTTOM
+    InputButton.B -> if (swaps.ab) ControllerPosition.BOTTOM else ControllerPosition.RIGHT
+    InputButton.X -> if (swaps.xy) ControllerPosition.TOP else ControllerPosition.LEFT
+    InputButton.Y -> if (swaps.xy) ControllerPosition.LEFT else ControllerPosition.TOP
+    InputButton.START -> if (swaps.startSelect) ControllerPosition.MENU_LEFT else ControllerPosition.MENU_RIGHT
+    InputButton.SELECT -> if (swaps.startSelect) ControllerPosition.MENU_RIGHT else ControllerPosition.MENU_LEFT
+    else -> null
+}
+
+fun ControllerPosition.intentButton(swaps: ButtonGlyphSwaps): InputButton =
+    POSITIONED_BUTTONS.first { it.positionUnder(swaps) == this }
+
+fun ControllerProfile.buttonGlyphSwaps(detected: DetectedLayout?): ButtonGlyphSwaps {
     val nintendo = ControllerDetector.isNintendoLayout(controllerLayout, detected)
     return ButtonGlyphSwaps(
         ab = nintendo xor swapAB,
@@ -27,6 +53,9 @@ fun UserPreferences.buttonGlyphSwaps(detected: DetectedLayout?): ButtonGlyphSwap
         startSelect = swapStartSelect
     )
 }
+
+fun UserPreferences.buttonGlyphSwaps(pad: ActivePad): ButtonGlyphSwaps =
+    controllerProfiles.forController(pad.controllerId).buttonGlyphSwaps(pad.layout)
 
 /**
  * The active controller's navigation remap as the footer glyphs see it. [physicalFor] turns a
@@ -42,30 +71,32 @@ data class ButtonGlyphRemap(
     fun physicalFor(keyCode: Int): Int = controller?.let { maps.physicalFor(it, keyCode) } ?: keyCode
 }
 
-fun UserPreferences.buttonGlyphRemap(detected: DetectedLayout?, controller: String?): ButtonGlyphRemap =
-    ButtonGlyphRemap(
+fun UserPreferences.buttonGlyphRemap(pad: ActivePad, controller: String?): ButtonGlyphRemap {
+    val layout = controllerProfiles.forController(pad.controllerId).controllerLayout
+    return ButtonGlyphRemap(
         controller = controller,
         maps = navigationButtonMaps,
-        nintendo = ControllerDetector.isNintendoLayout(controllerLayout, detected),
-        layout = controllerLayout
+        nintendo = ControllerDetector.isNintendoLayout(layout, pad.layout),
+        layout = layout
     )
+}
 
 val LocalButtonGlyphRemap = staticCompositionLocalOf { ButtonGlyphRemap() }
 
 /**
  * Supplies the glyph swap locals to [content] for a surface that is not hosted inside `ArgosyApp`.
- * [detectedLayout] is the active controller's layout.
+ * [activePad] is the pad that last sent input.
  */
 @Composable
 fun ProvideButtonGlyphs(
     preferences: Flow<UserPreferences>,
-    detectedLayout: StateFlow<DetectedLayout?>,
+    activePad: StateFlow<ActivePad>,
     content: @Composable () -> Unit
 ) {
     val prefs by preferences.collectAsState(initial = null)
-    val layout by detectedLayout.collectAsState()
-    val swaps = remember(prefs, layout) {
-        prefs?.buttonGlyphSwaps(layout)
+    val pad by activePad.collectAsState()
+    val swaps = remember(prefs, pad) {
+        prefs?.buttonGlyphSwaps(pad)
             ?: ButtonGlyphSwaps(ab = false, xy = false, startSelect = false)
     }
     CompositionLocalProvider(

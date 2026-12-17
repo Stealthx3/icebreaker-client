@@ -1,13 +1,44 @@
 package com.nendo.argosy.libretro.shader
 
+import com.nendo.argosy.ui.input.InputHandler
+import com.nendo.argosy.ui.components.TextEntryRow
 import com.nendo.argosy.platform.PlatformBitmap as Bitmap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 
-actual class ShaderChainManager actual constructor(shaderRegistry: ShaderRegistry, shaderDownloader: ShaderDownloader, previewRenderer: ShaderPreviewRenderer, scope: CoroutineScope, previewInputProvider: suspend () -> Bitmap?, onChainChanged: ((ShaderChainConfig) -> Unit)?) {
+actual class ShaderChainManager actual constructor(
+    private val shaderRegistry: ShaderRegistry,
+    shaderDownloader: ShaderDownloader,
+    previewRenderer: ShaderPreviewRenderer,
+    scope: CoroutineScope,
+    previewInputProvider: suspend () -> Bitmap?,
+    sourceStore: ShaderSourceStore,
+    canImportFiles: Boolean,
+    onChainChanged: ((ShaderChainConfig) -> Unit)?
+) {
+    actual val pickerInputHandler: InputHandler = object : InputHandler {}
+
+    actual fun navigateBackInShaderPicker() = Unit
+
+    actual fun moveSourceEntryRow(row: TextEntryRow) = Unit
+
+    actual fun moveSourceEntryButton(delta: Int) = Unit
+
+    actual fun confirmSourceEntry() = Unit
+
+    actual fun closeSourceEntry() = Unit
+
+    actual fun requestRemoveFocusedSource(): Boolean = false
+
+    actual fun moveSourceRemovalFocus(delta: Int) = Unit
+
+    actual fun confirmSourceRemovalSelection() = Unit
+
+    actual fun cancelSourceRemoval() = Unit
+
     actual companion object {}
 
-    actual fun getShaderRegistry(): ShaderRegistry = TODO("desktop: getShaderRegistry")
+    actual fun getShaderRegistry(): ShaderRegistry = shaderRegistry
 
     actual fun loadChain(chainJson: String) {
     }

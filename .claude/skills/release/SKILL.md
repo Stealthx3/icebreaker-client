@@ -141,7 +141,25 @@ When promoting beta to stable:
 - No technical jargon unless necessary
 - If you need multiple sentences, the note is too detailed
 
-### 5. Examples
+### 5. Phrasing calibration (owner corrections, 3.2.0)
+- Name the change, not how it works: "New custom grid edit mode", "Redesigned notifications".
+  No controls ("hold A"), no comparisons ("instead of the options menu"), no mechanics.
+- Precise scope, never vague: name the one layout or screen it applies to ("custom grid", not
+  "Home"); no stand-ins like "lists" or "tiles appear sooner".
+- About 8 words. Feature lines name the feature; fix lines are "Fix <thing> <doing wrong thing>".
+- "(experimental)" means the maintainer is not fully confident the functionality works. Ask
+  which features get it; never infer it from "new" or "third-party".
+- A topic the owner wants minimised gets one line, usually its fix.
+- New vs redesigned: something that already shipped and changed shape is "Redesigned X" under
+  Improvements, not a New Feature. Check `git log <last-tag>` history before calling anything new.
+- Before / after:
+  - "Hold A on a Home tile to edit the grid in place: move and resize tiles..." -> "New custom grid edit mode (experimental)"
+  - "Notifications as a capsule on the nearest screen edge, with the game's cover" -> "Redesigned notifications"
+  - "Home tiles appear right after the startup screen" -> "Faster custom grid loading at startup"
+- Process: show one complete draft. On feedback, change only the flagged lines, and recheck
+  every other line against these rules before re-posting.
+
+### 6. Examples
 
 **BAD (too granular):**
 ```
@@ -211,6 +229,10 @@ When promoting beta to stable:
     and get the user's explicit approval of the exact wording in chat -- release-note
     wording requires that approval before ANY `gh release create` or `gh release edit`
     runs; showing a draft in chat is not approval
+11a. Write the approved notes to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+    for IzzyOnDroid: plain `- ` bullets, no `##` headers, at most 500 characters (trim the
+    least important bullets, never reword an approved one beyond shortening). Commit it on main
+    before the push in step 13: `git commit -m "Changelog for vX.Y.Z"`.
 12. Review wiki with the user for this release (see "Wiki Review" below)
 13. Push commits and tags: `git push && git push --tags`
 14. Create GitHub release (asset paths MUST carry the full

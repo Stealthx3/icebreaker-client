@@ -39,7 +39,8 @@ class SteamLauncherAvailabilityTest {
         steamIgdbResolver = mockk(relaxed = true),
         steamPathResolver = mockk(relaxed = true),
         storagePrefs = mockk(relaxed = true),
-        gameNativeStoreSync = mockk(relaxed = true)
+        gameNativeStoreSync = mockk(relaxed = true),
+        steamConnection = mockk(relaxed = true)
     )
 
     @Test
@@ -65,10 +66,10 @@ class SteamLauncherAvailabilityTest {
         val after = delegate.state.value
 
         assertFalse(after.gnInstalled)
+        assertTrue(after.droidDeckInstalled)
         assertEquals(listOf(DroidDeckLauncher.packageName), after.installedLaunchers.map { it.packageName })
         assertTrue(after.notInstalledLaunchers.any { it.emulatorId == "gamenative" })
         assertEquals(before.copy(
-            gnInstalled = false,
             installedLaunchers = after.installedLaunchers,
             notInstalledLaunchers = after.notInstalledLaunchers
         ), after)

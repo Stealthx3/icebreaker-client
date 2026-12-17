@@ -1,5 +1,6 @@
 package com.nendo.argosy.platform.image
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.nendo.argosy.platform.PlatformContext
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -28,6 +29,8 @@ import com.nendo.argosy.platform.resources
 
 expect class PlatformImageLoader {
     fun enqueue(request: ImageRequest)
+
+    suspend fun loadBitmap(request: ImageRequest): ImageBitmap?
 }
 
 expect val PlatformContext.imageLoader: PlatformImageLoader

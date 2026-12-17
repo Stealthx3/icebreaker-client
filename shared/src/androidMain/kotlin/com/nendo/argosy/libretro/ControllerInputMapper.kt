@@ -13,6 +13,7 @@ actual class ControllerInputMapper : KeyMapper {
     private var extendedMappings: Map<String, Map<InputSource, Int>> = emptyMap()
     private val activeAnalogDirections = mutableMapOf<String, MutableSet<InputSource.AnalogDirection>>()
     private var portResolver: ((InputDevice) -> Int)? = null
+    var platformSlug: String? = null
 
     actual fun setPortResolver(resolver: (InputDevice) -> Int) {
         portResolver = resolver
@@ -32,12 +33,20 @@ actual class ControllerInputMapper : KeyMapper {
     }
 
     override fun mapKey(device: InputDevice, keyCode: Int): Int =
-        resolveMappedKey(extendedMappings[controllerIdOf(device)], keyCode)
+        resolveMappedKey(mappingFor(device), keyCode, platformSlug)
+
+    private fun mappingFor(device: InputDevice): Map<InputSource, Int>? {
+        val controllerId = controllerIdOf(device)
+        extendedMappings[controllerId]?.let { return it }
+        if (device.vendorId == 0 && device.productId == 0) return null
+        val model = "${device.vendorId}:${device.productId}:"
+        return extendedMappings.entries.firstOrNull { it.key.startsWith(model) }?.value
+    }
 
     actual fun processMotionEvent(event: MotionEvent): List<SyntheticKeyEvent> {
         val device = event.device ?: return emptyList()
         val controllerId = controllerIdOf(device)
-        val mapping = extendedMappings[controllerId] ?: return emptyList()
+        val mapping = mappingFor(device) ?: return emptyList()
 
         val port = portResolver?.invoke(device) ?: 0
         val results = mutableListOf<SyntheticKeyEvent>()
@@ -82,7 +91,7 @@ actual class ControllerInputMapper : KeyMapper {
     }
 
     actual fun hasAnalogMappingForAxis(device: InputDevice, axis: Int): Boolean {
-        val mapping = extendedMappings[controllerIdOf(device)] ?: return false
+        val mapping = mappingFor(device) ?: return false
         return mapping.keys.any { it is InputSource.AnalogDirection && it.axis == axis }
     }
 
@@ -91,7 +100,7 @@ actual class ControllerInputMapper : KeyMapper {
      * was resolved or the key is unbound within it.
      */
     actual fun retroButtonFor(device: InputDevice, keyCode: Int): Int? =
-        extendedMappings[controllerIdOf(device)]
+        mappingFor(device)
             ?.takeIf { it.isNotEmpty() }
             ?.get(InputSource.Button(keyCode))
 
@@ -105,19 +114,16 @@ actual class ControllerInputMapper : KeyMapper {
 
     actual companion object {
         /**
-         * A resolved mapping is the complete binding set for that controller, so a bindable button
-         * the user left unbound must reach the core as nothing at all; the raw keycode would hand
-         * the core the button's default meaning and make every cleared binding a no-op. Two cases
-         * keep their defaults instead: a null or empty mapping, which means no binding set was
-         * resolved at all rather than an empty one, and a keycode outside
-         * [InputPresets.BINDABLE_KEYCODES], which the editor never offered the user any control
-         * over.
+         * The core button [keyCode] sends, or nothing for a bindable button the user left unbound. Defaults
+         * apply only with a null or empty [mapping] and to keycodes outside [InputPresets.BINDABLE_KEYCODES].
+         * An unbound C or Z goes to the button [platformSlug] labels so ([InputPresets.sixButtonTarget]).
          */
-        actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int): Int {
+        actual fun resolveMappedKey(mapping: Map<InputSource, Int>?, keyCode: Int, platformSlug: String?): Int {
+            val bound = mapping?.get(InputSource.Button(keyCode))
+            if (bound != null) return retroButtonToAndroidKeyCode(bound)
+            InputPresets.sixButtonTarget(keyCode, platformSlug)?.let { return retroButtonToAndroidKeyCode(it) }
             if (mapping.isNullOrEmpty()) return keyCode
-            val retroButton = mapping[InputSource.Button(keyCode)]
-                ?: return if (keyCode in InputPresets.BINDABLE_KEYCODES) KeyEvent.KEYCODE_UNKNOWN else keyCode
-            return retroButtonToAndroidKeyCode(retroButton)
+            return if (keyCode in InputPresets.BINDABLE_KEYCODES) KeyEvent.KEYCODE_UNKNOWN else keyCode
         }
 
         actual fun retroButtonToAndroidKeyCode(retroButton: Int): Int {

@@ -1,16 +1,21 @@
 package com.nendo.argosy.libretro
 
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import com.nendo.argosy.shared.R
+import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.data.local.entity.CoreInputMode
 import com.nendo.argosy.data.local.entity.HotkeyAction
 import com.nendo.argosy.libretro.ui.NetplayMenuRole
+import com.nendo.argosy.ui.notification.InGameNotice
+import com.nendo.argosy.ui.notification.NotificationSeverity
 import com.swordfish.libretrodroid.GLRetroView
 
 class HotkeyDispatcher(
-    private val saveStateManager: SaveStateManager,
     private val videoSettings: VideoSettingsManager,
     private val hotkeyManager: HotkeyManager,
     private val getRetroView: () -> GLRetroView,
-    private val showToast: (String) -> Unit,
+    private val showNotice: (InGameNotice) -> Unit,
     private val isHardcoreMode: () -> Boolean,
     private val canSerialize: () -> Boolean,
     private val isNetplayInSession: () -> Boolean,
@@ -19,17 +24,18 @@ class HotkeyDispatcher(
     private val onFastForwardChanged: (Boolean) -> Unit,
     private val onRewindChanged: (Boolean) -> Unit,
     private val onResetGame: () -> Unit,
-    private val onAutoSaveState: () -> Unit,
+    private val onQuickSuspend: () -> Unit,
     private val onCycleCoreOption: (String, Int, List<String>) -> Unit,
     private val onSendCoreInput: (Int, CoreInputMode) -> Unit,
-    private val onQuit: () -> Unit,
     private val onSpeedrunSplit: () -> Unit,
     private val onSpeedrunUndoSplit: () -> Unit,
     private val onSpeedrunSkipSplit: () -> Unit,
     private val onSpeedrunToggleTimer: () -> Unit,
     private val onSpeedrunResetTimer: () -> Unit,
     private val onStepSunLevel: (Int) -> Unit,
-    private val onRecenterGyroAim: () -> Unit
+    private val onRecenterGyroAim: () -> Unit,
+    private val quickSave: (screenshot: Bitmap?, onResult: (Boolean) -> Unit) -> Unit,
+    private val quickLoad: (onResult: (Boolean) -> Unit) -> Unit
 ) {
     fun dispatch(config: HotkeyManager.HotkeyConfig): Boolean {
         when (config.action) {
@@ -40,19 +46,31 @@ class HotkeyDispatcher(
             }
             HotkeyAction.QUICK_SAVE -> {
                 if (isNetplayInSession() && getNetplayRole() != NetplayMenuRole.Host) {
-                    showToast("Save states disabled during netplay")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quicksave_netplay_title,
+                        R.string.ingame_hotkey_quicksave_netplay_body
+                    )
                 } else if (isHardcoreMode()) {
-                    showToast("Save states disabled in Hardcore mode")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quicksave_hardcore_title,
+                        R.string.ingame_hotkey_quicksave_hardcore_body
+                    )
                 } else if (!canSerialize()) {
-                    showToast("Save states unavailable for this core")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quicksave_unsupported_title,
+                        R.string.ingame_hotkey_quicksave_unsupported_body
+                    )
                 } else {
-                    val rv = getRetroView()
-                    val stateData = try { rv.serializeState() } catch (_: Exception) { null }
-                    val bitmap = try { rv.captureRawFrame() } catch (_: Exception) { null }
-                    if (stateData != null && saveStateManager.performQuickSave(stateData, bitmap)) {
-                        showToast("State saved")
-                    } else {
-                        showToast("Failed to save state")
+                    val bitmap = try { getRetroView().captureRawFrame() } catch (_: Exception) { null }
+                    quickSave(bitmap) { saved ->
+                        if (saved) {
+                            notify(NotificationSeverity.SUCCESS, R.string.ingame_hotkey_quicksave_success_title)
+                        } else {
+                            notify(NotificationSeverity.ERROR, R.string.ingame_hotkey_quicksave_failure_title)
+                        }
                     }
                 }
                 hotkeyManager.clearState()
@@ -60,16 +78,30 @@ class HotkeyDispatcher(
             }
             HotkeyAction.QUICK_LOAD -> {
                 if (isNetplayInSession()) {
-                    showToast("Save states disabled during netplay")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quickload_netplay_title,
+                        R.string.ingame_hotkey_quickload_netplay_body
+                    )
                 } else if (isHardcoreMode()) {
-                    showToast("Save states disabled in Hardcore mode")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quickload_hardcore_title,
+                        R.string.ingame_hotkey_quickload_hardcore_body
+                    )
                 } else if (!canSerialize()) {
-                    showToast("Save states unavailable for this core")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_quickload_unsupported_title,
+                        R.string.ingame_hotkey_quickload_unsupported_body
+                    )
                 } else {
-                    if (saveStateManager.performQuickLoad(getRetroView())) {
-                        showToast("State loaded")
-                    } else {
-                        showToast("Failed to load state")
+                    quickLoad { loaded ->
+                        if (loaded) {
+                            notify(NotificationSeverity.SUCCESS, R.string.ingame_hotkey_quickload_success_title)
+                        } else {
+                            notify(NotificationSeverity.ERROR, R.string.ingame_hotkey_quickload_failure_title)
+                        }
                     }
                 }
                 hotkeyManager.clearState()
@@ -83,7 +115,11 @@ class HotkeyDispatcher(
             HotkeyAction.REWIND -> {
                 if (isNetplayInSession()) return true
                 if (isHardcoreMode()) {
-                    showToast("Rewind disabled in Hardcore mode")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_rewind_hardcore_title,
+                        R.string.ingame_hotkey_rewind_hardcore_body
+                    )
                     return true
                 }
                 if (videoSettings.rewindEnabled) {
@@ -92,14 +128,16 @@ class HotkeyDispatcher(
                 return true
             }
             HotkeyAction.QUICK_SUSPEND -> {
-                onAutoSaveState()
-                saveStateManager.saveSram(getRetroView())
-                onQuit()
+                onQuickSuspend()
                 return true
             }
             HotkeyAction.RESET_GAME -> {
                 if (isNetplayInSession()) {
-                    showToast("Reset disabled during netplay")
+                    notify(
+                        NotificationSeverity.WARNING,
+                        R.string.ingame_hotkey_reset_netplay_title,
+                        R.string.ingame_hotkey_reset_netplay_body
+                    )
                     return true
                 }
                 onResetGame()
@@ -159,5 +197,15 @@ class HotkeyDispatcher(
                 return true
             }
         }
+    }
+
+    private fun notify(severity: NotificationSeverity, @StringRes title: Int, @StringRes body: Int? = null) {
+        showNotice(
+            InGameNotice(
+                severity = severity,
+                title = NotificationText.Res(title),
+                body = body?.let { NotificationText.Res(it) }
+            )
+        )
     }
 }

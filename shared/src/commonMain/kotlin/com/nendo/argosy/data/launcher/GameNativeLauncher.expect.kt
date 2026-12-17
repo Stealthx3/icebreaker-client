@@ -17,4 +17,6 @@ expect object GameNativeLauncher : SteamLauncher {
     fun createCustomGameLaunchIntent(appId: Int): Intent
 
     fun createSourcedLaunchIntent(appId: Int, gameSource: String): Intent
+
+    val registryId: String
 }

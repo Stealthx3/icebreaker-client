@@ -1,13 +1,8 @@
 package com.nendo.argosy.ui.components
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
@@ -15,8 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,11 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,6 +63,7 @@ import com.nendo.argosy.ui.components.boxart.GradientBorderOverlay
 import com.nendo.argosy.ui.components.boxart.GradientMaskShape
 import com.nendo.argosy.ui.components.boxart.InnerEffectShape
 import com.nendo.argosy.ui.components.boxart.glassColorFilterFor
+import com.nendo.argosy.ui.components.boxart.rememberShineSweep
 import androidx.compose.ui.layout.ContentScale
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.res.ArgosyR as R
@@ -99,6 +90,8 @@ import com.nendo.argosy.data.preferences.BoxArtBorderStyle
 import com.nendo.argosy.data.preferences.BoxArtInnerEffect
 import com.nendo.argosy.data.preferences.NewBadgePlacement
 import com.nendo.argosy.data.preferences.SystemIconPosition
+import com.nendo.argosy.ui.common.LocalRunningGames
+import com.nendo.argosy.ui.common.rememberBox3dImageModel
 import com.nendo.argosy.ui.common.rememberFileImageModel
 import com.nendo.argosy.ui.screens.home.GameDownloadIndicator
 import com.nendo.argosy.ui.screens.home.HomeGameUi
@@ -128,12 +121,15 @@ fun GameCard(
     scaleOverride: Float? = null,
     alphaOverride: Float? = null,
     saturationOverride: Float? = null,
-    useBoxArt: Boolean = false
+    useBoxArt: Boolean = false,
+    showRunningMark: Boolean = true
 ) {
     val hover = rememberHoverFocus()
     val hoverScale = if (hover.isHovered && !isFocused) minOf(focusScale, ComponentDefaults.Focus.scaleFocused) else focusScale
     val isFocused = isFocused || hover.isHovered
     val boxArtStyle = LocalBoxArtStyle.current
+    val runningGame = if (showRunningMark) LocalRunningGames.current.markFor(game.id) else null
+    val runningMark = runningGame?.takeUnless { downloadIndicator.isShown }
     val resolvedArt = com.nendo.argosy.ui.common.rememberResolvedArt(game.id)
     val resolvedCoverPath = resolvedArt?.coverPath ?: game.coverPath
     val effectiveCoverPath = (coverPathOverride ?: resolvedCoverPath).orEmpty()
@@ -289,18 +285,9 @@ fun GameCard(
             effectiveBadgePosition = effectiveBadgePosition
         )
 
-        val shineTransition = if (innerEffect == BoxArtInnerEffect.SHINE && (useGlassBorder || useGradientBorder)) {
-            rememberInfiniteTransition(label = "innerShine")
-        } else null
-        val sweepOffset by shineTransition?.animateFloat(
-            initialValue = -0.5f,
-            targetValue = 1.5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "shine"
-        ) ?: remember { mutableStateOf(0f) }
+        val sweepOffset by rememberShineSweep(
+            innerEffect == BoxArtInnerEffect.SHINE && (useGlassBorder || useGradientBorder)
+        )
 
         val box3dBody: @Composable (@Composable () -> Unit) -> Unit = { art ->
             Box(
@@ -322,7 +309,7 @@ fun GameCard(
             when (route) {
                 BoxArtRoute.SPINE_RENDER, BoxArtRoute.BOX_3D_IMAGE -> box3dBody {
                     AsyncImage(
-                        model = rememberFileImageModel(box3dImagePath),
+                        model = rememberBox3dImageModel(box3dImagePath),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         colorFilter = saturationColorFilter,
@@ -360,7 +347,13 @@ fun GameCard(
             }
         }
 
+        val tabAtBottom = boxArtStyle.platformIndicatorStyle == com.nendo.argosy.data.preferences.PlatformIndicatorStyle.TAB &&
+            (boxArtStyle.systemIconPosition == SystemIconPosition.BOTTOM_LEFT ||
+             boxArtStyle.systemIconPosition == SystemIconPosition.BOTTOM_RIGHT)
+        val isRunning = runningGame != null
+
         if (spineActive) {
+            val spineAtBottom = boxArtStyle.systemIconPosition.spineEdge(boxArtStyle.aspectRatio) == SpineEdge.BOTTOM
             PlatformSpinePlacement(
                 platformDisplayName = game.platformSlug,
                 platformSlug = game.platformSlug,
@@ -369,10 +362,26 @@ fun GameCard(
             ) { _ ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     coverBody()
+                    Spacer(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .runningLine(
+                                mark = runningMark,
+                                placement = RunningLinePlacement(
+                                    atTop = spineAtBottom,
+                                    frameInset = 0.dp,
+                                    cornerRadius = boxArtStyle.cornerRadiusDp
+                                ),
+                                holdAtPeak = isFocused
+                            )
+                    )
                     if (showStatusOverlays) {
                         StatusIndicators(
-                            isFavorite = game.isFavorite,
-                            isDownloaded = game.isDownloaded && showDownloadedIndicator
+                            game = game,
+                            downloadIndicator = downloadIndicator,
+                            isRunning = isRunning,
+                            showDownloaded = showDownloadedIndicator,
+                            clearsRunningLine = runningMark != null && !spineAtBottom
                         )
                     }
                 }
@@ -388,6 +397,22 @@ fun GameCard(
                 gradientBorderProgress = gradientBorderProgress,
                 geometry = geometry,
                 sweepOffset = sweepOffset
+            )
+        }
+
+        if (!spineActive) {
+            Spacer(
+                modifier = Modifier
+                    .matchParentSize()
+                    .runningLine(
+                        mark = runningMark,
+                        placement = RunningLinePlacement(
+                            atTop = tabAtBottom,
+                            frameInset = if (drawsAs3d) 0.dp else boxArtStyle.borderThicknessDp,
+                            cornerRadius = boxArtStyle.cornerRadiusDp
+                        ),
+                        holdAtPeak = isFocused
+                    )
             )
         }
 
@@ -411,13 +436,13 @@ fun GameCard(
         }
 
         if (!spineActive && showStatusOverlays) {
-            val tabAtBottom = boxArtStyle.platformIndicatorStyle == com.nendo.argosy.data.preferences.PlatformIndicatorStyle.TAB &&
-                (boxArtStyle.systemIconPosition == SystemIconPosition.BOTTOM_LEFT ||
-                 boxArtStyle.systemIconPosition == SystemIconPosition.BOTTOM_RIGHT)
             StatusIndicators(
-                isFavorite = game.isFavorite,
-                isDownloaded = game.isDownloaded && showDownloadedIndicator,
-                tabAtBottom = tabAtBottom
+                game = game,
+                downloadIndicator = downloadIndicator,
+                isRunning = isRunning,
+                showDownloaded = showDownloadedIndicator,
+                tabAtBottom = tabAtBottom,
+                clearsRunningLine = runningMark != null
             )
         }
     }
@@ -511,59 +536,32 @@ private fun StubCover(gameTitle: String, useSolidStub: Boolean) {
 
 @Composable
 private fun BoxScope.StatusIndicators(
-    isFavorite: Boolean,
-    isDownloaded: Boolean,
-    tabAtBottom: Boolean = false
+    game: HomeGameUi,
+    downloadIndicator: GameDownloadIndicator,
+    isRunning: Boolean,
+    showDownloaded: Boolean,
+    tabAtBottom: Boolean = false,
+    clearsRunningLine: Boolean = false
 ) {
-    if (!isFavorite && !isDownloaded) return
-
-    Row(
+    val edgePadding = if (clearsRunningLine) {
+        Dimens.spacingXs + ComponentDefaults.RunningLine.heightDp.dp + ComponentDefaults.RunningLine.badgeGapDp.dp
+    } else {
+        Dimens.spacingXs
+    }
+    GameStatusBadges(
+        game = game,
+        downloadIndicator = downloadIndicator,
+        isRunning = isRunning,
+        showDownloaded = showDownloaded,
         modifier = Modifier
             .align(if (tabAtBottom) Alignment.TopCenter else Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(horizontal = Dimens.spacingSm)
             .then(
-                if (tabAtBottom) Modifier.padding(top = Dimens.spacingXs)
-                else Modifier.padding(bottom = Dimens.spacingXs)
-            ),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        IndicatorBadge(
-            visible = isFavorite,
-            icon = Icons.Default.Favorite,
-            contentDescription = stringResource(R.string.ui_game_card_favorite)
-        )
-        IndicatorBadge(
-            visible = isDownloaded,
-            icon = Icons.Default.CheckCircle,
-            contentDescription = stringResource(R.string.ui_game_card_downloaded)
-        )
-    }
-}
-
-@Composable
-private fun IndicatorBadge(
-    visible: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String
-) {
-    if (visible) {
-        Box(
-            modifier = Modifier
-                .size(Dimens.iconSm + Dimens.borderMedium)
-                .background(Color.Black.copy(alpha = 0.35f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(Dimens.iconXs)
+                if (tabAtBottom) Modifier.padding(top = edgePadding)
+                else Modifier.padding(bottom = edgePadding)
             )
-        }
-    } else {
-        Box(modifier = Modifier.size(Dimens.iconSm + Dimens.borderMedium))
-    }
+    )
 }
 
 @Composable
@@ -622,7 +620,8 @@ fun GameCardWithNewBadge(
     val hover = rememberHoverFocus()
     val hoverScale = if (hover.isHovered && !isFocused) minOf(focusScale, ComponentDefaults.Focus.scaleFocused) else focusScale
     val isFocused = isFocused || hover.isHovered
-    val showNewBadge = game.isNew && !downloadIndicator.isActive &&
+    val isRunning = LocalRunningGames.current.isRunning(game.id)
+    val showNewBadge = game.isNew && !downloadIndicator.isActive && !isRunning &&
         newBadgePlacement != NewBadgePlacement.HIDDEN
     val newAsDot = showNewBadge && hasDisplayProfile && !isFocused
     val badgeWidthDp = ComponentDefaults.Carousel.newBadgeWidthDp.dp

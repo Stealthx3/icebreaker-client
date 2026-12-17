@@ -30,11 +30,10 @@ mockk = "1.13.14"
 tvFoundation = "1.0.0-alpha11"
 tvMaterial = "1.0.0"
 palette = "1.0.0"
-camerax = "1.4.1"
 commonsCompress = "1.27.1"
 xz = "1.12"
 zstdJni = "1.5.6-8"
-javasteam = "1.8.1"
+javasteam = "1.6.0"
 spongycastle = "1.58.0.0"
 bouncycastle = "1.80"
 protobuf = "4.30.2"
@@ -101,6 +100,7 @@ datastore-preferences = { group = "androidx.datastore", name = "datastore-prefer
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", version.ref = "retrofit" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version = "5.3.2" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
 moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
@@ -119,12 +119,8 @@ coil-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }
 coil3-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil3" }
 coil3-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil3" }
 coil3-svg = { group = "io.coil-kt.coil3", name = "coil-svg", version.ref = "coil3" }
-
-# CameraX
-camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
-camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
-camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
-camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+coil-gif = { group = "io.coil-kt", name = "coil-gif", version.ref = "coil" }
+coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
 
 # Color extraction
 androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
@@ -134,8 +130,8 @@ commons-compress = { group = "org.apache.commons", name = "commons-compress", ve
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 zstd-jni = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstdJni" }
 
-# Steam (JavaSteam fork)
-javasteam = { group = "io.github.joshuatam", name = "javasteam", version.ref = "javasteam" }
+# Steam (JavaSteam)
+javasteam = { group = "in.dragonbra", name = "javasteam", version.ref = "javasteam" }
 spongycastle = { group = "com.madgag.spongycastle", name = "prov", version.ref = "spongycastle" }
 bouncycastle = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 protobuf-java = { group = "com.google.protobuf", name = "protobuf-java", version.ref = "protobuf" }
@@ -192,5 +188,4 @@ lifecycle = [
 ]
 room = ["room-runtime", "room-ktx"]
 network = ["retrofit", "retrofit-moshi", "okhttp", "okhttp-logging", "moshi"]
-camerax = ["camerax-core", "camerax-camera2", "camerax-lifecycle", "camerax-view"]
 steam = ["javasteam", "spongycastle", "protobuf-java"]

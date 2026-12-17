@@ -4,11 +4,9 @@ import androidx.compose.foundation.background
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,12 +34,15 @@ import com.nendo.argosy.ui.common.labelRes
 import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.ModalBackdrop
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.input.SoundPreset
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 
 @Composable
 fun SoundPickerPopup(
@@ -61,16 +62,9 @@ fun SoundPickerPopup(
     )
 
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = overlayColor, onDismiss = onDismiss) {
         val maxModalHeight = maxHeight * 0.85f
 
         Column(
@@ -78,7 +72,7 @@ fun SoundPickerPopup(
                 .width(Dimens.modalWidthLg)
                 .heightIn(max = maxModalHeight)
                 .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -86,7 +80,7 @@ fun SoundPickerPopup(
             Text(
                 text = displayName.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
 
             LazyColumn(
@@ -131,17 +125,14 @@ private fun SoundPickerItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val focusContent = lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+    val focusContent = LocalArgosyTheme.current.focusLabel
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(
-                when {
-                    isFocused -> LocalArgosyTheme.current.focusAccent.copy(alpha = 0.15f)
-                    isSelected -> MaterialTheme.colorScheme.surfaceVariant
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                }
+                if (isFocused) LocalArgosyTheme.current.focusAccent.copy(alpha = 0.15f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             )
             .clickableNoFocus(onClick = onClick)
             .padding(Dimens.spacingMd),
@@ -151,15 +142,18 @@ private fun SoundPickerItem(
         Text(
             text = name,
             style = MaterialTheme.typography.titleMedium,
-            color = if (isFocused) focusContent
-                    else MaterialTheme.colorScheme.onSurface
+            color = when {
+                isFocused -> focusContent
+                isSelected -> LocalArgosyTheme.current.accentInk
+                else -> MaterialTheme.colorScheme.onSurface
+            }
         )
         if (isSelected) {
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
                 tint = if (isFocused) focusContent
-                       else MaterialTheme.colorScheme.primary,
+                       else LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
         }

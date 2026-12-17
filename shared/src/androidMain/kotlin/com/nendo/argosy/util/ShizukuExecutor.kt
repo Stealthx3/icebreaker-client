@@ -2,9 +2,9 @@ package com.nendo.argosy.util
 
 import android.content.ComponentName
 import android.content.ServiceConnection
-import com.nendo.argosy.platform.PlatformPackageManagerConstants as PackageManager
+import android.content.pm.PackageManager
 import android.os.IBinder
-import com.nendo.argosy.platform.PlatformLooper as Looper
+import android.os.Looper
 import com.nendo.argosy.platform.PlatformLoopers
 import android.os.Parcel
 import android.os.ParcelFileDescriptor

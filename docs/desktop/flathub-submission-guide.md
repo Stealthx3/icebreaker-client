@@ -221,7 +221,12 @@ Use the commands from Flathub's Submission page: `flathub-build --install` with 
 
 Lint findings to expect:
 
-- `finish-args-flatpak-spawn-access` (error): needs an exception from Flathub. Explain it in the PR.
+- `finish-args-flatpak-spawn-access`: a **warning** in the linter as of 2026-11-29 (it was an error
+  earlier). Explain it in the PR anyway; reviewers still ask about host access. Checked on a scratch
+  copy of the repo's Flathub manifest with git sources at `icebreaker-v1.0.1` and the submission's
+  file name: no errors, this one warning. The repo's own copy also reports
+  `module-*-source-git-no-url` and `appid-filename-mismatch`, which come from its local `path:`
+  sources and its `.flathub.yml` name and don't apply to your manifest.
 - `appstream-screenshots-not-mirrored-in-ostree` (repo mode): goes away on Flathub's own build.
 
 ### 6. The pull request

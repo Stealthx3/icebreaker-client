@@ -579,7 +579,7 @@ private fun SocialTabBar(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                            LocalArgosyTheme.current.accentInk
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -1109,7 +1109,7 @@ private fun DoodleCard(
                                     Text(
                                         text = event.game?.title ?: event.fallbackTitle,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = LocalArgosyTheme.current.accentInk,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1594,7 +1594,7 @@ private fun CommunitySearchDialog(
                         Text(
                             text = item.title,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isItemFocused) lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+                            color = if (isItemFocused) LocalArgosyTheme.current.focusLabel
                             else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1603,7 +1603,7 @@ private fun CommunitySearchDialog(
                             Text(
                                 text = item.platform,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isItemFocused) lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f).copy(alpha = 0.7f)
+                                color = if (isItemFocused) LocalArgosyTheme.current.focusLabel.copy(alpha = 0.7f)
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
                         }

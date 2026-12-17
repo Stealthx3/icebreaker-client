@@ -2,6 +2,8 @@ package com.nendo.argosy.data.emulator
 
 import android.app.Application
 import com.nendo.argosy.R
+import com.nendo.argosy.core.notification.NoticeImage
+import com.nendo.argosy.core.notification.NotificationCategory
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
@@ -57,24 +59,32 @@ class SessionEndNoticesTest {
     private fun synced(sync: SyncSaveOnSessionEndUseCase.Result) =
         SessionSaveOutcome.Synced(SaveCacheManager.CacheResult.Created(timestamp = 1L), sync, conflictId = null)
 
-    private fun verifyToast(titleRes: Int, type: NotificationType, duration: NotificationDuration) {
+    private fun verifyToast(
+        titleRes: Int,
+        type: NotificationType,
+        duration: NotificationDuration,
+        category: NotificationCategory = NotificationCategory.SAVE
+    ) {
         verify(exactly = 1) {
             notificationManager.show(
                 title = NotificationText.Res(titleRes),
                 subtitle = NotificationText.Raw(gameTitle),
                 type = type,
-                imagePath = null,
+                images = emptyList(),
                 platformSlug = null,
                 duration = duration,
                 key = syncKey,
                 immediate = true,
-                accentColor = null
+                accentColor = null,
+                category = category
             )
         }
     }
 
     private fun verifyNoToast() {
-        verify(exactly = 0) { notificationManager.show(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) {
+            notificationManager.show(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
     }
 
     @Test
@@ -132,12 +142,13 @@ class SessionEndNoticesTest {
                     listOf(gameTitle, "Game not found")
                 ),
                 type = NotificationType.ERROR,
-                imagePath = null,
+                images = emptyList(),
                 platformSlug = null,
                 duration = NotificationDuration.MEDIUM,
                 key = syncKey,
                 immediate = true,
-                accentColor = null
+                accentColor = null,
+                category = NotificationCategory.SAVE
             )
         }
     }
@@ -153,14 +164,24 @@ class SessionEndNoticesTest {
     fun `an orphaned save that uploads toasts save uploaded`() = runTest {
         notices.orphanSaveRecovered(gameId, synced(SyncSaveOnSessionEndUseCase.Result.Uploaded()))
 
-        verifyToast(R.string.sync_session_save_uploaded_orphan, NotificationType.SUCCESS, NotificationDuration.MEDIUM)
+        verifyToast(
+            R.string.sync_session_save_uploaded_orphan,
+            NotificationType.SUCCESS,
+            NotificationDuration.MEDIUM,
+            NotificationCategory.GENERAL
+        )
     }
 
     @Test
     fun `an orphaned save whose upload is queued toasts that it is on this device and not uploaded yet`() = runTest {
         notices.orphanSaveRecovered(gameId, synced(SyncSaveOnSessionEndUseCase.Result.Queued))
 
-        verifyToast(R.string.sync_session_save_queued_orphan, NotificationType.INFO, NotificationDuration.MEDIUM)
+        verifyToast(
+            R.string.sync_session_save_queued_orphan,
+            NotificationType.INFO,
+            NotificationDuration.MEDIUM,
+            NotificationCategory.GENERAL
+        )
     }
 
     @Test
@@ -191,7 +212,7 @@ class SessionEndNoticesTest {
     fun `every session-end toast uses the sync key of its game`() = runTest {
         val keys = mutableListOf<String?>()
         every {
-            notificationManager.show(any(), any(), any(), any(), any(), any(), captureNullable(keys), any(), any())
+            notificationManager.show(any(), any(), any(), any(), any(), any(), captureNullable(keys), any(), any(), any())
         } returns "id"
 
         notices.sessionSaveSynced(gameId, SyncSaveOnSessionEndUseCase.Result.Uploaded())
@@ -208,7 +229,7 @@ class SessionEndNoticesTest {
     @Test
     fun `a toast that fails to post never throws into the session end`() = runTest {
         every {
-            notificationManager.show(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            notificationManager.show(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } throws IllegalStateException("host gone")
 
         notices.sessionSaveSynced(gameId, SyncSaveOnSessionEndUseCase.Result.Uploaded())
@@ -231,12 +252,13 @@ class SessionEndNoticesTest {
                     listOf("Save", "Game not found")
                 ),
                 type = NotificationType.ERROR,
-                imagePath = null,
+                images = emptyList(),
                 platformSlug = null,
                 duration = NotificationDuration.MEDIUM,
                 key = syncKey,
                 immediate = true,
-                accentColor = null
+                accentColor = null,
+                category = NotificationCategory.SAVE
             )
         }
     }
@@ -246,9 +268,9 @@ class SessionEndNoticesTest {
         coEvery { gameArtDao.getForGame(gameId) } returns listOf(
             GameArtEntity(gameId = gameId, slot = ArtSlot.COVER.name, cachedPath = "/covers/7.png")
         )
-        val images = mutableListOf<String?>()
+        val images = mutableListOf<List<NoticeImage>>()
         every {
-            notificationManager.show(any(), any(), any(), captureNullable(images), any(), any(), any(), any(), any())
+            notificationManager.show(any(), any(), any(), capture(images), any(), any(), any(), any(), any(), any())
         } returns "id"
 
         notices.sessionSaveSynced(gameId, SyncSaveOnSessionEndUseCase.Result.Uploaded())
@@ -259,7 +281,7 @@ class SessionEndNoticesTest {
         notices.orphanSaveRecovered(gameId, synced(SyncSaveOnSessionEndUseCase.Result.Uploaded()))
         notices.orphanSaveRecovered(gameId, synced(SyncSaveOnSessionEndUseCase.Result.Queued))
 
-        assertEquals(List(7) { "/covers/7.png" }, images)
+        assertEquals(List(7) { listOf(NoticeImage.Cover("/covers/7.png")) }, images)
     }
 
     @Test

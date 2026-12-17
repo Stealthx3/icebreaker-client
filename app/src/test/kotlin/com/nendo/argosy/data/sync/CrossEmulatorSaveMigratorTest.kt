@@ -96,6 +96,7 @@ class CrossEmulatorSaveMigratorTest {
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
         coEvery { ownership.recordedHash(any(), any()) } returns null
         coEvery { ownership.claim(any(), any()) } returns SaveClaim.Unowned
+        coEvery { ownership.otherGameAt(any(), any(), any()) } returns null
         coEvery { sigil.restoreInto(any(), any(), any()) } returns SigilRestore.Restored(hardcoreMarker = false)
         coEvery { orchestrator.lookupSystemSave(any(), any(), any()) } answers {
             SaveLookup.Found(if (secondArg<String>() == BUILTIN) builtinRoot.absolutePath else standaloneRoot.absolutePath)
@@ -214,7 +215,7 @@ class CrossEmulatorSaveMigratorTest {
             title = NotificationText.Res(R.string.sync_migration_refused_title, listOf(GAME.title)),
             subtitle = NotificationText.Res(message),
             type = any(),
-            imagePath = any(),
+            images = any(),
             platformSlug = any(),
             duration = any(),
             key = "save-migration-$GAME_ID",
@@ -283,6 +284,44 @@ class CrossEmulatorSaveMigratorTest {
         folder.forEach { (name, bytes) -> assertArrayEquals(bytes, files.captured[name]) }
         assertArrayEquals(CONVERTED_UNIT, unit.captured)
         coVerify(exactly = 1) { ownership.record(standaloneRoot.absolutePath, STANDALONE, any(), GAME_ID, any()) }
+    }
+
+    private fun switchGame() {
+        val switch = GAME.copy(platformSlug = "switch")
+        coEvery { gameDao.getById(GAME_ID) } returns switch
+        coEvery { emulatorResolver.getEmulatorPackageForGame(GAME_ID, switch.platformId, "switch") } returns STANDALONE_PACKAGE
+    }
+
+    @Test
+    fun `a Switch title-folder upload no layout collects is restored as it is`() = runTest {
+        launching(STANDALONE)
+        switchGame()
+        val folder = mapOf(
+            "01001B300B9BE000/account.dat" to byteArrayOf(1),
+            "01001B300B9BE000/heroes/03cc8e2c4c83a577.dat" to byteArrayOf(2)
+        )
+        val zip = nativeZip(folder)
+        activeRow(from = BUILTIN, format = SaveCacheEntity.FORMAT_NATIVE, bytes = zip, name = "save.zip")
+        targetEmpty(STANDALONE)
+        coEvery { sigil.convertNative(any(), any(), any()) } returns SigilCollect.Absent
+        val unit = slot<ByteArray>()
+        coEvery { sigil.restoreInto(standaloneRoute, GAME_ID, capture(unit)) } returns SigilRestore.Restored(false)
+
+        assertEquals(CrossEmulatorSaveMigrator.Outcome.Placed, migrator.migrateBeforeLaunch(GAME_ID))
+        assertArrayEquals(zip, unit.captured)
+    }
+
+    @Test
+    fun `a Switch zip with files at its root is not taken for a title-folder upload`() = runTest {
+        launching(STANDALONE)
+        switchGame()
+        val loose = mapOf("account.dat" to byteArrayOf(1), "heroes/a.dat" to byteArrayOf(2))
+        activeRow(from = BUILTIN, format = SaveCacheEntity.FORMAT_NATIVE, bytes = nativeZip(loose), name = "save.zip")
+        targetEmpty(STANDALONE)
+        coEvery { sigil.convertNative(any(), any(), any()) } returns SigilCollect.Absent
+
+        assertTrue(migrator.migrateBeforeLaunch(GAME_ID) is CrossEmulatorSaveMigrator.Outcome.Refused)
+        coVerify(exactly = 0) { sigil.restoreInto(any(), any(), any()) }
     }
 
     @Test
@@ -510,7 +549,7 @@ class CrossEmulatorSaveMigratorTest {
     }
 
     private fun noNotice() =
-        verify(exactly = 0) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
 
     private fun legacyPlacement(result: SaveSyncOrchestrator.DiskCheck) {
         coEvery { orchestrator.reconcileDisk(any(), any(), any(), any(), any(), any(), any()) } returns result
@@ -568,7 +607,7 @@ class CrossEmulatorSaveMigratorTest {
             CrossEmulatorSaveMigrator.Outcome.Refused(CrossEmulatorSaveMigrator.Refusal.IO),
             migrator.migrateBeforeLaunch(GAME_ID)
         )
-        verify(exactly = 1) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -682,7 +721,7 @@ class CrossEmulatorSaveMigratorTest {
         assertEquals(CrossEmulatorSaveMigrator.Outcome.Untouched, migrator.migrateBeforeLaunch(GAME_ID))
         coVerify(exactly = 0) { sigil.localRoute(any(), any()) }
         coVerify(exactly = 0) { sigil.probe(any(), any()) }
-        verify(exactly = 0) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { notifications.show(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

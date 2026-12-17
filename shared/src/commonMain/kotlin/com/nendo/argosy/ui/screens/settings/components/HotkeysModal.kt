@@ -81,6 +81,7 @@ import com.nendo.argosy.ui.components.Modal
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.nendo.argosy.platform.startActivity
@@ -496,7 +497,7 @@ private fun ScopeToggleRow(
     val theme = LocalArgosyTheme.current
     val backgroundColor = if (isFocused) theme.focusAccent.copy(alpha = 0.15f) else Color.Transparent
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    val contentColor = if (isFocused) lerp(theme.focusAccent, Color.White, 0.45f) else MaterialTheme.colorScheme.onSurface
+    val contentColor = if (isFocused) theme.focusLabel else MaterialTheme.colorScheme.onSurface
 
     Row(
         modifier = Modifier
@@ -586,7 +587,7 @@ private fun HotkeyRow(
     }
     val contentColor = when {
         isFocused && isConflicting -> MaterialTheme.colorScheme.onErrorContainer
-        isFocused -> lerp(theme.focusAccent, Color.White, 0.45f)
+        isFocused -> theme.focusLabel
         isConflicting -> MaterialTheme.colorScheme.error
         showWarning -> warningColor
         else -> MaterialTheme.colorScheme.onSurface
@@ -688,7 +689,7 @@ internal fun RecordingContent(
 
     val animatedProgress by animateFloatAsState(
         targetValue = holdProgress,
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = tween(durationMillis = Motion.durationFast),
         label = "progress"
     )
 
@@ -756,7 +757,7 @@ internal fun RecordingContent(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = LocalArgosyTheme.current.accentInk
                         )
                     } else {
                         Text(
@@ -786,7 +787,7 @@ internal fun RecordingContent(
                         Text(
                             text = HotkeyManager.formatCombo(heldKeys.toList()),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = LocalArgosyTheme.current.accentInk
                         )
                     }
                 }

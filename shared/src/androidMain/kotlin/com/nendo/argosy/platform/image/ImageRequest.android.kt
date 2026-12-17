@@ -20,6 +20,7 @@ fun ImageRequest.toCoil(): CoilImageRequest {
             is BuilderCall.Data -> builder.data(call.data)
             is BuilderCall.Size -> builder.size(call.width, call.height)
             is BuilderCall.MemoryCacheKey -> builder.memoryCacheKey(call.key)
+            is BuilderCall.DiskCacheKey -> builder.diskCacheKey(call.key)
             is BuilderCall.DiskCachePolicy -> builder.diskCachePolicy(call.policy.toCoil())
             is BuilderCall.MemoryCachePolicy -> builder.memoryCachePolicy(call.policy.toCoil())
             is BuilderCall.TransitionFactory -> builder.transitionFactory(call.factory as Transition.Factory)

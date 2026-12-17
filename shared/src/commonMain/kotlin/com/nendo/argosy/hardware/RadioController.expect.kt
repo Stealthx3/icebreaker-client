@@ -15,4 +15,16 @@ expect class RadioController {
     fun hasBluetoothPermission(): Boolean
 
     fun pairedDevices(): List<PairedBluetoothDevice>
+
+    val bluetooth: BluetoothPairing
+
+    fun hasWifiPermission(): Boolean
+
+    fun publicWifiConnection(): WifiConnection?
+
+    fun publicWifiScanResults(): List<WifiScanResult>
+
+    fun startPublicWifiScan(): Boolean
+
+    fun wifiPermissions(): List<String>
 }

@@ -93,6 +93,7 @@ import com.nendo.argosy.ui.quaypass.QuayPassIcons
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.generated.MotionTokens
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.util.formatClockDateTime
@@ -164,7 +165,7 @@ fun QuayPassCheckInScreen(
                         Icon(
                             imageVector = if (running) QuayPassIcons.Encounter else QuayPassIcons.Off,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = LocalArgosyTheme.current.accentInk,
                             modifier = Modifier.size(Dimens.iconLg)
                         )
                         Text(
@@ -389,7 +390,7 @@ private fun CheckInCardView(
                     Text(
                         text = relationshipLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (card.requestReceived) MaterialTheme.colorScheme.primary
+                        color = if (card.requestReceived) LocalArgosyTheme.current.accentInk
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

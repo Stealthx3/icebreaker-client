@@ -20,9 +20,9 @@ walk() { "$here/walk.sh" "$profile" "$out" "$@" >/dev/null 2>&1; }
 mouse() { "$here/mouse.sh" "$profile" "$@"; }
 app_pid() { "$here/app.sh" "$profile" status 2>/dev/null | tail -n 1 | cut -d' ' -f1; }
 
-base='$HOME/.var/app/io.github.stealthx3.ArgosyDesktop'
+base='$HOME/.var/app/io.github.stealthx3.icebreaker-client'
 sql() {
-    guest "python3 -c \"import sqlite3,os;c=sqlite3.connect(os.path.expanduser('~/.var/app/io.github.stealthx3.ArgosyDesktop/data/argosy-desktop/alauncher.db'));$1\""
+    guest "python3 -c \"import sqlite3,os;c=sqlite3.connect(os.path.expanduser('~/.var/app/io.github.stealthx3.icebreaker-client/data/icebreaker/alauncher.db'));$1\""
 }
 seed='
 p=c.execute(\"select id from platforms where slug=\\\"nes\\\"\").fetchone()[0];
@@ -46,7 +46,7 @@ guest "echo mine > \"\$HOME/Games/Argosy/nes/mine.nes\"; d=\$HOME/.var/app/org.l
 check start "$here/app.sh" "$profile" start
 sleep 45
 walk shot:h0-home PAD:DPAD_LEFT wait:3 PAD:DPAD_DOWN*7 wait:1 PAD:SOUTH wait:4 PAD:DPAD_DOWN wait:1 PAD:SOUTH wait:3 PAD:DPAD_DOWN wait:1 PAD:DPAD_RIGHT wait:3 shot:h1-profile
-check profile-desktop guest "strings $base/data/argosy-desktop/datastore/settings.preferences_pb | grep -A1 display_profile | grep -x DESKTOP"
+check profile-desktop guest "strings $base/data/icebreaker/datastore/settings.preferences_pb | grep -A1 display_profile | grep -x DESKTOP"
 walk PAD:EAST wait:3 PAD:EAST wait:3 PAD:DPAD_LEFT wait:3 shot:h2-drawer
 mouse move 450 465
 sleep 1
@@ -83,7 +83,7 @@ walk shot:f4-wizard
 check rom-deleted guest "if ls \"\$HOME/Games/Argosy/nes\" | grep -q Eight; then echo still there; exit 1; fi; echo gone"
 check user-rom-kept guest "cat \"\$HOME/Games/Argosy/nes/mine.nes\""
 check emulator-save-kept guest "cat \$HOME/.var/app/org.libretro.RetroArch/config/retroarch/saves/keep.srm"
-check wiped guest "cd $base/data; [ ! -e argosy-desktop-factory-reset ] || { echo marker left; exit 1; }; [ ! -e argosy-desktop/files/reset_records ] || { echo records left; exit 1; }; echo clean"
+check wiped guest "cd $base/data; [ ! -e icebreaker-factory-reset ] || { echo marker left; exit 1; }; [ ! -e icebreaker/files/reset_records ] || { echo records left; exit 1; }; echo clean"
 check no-games sql 'n=c.execute(\"select count(*) from games\").fetchone()[0];print(n);raise SystemExit(n)'
 check sigterm "$here/app.sh" "$profile" term
 note "result $([ $fail = 0 ] && echo PASS || echo FAIL) (screens: $out)"

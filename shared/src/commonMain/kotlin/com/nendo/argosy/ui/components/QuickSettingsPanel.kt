@@ -3,6 +3,7 @@ package com.nendo.argosy.ui.components
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,9 +32,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.SettingsBrightness
@@ -72,15 +79,46 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.preferences.ScreenOrientationMode
 import com.nendo.argosy.data.preferences.ThemeMode
 import com.nendo.argosy.hardware.FanController
+import com.nendo.argosy.ui.components.tuning.ClockLimitStrings
+import com.nendo.argosy.ui.components.tuning.clockLimitLabel
+import com.nendo.argosy.ui.components.tuning.clockLimitValue
+import com.nendo.argosy.ui.components.tuning.gpuMhz
+import com.nendo.argosy.ui.components.tuning.joinCpuGhz
+import java.util.Locale
+import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.InputGlyph
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
 import com.nendo.argosy.ui.theme.AccentHue
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalMotionTier
 import com.nendo.argosy.ui.theme.Motion
-import com.nendo.argosy.ui.theme.MotionTier
+import com.nendo.argosy.ui.theme.SurfaceRole
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
@@ -97,6 +135,7 @@ fun QuickSettingsPanel(
     focusedIndex: Int,
     controller: QuickSettingsController,
     onOpenDeviceAccess: (() -> Unit)?,
+    onOpenRoute: ((String) -> Unit)?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     friendsPage: @Composable () -> Unit = {},
@@ -106,20 +145,28 @@ fun QuickSettingsPanel(
     onHintClick: ((InputButton) -> Unit)? = null
 ) {
     val theme = LocalArgosyTheme.current
-    val reduced = LocalMotionTier.current == MotionTier.Reduced
+    val reduced = reducedMotion()
     val pages = remember(state) { quickSettingsVisiblePages(state) }
     val activePage = remember(page, state) { quickSettingsEffectivePage(page, state) }
 
     val phase = if (reduced) 0 else Motion.durationSlide
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        val scrim = if (theme.isDark) {
+    val scrim = materialDim(
+        if (theme.isDark) {
             Color.Black.copy(alpha = ComponentDefaults.Launcher.overlayDarkAlpha)
         } else {
             Color.White.copy(alpha = ComponentDefaults.Launcher.overlayLightAlpha)
         }
+    )
+    val scrimFade by animateFloatAsState(
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = if (isVisible) tween(phase) else tween(phase, delayMillis = phase),
+        label = "quickSettingsScrimFade"
+    )
+    Scrim(
+        color = scrim.copy(alpha = scrim.alpha * scrimFade),
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.CenterEnd
+    ) {
         AnimatedVisibility(
             visible = isVisible,
             enter = fadeIn(tween(phase)),
@@ -128,7 +175,6 @@ fun QuickSettingsPanel(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(scrim)
                     .clickableSurfaceNoFocus(onClick = onDismiss)
             )
         }
@@ -146,7 +192,7 @@ fun QuickSettingsPanel(
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .background(theme.surfaceBase)
+                    .surfaceMaterial(SurfaceRole.PANEL, base = theme.surfaceBase)
             ) {
                 Column(
                     modifier = Modifier
@@ -174,7 +220,9 @@ fun QuickSettingsPanel(
                                 state = state,
                                 focusedIndex = focusedIndex,
                                 controller = controller,
-                                onOpenDeviceAccess = onOpenDeviceAccess
+                                onDismiss = onDismiss,
+                                onOpenDeviceAccess = onOpenDeviceAccess,
+                                onOpenRoute = onOpenRoute
                             )
                         }
                     }
@@ -196,8 +244,8 @@ private fun quickPanelWidthFor(page: QuickSettingsPage): Dp {
     val cap = LocalConfiguration.current.screenWidthDp.dp * WIDE_PAGE_MAX_SCREEN_FRACTION
     val width = when (page) {
         QuickSettingsPage.MUSIC -> Dimens.quickPanelWidthMedia
-        QuickSettingsPage.FRIENDS, QuickSettingsPage.QUICK, QuickSettingsPage.PERFORMANCE,
-        QuickSettingsPage.CONNECTIONS -> Dimens.quickPanelWidthWide
+        QuickSettingsPage.FRIENDS, QuickSettingsPage.QUICK, QuickSettingsPage.ACTIVITY, QuickSettingsPage.PERFORMANCE,
+        QuickSettingsPage.CONNECTIONS, QuickSettingsPage.POWER -> Dimens.quickPanelWidthWide
     }
     return min(width, cap)
 }
@@ -217,10 +265,15 @@ private fun QuickPanelHeader(title: String) {
             style = MaterialTheme.typography.titleMedium,
             color = theme.textPrimary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
             modifier = Modifier.weight(1f)
         )
-        SystemStatusBar(contentColor = theme.textDim, scrim = false)
+        SystemStatusBar(
+            contentColor = theme.textDim,
+            scrim = false,
+            showsRunningSlots = false,
+            showsNowPlayingLabel = false
+        )
     }
 }
 
@@ -235,7 +288,7 @@ private fun QuickSettingsRail(
         modifier = Modifier
             .width(Dimens.quickPanelRailWidth)
             .fillMaxHeight()
-            .background(theme.surfaceRaised)
+            .background(materialColor(SurfaceRole.PANEL, theme.surfaceRaised))
             .padding(vertical = Dimens.spacingSm),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -290,10 +343,6 @@ private fun QuickSettingsRailItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(Dimens.quickPanelRailWidth)
-            .background(
-                if (isActive) theme.focusAccent.copy(alpha = ComponentDefaults.QuickPanel.selectedFillAlpha)
-                else Color.Transparent
-            )
             .argosyFocusIndicators(focused = false, selected = isActive, indicators = RailActiveIndicator)
             .clickableNoFocus(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -301,7 +350,7 @@ private fun QuickSettingsRailItem(
         Icon(
             imageVector = page.icon,
             contentDescription = stringResource(page.titleRes),
-            tint = if (isActive) theme.focusAccent else theme.textDim,
+            tint = if (isActive) theme.accentInk else theme.textDim,
             modifier = Modifier.size(Dimens.iconMd)
         )
     }
@@ -313,7 +362,9 @@ private fun QuickSettingsList(
     state: QuickSettingsState,
     focusedIndex: Int,
     controller: QuickSettingsController,
-    onOpenDeviceAccess: (() -> Unit)?
+    onDismiss: () -> Unit,
+    onOpenDeviceAccess: (() -> Unit)?,
+    onOpenRoute: ((String) -> Unit)?
 ) {
     val visibleItems = remember(page, state) { quickSettingsVisibleItems(page, state) }
     val focusable = remember(page, state) { quickSettingsFocusableItems(page, state) }
@@ -338,7 +389,9 @@ private fun QuickSettingsList(
                 state = state,
                 isFocused = focusable.indexOf(item) == focusedIndex,
                 controller = controller,
-                onOpenDeviceAccess = onOpenDeviceAccess
+                onDismiss = onDismiss,
+                onOpenDeviceAccess = onOpenDeviceAccess,
+                onOpenRoute = onOpenRoute
             )
         }
     }
@@ -350,11 +403,21 @@ private fun QuickSettingsItemRow(
     state: QuickSettingsState,
     isFocused: Boolean,
     controller: QuickSettingsController,
-    onOpenDeviceAccess: (() -> Unit)?
+    onDismiss: () -> Unit,
+    onOpenDeviceAccess: (() -> Unit)?,
+    onOpenRoute: ((String) -> Unit)?
 ) {
     val focus = { controller.focusItem(item) }
     val enabled = !item.isLocked(state)
     when (item) {
+        QuickSettingsItem.PowerAccess, QuickSettingsItem.PowerSleep, QuickSettingsItem.PowerRestart,
+        QuickSettingsItem.PowerOff, QuickSettingsItem.PowerMenu, QuickSettingsItem.OpenGames ->
+            QuickPowerRow(item = item, state = state, isFocused = isFocused, power = controller.power, onFocus = focus, onDismiss = onDismiss)
+
+        QuickSettingsItem.ActivityDownloads, QuickSettingsItem.ActivitySync, QuickSettingsItem.ActivityIdle,
+        QuickSettingsItem.ActivityRecent ->
+            QuickActivityRow(item = item, state = state.activity, isFocused = isFocused, onFocus = focus, onOpenRoute = onOpenRoute)
+
         is QuickSettingsItem.Header -> QuickSectionHeader(title = stringResource(item.headerGroup.titleRes))
 
         QuickSettingsItem.Theme -> QuickSegmentedRow(
@@ -448,6 +511,18 @@ private fun QuickSettingsItemRow(
             onToggle = controller::setSoundEnabled
         )
 
+        QuickSettingsItem.Led -> QuickSwitchedSliderRow(
+            icon = Icons.Default.Lightbulb,
+            label = stringResource(R.string.ui_quick_settings_led),
+            on = state.ledEnabled,
+            fraction = state.ledBrightness,
+            valueText = quickPercentLabel(state.ledBrightness),
+            isFocused = isFocused,
+            onFocus = focus,
+            onToggle = controller::setLedEnabled,
+            onFractionChange = controller::setLedBrightness
+        )
+
         QuickSettingsItem.Haptic -> QuickSwitchedSliderRow(
             icon = Icons.Default.Vibration,
             label = stringResource(R.string.ui_quick_settings_haptics),
@@ -509,6 +584,76 @@ private fun QuickSettingsItemRow(
                 controller.requestRootAccess()
             }
         )
+
+        QuickSettingsItem.Profile -> state.tuning?.let { tuning ->
+            QuickProfileRow(
+                icon = Icons.Default.Tune,
+                label = stringResource(R.string.ui_quick_settings_profile),
+                valueText = tuning.profileName ?: stringResource(R.string.ui_quick_settings_profile_stock),
+                detail = stringResource(
+                    if (tuning.edited) R.string.ui_quick_settings_profile_edited else tuning.source.labelRes
+                ),
+                detailAccent = tuning.edited,
+                isFocused = isFocused,
+                onClick = {
+                    focus()
+                    controller.openProfileChooser()
+                },
+                enabled = enabled,
+                saveLabel = if (tuning.edited) stringResource(R.string.ui_quick_settings_tuning_save_chip) else null,
+                onSave = controller::openProfileSave
+            )
+        }
+
+        is QuickSettingsItem.CpuLimit -> state.tuning?.limitAt(item)?.let { limit ->
+            QuickLimitRow(Icons.Default.Memory, limit, isFocused, enabled, focus) {
+                controller.setLimitFraction(item, it)
+            }
+        }
+
+        QuickSettingsItem.AutoTuning -> QuickToggleRow(
+            icon = Icons.Default.AutoMode,
+            label = stringResource(R.string.ui_quick_settings_auto),
+            checked = state.tuning?.autoOn == true,
+            isFocused = isFocused,
+            onFocus = focus,
+            onToggle = controller::setAuto,
+            description = stringResource(R.string.ui_quick_settings_auto_description)
+        )
+
+        QuickSettingsItem.AutoTarget -> state.tuning?.auto?.let { auto ->
+            QuickSegmentedRow(
+                icon = Icons.Default.Speed,
+                label = stringResource(R.string.ui_quick_settings_auto_target),
+                options = auto.targets.map { stringResource(R.string.ui_quick_settings_auto_target_fps, it) },
+                selectedIndex = auto.targets.indexOf(auto.targetFps),
+                isFocused = isFocused,
+                onFocus = focus,
+                onSelect = { controller.setAutoTarget(auto.targets[it]) },
+                inline = false,
+                enabled = enabled,
+                valueText = auto.fps?.let { stringResource(R.string.ui_quick_settings_auto_current_fps, it.roundToInt()) }
+            )
+        }
+
+        QuickSettingsItem.AutoStatus -> state.tuning?.auto?.let { auto ->
+            val fps = auto.fps?.roundToInt()
+            QuickStatusRow(
+                icon = Icons.Default.Insights,
+                label = when {
+                    fps == null -> stringResource(R.string.ui_quick_settings_auto_waiting)
+                    auto.holding -> stringResource(R.string.ui_quick_settings_auto_holding, auto.targetFps)
+                    else -> stringResource(R.string.ui_quick_settings_auto_adjusting, fps)
+                },
+                valueText = autoClocks(auto).orEmpty()
+            )
+        }
+
+        QuickSettingsItem.GpuLimit -> state.tuning?.limitAt(item)?.let { limit ->
+            QuickLimitRow(Icons.Default.ViewInAr, limit, isFocused, enabled, focus) {
+                controller.setLimitFraction(item, it)
+            }
+        }
 
         QuickSettingsItem.Performance -> QuickSegmentedRow(
             icon = Icons.Default.Speed,
@@ -580,6 +725,37 @@ private fun QuickSettingsItemRow(
     }
 }
 
+private val QUICK_LIMIT_STRINGS = ClockLimitStrings(
+    gpu = R.string.ui_quick_settings_limit_gpu,
+    core = R.string.ui_quick_settings_limit_core,
+    cores = R.string.ui_quick_settings_limit_cores,
+    stock = R.string.ui_quick_settings_limit_stock,
+    mhz = R.string.ui_quick_settings_limit_mhz,
+    ghz = R.string.ui_quick_settings_limit_ghz
+)
+
+@Composable
+private fun QuickLimitRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    limit: com.nendo.argosy.ui.components.tuning.ClockLimitRow,
+    isFocused: Boolean,
+    enabled: Boolean,
+    onFocus: () -> Unit,
+    onFractionChange: (Float) -> Unit
+) {
+    QuickSliderRow(
+        icon = icon,
+        label = clockLimitLabel(limit, QUICK_LIMIT_STRINGS),
+        valueText = clockLimitValue(limit, QUICK_LIMIT_STRINGS),
+        fraction = limit.fraction,
+        isFocused = isFocused,
+        onFocus = onFocus,
+        onFractionChange = onFractionChange,
+        enabled = enabled,
+        locked = limit.steps.size <= 1
+    )
+}
+
 @Composable
 private fun brightnessLabel(state: QuickSettingsState, physicalPrimary: Boolean): String {
     if (!state.isDualScreenActive) return stringResource(R.string.ui_quick_settings_brightness)
@@ -592,6 +768,17 @@ private fun brightnessLabel(state: QuickSettingsState, physicalPrimary: Boolean)
 private fun fanDutyFraction(duty: Int): Float =
     (duty - FanController.CUSTOM_DUTY_MIN).toFloat() /
         (FanController.CUSTOM_DUTY_MAX - FanController.CUSTOM_DUTY_MIN)
+
+@Composable
+private fun autoClocks(auto: QuickAutoUi): String? {
+    val gpu = auto.gpuHz ?: return null
+    val cpu = auto.cpuKhz.filterNotNull().takeIf { it.isNotEmpty() } ?: return null
+    return stringResource(
+        R.string.ui_quick_settings_tuning_summary,
+        joinCpuGhz(LocalContext.current.resources, cpu, Locale.getDefault()),
+        gpuMhz(gpu.toInt())
+    )
+}
 
 private fun fanDutyFor(fraction: Float): Int {
     val span = FanController.CUSTOM_DUTY_MAX - FanController.CUSTOM_DUTY_MIN

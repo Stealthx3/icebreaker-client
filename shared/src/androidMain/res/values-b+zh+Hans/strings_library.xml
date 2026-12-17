@@ -31,6 +31,7 @@
 
     <string name="library_landing_empty_title">还没有平台</string>
     <string name="library_landing_empty_body">在设置中从Rom Manager同步你的游戏库</string>
+    <string name="library_landing_empty_body_local">将游戏放入你的游戏文件夹，然后在设置中扫描</string>
     <string name="library_landing_hint_reorder">重新排列</string>
     <string name="library_landing_hint_move">移动</string>
     <string name="library_landing_hint_cancel">取消</string>
@@ -38,12 +39,14 @@
     <string name="library_empty_title_platform">未找到%1$s游戏</string>
     <string name="library_empty_title_all">还没有游戏</string>
     <string name="library_empty_body">在设置中从Rom Manager同步你的游戏库</string>
+    <string name="library_empty_body_local">将游戏放入你的游戏文件夹，然后在设置中扫描</string>
     <string name="library_empty_filtered_body">筛选条件：%1$s</string>
     <string name="library_empty_filtered_hint">更改筛选</string>
 
     <string name="library_filter_title">筛选游戏</string>
     <string name="library_filter_active_summary">已启用：%1$s</string>
     <string name="library_filter_search_placeholder">输入以搜索...</string>
+    <string name="library_filter_keyboard_submit">搜索</string>
     <string name="library_filter_recent_searches">最近搜索</string>
 
     <string name="library_filter_category_sort">排序</string>
@@ -60,7 +63,6 @@
     <string name="library_filter_category_series">系列</string>
 
     <string name="library_filter_hint_clear">清除</string>
-    <string name="library_filter_hint_type">输入</string>
     <string name="library_filter_hint_close_search">关闭</string>
     <string name="library_filter_hint_reset">重置</string>
     <string name="library_filter_hint_toggle">切换</string>
@@ -93,16 +95,20 @@
     <string name="library_quickmenu_active_variant">当前变体</string>
     <string name="library_quickmenu_refresh_data">刷新数据</string>
     <string name="library_quickmenu_resync_platform">重新同步平台</string>
+    <string name="library_quickmenu_resync_platform_offline">服务器离线时不可用</string>
     <string name="library_quickmenu_uninstall">卸载</string>
     <string name="library_quickmenu_delete_download">删除下载</string>
+    <string name="library_quickmenu_delete_local_game">删除游戏</string>
     <string name="library_quickmenu_show">显示</string>
     <string name="library_quickmenu_hide">隐藏</string>
     <string name="library_quickmenu_remove_from_library">从游戏库中移除</string>
+    <string name="library_quickmenu_remove_original">移除原始文件</string>
 
     <string name="library_notice_added_to_home_grid">已添加到主页网格</string>
     <string name="library_notice_game_data_refreshed">游戏数据已刷新</string>
     <string name="library_notice_android_data_refreshed">游戏数据已刷新</string>
     <string name="library_notice_download_deleted">下载已删除</string>
+    <string name="library_notice_game_deleted">游戏已删除</string>
     <string name="library_notice_removed_from_library">已从游戏库中移除</string>
     <string name="library_notice_remove_failed">无法移除此游戏</string>
     <string name="library_notice_already_downloaded">游戏已下载</string>
@@ -148,13 +154,21 @@
 
     <string name="library_search_placeholder_games_and_media">搜索游戏和媒体内容...</string>
     <string name="library_search_placeholder_games">搜索游戏...</string>
+    <string name="library_search_keyboard_submit">搜索</string>
     <plurals name="library_search_min_query_hint">
         <item quantity="other">请至少输入%d个字符以搜索</item>
     </plurals>
     <string name="library_search_no_results">没有找到“%1$s”的相关结果</string>
     <string name="library_search_heading_games">游戏</string>
     <string name="library_search_heading_media">媒体</string>
-    <string name="library_search_result_platform_unknown">未知</string>
+    <string name="library_search_heading_recent_searches">最近搜索</string>
+    <string name="library_search_heading_recently_played">最近玩过</string>
+    <plurals name="library_search_presentation_min_query_hint">
+        <item quantity="other">请至少输入%d个字符以搜索</item>
+    </plurals>
+    <string name="library_search_presentation_no_results">没有找到“%1$s”的相关结果</string>
+    <string name="library_search_presentation_heading_recently_played">最近玩过</string>
+    <string name="library_search_history_heading">最近搜索</string>
     <string name="library_search_result_kind_series">剧集</string>
     <string name="library_search_result_kind_movie">电影</string>
     <string name="library_search_hint_group_jump">游戏/媒体</string>
@@ -176,4 +190,7 @@
     <string name="library_showcase_play_time_hours">%1$d小时</string>
     <string name="library_showcase_play_time_minutes">%1$d分钟</string>
     <string name="library_apps_launch_failed">无法打开应用</string>
+    <string name="library_quickmenu_resume_game">继续游戏</string>
+    <string name="library_quickmenu_close_game">关闭游戏</string>
+    <string name="library_quickmenu_move_to_display">移到显示器 %1$d</string>
 </resources>

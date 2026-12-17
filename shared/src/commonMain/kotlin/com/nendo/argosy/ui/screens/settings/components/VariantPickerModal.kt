@@ -2,7 +2,6 @@ package com.nendo.argosy.ui.screens.settings.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +37,10 @@ import com.nendo.argosy.ui.screens.settings.VariantPickerInfo
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 
@@ -58,13 +60,12 @@ fun VariantPickerModal(
     )
 
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
@@ -72,7 +73,7 @@ fun VariantPickerModal(
             modifier = Modifier
                 .width(Dimens.modalWidthLg)
                 .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -80,7 +81,7 @@ fun VariantPickerModal(
             Text(
                 text = stringResource(R.string.settings_variant_picker_title),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = info.emulatorName,
@@ -132,7 +133,7 @@ private fun VariantPickerItem(
 ) {
     val displayName = com.nendo.argosy.ui.common.variantLabelText(variant.variant)
     val fileSize = formatBytes(variant.fileSize)
-    val focusContent = lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+    val focusContent = LocalArgosyTheme.current.focusLabel
 
     Row(
         modifier = Modifier
@@ -174,17 +175,16 @@ fun EmulatorUpdateModal(
 ) {
     val listState = rememberLazyListState()
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
     if (modal.state is com.nendo.argosy.ui.screens.settings.UpdateModalState.SelectVariant) {
         FocusedScroll(listState = listState, focusedIndex = focusIndex)
     }
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = {
                 val dismissable = modal.state is com.nendo.argosy.ui.screens.settings.UpdateModalState.SelectVariant ||
                     modal.state is com.nendo.argosy.ui.screens.settings.UpdateModalState.Installed ||
@@ -197,7 +197,7 @@ fun EmulatorUpdateModal(
             modifier = Modifier
                 .width(Dimens.modalWidthLg)
                 .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -205,7 +205,7 @@ fun EmulatorUpdateModal(
             Text(
                 text = stringResource(R.string.settings_emulator_update_title, modal.emulatorName),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
 
             when (val state = modal.state) {
@@ -241,7 +241,7 @@ fun EmulatorUpdateModal(
                     Text(
                         text = stringResource(R.string.settings_emulator_update_downloading, percent),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalArgosyTheme.current.accentInk
                     )
                     ArgosyProgressBar(progress = state.progress)
                 }
@@ -249,7 +249,7 @@ fun EmulatorUpdateModal(
                     Text(
                         text = stringResource(R.string.settings_emulator_update_installing),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalArgosyTheme.current.accentInk
                     )
                     ArgosyProgressBar(progress = null, style = ProgressBarStyle.Working)
                 }
@@ -257,7 +257,7 @@ fun EmulatorUpdateModal(
                     Text(
                         text = stringResource(R.string.settings_emulator_update_installed),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalArgosyTheme.current.accentInk
                     )
                 }
                 is com.nendo.argosy.ui.screens.settings.UpdateModalState.Failed -> {

@@ -1,5 +1,9 @@
 package com.nendo.argosy.platform.image
 
+import coil3.map.Mapper
+import com.nendo.argosy.ui.coil.UprightBox3dImage
+import com.nendo.argosy.data.cache.uprightBox3dFile
+import java.io.File
 import okio.Path.Companion.toOkioPath
 import com.nendo.argosy.platform.DesktopDirectories
 import coil3.disk.DiskCache
@@ -25,6 +29,7 @@ fun installDesktopImageLoader(rommConnectionManager: RomMConnectionManager, user
             .components {
                 add(SmoothImageDecoder.Factory())
                 add(AndroidAssetFetcher.Factory())
+                add(Mapper<UprightBox3dImage, File> { data, _ -> uprightBox3dFile(data.file) })
                 add(HostAppIconFetcher.Factory())
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient }))
             }

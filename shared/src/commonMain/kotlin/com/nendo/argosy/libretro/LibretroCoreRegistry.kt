@@ -7,7 +7,26 @@ enum class NetplaySupportLevel {
     UNSUPPORTED
 }
 
+/**
+ * Where a built-in core is downloaded from. [Buildbot] is libretro's nightly Android build;
+ * [GitHubRelease] is a core libretro does not build, taken from its author's latest release,
+ * whose zip for the device ABI ends in [assetSuffix] followed by the ABI and `.zip`.
+ */
+sealed interface CoreSource {
+    data object Buildbot : CoreSource
+
+    data class GitHubRelease(
+        val owner: String,
+        val repo: String,
+        val assetSuffix: String
+    ) : CoreSource {
+        fun assetNameMatches(name: String, abi: String): Boolean = name.endsWith("$assetSuffix$abi.zip")
+    }
+}
+
 object LibretroCoreRegistry {
+
+    const val GBA_DS_CORE_ID = "gba_ds"
 
     data class CoreInfo(
         val coreId: String,
@@ -21,6 +40,11 @@ object LibretroCoreRegistry {
         val requiresBios: List<String> = emptyList(),
         val isDefault: Boolean = false,
         /**
+         * Platforms in [platforms] where the core is offered as a choice but never picked by
+         * default, even when [isDefault] is set.
+         */
+        val nonDefaultPlatforms: Set<String> = emptySet(),
+        /**
          * The core a default launch uses instead when none of [requiresBios] is in the libretro
          * system folder. An explicit core choice is never swapped.
          */
@@ -32,7 +56,8 @@ object LibretroCoreRegistry {
          * timer and never at unload, so pausing or quitting inside the window loses the save.
          */
         val saveFlushWindowMs: Long = 0L,
-        val requires64BitProcess: Boolean = false
+        val requires64BitProcess: Boolean = false,
+        val source: CoreSource = CoreSource.Buildbot
     )
 
     private val cores: List<CoreInfo> by lazy { coresFor(LibretroBuildbot.processIs64Bit) }
@@ -109,6 +134,13 @@ object LibretroCoreRegistry {
             requiresBios = listOf("gba_bios.bin")
         ),
         CoreInfo(
+            coreId = GBA_DS_CORE_ID,
+            fileName = "gba_ds_libretro_android.so",
+            displayName = "GBA DS",
+            platforms = setOf("gb", "gbc", "gba"),
+            estimatedSizeBytes = 2_400_000L
+        ),
+        CoreInfo(
             coreId = "vba_next",
             fileName = "vba_next_libretro_android.so",
             displayName = "VBA Next",
@@ -122,6 +154,14 @@ object LibretroCoreRegistry {
             platforms = setOf("gba"),
             estimatedSizeBytes = 600_000L,
             requiresBios = listOf("gba_bios.bin")
+        ),
+        CoreInfo(
+            coreId = "armgba",
+            fileName = "armgba_libretro_android.so",
+            displayName = "armGBA",
+            platforms = setOf("gb", "gbc", "gba"),
+            estimatedSizeBytes = 1_800_000L,
+            source = CoreSource.GitHubRelease(owner = "MagnominusGit", repo = "armGBA", assetSuffix = "-android-")
         ),
 
         // Nintendo 64
@@ -195,6 +235,14 @@ object LibretroCoreRegistry {
             platforms = setOf("psx", "ps1", "playstation"),
             estimatedSizeBytes = 3_000_000L,
             requiresBios = listOf("scph5501.bin")
+        ),
+        CoreInfo(
+            coreId = "swanstation",
+            fileName = "swanstation_libretro_android.so",
+            displayName = "SwanStation",
+            platforms = setOf("psx", "ps1", "playstation"),
+            estimatedSizeBytes = 4_000_000L,
+            requiresBios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin", "psxonpsp660.bin", "ps1_rom.bin")
         ),
 
         CoreInfo(
@@ -432,9 +480,10 @@ object LibretroCoreRegistry {
             coreId = "fbneo",
             fileName = "fbneo_libretro_android.so",
             displayName = "FBNeo",
-            platforms = setOf("arcade", "fbneo", "neogeo", "neogeocd", "cps1", "cps2", "cps3"),
+            platforms = setOf("arcade", "fbneo", "mame", "neogeo", "neogeocd", "cps1", "cps2", "cps3"),
             estimatedSizeBytes = 15_000_000L,
             isDefault = true,
+            nonDefaultPlatforms = setOf("mame"),
             netplaySupport = NetplaySupportLevel.SUPPORTED
         ),
         CoreInfo(
@@ -502,7 +551,7 @@ object LibretroCoreRegistry {
             coreId = "dosbox_pure",
             fileName = "dosbox_pure_libretro_android.so",
             displayName = "DOSBox Pure",
-            platforms = setOf("dos"),
+            platforms = setOf("dos", "win3x", "win9x"),
             estimatedSizeBytes = 4_000_000L,
             isDefault = true
         ),
@@ -642,9 +691,11 @@ object LibretroCoreRegistry {
         return cores.filter { canonical in it.platforms }
     }
 
-    fun getDefaultCoreForPlatform(platformSlug: String): CoreInfo? =
-        getCoresForPlatform(platformSlug).find { it.isDefault }
-            ?: getCoresForPlatform(platformSlug).firstOrNull()
+    fun getDefaultCoreForPlatform(platformSlug: String): CoreInfo? {
+        val canonical = PlatformDefinitions.getCanonicalSlug(platformSlug)
+        val candidates = getCoresForPlatform(platformSlug).filterNot { canonical in it.nonDefaultPlatforms }
+        return candidates.find { it.isDefault } ?: candidates.firstOrNull()
+    }
 
     fun getCoresForPlatforms(platformSlugs: Set<String>): List<CoreInfo> =
         cores.filter { core -> core.platforms.any { it in platformSlugs } }

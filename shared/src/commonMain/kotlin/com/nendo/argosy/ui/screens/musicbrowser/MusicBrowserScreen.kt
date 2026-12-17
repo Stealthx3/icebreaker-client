@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -83,6 +81,7 @@ import com.nendo.argosy.ui.common.rememberFileImageModel
 import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.ModalBackdrop
 import com.nendo.argosy.ui.input.InputHandler
 import com.nendo.argosy.ui.input.InputResult
 import com.nendo.argosy.ui.input.ModalInputEffect
@@ -476,7 +475,7 @@ private fun MusicBrowserHeader(
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.padding(horizontal = Dimens.spacingMd)
             )
         }
@@ -508,7 +507,7 @@ private fun MusicSearchField(
         Icon(
             Icons.Default.Search,
             contentDescription = null,
-            tint = if (isSearchFocused) MaterialTheme.colorScheme.primary
+            tint = if (isSearchFocused) LocalArgosyTheme.current.accentInk
             else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(Dimens.iconSm)
         )
@@ -594,7 +593,7 @@ private fun FilterChip(
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
-        color = if (isActive) MaterialTheme.colorScheme.primary
+        color = if (isActive) LocalArgosyTheme.current.accentInk
         else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier
@@ -689,7 +688,7 @@ private fun MusicTrackRow(
     onPreview: () -> Unit
 ) {
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val focusedContent = lerp(focusAccent, Color.White, 0.45f)
+    val focusedContent = LocalArgosyTheme.current.focusLabel
     val successColor = LocalLauncherTheme.current.semanticColors.success
     val rowShape = RoundedCornerShape(Dimens.radiusMd)
     val borderModifier = if (isInPlaylist) {
@@ -724,8 +723,8 @@ private fun MusicTrackRow(
                     null
                 },
                 tint = when {
-                    isPreviewing -> MaterialTheme.colorScheme.primary
-                    isInPlaylist -> focusAccent
+                    isPreviewing -> LocalArgosyTheme.current.accentInk
+                    isInPlaylist -> LocalArgosyTheme.current.accentInk
                     isDownloaded -> successColor
                     isFocused -> focusedContent
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -774,7 +773,7 @@ private fun MusicTrackRow(
                 } else {
                     stringResource(R.string.media_music_track_preview)
                 },
-                tint = if (isPreviewing) MaterialTheme.colorScheme.primary
+                tint = if (isPreviewing) LocalArgosyTheme.current.accentInk
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -827,7 +826,7 @@ private fun MusicBrowserError(
             Text(
                 text = stringResource(R.string.media_music_error_retry),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = LocalArgosyTheme.current.accentInk,
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
@@ -850,17 +849,11 @@ private fun FacetPickerPopup(
     val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
     val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val focusedContent = lerp(focusAccent, Color.White, 0.45f)
+    val focusedContent = LocalArgosyTheme.current.focusLabel
 
     FocusedScroll(listState = listState, focusedIndex = picker.focusIndex)
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = overlayColor, onDismiss = onDismiss) {
         val maxModalHeight = maxHeight * 0.85f
 
         Column(
@@ -876,7 +869,7 @@ private fun FacetPickerPopup(
             Text(
                 text = picker.title.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
 
             if (picker.isLoading) {

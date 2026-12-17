@@ -66,8 +66,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import com.nendo.argosy.ui.primitives.ArgosyToggle
 import com.nendo.argosy.ui.primitives.ArgosyTrackSlider
 import com.nendo.argosy.ui.primitives.EnumValueControl
@@ -79,6 +77,7 @@ import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.theme.readableAccent
 import com.nendo.argosy.ui.theme.generated.ColorTokens
 
@@ -104,10 +103,10 @@ internal fun preferenceModifier(
 ): Modifier {
     val preferenceShape = RoundedCornerShape(Dimens.radiusControl)
     val currentDirectionalTap by rememberUpdatedState(onDirectionalTap)
-    val accent = preferenceAccent(isDangerous)
-    val surface = MaterialTheme.colorScheme.surface
+    val focusFill = materialColor(SurfaceRole.FOCUS, preferenceAccent(isDangerous))
+    val restingFill = materialColor(SurfaceRole.ROW)
     val background by animateColorAsState(
-        targetValue = if (isFocused) accent.copy(alpha = 0.15f).compositeOver(surface) else surface.copy(alpha = 0.10f),
+        targetValue = if (isFocused) focusFill else restingFill,
         animationSpec = Motion.focusColorSpec,
         label = "pref-bg"
     )
@@ -115,7 +114,7 @@ internal fun preferenceModifier(
     return Modifier
         .fillMaxWidth()
         .heightIn(min = Dimens.settingsItemMinHeight)
-        .tvFocusGlow(isFocused, preferenceShape, accent)
+        .tvFocusGlow(isFocused, preferenceShape, preferenceAccent(isDangerous))
         .clip(preferenceShape)
         .background(background)
         .then(
@@ -150,7 +149,7 @@ internal fun preferenceModifier(
 internal fun preferenceContentColor(isFocused: Boolean, isDangerous: Boolean = false): Color {
     return when {
         isDangerous -> LocalArgosyTheme.current.destructive
-        isFocused -> lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+        isFocused -> LocalArgosyTheme.current.focusLabel
         else -> MaterialTheme.colorScheme.onSurface
     }
 }
@@ -158,7 +157,7 @@ internal fun preferenceContentColor(isFocused: Boolean, isDangerous: Boolean = f
 @Composable
 internal fun preferenceSecondaryColor(isFocused: Boolean): Color {
     return if (isFocused) {
-        lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f).copy(alpha = 0.65f)
+        LocalArgosyTheme.current.focusLabel.copy(alpha = 0.65f)
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     }
@@ -226,14 +225,16 @@ fun CyclePreference(
     options: List<String>? = null,
     onSelect: ((Int) -> Unit)? = null,
     pickerRequestToken: Int = 0,
-    onPickerVisibilityChange: ((Boolean) -> Unit)? = null
+    onPickerVisibilityChange: ((Boolean) -> Unit)? = null,
+    selectedIndex: Int? = null
 ) {
     val hover = rememberHoverFocus()
     val isFocused = isFocused || hover.isHovered
+    val selected = selectedIndex ?: options?.indexOf(value)
     val valueColor = when {
         isFocused -> MaterialTheme.colorScheme.onPrimaryContainer
-        isCustom -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.primary
+        isCustom -> LocalArgosyTheme.current.accentInk
+        else -> LocalArgosyTheme.current.accentInk
     }
     val hasPicker = options != null && onSelect != null
     var pickerVisible by remember { mutableStateOf(false) }
@@ -287,7 +288,7 @@ fun CyclePreference(
                     focused = isFocused,
                     onPrev = onPrev ?: onClick,
                     onNext = onClick,
-                    selectedIndex = options?.indexOf(value)?.takeIf { it >= 0 },
+                    selectedIndex = selected?.takeIf { it >= 0 },
                     optionCount = options?.size,
                     onOpen = if (hasPicker) ({ pickerVisible = true }) else onClick,
                     valueColor = if (isFocused) null else valueColor
@@ -308,7 +309,7 @@ fun CyclePreference(
         EnumPickerModal(
             title = title,
             options = options,
-            selectedIndex = options.indexOf(value),
+            selectedIndex = selected ?: -1,
             onSelect = { index ->
                 pickerVisible = false
                 onSelect(index)
@@ -486,11 +487,13 @@ fun TrackSliderPreference(
     steps: Int = 0,
     isFocused: Boolean,
     suffix: String = "%",
+    valueLabel: String? = null,
+    locked: Boolean = false,
     onValueChange: (Float) -> Unit
 ) {
     val hover = rememberHoverFocus()
     val isFocused = isFocused || hover.isHovered
-    val displayValue = (value * 100).toInt()
+    val display = valueLabel ?: "${(value * 100).toInt()}$suffix"
     val aspectRatioClass = LocalUiScale.current.aspectRatioClass
     val isWideDisplay = aspectRatioClass == AspectRatioClass.ULTRA_WIDE ||
                         aspectRatioClass == AspectRatioClass.WIDE
@@ -517,10 +520,11 @@ fun TrackSliderPreference(
                     minValue = minValue,
                     maxValue = maxValue,
                     focused = isFocused,
+                    locked = locked,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "$displayValue$suffix",
+                    text = display,
                     style = MaterialTheme.typography.bodyMedium,
                     color = preferenceContentColor(isFocused)
                 )
@@ -541,7 +545,7 @@ fun TrackSliderPreference(
                     color = preferenceContentColor(isFocused)
                 )
                 Text(
-                    text = "$displayValue$suffix",
+                    text = display,
                     style = MaterialTheme.typography.bodyMedium,
                     color = preferenceContentColor(isFocused)
                 )
@@ -552,7 +556,8 @@ fun TrackSliderPreference(
                 onValueChange = onValueChange,
                 minValue = minValue,
                 maxValue = maxValue,
-                focused = isFocused
+                focused = isFocused,
+                locked = locked
             )
         }
     }
@@ -611,7 +616,7 @@ fun SwitchPreference(
                         Text(
                             text = stringResource(R.string.ui_toggle_preference_custom_marker),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = LocalArgosyTheme.current.accentInk
                         )
                     }
                 }
@@ -701,9 +706,35 @@ fun InfoPreference(
 private val clockwiseArrowIcons = setOf(Icons.Default.Refresh)
 
 @Composable
+internal fun PreferenceTrailingButton(label: String, isFocused: Boolean, onClick: () -> Unit) {
+    val container = if (isFocused) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+    val content = if (isFocused) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.onPrimary
+    Box(
+        modifier = Modifier
+            .heightIn(min = Dimens.iconMd)
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(container)
+            .clickableNoFocus(onClick = onClick)
+            .padding(horizontal = Dimens.spacingMd, vertical = Dimens.spacingXs),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = content
+        )
+    }
+}
+
+/**
+ * A settings row that runs [onClick]. [leading] receives the drawn icon and may wrap it, for
+ * motion behind the icon; [trailingContent] sits after the trailing button for row actions the
+ * plain button cannot express, such as a hold-to-confirm.
+ */
+@Composable
 fun ActionPreference(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     isFocused: Boolean,
     icon: ImageVector? = null,
     iconTint: Color? = null,
@@ -716,6 +747,8 @@ fun ActionPreference(
     showResetButton: Boolean = false,
     onReset: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    leading: (@Composable (icon: @Composable () -> Unit) -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val hover = rememberHoverFocus()
@@ -748,7 +781,7 @@ fun ActionPreference(
                     targetValue = if (icon in clockwiseArrowIcons) 360f else -360f,
                     animationSpec = androidx.compose.animation.core.infiniteRepeatable(
                         animation = androidx.compose.animation.core.tween(
-                            durationMillis = 1200,
+                            durationMillis = com.nendo.argosy.ui.theme.generated.MotionTokens.Tween.longMs,
                             easing = androidx.compose.animation.core.LinearEasing
                         )
                     ),
@@ -758,12 +791,15 @@ fun ActionPreference(
             } else {
                 Modifier.size(Dimens.iconMd)
             }
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint ?: defaultTint,
-                modifier = iconModifier
-            )
+            val drawnIcon: @Composable () -> Unit = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint ?: defaultTint,
+                    modifier = iconModifier
+                )
+            }
+            if (leading == null) drawnIcon() else leading(drawnIcon)
             Spacer(modifier = Modifier.width(Dimens.spacingMd))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -773,40 +809,26 @@ fun ActionPreference(
                 color = if (isEnabled) preferenceContentColor(isFocused, isDangerous)
                         else preferenceContentColor(isFocused, isDangerous).copy(alpha = 0.5f)
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isEnabled) preferenceSecondaryColor(isFocused)
-                        else preferenceSecondaryColor(isFocused).copy(alpha = 0.5f)
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isEnabled) preferenceSecondaryColor(isFocused)
+                            else preferenceSecondaryColor(isFocused).copy(alpha = 0.5f)
+                )
+            }
         }
         if (trailingButtonLabel != null) {
             Spacer(modifier = Modifier.width(Dimens.spacingMd))
-            val btnContainer = if (isFocused) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.primary
-            }
-            val btnContent = if (isFocused) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.onPrimary
-            }
-            Box(
-                modifier = Modifier
-                    .heightIn(min = Dimens.iconMd)
-                    .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(btnContainer)
-                    .clickableNoFocus(onClick = { if (isEnabled) onClick() })
-                    .padding(horizontal = Dimens.spacingMd, vertical = Dimens.spacingXs),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = trailingButtonLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = btnContent
-                )
-            }
+            PreferenceTrailingButton(
+                label = trailingButtonLabel,
+                isFocused = isFocused,
+                onClick = { if (isEnabled) onClick() }
+            )
+        }
+        if (trailingContent != null) {
+            Spacer(modifier = Modifier.width(Dimens.spacingMd))
+            trailingContent()
         }
         if (showResetButton && onReset != null) {
             Spacer(modifier = Modifier.width(Dimens.spacingSm))

@@ -4,6 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.nendo.argosy.hardware.ClockLimitControl
+import com.nendo.argosy.hardware.ClockLimits
+import com.nendo.argosy.hardware.pad.PadDriverLauncher
 import com.nendo.argosy.util.PServerExecutor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +18,10 @@ import java.security.MessageDigest
 /**
  * Debug-only proof harness for root-tier save backup and restore. Trigger with
  * `adb shell am broadcast -n com.nendo.argosy.debug/com.nendo.argosy.debugtools.RootFileHarnessReceiver`
- * and `--es op stat|backup|restore|regroup|mode|delete|stacks` plus `--es path`, `--es name`, `--es group`.
- * `stacks` writes this process's native thread stacks to the harness result file.
+ * and `--es op stat|backup|restore|regroup|mode|delete|stacks|exec|limits|limitsclear` plus `--es path`,
+ * `--es name`, `--es group`. `stacks` writes this process's native thread stacks to the harness result
+ * file. `exec` runs the `--es cmd` shell script as root and logs its output. `limits` writes the
+ * `--es cpu` kHz ceilings (comma-separated, one per CPU group) and the `--ei gpu` Hz ceiling.
  */
 class RootFileHarnessReceiver : BroadcastReceiver() {
 
@@ -61,6 +66,18 @@ class RootFileHarnessReceiver : BroadcastReceiver() {
                             "*) echo refused; exit 1 ;; esac"
                     )
                     "stacks" -> runRoot(work, "debuggerd -b ${android.os.Process.myPid()}", echoOutput = false)
+                    "exec" -> runRoot(work, intent.getStringExtra("cmd") ?: return@launch)
+                    "limits" -> limits(
+                        intent.getStringExtra("cpu")?.split(',')?.mapNotNull { it.trim().toIntOrNull() },
+                        intent.getIntExtra("gpu", 0)
+                    )
+                    "limitsclear" -> Log.i(TAG, "limitsclear applied=${ClockLimitControl().clear()}")
+                    "paddriver" -> {
+                        val started = PadDriverLauncher.restart(context)
+                        Thread.sleep(PAD_DRIVER_SETTLE_MS)
+                        Log.i(TAG, "paddriver started=$started running=${PadDriverLauncher.running(context)}")
+                    }
+                    "paddriverstop" -> Log.i(TAG, "paddriverstop stopped=${PadDriverLauncher.stop(context)}")
                     else -> Log.w(TAG, "unknown op $op")
                 }
             } catch (e: Exception) {
@@ -69,6 +86,17 @@ class RootFileHarnessReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    private fun limits(cpu: List<Int>?, gpu: Int) {
+        val control = ClockLimitControl()
+        val stock = control.stock
+        if (stock == null) {
+            Log.w(TAG, "limits: no clock limit route on this device")
+            return
+        }
+        val limits = ClockLimits(cpu ?: stock.cpuMaxKhz, gpu.takeIf { it > 0 } ?: stock.gpuMaxHz)
+        Log.i(TAG, "limits stock=$stock requested=$limits applied=${control.apply(limits)}")
     }
 
     private fun stat(work: File, path: String) {
@@ -150,6 +178,7 @@ class RootFileHarnessReceiver : BroadcastReceiver() {
         const val SCRIPT_NAME = "harness-op.sh"
         const val WRAPPER_NAME = "harness-run.sh"
         const val OUTPUT_NAME = "harness-result.txt"
+        const val PAD_DRIVER_SETTLE_MS = 1_000L
         val OCTAL_MODE_PATTERN = Regex("^[0-7]{3,4}$")
         val SYMBOLIC_MODE_PATTERN = Regex("^[ugoa]*[-+=][rwxX]+$")
         val GROUP_PATTERN = Regex("^[0-9]+$")

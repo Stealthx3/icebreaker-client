@@ -97,6 +97,7 @@ class LaunchWithSyncUseCaseTest {
         every { emulatorResolver.resolveEmulatorId(emulatorPackage) } returns emulatorId
         coEvery { romMRepository.isConnected() } returns true
         coEvery { romMRepository.isReachable() } returns true
+        coEvery { romMRepository.awaitReachable(any()) } coAnswers { romMRepository.isReachable() }
     }
 
     @After
@@ -200,7 +201,9 @@ class LaunchWithSyncUseCaseTest {
         coEvery {
             saveSyncRepository.preLaunchSyncForGame(gameId, rommId, builtinId, channelName = null, secureSaves = true)
         } returns PreLaunchSyncResult.ServerIsNewer(serverSaveTime, "autosave", 42L)
-        coEvery { saveSyncRepository.downloadSave(gameId, builtinId, "autosave", knownServerSaveId = 42L) } returns result
+        coEvery {
+            saveSyncRepository.downloadSave(gameId, builtinId, "autosave", knownServerSaveId = 42L, placeOutsideChannel = true)
+        } returns result
     }
 
     private fun builtinSettings(autoRestore: Boolean, preferServer: Boolean) {
@@ -215,7 +218,7 @@ class LaunchWithSyncUseCaseTest {
 
     private fun verifyDrop(times: Int) = io.mockk.coVerify(exactly = times) {
         stateCacheManager.deleteAutoResumeStatesOlderThan(
-            builtinId, game.localPath!!, game.platformSlug, null, gameId, serverSaveTime
+            builtinId, game.localPath!!, game.platformSlug, null, emptySet(), gameId, serverSaveTime
         )
     }
 
@@ -264,13 +267,14 @@ class LaunchWithSyncUseCaseTest {
         coEvery {
             saveSyncRepository.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
         } returns PreLaunchSyncResult.ServerIsNewer(serverSaveTime, "autosave", 42L)
-        coEvery { saveSyncRepository.downloadSave(gameId, emulatorId, "autosave", knownServerSaveId = 42L) } returns
-            SaveSyncResult.Success(rommSaveId = 42L, serverTimestamp = serverSaveTime)
+        coEvery {
+            saveSyncRepository.downloadSave(gameId, emulatorId, "autosave", knownServerSaveId = 42L, placeOutsideChannel = true)
+        } returns SaveSyncResult.Success(rommSaveId = 42L, serverTimestamp = serverSaveTime)
         builtinSettings(autoRestore = true, preferServer = true)
 
         useCase.invokeWithProgress(gameId).toList()
 
-        io.mockk.coVerify(exactly = 0) { stateCacheManager.deleteAutoResumeStatesOlderThan(any(), any(), any(), any(), any(), any()) }
+        io.mockk.coVerify(exactly = 0) { stateCacheManager.deleteAutoResumeStatesOlderThan(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -283,7 +287,7 @@ class LaunchWithSyncUseCaseTest {
             serverSaveId = 42L
         )
         coEvery {
-            saveSyncRepository.downloadSave(gameId, emulatorId, "autosave", knownServerSaveId = 42L)
+            saveSyncRepository.downloadSave(gameId, emulatorId, "autosave", knownServerSaveId = 42L, placeOutsideChannel = true)
         } returns SaveSyncResult.Success()
 
         val progress = useCase.invokeWithProgress(gameId).toList()
@@ -382,6 +386,19 @@ class LaunchWithSyncUseCaseTest {
     }
 
     @Test
+    fun `a server that answers again within the wait still gets the pre-launch sync`() = runTest {
+        coEvery { romMRepository.isReachable() } returns false
+        coEvery { romMRepository.awaitReachable(any()) } returns true
+        coEvery {
+            saveSyncRepository.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+        } returns PreLaunchSyncResult.LocalIsNewer
+
+        useCase.invokeWithProgress(gameId).toList()
+
+        io.mockk.coVerify(exactly = 1) { saveSyncRepository.preLaunchSyncForGame(gameId, rommId, emulatorId, null, true) }
+    }
+
+    @Test
     fun `skipPreLaunchSync=true emits Skipped before any sync work`() = runTest {
         val progress = useCase.invokeWithProgress(gameId, skipPreLaunchSync = true).toList()
 
@@ -403,6 +420,43 @@ class LaunchWithSyncUseCaseTest {
         io.mockk.coVerify(exactly = 0) {
             saveSyncRepository.preLaunchSyncForGame(any(), any(), any(), any(), any())
         }
+    }
+
+    @Test
+    fun `a local game gets the disk check and no server step at all`() = runTest {
+        coEvery { gameDao.getById(gameId) } returns game.copy(rommId = null, source = GameSource.LOCAL_ONLY)
+
+        val progress = useCase.invokeWithProgress(gameId).toList()
+
+        assertEquals(listOf(SyncProgress.Skipped), progress)
+        io.mockk.coVerify(exactly = 1) { saveSyncRepository.checkDiskBeforeLaunch(gameId, emulatorId, null, true) }
+        io.mockk.coVerify(exactly = 0) { romMRepository.awaitReachable(any()) }
+        io.mockk.coVerify(exactly = 0) { saveSyncRepository.preLaunchSyncForGame(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the disk check runs with save sync off and before the server sync with it on`() = runTest {
+        every { preferencesRepository.userPreferences } returns MutableStateFlow(UserPreferences(saveSyncEnabled = false))
+        useCase.invokeWithProgress(gameId).toList()
+        io.mockk.coVerify(exactly = 1) { saveSyncRepository.checkDiskBeforeLaunch(gameId, emulatorId, null, true) }
+
+        every { preferencesRepository.userPreferences } returns MutableStateFlow(UserPreferences(saveSyncEnabled = true))
+        coEvery {
+            saveSyncRepository.preLaunchSyncForGame(gameId, rommId, emulatorId, channelName = null, secureSaves = true)
+        } returns PreLaunchSyncResult.LocalIsNewer
+        useCase.invokeWithProgress(gameId).toList()
+
+        io.mockk.coVerifyOrder {
+            saveSyncRepository.checkDiskBeforeLaunch(gameId, emulatorId, null, true)
+            saveSyncRepository.preLaunchSyncForGame(gameId, rommId, emulatorId, null, true)
+        }
+    }
+
+    @Test
+    fun `skipping the pre-launch sync skips the disk check too`() = runTest {
+        useCase.invokeWithProgress(gameId, skipPreLaunchSync = true).toList()
+
+        io.mockk.coVerify(exactly = 0) { saveSyncRepository.checkDiskBeforeLaunch(any(), any(), any(), any()) }
     }
 
     @Test

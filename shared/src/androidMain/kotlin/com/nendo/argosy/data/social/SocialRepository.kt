@@ -32,7 +32,6 @@ import com.nendo.argosy.shared.R
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
-import com.nendo.argosy.core.notification.NotificationType
 import com.nendo.argosy.core.notification.showError
 import com.nendo.argosy.core.notification.showSuccess
 import dagger.Lazy
@@ -87,7 +86,8 @@ actual class SocialRepository @Inject constructor(
     private val playSessionBackfill: PlaySessionBackfill,
     private val attributionRepository: StorageAttributionRepository,
     private val quayPassService: Lazy<com.nendo.argosy.data.quaypass.QuayPassService>,
-    private val gameArtDao: com.nendo.argosy.data.local.dao.GameArtDao
+    private val gameArtDao: com.nendo.argosy.data.local.dao.GameArtDao,
+    private val presenceNotices: Lazy<FriendPresenceNotices>
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var hasCompletedInitialSync = false
@@ -236,6 +236,10 @@ actual class SocialRepository @Inject constructor(
     actual val serviceConnectionState: StateFlow<ArgosSocialService.ConnectionState> = socialService.connectionState
 
     init {
+        if (!com.nendo.argosy.libretro.slot.GameSlots.isSlotProcess) startMainProcessWork()
+    }
+
+    private fun startMainProcessWork() {
         observeAuthState()
         observeServiceState()
         observeIncomingMessages()
@@ -1584,86 +1588,20 @@ actual class SocialRepository @Inject constructor(
                 newGame != null &&
                 (oldPresence != PresenceStatus.IN_GAME || oldGame?.title != newGame.title)
 
-            val avatarColorInt = parseAvatarColorInt(friend.avatarColor)
-
-            val title: String?
-            val subtitle: String?
-
             when {
-                startedPlayingNewGame && prefs.socialNotifyFriendPlaying -> {
-                    title = friend.displayName
-                    subtitle = context.getString(R.string.notif_social_friend_started_playing, newGame?.title)
-                    val coverPath = newGame?.coverThumb?.let { saveTempCover(it, friend.id) }
-                    notificationManager.show(
-                        title = NotificationText.Raw(title),
-                        subtitle = NotificationText.Raw(subtitle),
-                        imagePath = coverPath,
-                        type = NotificationType.INFO,
-                        duration = NotificationDuration.SHORT,
-                        key = "presence_${friend.id}",
-                        accentColor = avatarColorInt
-                    )
-                }
+                startedPlayingNewGame && prefs.socialNotifyFriendPlaying ->
+                    newGame?.let { presenceNotices.get().friendStartedPlaying(friend, it) }
                 wasOfflineOrAway && isNowOnline && !startedPlayingNewGame && !suppressOnlineNotice &&
-                    prefs.socialNotifyFriendOnline -> {
-                    title = friend.displayName
-                    subtitle = context.getString(R.string.notif_social_friend_online)
-                    notificationManager.show(
-                        title = NotificationText.Raw(title),
-                        subtitle = NotificationText.Raw(subtitle),
-                        type = NotificationType.INFO,
-                        duration = NotificationDuration.SHORT,
-                        key = "presence_${friend.id}",
-                        accentColor = avatarColorInt
-                    )
-                }
-                else -> {
-                    title = null
-                    subtitle = null
-                }
-            }
-
-            if (title != null && !isAppInForeground()) {
-                try {
-                    SocialOverlayService.show(context, title, subtitle)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to show overlay from background", e)
-                }
+                    prefs.socialNotifyFriendOnline ->
+                    presenceNotices.get().friendCameOnline(friend)
             }
         }
     }
 
-    /** Deletes cached friend-presence cover thumbnails; they re-download with the next presence event. */
     actual suspend fun clearPresenceCovers() = withContext(Dispatchers.IO) {
         val cacheDir = File(context.cacheDir, "presence_covers")
         if (cacheDir.exists()) cacheDir.deleteRecursively()
         attributionRepository.markDirty(StorageCategory.MISC_DOWNLOADS)
-    }
-
-    private fun saveTempCover(base64: String, friendId: String): String? {
-        return try {
-            val bytes = Base64.decode(base64, Base64.DEFAULT)
-            val cacheDir = File(context.cacheDir, "presence_covers")
-            if (!cacheDir.exists()) cacheDir.mkdirs()
-            val file = File(cacheDir, "cover_$friendId.jpg")
-            file.writeBytes(bytes)
-            file.absolutePath
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save temp cover", e)
-            null
-        }
-    }
-
-    private fun parseAvatarColorInt(hexColor: String): Int? {
-        return try {
-            android.graphics.Color.parseColor(hexColor)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun isAppInForeground(): Boolean {
-        return ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     }
 
     private val friendComparator = compareByDescending<Friend> { it.isFavorite }

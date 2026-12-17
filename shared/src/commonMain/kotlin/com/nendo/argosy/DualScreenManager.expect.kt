@@ -269,7 +269,12 @@ expect class DualScreenManager {
 
     val liveSwapAvailable: StateFlow<Boolean>
 
-    suspend fun emulatorLeftScreen(context: Context, onGameDisplay: Boolean, launcherStillInFront: () -> Boolean): Boolean
+    suspend fun emulatorLeftScreen(
+        context: Context,
+        launcherDisplay: Int,
+        onGameDisplay: Boolean,
+        launcherStillInFront: () -> Boolean
+    ): Boolean
 
     fun endSessionAfterEmulatorLeft()
 
@@ -321,8 +326,6 @@ expect class DualScreenManager {
 
     val isWizardActive: StateFlow<Boolean>
 
-    fun recordWizardState(isActive: Boolean)
-
     fun swapRoles()
 
     fun applyDisplayRoleOverride(override: DisplayRoleOverride)
@@ -356,4 +359,33 @@ expect class DualScreenManager {
     val panelMirroredToExternal: kotlinx.coroutines.flow.StateFlow<Boolean>
 
     val inputFeedback: com.nendo.argosy.ui.input.InputFeedbackPlayer
+
+    fun consumePresentationTap(tap: com.nendo.argosy.ui.dualscreen.PresentationTap): Boolean
+
+    val dockOnPresentation: StateFlow<Boolean>
+
+    val gridEditorChromeOnPresentation: StateFlow<Boolean>
+
+    val navigationMenuOnPresentation: StateFlow<Boolean>
+
+    val presentationTap: StateFlow<com.nendo.argosy.ui.dualscreen.PresentationTap?>
+
+    val taskMoveAvailable: StateFlow<Boolean>
+
+    val gridEditorChannel: com.nendo.argosy.ui.dualscreen.GridEditorChromeRelay
+
+    val musicBrowserCarrier: com.nendo.argosy.ui.screens.music.MusicBrowserCarrier
+
+    fun liveMoveTargetDisplayId(): Int?
+
+    fun liveRoleOf(displayId: Int): com.nendo.argosy.domain.model.ScreenRole?
+
+    suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean
+
+    fun refreshSlot(
+        owner: com.nendo.argosy.ui.dualscreen.SlotOwner,
+        slot: com.nendo.argosy.ui.dualscreen.PresentationSlot
+    )
+
+    fun setHomeVideoGameId(gameId: Long?)
 }

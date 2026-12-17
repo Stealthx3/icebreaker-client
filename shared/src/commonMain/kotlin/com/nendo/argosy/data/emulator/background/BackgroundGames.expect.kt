@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator.background
 
+import kotlinx.coroutines.flow.SharedFlow
 import com.nendo.argosy.data.emulator.ActiveSession
 
 expect class BackgroundGames {
@@ -17,7 +18,13 @@ expect class BackgroundGames {
 
     suspend fun liveApp(packageName: String): RunningApp?
 
-    fun bringToFront(taskId: Int): Boolean
+    suspend fun bringToFront(taskId: Int): Boolean
 
-    suspend fun close(packageName: String)
+    suspend fun close(app: RunningApp)
+
+    fun builtInApps(): List<RunningApp>
+
+    fun hasRoomFor(platformSlug: String?): Boolean
+
+    val recorded: SharedFlow<Unit>
 }

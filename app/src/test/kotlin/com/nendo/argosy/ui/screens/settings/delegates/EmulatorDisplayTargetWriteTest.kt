@@ -31,7 +31,8 @@ class EmulatorDisplayTargetWriteTest {
         saveHandlerRegistry = mockk(relaxed = true),
         savePathAuthority = mockk(relaxed = true),
         builtinCoreSummaryLoader = mockk(relaxed = true),
-        emulatorSuggestions = com.nendo.argosy.data.emulator.EmulatorSuggestions()
+        emulatorSuggestions = com.nendo.argosy.data.emulator.EmulatorSuggestions(),
+        retroArchSideloadCores = mockk(relaxed = true)
     )
 
     @Test

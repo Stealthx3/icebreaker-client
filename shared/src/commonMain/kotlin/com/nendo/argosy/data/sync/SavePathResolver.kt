@@ -27,6 +27,7 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.emulator.RetroArchConfigParser
+import com.nendo.argosy.data.emulator.RetroArchPathResolver
 import com.nendo.argosy.data.emulator.SavePathConfig
 import com.nendo.argosy.data.emulator.SavePathRegistry
 import com.nendo.argosy.data.emulator.SwitchTitleIds
@@ -36,6 +37,7 @@ import com.nendo.argosy.data.local.dao.EmulatorSaveConfigDao
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.storage.FileAccessLayer
+import com.nendo.argosy.data.sync.platform.EmulatorSaveRoots
 import com.nendo.argosy.data.sync.platform.GciSaveHandler
 import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
 import com.nendo.argosy.data.sync.platform.SigilCollect
@@ -65,7 +67,7 @@ private const val BUILTIN_GC_SUBDIR = "User/GC"
 sealed interface SaveLookup {
     data class Found(val path: String) : SaveLookup
     data object Absent : SaveLookup
-    data class Unreadable(val dirPath: String) : SaveLookup
+    data class Unreadable(val dirPath: String, val damagedFile: String? = null) : SaveLookup
 }
 
 @Singleton
@@ -86,8 +88,16 @@ class SavePathResolver @Inject constructor(
     private val saveHandlerRegistry: PlatformSaveHandlerRegistry,
     private val libretroSavePathResolver: com.nendo.argosy.data.emulator.LibretroSavePathResolver,
     private val saveUnitResolver: SaveUnitResolver,
-    private val builtinSaveBase: com.nendo.argosy.data.emulator.BuiltinSaveBase
+    private val builtinSaveBase: com.nendo.argosy.data.emulator.BuiltinSaveBase,
+    private val duckStationCardFinder: DuckStationCardFinder,
+    private val melonDsSaveFolder: com.nendo.argosy.data.emulator.savepath.MelonDsSaveFolder
 ) {
+    private val pcsx2Cards = Pcsx2LegacyCards(
+        fal,
+        emulatorSaveConfigRepository,
+        EmulatorSaveRoots(context, fal, emulatorSaveConfigRepository)
+    )
+
     suspend fun discoverSavePath(
         emulatorId: String,
         gameTitle: String,
@@ -114,6 +124,7 @@ class SavePathResolver @Inject constructor(
         var selectedMemcardForLog: String? = null
         var savePathOverrideForLog: String? = null
         var unreadableSigilRoot: String? = null
+        var damagedSigilFile: String? = null
         val sharedRoot = gameId
             ?.takeIf { emulatorId in PlatformSaveHandlerRegistry.UNIT_EMULATOR_IDS }
             ?.let { saveHandlerRegistry.sigil.sharedLibretroRoot(it, emulatorId) }
@@ -126,7 +137,10 @@ class SavePathResolver @Inject constructor(
                 selectedMemcardForLog = selectedCard
                 savePathOverrideForLog = override
             },
-            onSigilUnreadable = { unreadableSigilRoot = it }
+            onSigilUnreadable = { root, damaged ->
+                unreadableSigilRoot = root
+                damagedSigilFile = damaged
+            }
         ) ?: libretroSigilRoot(gameId, emulatorId)?.also { decision = "sigil-volume" }
         if (gameId != null) {
             SaveDebugLogger.logDiscoverPath(
@@ -145,7 +159,7 @@ class SavePathResolver @Inject constructor(
         val unreadable = unreadableSigilRoot
         return when {
             result != null -> SaveLookup.Found(result)
-            unreadable != null -> SaveLookup.Unreadable(unreadable)
+            unreadable != null -> SaveLookup.Unreadable(unreadable, damagedSigilFile)
             else -> SaveLookup.Absent
         }
     }
@@ -194,7 +208,8 @@ class SavePathResolver @Inject constructor(
         val candidates = buildList {
             perGameSaveDir(gameId, config, platformSlug)?.let { add(it) }
             besideRomDir(config, romPath, platformSlug)?.let { add(it) }
-            userBaseOverride(effectiveEmulatorId, platformSlug)?.let { add(it) }
+            pcsx2Cards.baseFor(config, platformSlug, emulatorPackage)?.let { add(it.cardsDir) }
+            userBaseOverride(effectiveEmulatorId, platformSlug, emulatorPackage)?.let { add(it) }
             gameId?.let { emulatorConfigDao.getSelectedMemcardForGame(it) }?.let { add(it) }
             userConfig?.selectedMemcardPath?.let { add(it) }
             if (isRetroArch) {
@@ -208,7 +223,7 @@ class SavePathResolver @Inject constructor(
                     else retroArchPathResolver.resolveSaveDirectoriesForPlatform(req, platformSlug)
                 )
             } else if (config.usesFolderBasedSaves) {
-                addAll(resolveFolderBasePaths(config, emulatorPackage, gameId))
+                addAll(resolveFolderBasePaths(config, emulatorPackage, gameId, platformSlug, romPath))
             } else {
                 addAll(resolveSavePaths(config, platformSlug, gameId, emulatorPackage))
             }
@@ -222,6 +237,7 @@ class SavePathResolver @Inject constructor(
 
     private suspend fun besideRomDir(config: SavePathConfig, romPath: String?, platformSlug: String?): String? =
         emulatorSaveConfigRepository.besideRomDir(config, platformSlug, romPath)
+            ?: melonDsSaveFolder.saveDirFor(config, romPath)
 
     private fun isUnreadableDir(path: String): Boolean =
         fal.exists(path) && fal.isDirectory(path) && fal.listFiles(path) == null
@@ -252,7 +268,7 @@ class SavePathResolver @Inject constructor(
         emulatorPackage: String? = null,
         gameId: Long? = null,
         onDecision: (String, String?, String?) -> Unit = { _, _, _ -> },
-        onSigilUnreadable: (String) -> Unit = {}
+        onSigilUnreadable: (String, String?) -> Unit = { _, _ -> }
     ): String? = withContext(Dispatchers.IO) {
         if (emulatorId == "default" || emulatorId.isBlank()) {
             Logger.warn(TAG, "[SaveSync] DISCOVER | Invalid emulatorId='$emulatorId' | game=$gameTitle, platform=$platformSlug")
@@ -274,7 +290,7 @@ class SavePathResolver @Inject constructor(
             val collected = if (root != null) sigil.collect(gameId, config.emulatorId) else SigilCollect.NotRouted
             if (root != null && collected is SigilCollect.Unreadable) {
                 Logger.warn(TAG, "[SaveSync] DISCOVER | Sigil could not read the save root | root=$root, reason=${collected.reason}")
-                onSigilUnreadable(root)
+                onSigilUnreadable(root, collected.damagedFile)
             }
             val decision = when (collected) {
                 is SigilCollect.Found -> "sigil"
@@ -309,7 +325,7 @@ class SavePathResolver @Inject constructor(
                 return@withContext null
             }
             onDecision("perGame+title", null, perGameDir)
-            return@withContext findSaveInPath(perGameDir, gameTitle, config.saveExtensions)
+            return@withContext findSaveInPath(perGameDir, gameTitle, config.saveExtensions, allowsFuzzyTitle(platformSlug, emulatorId))
         }
 
         val effectiveEmulatorId = config.emulatorId
@@ -317,7 +333,14 @@ class SavePathResolver @Inject constructor(
         val isRetroArch =
             com.nendo.argosy.data.emulator.RetroArchPathResolver.isRetroArch(effectiveEmulatorId)
         val besideRomBaseDir = besideRomDir(config, romPath, platformSlug)
-        val overrideBaseDir = besideRomBaseDir ?: userBaseOverride(effectiveEmulatorId, platformSlug)
+        val pcsx2Base = if (besideRomBaseDir == null) {
+            pcsx2Cards.baseFor(config, platformSlug, emulatorPackage, cachedSaveId)
+        } else {
+            null
+        }
+        val overrideBaseDir = besideRomBaseDir
+            ?: pcsx2Base?.cardsDir
+            ?: userBaseOverride(effectiveEmulatorId, platformSlug, emulatorPackage)
         val savePathOverrideForLog = overrideBaseDir
         val effectiveMemcard =
             (gameId?.let { emulatorConfigDao.getSelectedMemcardForGame(it) } ?: userConfig?.selectedMemcardPath)
@@ -335,7 +358,8 @@ class SavePathResolver @Inject constructor(
                     gameId = gameId,
                     gameTitle = gameTitle,
                     basePathOverride = overrideBaseDir,
-                    selectedMemcardPath = effectiveMemcard
+                    selectedMemcardPath = effectiveMemcard,
+                    activeCard = pcsx2Base?.activeCard
                 )
             }
             if (config.usesGciFormat && romPath != null) {
@@ -362,7 +386,7 @@ class SavePathResolver @Inject constructor(
                 return@withContext null
             }
             onDecision("override+title", selectedMemcardForLog, savePathOverrideForLog)
-            return@withContext findSaveInPath(overrideBaseDir, gameTitle, config.saveExtensions)
+            return@withContext findSaveInPath(overrideBaseDir, gameTitle, config.saveExtensions, allowsFuzzyTitle(platformSlug, emulatorId))
         }
 
         if (config.usesFolderBasedSaves && (romPath != null || cachedSaveId != null)) {
@@ -380,7 +404,7 @@ class SavePathResolver @Inject constructor(
         }
 
         if (config.usesGciFormat && romPath != null) {
-            val gciSave = discoverGciSavePath(config, romPath, gciBaseOverride(config, gameId, platformSlug))
+            val gciSave = discoverGciSavePath(config, romPath, gciBaseOverride(config, gameId, platformSlug, emulatorPackage))
             if (gciSave != null) {
                 Logger.debug(TAG, "discoverSavePath: GCI save found at $gciSave")
                 onDecision("gci", selectedMemcardForLog, savePathOverrideForLog)
@@ -389,7 +413,7 @@ class SavePathResolver @Inject constructor(
         }
 
         if (platformSlug == "psx" && romPath != null && emulatorId == DUCKSTATION_EMULATOR_ID) {
-            val psxSave = discoverPSXSavePath(config, romPath, emulatorPackage)
+            val psxSave = discoverPSXSavePath(config, romPath, emulatorPackage, gameId)
             if (psxSave != null) {
                 Logger.debug(TAG, "discoverSavePath: PSX save found at $psxSave")
                 onDecision("psx", selectedMemcardForLog, savePathOverrideForLog)
@@ -434,7 +458,7 @@ class SavePathResolver @Inject constructor(
         }
 
         for (basePath in paths) {
-            val saveFile = findSaveInPath(basePath, gameTitle, config.saveExtensions)
+            val saveFile = findSaveInPath(basePath, gameTitle, config.saveExtensions, allowsFuzzyTitle(platformSlug, emulatorId))
             if (saveFile != null) {
                 Logger.debug(TAG, "discoverSavePath: found save at $saveFile")
                 onDecision("byTitle", selectedMemcardForLog, savePathOverrideForLog)
@@ -457,6 +481,7 @@ class SavePathResolver @Inject constructor(
         gameTitle: String? = null,
         basePathOverride: String? = null,
         selectedMemcardPath: String? = null,
+        activeCard: String? = null,
         allowCacheRefresh: Boolean = true
     ): String? {
         val romFile = romPath?.let { File(it) }
@@ -474,13 +499,14 @@ class SavePathResolver @Inject constructor(
             }
             listOf(effectivePath)
         } else {
-            resolveFolderBasePaths(config, emulatorPackage, gameId)
+            resolveFolderBasePaths(config, emulatorPackage, gameId, platformSlug, romPath)
         }
-        val resolvedPaths = if (selectedMemcardPath != null && platformSlug == "ps2") {
-            listOf(selectedMemcardPath) + baseList.filterNot { it == selectedMemcardPath }
+        val leadingCards = if (platformSlug == "ps2") {
+            listOfNotNull(selectedMemcardPath, activeCard?.takeIf { directoryExists(it) }).distinct()
         } else {
-            baseList
+            emptyList()
         }
+        val resolvedPaths = leadingCards + baseList.filterNot { it in leadingCards }
         val triedTitleIds = mutableSetOf<String>()
         val isSwitchPlatform = platformSlug == "switch"
 
@@ -615,21 +641,28 @@ class SavePathResolver @Inject constructor(
         return null
     }
 
-    private fun discoverPSXSavePath(
+    private suspend fun discoverPSXSavePath(
         config: SavePathConfig,
         romPath: String,
-        emulatorPackage: String?
+        emulatorPackage: String?,
+        gameId: Long?
     ): String? {
         val romNameNoExt = File(romPath).nameWithoutExtension
         val resolvedPaths = SavePathRegistry.resolvePathWithPackage(config, emulatorPackage, context.filesDir.absolutePath, fal.externalStorageRoots())
+        val existingFolders = resolvedPaths.filter { fal.exists(it) && fal.isDirectory(it) }
 
-        for (basePath in resolvedPaths) {
-            if (!fal.exists(basePath) || !fal.isDirectory(basePath)) continue
+        for (basePath in existingFolders) {
             val mcdPath = "$basePath/${romNameNoExt}_1.mcd"
             if (fal.exists(mcdPath) && fal.isFile(mcdPath)) {
                 Logger.debug(TAG, "[SaveSync] DISCOVER | PSX memcard found | path=$mcdPath")
                 return mcdPath
             }
+        }
+
+        val owned = gameId?.let { duckStationCardFinder.ownedCard(it, existingFolders) }
+        if (owned != null) {
+            Logger.debug(TAG, "[SaveSync] DISCOVER | PSX memcard found by the serial its saves carry | path=$owned")
+            return owned
         }
 
         Logger.debug(TAG, "[SaveSync] DISCOVER | PSX memcard not found | rom=$romNameNoExt")
@@ -640,13 +673,14 @@ class SavePathResolver @Inject constructor(
         config: SavePathConfig,
         romPath: String,
         gameId: Long?,
-        platformSlug: String
+        platformSlug: String,
+        emulatorPackage: String?
     ): String? {
         val romInfo = gciSaveHandler.parseRomHeader(romPath) ?: run {
             Logger.debug(TAG, "constructSavePath: FAILED - unreadable GameCube disc header | romPath=$romPath")
             return null
         }
-        val basePaths = gciBaseOverride(config, gameId, platformSlug)?.let { listOf(it) }
+        val basePaths = gciBaseOverride(config, gameId, platformSlug, emulatorPackage)?.let { listOf(it) }
             ?: SavePathRegistry.resolvePath(config, platformSlug, context.filesDir.absolutePath)
         val baseDir = basePaths.firstOrNull { directoryExists(it) } ?: basePaths.firstOrNull() ?: return null
         val target = com.nendo.argosy.data.emulator.GameCubeHeaderParser.buildGciPath(baseDir, romInfo.region, "${romInfo.makerCode}-${romInfo.gameId}.gci")
@@ -816,9 +850,9 @@ class SavePathResolver @Inject constructor(
      * reads, and `resolveSavePaths` resolves it through [LibretroSavePathResolver] instead, so an
      * `emulator_save_config` row keyed `builtin` is never a base here.
      */
-    private suspend fun userBaseOverride(configId: String, platformSlug: String?): String? {
+    private suspend fun userBaseOverride(configId: String, platformSlug: String?, emulatorPackage: String?): String? {
         if (configId == BUILTIN_ID) return null
-        return emulatorSaveConfigRepository.resolveEffectiveSavePath(configId, platformSlug)
+        return emulatorSaveConfigRepository.resolveEffectiveSavePath(configId, platformSlug, emulatorPackage)
     }
 
     private suspend fun builtinUnitRoot(config: SavePathConfig, unitLayout: String?, gameId: Long?): String? {
@@ -838,23 +872,53 @@ class SavePathResolver @Inject constructor(
      * folder, or the folder the user pointed an external emulator at; null for the emulator's
      * packaged defaults.
      */
-    suspend fun gciBaseOverride(config: SavePathConfig, gameId: Long?, platformSlug: String? = null): String? =
+    suspend fun gciBaseOverride(
+        config: SavePathConfig,
+        gameId: Long?,
+        platformSlug: String?,
+        emulatorPackage: String?
+    ): String? =
         builtinSavesDir(config, gameId)?.let { "$it/$BUILTIN_GC_SUBDIR" }
-            ?: platformSlug?.let { userBaseOverride(config.emulatorId, it) }?.takeIf { it.isNotBlank() }
+            ?: platformSlug?.let { userBaseOverride(config.emulatorId, it, emulatorPackage) }?.takeIf { it.isNotBlank() }
 
     private suspend fun resolveFolderBasePaths(
         config: SavePathConfig,
         emulatorPackage: String?,
-        gameId: Long?
-    ): List<String> = SavePathRegistry.resolvePathWithPackage(
-        config,
-        emulatorPackage,
-        context.filesDir.absolutePath,
-        fal.externalStorageRoots(),
-        builtinSavesDir(config, gameId)
-    )
+        gameId: Long?,
+        platformSlug: String,
+        romPath: String?
+    ): List<String> = (
+        retroArchFolderBases(config, platformSlug, romPath) +
+            SavePathRegistry.resolvePathWithPackage(
+                config,
+                emulatorPackage,
+                context.filesDir.absolutePath,
+                fal.externalStorageRoots(),
+                builtinSavesDir(config, gameId)
+            )
+        ).distinct()
 
-    private fun findSaveInPath(basePath: String, gameTitle: String, extensions: List<String>): String? {
+    private suspend fun retroArchFolderBases(
+        config: SavePathConfig,
+        platformSlug: String,
+        romPath: String?
+    ): List<String> {
+        val subpath = config.retroArchCoreSubpath ?: return emptyList()
+        val retroArchId = RetroArchPathResolver.emulatorIdOfConfig(config.emulatorId) ?: return emptyList()
+        val request = RetroArchPathResolver.Request(emulatorId = retroArchId, coreName = null, romPath = romPath)
+        return retroArchPathResolver.resolveSaveDirectoriesForPlatform(request, platformSlug)
+            .map { "${it.trimEnd('/')}/$subpath" }
+    }
+
+    private fun allowsFuzzyTitle(platformSlug: String, emulatorId: String): Boolean =
+        !(platformSlug == "psx" && emulatorId == DUCKSTATION_EMULATOR_ID)
+
+    private fun findSaveInPath(
+        basePath: String,
+        gameTitle: String,
+        extensions: List<String>,
+        fuzzyTitleMatch: Boolean
+    ): String? {
         if (!fal.exists(basePath) || !fal.isDirectory(basePath)) {
             Logger.verbose(TAG) { "findSaveInPath: dir does not exist: $basePath" }
             return null
@@ -887,7 +951,9 @@ class SavePathResolver @Inject constructor(
                 return file.path
             }
 
-            if (normalizedGameTitle.contains(fileBaseName) || fileBaseName.contains(normalizedGameTitle)) {
+            if (fuzzyTitleMatch &&
+                (normalizedGameTitle.contains(fileBaseName) || fileBaseName.contains(normalizedGameTitle))
+            ) {
                 Logger.debug(TAG, "findSaveInPath: fuzzy match ${file.path}")
                 return file.path
             }
@@ -948,7 +1014,7 @@ class SavePathResolver @Inject constructor(
         val saveIdNames = saveIdFileNames(config, platformSlug, romPath, cachedSaveId, null, gameId)
 
         if (config.usesGciFormat && romPath != null) {
-            return constructGciSavePath(config, romPath, gameId, platformSlug)
+            return constructGciSavePath(config, romPath, gameId, platformSlug, emulatorPackage)
         }
 
         val perGameDir = perGameSaveDir(gameId, config, platformSlug)
@@ -964,7 +1030,17 @@ class SavePathResolver @Inject constructor(
         }
 
         val besideRomDir = besideRomDir(config, romPath, platformSlug)
-        val overridePath = besideRomDir ?: userBaseOverride(config.emulatorId, platformSlug)
+        val pcsx2Base = if (besideRomDir == null && (folderShaped ?: config.usesFolderBasedSaves) && cachedSaveId != null) {
+            pcsx2Cards.baseFor(config, platformSlug, emulatorPackage, cachedSaveId)
+        } else {
+            null
+        }
+        if (pcsx2Base != null && cachedSaveId != null) {
+            val selected = selectedMemcard(gameId, config.emulatorId)
+            return pcsx2Cards.targetCard(pcsx2Base, selected, cachedSaveId, saveHandlerRegistry.getFolderHandler(platformSlug))
+                ?.also { saveArchiver.getFileForPath(it).mkdirs() }
+        }
+        val overridePath = besideRomDir ?: userBaseOverride(config.emulatorId, platformSlug, emulatorPackage)
         val baseDir = if (overridePath != null) {
             if (directoryExists(overridePath) || saveArchiver.getFileForPath(overridePath).mkdirs()) {
                 overridePath
@@ -1092,22 +1168,26 @@ class SavePathResolver @Inject constructor(
         if (!config.usesFolderBasedSaves) return null
 
         val userConfig = emulatorSaveConfigDao.getByEmulator(config.emulatorId)
-        val basePathOverride = userBaseOverride(config.emulatorId, platformSlug)
+        val basePathOverride = userBaseOverride(config.emulatorId, platformSlug, emulatorPackage)
         val selectedMemcard =
             (emulatorConfigDao.getSelectedMemcardForGame(gameId) ?: userConfig?.selectedMemcardPath)
                 ?.takeIf { directoryExists(it) }
 
-        val baseDir = if (platformSlug == "switch") {
+        val pcsx2Base = if (platformSlug == "switch") null else pcsx2Cards.baseFor(config, platformSlug, emulatorPackage)
+        val baseDir = (if (platformSlug == "switch") {
             switchSaveHandler.resolveBasePath(config, basePathOverride, emulatorPackage)
+        } else if (pcsx2Base != null) {
+            selectedMemcard ?: pcsx2Base.cardsDir
         } else {
-            val packaged = resolveFolderBasePaths(config, emulatorPackage, gameId)
+            val folderHandler = saveHandlerRegistry.getFolderHandler(platformSlug)
+            val packaged = resolveFolderBasePaths(config, emulatorPackage, gameId, platformSlug, romPath)
             selectedMemcard
-                ?: saveHandlerRegistry.getFolderHandler(platformSlug)
-                    ?.resolveBasePath(config, basePathOverride)
-                ?: basePathOverride
+                ?: basePathOverride?.let { folderHandler?.resolveBasePath(config, it) ?: it }
+                ?: retroArchFolderBases(config, platformSlug, romPath).firstOrNull { directoryExists(it) }
+                ?: folderHandler?.resolveBasePath(config, null)
                 ?: packaged.firstOrNull { directoryExists(it) }
                 ?: packaged.firstOrNull()
-        } ?: return null
+        }) ?: return null
 
         if (!directoryExists(baseDir)) {
             Logger.debug(TAG, "[SaveSync] CONSTRUCT | Base dir does not exist | path=$baseDir")
@@ -1128,16 +1208,49 @@ class SavePathResolver @Inject constructor(
         if (platformSlug == "switch") {
             return switchSaveHandler.constructSavePath(baseDir, titleId, emulatorPackage)
         }
-        return saveHandlerRegistry.getFolderHandler(platformSlug)
-            ?.constructSavePath(baseDir, titleId)
+        val folderHandler = saveHandlerRegistry.getFolderHandler(platformSlug)
+        if (pcsx2Base != null) {
+            val gameBase = pcsx2Cards.baseFor(config, platformSlug, emulatorPackage, titleId) ?: pcsx2Base
+            return pcsx2Cards.targetCard(gameBase, selectedMemcard, titleId, folderHandler)
+        }
+        return folderHandler?.constructSavePath(baseDir, titleId)
     }
+
+    /**
+     * Whether [path], a save path stored for [gameId], lies outside the folder memory cards a
+     * standalone PCSX2-family emulator uses now. False for every other emulator and for a game
+     * whose saves travel as Sigil units.
+     */
+    suspend fun isOffLegacyPcsx2Cards(
+        emulatorId: String,
+        platformSlug: String,
+        emulatorPackage: String?,
+        gameId: Long,
+        path: String
+    ): Boolean {
+        val config = emulatorPackage?.let { SavePathRegistry.getConfigForPlatformByPackage(it, platformSlug) }
+            ?: SavePathRegistry.getConfigForPlatform(emulatorId, platformSlug)
+            ?: return false
+        if (saveHandlerRegistry.isSigilRoutedFor(gameId, config, platformSlug, emulatorId)) return false
+        val base = pcsx2Cards.baseFor(config, platformSlug, emulatorPackage) ?: return false
+        val off = !pcsx2Cards.holds(base, selectedMemcard(gameId, config.emulatorId), path)
+        if (off) {
+            Logger.info(TAG, "[SaveSync] PS2 | stored save path is not on the emulator's cards, re-resolving | path=$path, cards=${base.cardsDir}")
+        }
+        return off
+    }
+
+    private suspend fun selectedMemcard(gameId: Long?, configId: String): String? =
+        (gameId?.let { emulatorConfigDao.getSelectedMemcardForGame(it) }
+            ?: emulatorSaveConfigDao.getByEmulator(configId)?.selectedMemcardPath)
+            ?.takeIf { it.isNotBlank() }
 
     suspend fun resolveSwitchSaveTargetPath(
         zipFile: File,
         config: SavePathConfig,
         emulatorPackage: String?
     ): String? {
-        val basePathOverride = emulatorSaveConfigRepository.resolveEffectiveSavePath(config.emulatorId, "switch")
+        val basePathOverride = emulatorSaveConfigRepository.resolveEffectiveSavePath(config.emulatorId, "switch", emulatorPackage)
         return switchSaveHandler.resolveSaveTargetPath(zipFile, config, emulatorPackage, basePathOverride)
     }
 

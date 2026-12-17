@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import com.nendo.argosy.platform.LocalPlatformConfiguration as LocalConfiguration
@@ -40,6 +39,8 @@ import com.nendo.argosy.platform.orientation
 import com.nendo.argosy.platform.screenHeightDp
 import com.nendo.argosy.platform.screenWidthDp
 import com.nendo.argosy.res.stringResource
+import com.nendo.argosy.platform.get
+import com.nendo.argosy.platform.locales
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.res.ArgosyR as R
@@ -283,7 +284,7 @@ private fun MediaDownloadOptionRow(
     val labelColor by animateColorAsState(
         targetValue = when {
             !option.enabled -> theme.textMute
-            focused -> lerp(theme.focusAccent, Color.White, 0.45f)
+            focused -> theme.focusLabel
             else -> theme.textPrimary
         },
         animationSpec = Motion.focusColorSpec,

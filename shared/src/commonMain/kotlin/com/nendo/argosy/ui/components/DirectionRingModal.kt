@@ -30,12 +30,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +78,8 @@ import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.theme.gripReserveBottomInset
+import com.nendo.argosy.ui.theme.motionEnter
+import com.nendo.argosy.ui.theme.motionExit
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import kotlin.math.PI
@@ -190,18 +192,20 @@ fun DirectionRingModal(
         val duration = Motion.durationDrawer / 2
         AnimatedVisibility(
             visibleState = visibleState,
-            enter = fadeIn(animationSpec = tween(duration, easing = Motion.argosyEase)) +
-                scaleIn(initialScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase)),
-            exit = fadeOut(animationSpec = tween(duration, easing = Motion.argosyEase)) +
-                scaleOut(targetScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase)),
+            enter = motionEnter(
+                fadeIn(animationSpec = tween(duration, easing = Motion.argosyEase)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase))
+            ),
+            exit = motionExit(
+                fadeOut(animationSpec = tween(duration, easing = Motion.argosyEase)) +
+                    scaleOut(targetScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase))
+            ),
         ) {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(bottom = gripReserveBottomInset())
-                    .clickableSurfaceNoFocus { onDismiss() },
-                contentAlignment = Alignment.Center,
+            ModalBackdrop(
+                color = Color.Black.copy(alpha = 0.55f),
+                onDismiss = onDismiss,
+                modifier = modifier,
+                contentPadding = PaddingValues(bottom = gripReserveBottomInset()),
             ) {
                 Box(modifier = Modifier.clickableSurfaceNoFocus { }) {
                     GlassPanel {

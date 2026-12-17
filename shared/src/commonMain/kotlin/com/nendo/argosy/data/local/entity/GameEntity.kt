@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.nendo.argosy.data.model.FileOrigin
 import com.nendo.argosy.data.model.GameSource
+import com.nendo.argosy.data.model.LocalMetadataState
 import com.nendo.argosy.util.SearchNormalizer
 import java.time.Instant
 
@@ -33,7 +34,8 @@ import java.time.Instant
         Index("franchises"),
         Index("genres"),
         Index("collections"),
-        Index("siblingGroupKey")
+        Index("siblingGroupKey"),
+        Index("changeSeq")
     ]
 )
 data class GameEntity(
@@ -133,6 +135,7 @@ data class GameEntity(
     val saveId: String? = null,
     val saveFeatures: Int? = null,
     val youtubeVideoId: String? = null,
+    val videoNormalizedPath: String? = null,
 
     val cheatsFetched: Boolean = false,
     val cheatsFetchedAt: Long? = null,
@@ -159,7 +162,16 @@ data class GameEntity(
     @ColumnInfo(defaultValue = "0")
     val isTranslationVariant: Boolean = false,
     @ColumnInfo(defaultValue = "1")
-    val isGroupVisible: Boolean = true
+    val isGroupVisible: Boolean = true,
+    @ColumnInfo(defaultValue = "0")
+    val changeSeq: Long = 0,
+    /**
+     * Set while the game's title has a `.nup` build for its platform's native app (Peanuts Native
+     * on Switch, Banana Native on Switch 2) and that app is the game's resolved emulator.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val playableInPeanuts: Boolean = false,
+    val metadataState: LocalMetadataState? = null
 ) {
     val effectiveRaId: Long? get() = if (raIdVerified) verifiedRaId else (verifiedRaId ?: raId)
 
@@ -171,6 +183,23 @@ data class GameEntity(
 
     val isRemovedFromRomm: Boolean
         get() = isServerRemovedRomm(source, rommId)
+
+    /**
+     * A game whose saves, states and history travel to a RomM server. Everything else is local
+     * history that belongs to the device. [SERVER_BACKED_SQL] is the same predicate for queries.
+     */
+    val isServerBacked: Boolean
+        get() = rommId != null
+
+    val isUserSuppliedRom: Boolean
+        get() = localPath != null && fileOrigin == FileOrigin.ADOPTED
+
+    /**
+     * Whether an outgoing account's teardown leaves this game's saves and states on disk:
+     * always for a game no server backs, and for a user-supplied rom when no account remains.
+     */
+    fun keepsSavesOnTeardown(leavingRomM: Boolean): Boolean =
+        !isServerBacked || (leavingRomM && isUserSuppliedRom)
 
     companion object {
         const val STORE_NOT_ATTEMPTED = 0
@@ -222,7 +251,8 @@ data class GameListItem(
     val status: String?,
     val developer: String?,
     val igdbId: Long?,
-    val timeToBeatMainSec: Int?
+    val timeToBeatMainSec: Int?,
+    val playableInPeanuts: Boolean = false
 ) {
     val isExternallyManaged: Boolean
         get() = steamLauncher != null && steamLauncher != GameEntity.LAUNCHER_UNSPECIFIED
@@ -233,6 +263,50 @@ data class GameListItem(
     val isRemovedFromRomm: Boolean
         get() = isServerRemovedRomm(source, rommId)
 }
+
+fun GameEntity.toListItem(isHidden: Boolean): GameListItem = GameListItem(
+    id = id,
+    platformId = platformId,
+    platformSlug = platformSlug,
+    title = title,
+    sortTitle = sortTitle,
+    localPath = localPath,
+    source = source,
+    isFavorite = isFavorite,
+    isHidden = isHidden,
+    isMultiDisc = isMultiDisc,
+    rommId = rommId,
+    steamAppId = steamAppId,
+    packageName = packageName,
+    steamLauncher = steamLauncher,
+    playCount = playCount,
+    playTimeMinutes = playTimeMinutes,
+    lastPlayed = lastPlayed,
+    genre = genre,
+    players = players,
+    rating = rating,
+    userRating = userRating,
+    userDifficulty = userDifficulty,
+    releaseYear = releaseYear,
+    addedAt = addedAt,
+    achievementCount = achievementCount,
+    earnedAchievementCount = earnedAchievementCount,
+    completion = completion,
+    status = status,
+    developer = developer,
+    igdbId = igdbId,
+    timeToBeatMainSec = timeToBeatMainSec,
+    playableInPeanuts = playableInPeanuts
+)
+
+/**
+ * [GameEntity.isServerBacked] as a predicate on the `games` table.
+ */
+const val SERVER_BACKED_SQL = "rommId IS NOT NULL"
+
+const val SERVER_BACKED_GAME_IDS_SQL = "SELECT id FROM games WHERE $SERVER_BACKED_SQL"
+
+const val LOCAL_GAME_IDS_SQL = "SELECT id FROM games WHERE NOT ($SERVER_BACKED_SQL)"
 
 fun isServerRemovedRomm(source: GameSource, rommId: Long?): Boolean =
     (source == GameSource.ROMM_REMOTE || source == GameSource.ROMM_SYNCED) &&

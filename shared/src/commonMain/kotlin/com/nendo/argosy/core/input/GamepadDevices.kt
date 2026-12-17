@@ -32,6 +32,8 @@ import com.nendo.argosy.platform.metaState
 import com.nendo.argosy.platform.repeatCount
 import com.nendo.argosy.platform.scanCode
 import com.nendo.argosy.core.input.AndroidKeyCodes
+import com.nendo.argosy.hardware.pad.MutedPadDevices
+import com.nendo.argosy.hardware.pad.PadDeviceIdentity
 
 private const val OEM_VIRTUAL_DEVICE_PREFIX = "uinput-"
 
@@ -65,17 +67,20 @@ object VirtualPad {
 fun InputDevice.actsAsGamepad(): Boolean = isPhysicalGamepad() || (isVirtual && VirtualPad.seen)
 
 /**
- * Whether a device is a pad the launcher should act on. The source flags alone are not enough:
- * HyperOS registers a `uinput-xiaomi` device that advertises a gamepad source with no controller
- * behind it, which hid the on-screen controls and claimed player one on a bare phone. A joystick
- * source without gamepad buttons is not a pad either: a TV remote's consumer-control node reports
- * one, and could never press a button to claim a controller seat.
+ * Whether a device is a pad the launcher should act on. Source flags alone do not qualify: HyperOS's
+ * `uinput-xiaomi` has no controller behind it, a TV remote's joystick node has no gamepad buttons,
+ * and a pad the pad driver muted is stood in for by the driver's virtual pad.
  */
 fun InputDevice.isPhysicalGamepad(): Boolean {
     val padSource = sources and SOURCE_GAMEPAD == SOURCE_GAMEPAD
     if (!padSource || isVirtual) return false
-    return !name.orEmpty().startsWith(OEM_VIRTUAL_DEVICE_PREFIX, ignoreCase = true)
+    if (name.orEmpty().startsWith(OEM_VIRTUAL_DEVICE_PREFIX, ignoreCase = true)) return false
+    return !isMutedByPadDriver(MutedPadDevices.devices.value)
 }
+
+internal fun InputDevice.isMutedByPadDriver(muted: Set<PadDeviceIdentity>): Boolean =
+    muted.isNotEmpty() &&
+        MutedPadDevices.isDriverMuted(PadDeviceIdentity(vendorId, productId, name.orEmpty()), muted)
 
 /**
  * Whether this pointer device is the touchpad of a connected game controller: a mouse or

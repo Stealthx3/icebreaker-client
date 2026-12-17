@@ -31,6 +31,7 @@ sealed class Screen(val route: String) {
     data object Downloads : Screen("downloads")
     data object SaveSync : Screen("save_sync")
     data object SyncMonitor : Screen("sync_monitor")
+    data object BuildingLibrary : Screen("building_library")
     data object Apps : Screen("apps")
     data object Running : Screen("running")
     data object Settings : Screen("settings?section={section}&action={action}&platformId={platformId}") {
@@ -42,8 +43,19 @@ sealed class Screen(val route: String) {
             return if (params.isEmpty()) "settings" else "settings?${params.joinToString("&")}"
         }
     }
+    /**
+     * A game's details. [route] is the bare path that transitions and input subscriptions compare
+     * by; [ROUTE_WITH_ARGS] is what the graph declares. Its optional achievement argument opens the
+     * achievement list on arrival, focused on that achievement, or on the first row for
+     * [ACHIEVEMENTS_FIRST_ROW].
+     */
     data object GameDetail : Screen("game/{gameId}") {
+        const val ROUTE_WITH_ARGS = "game/{gameId}?achievement={achievement}"
+        const val ARG_ACHIEVEMENT = "achievement"
+        const val ACHIEVEMENTS_FIRST_ROW = 0L
         fun createRoute(gameId: Long) = "game/$gameId"
+        fun achievementsRoute(gameId: Long, achievementRaId: Long?) =
+            "game/$gameId?achievement=${achievementRaId ?: ACHIEVEMENTS_FIRST_ROW}"
     }
     data object SaveTimeline : Screen("save_timeline/{gameId}") {
         fun createRoute(gameId: Long) = "save_timeline/$gameId"
@@ -61,7 +73,18 @@ sealed class Screen(val route: String) {
     data object MediaDetail : Screen("media_item/{itemId}") {
         fun createRoute(itemId: String) = "media_item/$itemId"
     }
-    data object Search : Screen("search")
+    data object Music : Screen("music")
+    data object MusicStats : Screen("music_stats")
+    /**
+     * The search screen. [route] stays the bare path so routes compare by it; [ROUTE_WITH_ARGS] is
+     * what the graph declares, with an optional query to open on.
+     */
+    data object Search : Screen("search") {
+        const val ROUTE_WITH_ARGS = "search?query={query}"
+        const val ARG_QUERY = "query"
+        fun createRoute(query: String?): String =
+            if (query.isNullOrEmpty()) route else "search?query=${com.nendo.argosy.platform.PlatformUris.encode(query)}"
+    }
     data object ManagePins : Screen("manage_pins")
     data object Social : Screen("social")
     data object SocialEventDetail : Screen("social/event/{eventId}") {
@@ -74,6 +97,7 @@ sealed class Screen(val route: String) {
     data object AvatarDoodle : Screen("doodle/avatar")
     data object PostEditor : Screen("post_editor")
     data object QuayPass : Screen("quaypass")
+    data object NowPlaying : Screen("now_playing")
 
     companion object {
         const val ROUTE_HOME = "home"
@@ -87,10 +111,13 @@ sealed class Screen(val route: String) {
         const val ROUTE_SAVE_SYNC = "save_sync"
         const val ROUTE_SAVE_TIMELINE = "save_timeline"
         const val ROUTE_SYNC_MONITOR = "sync_monitor"
+        const val ROUTE_BUILDING_LIBRARY = "building_library"
         const val ROUTE_APPS = "apps"
         const val ROUTE_RUNNING = "running"
         const val ROUTE_MEDIA_LIBRARY = "media_library"
         const val ROUTE_MEDIA_DETAIL = "media_item"
+        const val ROUTE_MUSIC = "music"
+        const val ROUTE_MUSIC_STATS = "music_stats"
         const val ROUTE_SEARCH = "search"
         const val ROUTE_MANAGE_PINS = "manage_pins"
         const val ROUTE_SOCIAL = "social"
@@ -99,5 +126,6 @@ sealed class Screen(val route: String) {
         const val ROUTE_DOODLE = "doodle"
         const val ROUTE_POST_EDITOR = "post_editor"
         const val ROUTE_QUAYPASS = "quaypass"
+        const val ROUTE_NOW_PLAYING = "now_playing"
     }
 }
