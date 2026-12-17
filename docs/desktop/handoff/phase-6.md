@@ -49,7 +49,8 @@ From the five reviews of `release/1.0.2` (2026-12-16). Merge that branch first, 
 6. **Kept files read unchecked:** uploads (`SyncCoordinator`), copy to a slot, emulator switches (`nativeFiles`). One shared helper. Old zipped twins are not recognised beforehand; a save that is itself a zip without a `.zip` name; format conversion when restoring across emulators.
 7. **States** go by the system's usual core (`CoreVersionExtractor`), and are exchanged before a version is restored, so they change even when that restore fails.
 8. **Identical uploads:** RomM 5.1 answers with the older entry, so another device can briefly see the save in between as the newest.
-9. **Earlier findings:** the `PlatformSyncQueue` race, findings 10, 12 and 13 of the first review, hardcore downgrades that fail halfway.
+9. **Port the three fixes made on release/1.0.2 on 2026-12-17** (the question shows RomM's newest save and is asked again before "this computer" is uploaded; the chosen save is queued without RomM and the queue replaces only a save the player passed over; a hardcore download is kept under the checksum of the file written). The merge brings them; check they survive the conflict resolution and run their tests.
+10. **Earlier findings:** the `PlatformSyncQueue` race, findings 10, 12 and 13 of the first review, hardcore downgrades that fail halfway.
 
 ## Owner items
 
