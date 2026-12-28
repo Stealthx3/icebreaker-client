@@ -57,6 +57,13 @@ object LinuxLaunch {
         return (listOfNotNull(configured) + defaults).distinct().map { "$it/$file" }
     }
 
+    fun retroArchCoreInstallDir(install: LinuxInstall, home: String): String =
+        if (install.kind == LinuxInstallKind.FLATPAK && install.target == RETROARCH_FLATPAK) {
+            "$home/.var/app/$RETROARCH_FLATPAK/config/retroarch/cores"
+        } else {
+            "$home/.config/retroarch/cores"
+        }
+
     fun parseLibretroDirectory(config: String, home: String): String? =
         config.lineSequence()
             .map { it.trim() }

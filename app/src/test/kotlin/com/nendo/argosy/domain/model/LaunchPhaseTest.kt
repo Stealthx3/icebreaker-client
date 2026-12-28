@@ -43,10 +43,21 @@ class LaunchPhaseTest {
 
     private fun everySaveStep(): List<LaunchStep.Save> = (preLaunchValues() + otherSyncValues()).map { LaunchStep.Save(it) }
 
+    private fun makeRoom(stage: MakeRoomStage) = LaunchStep.MakeRoom(
+        launchingTitle = "Game",
+        candidates = emptyList(),
+        initialFocus = 0,
+        stage = stage,
+        chosenTaskId = null
+    )
+
     private fun everyStep(): List<LaunchStep> = listOf(
         LaunchStep.FinishingPrevious,
         LaunchStep.RecapLoading,
         LaunchStep.Recap(recap),
+        makeRoom(MakeRoomStage.CHOOSE),
+        makeRoom(MakeRoomStage.SAVING),
+        makeRoom(MakeRoomStage.CLOSED),
         LaunchStep.Prompt(localModified, listOf(LaunchPromptOption.APPLY_LOCAL)),
         LaunchStep.ChooseLauncher(listOf(LaunchPromptOption.LAUNCH_WITH_GAMENATIVE)),
         LaunchStep.DownloadingCore(null),
@@ -78,6 +89,13 @@ class LaunchPhaseTest {
     }
 
     @Test
+    fun `making room is a question in every stage`() {
+        MakeRoomStage.entries.forEach { stage ->
+            assertEquals(stage.toString(), LaunchPhase.QUESTION, makeRoom(stage).phase)
+        }
+    }
+
+    @Test
     fun `every pre-launch sync value is the save phase whatever its flag`() {
         preLaunchValues().forEach { progress ->
             assertEquals(progress.toString(), LaunchPhase.SAVE, LaunchStep.Save(progress).phase)
@@ -101,6 +119,11 @@ class LaunchPhaseTest {
     fun `preparing system files and the UI share the prepare phase`() {
         assertEquals(LaunchPhase.PREPARE, LaunchStep.PreparingSystemFiles.phase)
         assertEquals(LaunchPhase.PREPARE, LaunchStep.PreparingUi.phase)
+    }
+
+    @Test
+    fun `waiting on an emulator settings edit has its own phase`() {
+        assertEquals(LaunchPhase.EMULATOR_SETTINGS, LaunchStep.FinishingEmulatorSettings.phase)
     }
 
     @Test

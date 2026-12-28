@@ -41,11 +41,26 @@ class EmulatorResolver @Inject constructor(
         resolveEmulatorForGame(gameId, platformId, platformSlug)?.packageName
 
     /**
-     * The emulator a game launches with: a game override, then the platform default, then an
-     * ad-hoc app bound by package, then the platform's preferred installed emulator. GameLauncher
+     * The emulator a game launches with: the game override, then the platform default, each as a
+     * known emulator or an ad-hoc app bound by package, then the platform's preferred installed
+     * emulator. GameLauncher
      * launches with this def and save sync resolves paths from its package, so both read here.
      */
-    suspend fun resolveEmulatorForGame(gameId: Long, platformId: Long, platformSlug: String): EmulatorDef? {
+    suspend fun resolveEmulatorForGame(gameId: Long, platformId: Long, platformSlug: String): EmulatorDef? =
+        resolveLaunchEmulator(emulatorConfigDao.getByGameId(gameId), platformId, platformSlug)
+
+    /**
+     * The emulator a game of the platform launches with when the game sets none of its own: the
+     * platform default, then the platform's preferred installed emulator.
+     */
+    suspend fun resolveEmulatorForPlatform(platformId: Long, platformSlug: String): EmulatorDef? =
+        resolveLaunchEmulator(null, platformId, platformSlug)
+
+    private suspend fun resolveLaunchEmulator(
+        gameOverride: EmulatorConfigEntity?,
+        platformId: Long,
+        platformSlug: String
+    ): EmulatorDef? {
         if (emulatorDetector.installedEmulators.value.isEmpty()) {
             emulatorDetector.detectEmulators()
         }
@@ -56,7 +71,6 @@ class EmulatorResolver @Inject constructor(
             .map { it.def.packageName }
             .toSet()
 
-        val gameOverride = emulatorConfigDao.getByGameId(gameId)
         val platformDefault = emulatorConfigDao.getDefaultForPlatform(platformId)
 
         val configuredPackage = gameOverride?.packageName ?: platformDefault?.packageName
@@ -69,22 +83,29 @@ class EmulatorResolver @Inject constructor(
 
         gameOverride.acceptableLaunchPackage(platformSlug, installedPackages, builtinEnabled)
             ?.let { return emulatorDetector.getByPackage(it) }
+        gameOverride.adHocDef(platformSlug)?.let { return it }
         platformDefault.acceptableLaunchPackage(platformSlug, installedPackages, builtinEnabled)
             ?.let { return emulatorDetector.getByPackage(it) }
-
-        val adHocConfig = gameOverride?.takeIf { it.adHocPackageOrNull() != null }
-            ?: platformDefault?.takeIf { it.adHocPackageOrNull() != null }
-        val adHocPackage = adHocConfig?.packageName
-        if (adHocPackage != null) {
-            return EmulatorRegistry.synthesizeAdHocEmulatorDef(
-                packageName = adHocPackage,
-                displayName = adHocConfig.displayName ?: adHocPackage,
-                platformSlug = platformSlug
-            )
-        }
+        platformDefault.adHocDef(platformSlug)?.let { return it }
 
         return emulatorDetector.getPreferredEmulator(platformSlug, builtinEnabled)?.def
     }
+
+    private fun EmulatorConfigEntity?.adHocDef(platformSlug: String): EmulatorDef? {
+        val pkg = adHocPackageOrNull() ?: return null
+        return EmulatorRegistry.synthesizeAdHocEmulatorDef(
+            packageName = pkg,
+            displayName = this?.displayName ?: pkg,
+            platformSlug = platformSlug
+        )
+    }
+
+    /**
+     * True when the game launches with an app Argosy does not know. Such a game has no save
+     * locations Argosy can read, so save sync leaves it alone.
+     */
+    suspend fun launchesAdHoc(gameId: Long, platformId: Long, platformSlug: String): Boolean =
+        resolveEmulatorForGame(gameId, platformId, platformSlug)?.let(EmulatorRegistry::isAdHoc) == true
 
     suspend fun getEmulatorIdForGame(gameId: Long, platformId: Long, platformSlug: String): String? {
         return getEmulatorPackageForGame(gameId, platformId, platformSlug)?.let { resolveEmulatorId(it) }

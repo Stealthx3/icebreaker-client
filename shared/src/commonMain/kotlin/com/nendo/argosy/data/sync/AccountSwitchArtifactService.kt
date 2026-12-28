@@ -57,7 +57,8 @@ class AccountSwitchArtifactService @Inject constructor(
     suspend fun tearDown(
         row: SaveOwnershipEntity,
         fromUserId: Long,
-        toUserId: Long
+        toUserId: Long,
+        leavingRomM: Boolean
     ): TeardownResult = withContext(Dispatchers.IO) {
         val gameId = row.gameId
         if (gameId == null) {
@@ -71,6 +72,7 @@ class AccountSwitchArtifactService @Inject constructor(
             Logger.warn(TAG, "Game $gameId is gone; leaving its save bytes alone | path=${row.savePath}")
             return@withContext TeardownResult.NOTHING_TO_DO
         }
+        if (game.keepsSavesOnTeardown(leavingRomM)) return@withContext keepOnDevice(row)
 
         if (!fal.exists(row.savePath)) {
             Logger.debug(TAG, "Nothing on disk for game $gameId; the slot is already free | path=${row.savePath}")
@@ -92,10 +94,23 @@ class AccountSwitchArtifactService @Inject constructor(
             )
         )
 
-        val archiveId = archive(current, gameId, fromUserId)
-        if (archiveId == null) {
-            restoreStable(current, fromUserId)
-            return@withContext TeardownResult.ABORTED
+        val archiveId = when (val archived = archive(current, gameId, fromUserId)) {
+            is ArchiveResult.Kept -> archived.cacheId
+            ArchiveResult.NothingToArchive -> {
+                Logger.debug(TAG, "No save for game $gameId at its save location; the slot is already free | path=${current.savePath}")
+                persist(
+                    current.copy(
+                        transitionState = SaveOwnershipEntity.STATE_CLEARED,
+                        ownerUserId = null,
+                        contentHash = null
+                    )
+                )
+                return@withContext TeardownResult.NOTHING_TO_DO
+            }
+            ArchiveResult.Failed -> {
+                restoreStable(current, fromUserId)
+                return@withContext TeardownResult.ABORTED
+            }
         }
 
         if (!saveCacheManager.verifyCachedArchive(archiveId)) {
@@ -132,17 +147,20 @@ class AccountSwitchArtifactService @Inject constructor(
      */
     suspend fun resumeRemoval(
         row: SaveOwnershipEntity,
-        fromUserId: Long
+        fromUserId: Long,
+        leavingRomM: Boolean
     ): TeardownResult = withContext(Dispatchers.IO) {
         val gameId = row.gameId ?: return@withContext TeardownResult.NOTHING_TO_DO
         val game = gameDao.getById(gameId) ?: return@withContext TeardownResult.NOTHING_TO_DO
+        if (game.keepsSavesOnTeardown(leavingRomM)) return@withContext keepOnDevice(row)
         val archiveId = row.archivedCacheId
         if (archiveId == null || !saveCacheManager.verifyCachedArchive(archiveId)) {
             Logger.warn(TAG, "Resumed artifact has no verified archive; re-archiving | game=$gameId")
             return@withContext tearDown(
                 row.copy(transitionState = SaveOwnershipEntity.STATE_RECLAIMING),
                 fromUserId,
-                row.pendingOwnerUserId ?: fromUserId
+                row.pendingOwnerUserId ?: fromUserId,
+                leavingRomM
             )
         }
         if (!removeVerified(row, game, archiveId)) {
@@ -254,7 +272,13 @@ class AccountSwitchArtifactService @Inject constructor(
         )
     }
 
-    private suspend fun archive(row: SaveOwnershipEntity, gameId: Long, fromUserId: Long): Long? {
+    private sealed interface ArchiveResult {
+        data class Kept(val cacheId: Long) : ArchiveResult
+        data object NothingToArchive : ArchiveResult
+        data object Failed : ArchiveResult
+    }
+
+    private suspend fun archive(row: SaveOwnershipEntity, gameId: Long, fromUserId: Long): ArchiveResult {
         val result = saveCacheManager.cacheCurrentSave(
             gameId = gameId,
             emulatorId = row.emulatorId,
@@ -265,14 +289,15 @@ class AccountSwitchArtifactService @Inject constructor(
         val cacheId = when (result) {
             is SaveCacheManager.CacheResult.Created -> result.cacheId
             is SaveCacheManager.CacheResult.Duplicate -> result.cacheId
+            SaveCacheManager.CacheResult.Absent -> return ArchiveResult.NothingToArchive
             SaveCacheManager.CacheResult.Failed -> null
         }
         if (cacheId == null || cacheId == 0L) {
             Logger.error(TAG, "Could not archive game $gameId before removal | path=${row.savePath}")
-            return null
+            return ArchiveResult.Failed
         }
         saveCacheManager.reassignCacheOwner(cacheId, fromUserId)
-        return cacheId
+        return ArchiveResult.Kept(cacheId)
     }
 
     /**
@@ -300,7 +325,7 @@ class AccountSwitchArtifactService @Inject constructor(
         val saveId = game.saveId ?: game.titleId
         val folderHandler = saveHandlerRegistry.getFolderHandler(game.platformSlug)
         if (folderHandler != null) {
-            val ok = saveSyncRepository.clearSavesForTitle(row.savePath, game.platformSlug, saveId)
+            val ok = saveSyncRepository.clearSavesForTitle(row.savePath, game.platformSlug, saveId, game.id, row.emulatorId)
             if (!ok) {
                 Logger.error(
                     TAG,
@@ -317,7 +342,7 @@ class AccountSwitchArtifactService @Inject constructor(
         }
         var allOk = true
         for (path in paths) {
-            if (!saveSyncRepository.clearSaveAtPath(path)) allOk = false
+            if (!saveSyncRepository.clearSaveAtPath(path, game.id, row.emulatorId)) allOk = false
         }
         return allOk
     }
@@ -422,6 +447,19 @@ class AccountSwitchArtifactService @Inject constructor(
         }
         restoreStable(row, owner)
         Logger.info(TAG, "Returned abandoned ownership row for ${row.savePath} to user $owner")
+    }
+
+    private suspend fun keepOnDevice(row: SaveOwnershipEntity): TeardownResult {
+        persist(
+            row.copy(
+                ownerUserId = null,
+                transitionState = SaveOwnershipEntity.STATE_STABLE,
+                pendingOwnerUserId = null,
+                needsSync = false
+            )
+        )
+        Logger.info(TAG, "Game ${row.gameId} keeps its save on the device | path=${row.savePath}")
+        return TeardownResult.NOTHING_TO_DO
     }
 
     private suspend fun restoreStable(row: SaveOwnershipEntity, fromUserId: Long) {

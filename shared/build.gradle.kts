@@ -480,6 +480,8 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.coil.compose)
             implementation(libs.coil.svg)
+            implementation(libs.coil.gif)
+            implementation(libs.coil.video)
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.exoplayer.hls)
             implementation(libs.media3.ui)
@@ -489,7 +491,6 @@ kotlin {
             implementation(libs.androidx.navigation.compose)
             implementation(libs.androidx.tv.foundation)
             implementation(libs.androidx.tv.material)
-            implementation(libs.bundles.camerax)
             implementation(libs.androidx.palette)
         }
         getByName("desktopMain").dependencies {

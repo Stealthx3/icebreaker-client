@@ -33,8 +33,22 @@
     <string name="notif_storage_hardreset_failed">硬重置失败：%1$s</string>
     <string name="notif_storage_hardreset_failed_default_detail">请重试</string>
 
-    <string name="notif_social_friend_started_playing">开始玩%1$s</string>
-    <string name="notif_social_friend_online">刚刚上线</string>
+    <string name="notif_social_presence_playing">%1$s 正在玩</string>
+    <plurals name="notif_social_presence_playing_same_game">
+        <item quantity="other">%1$s 和其他 %2$d 人正在玩</item>
+    </plurals>
+    <plurals name="notif_social_presence_playing_friends">
+        <item quantity="other">%1$d 位好友正在玩</item>
+    </plurals>
+    <string name="notif_social_presence_game_with_platform">%1$s [%2$s]</string>
+    <string name="notif_social_presence_games_two">%1$s、%2$s</string>
+    <string name="notif_social_presence_games_more">%1$s、%2$s +%3$d</string>
+    <string name="notif_social_presence_is_online">%1$s 已上线</string>
+    <plurals name="notif_social_presence_friends_online">
+        <item quantity="other">%1$d 位好友在线</item>
+    </plurals>
+    <string name="notif_social_presence_friends_two">%1$s、%2$s</string>
+    <string name="notif_social_presence_friends_more">%1$s、%2$s +%3$d</string>
 
     <string name="notif_settings_cache_validate_title">正在验证图片缓存</string>
     <string name="notif_settings_cache_validate_starting">正在开始&#8230;</string>
@@ -121,7 +135,9 @@
     <string name="notif_gamelaunch_no_emulator">此平台未安装模拟器</string>
     <string name="notif_gamelaunch_busy_syncing">同步仍在进行中，请稍后再试。</string>
     <string name="notif_gamelaunch_busy_launching">另一款游戏仍在启动中</string>
+    <string name="notif_gamelaunch_running_copy_not_closed">这款游戏仍在运行，无法关闭</string>
     <string name="notif_gamelaunch_no_rom_file">未找到ROM文件</string>
+    <string name="notif_gamelaunch_needs_original">此处只有该游戏的原生构建版本。此模拟器需要其原始文件。</string>
     <string name="notif_gamelaunch_no_steam_launcher">未安装Steam启动器</string>
     <string name="notif_gamelaunch_no_steam_launcher_installed">未安装 Steam 启动器。请前往设置 &gt; Steam 安装。</string>
     <string name="notif_steam_link_no_launcher_installed">未安装 Steam 启动器。请前往设置 &gt; Steam 安装。</string>
@@ -132,9 +148,10 @@
     <string name="notif_gamelaunch_missing_discs">缺少光盘：%1$s。请查看游戏详情以修复。</string>
     <string name="notif_gamelaunch_missing_bios_files">%1$s缺少BIOS无法启动：%2$s。Argosy在其BIOS文件夹中没有找到这些文件。请在“设置 > BIOS文件”中从RomM服务器下载%1$s的固件，然后重新启动。</string>
     <string name="notif_gamelaunch_missing_bios_folder">%1$s缺少BIOS转储无法启动。Argosy在其%2$s BIOS文件夹中没有找到文件。请在“设置 > BIOS文件”中从RomM服务器下载%1$s的固件，然后重新启动。</string>
+    <string name="notif_gamelaunch_missing_bios_files_local">%1$s缺少BIOS无法启动：%2$s。请将文件放入游戏文件夹中名为 bios 的文件夹，然后选择“设置 > BIOS文件 > 在此设备上查找BIOS文件”。</string>
+    <string name="notif_gamelaunch_missing_bios_folder_local">%1$s缺少BIOS转储无法启动。Argosy在其%2$s BIOS文件夹中没有找到文件。请将转储放入游戏文件夹中该平台文件夹内名为 bios 的文件夹，然后选择“设置 > BIOS文件 > 在此设备上查找BIOS文件”。</string>
     <string name="notif_gamelaunch_no_scummvm_id">缺少%1$s的.scummvm文件</string>
-    <string name="notif_gamelaunch_no_android_app">未安装Android应用：%1$s</string>
-    <string name="notif_gamelaunch_disc_launch_failed">启动光盘失败</string>
+    <string name="notif_gamelaunch_no_android_app">未安装Android应用：%1$s</string>    <string name="notif_gamelaunch_disc_launch_failed">启动光盘失败</string>
     <string name="notif_gamelaunch_launch_failed">启动失败</string>
 
     <string name="notif_social_share_screenshot_soon_quickaction">分享截图功能即将上线</string>
@@ -183,6 +200,10 @@
     <string name="notif_review_error_server">服务器无法保存该评价</string>
     <string name="notif_storage_migrate_failed_title">迁移失败</string>
     <string name="notif_storage_migrate_platform_failed_title">%1$s 迁移失败</string>
+    <string name="notif_storage_folder_names_busy">请先完成或取消下载，再重命名平台文件夹</string>
+    <string name="notif_storage_folder_names_done">平台文件夹已重命名</string>
+    <string name="notif_storage_folder_names_failed_title">平台文件夹未更改</string>
+    <string name="notif_storage_folder_names_failed_subtitle">无法移动 %1$s</string>
     <string name="notif_storage_purge_failed_title">%1$s 清除失败</string>
     <string name="notif_settings_cache_validate_failed">图片缓存检查失败</string>
     <string name="notif_settings_downloads_validate_failed">下载检查失败</string>
@@ -192,4 +213,22 @@
 
     <string name="notif_new_display_title">检测到新显示屏</string>
     <string name="notif_new_display_action">设置显示屏</string>
+    <string name="notif_battery_low_title">电量 %1$d%%</string>
+    <string name="notif_battery_critical_title">电量 %1$d%%</string>
+    <string name="notif_battery_critical_saved">游戏已保存</string>
+    <string name="notif_battery_charging_title">充电中，%1$d%%</string>
+    <string name="notif_battery_charging_full_in_hours_minutes">%1$dh %2$dm 后充满</string>
+    <string name="notif_battery_charging_full_in_minutes">%1$dm 后充满</string>
+    <string name="notif_battery_unplugged_title">使用电池，%1$d%%</string>
+    <string name="notif_battery_unplugged_left_hours_minutes">剩余 %1$dh %2$dm</string>
+    <string name="notif_battery_unplugged_left_minutes">剩余 %1$dm</string>
+    <string name="notif_controller_connected_title">已连接</string>
+    <string name="notif_controller_disconnected_title">已断开</string>
+    <plurals name="notif_controller_burst_connected_title">
+        <item quantity="other">%1$d 个已连接</item>
+    </plurals>
+    <plurals name="notif_controller_burst_disconnected_title">
+        <item quantity="other">%1$d 个已断开</item>
+    </plurals>
+    <string name="notif_controller_battery_low_title">手柄电量低</string>
 </resources>

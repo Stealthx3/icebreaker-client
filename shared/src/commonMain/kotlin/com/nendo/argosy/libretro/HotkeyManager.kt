@@ -3,6 +3,20 @@ package com.nendo.argosy.libretro
 import com.nendo.argosy.platform.PlatformSystemClock as SystemClock
 import com.nendo.argosy.core.input.AndroidKeyCodes as KeyEvent
 import com.nendo.argosy.platform.keyCodeToString
+import com.nendo.argosy.platform.name
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.device
+import com.nendo.argosy.platform.deviceId
+import com.nendo.argosy.platform.downTime
+import com.nendo.argosy.platform.eventTime
+import com.nendo.argosy.platform.isFromSource
+import com.nendo.argosy.platform.keyCode
+import com.nendo.argosy.platform.metaState
+import com.nendo.argosy.platform.repeatCount
+import com.nendo.argosy.platform.scanCode
+import com.nendo.argosy.platform.source
+import com.nendo.argosy.core.input.AndroidKeyCodes
+import com.nendo.argosy.core.input.HomeKeys
 import com.nendo.argosy.data.local.entity.CoreInputMode
 import com.nendo.argosy.data.local.entity.HotkeyAction
 import com.nendo.argosy.data.local.entity.HotkeyEntity
@@ -308,24 +322,24 @@ class HotkeyManager(
         private const val TAP_THRESHOLD_MS = 200L
 
         private val HOTKEY_ORDER: List<Int> = listOf(
-            KeyEvent.KEYCODE_BUTTON_L2,
-            KeyEvent.KEYCODE_BUTTON_L1,
-            KeyEvent.KEYCODE_BUTTON_THUMBL,
-            KeyEvent.KEYCODE_BUTTON_SELECT,
-            KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_BUTTON_THUMBR,
-            KeyEvent.KEYCODE_BUTTON_R1,
-            KeyEvent.KEYCODE_BUTTON_R2,
-            KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_B,
-            KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_BUTTON_C,
-            KeyEvent.KEYCODE_BUTTON_Z,
-            KeyEvent.KEYCODE_BACK
+            AndroidKeyCodes.KEYCODE_BUTTON_L2,
+            AndroidKeyCodes.KEYCODE_BUTTON_L1,
+            AndroidKeyCodes.KEYCODE_BUTTON_THUMBL,
+            AndroidKeyCodes.KEYCODE_BUTTON_SELECT,
+            AndroidKeyCodes.KEYCODE_BUTTON_START,
+            AndroidKeyCodes.KEYCODE_BUTTON_THUMBR,
+            AndroidKeyCodes.KEYCODE_BUTTON_R1,
+            AndroidKeyCodes.KEYCODE_BUTTON_R2,
+            AndroidKeyCodes.KEYCODE_BUTTON_Y,
+            AndroidKeyCodes.KEYCODE_BUTTON_X,
+            AndroidKeyCodes.KEYCODE_BUTTON_B,
+            AndroidKeyCodes.KEYCODE_BUTTON_A,
+            AndroidKeyCodes.KEYCODE_BUTTON_C,
+            AndroidKeyCodes.KEYCODE_BUTTON_Z,
+            AndroidKeyCodes.KEYCODE_BACK
         )
 
-        private val RESERVED_KEYS: Set<Int> = setOf(KeyEvent.KEYCODE_UNKNOWN, KeyEvent.KEYCODE_HOME)
+        private val RESERVED_KEYS: Set<Int> = HomeKeys.SYSTEM + AndroidKeyCodes.KEYCODE_UNKNOWN
 
         fun isHotkeyKey(keyCode: Int): Boolean = keyCode !in RESERVED_KEYS
 
@@ -344,24 +358,24 @@ class HotkeyManager(
 
         fun getKeyName(keyCode: Int): String {
             return when (keyCode) {
-                KeyEvent.KEYCODE_BUTTON_A -> "A"
-                KeyEvent.KEYCODE_BUTTON_B -> "B"
-                KeyEvent.KEYCODE_BUTTON_C -> "M1"
-                KeyEvent.KEYCODE_BUTTON_X -> "X"
-                KeyEvent.KEYCODE_BUTTON_Y -> "Y"
-                KeyEvent.KEYCODE_BUTTON_Z -> "M2"
-                KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
-                KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
-                KeyEvent.KEYCODE_BUTTON_L2 -> "L2"
-                KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
-                KeyEvent.KEYCODE_BUTTON_START -> "Start"
-                KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
-                KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
-                KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
-                KeyEvent.KEYCODE_BACK -> "Back"
-                KeyEvent.KEYCODE_BUTTON_MODE -> "Mode"
-                in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 ->
-                    "B${keyCode - KeyEvent.KEYCODE_BUTTON_1 + 1}"
+                AndroidKeyCodes.KEYCODE_BUTTON_A -> "A"
+                AndroidKeyCodes.KEYCODE_BUTTON_B -> "B"
+                AndroidKeyCodes.KEYCODE_BUTTON_C -> "M1"
+                AndroidKeyCodes.KEYCODE_BUTTON_X -> "X"
+                AndroidKeyCodes.KEYCODE_BUTTON_Y -> "Y"
+                AndroidKeyCodes.KEYCODE_BUTTON_Z -> "M2"
+                AndroidKeyCodes.KEYCODE_BUTTON_L1 -> "L1"
+                AndroidKeyCodes.KEYCODE_BUTTON_R1 -> "R1"
+                AndroidKeyCodes.KEYCODE_BUTTON_L2 -> "L2"
+                AndroidKeyCodes.KEYCODE_BUTTON_R2 -> "R2"
+                AndroidKeyCodes.KEYCODE_BUTTON_START -> "Start"
+                AndroidKeyCodes.KEYCODE_BUTTON_SELECT -> "Select"
+                AndroidKeyCodes.KEYCODE_BUTTON_THUMBL -> "L3"
+                AndroidKeyCodes.KEYCODE_BUTTON_THUMBR -> "R3"
+                AndroidKeyCodes.KEYCODE_BACK -> "Back"
+                AndroidKeyCodes.KEYCODE_BUTTON_MODE -> "Mode"
+                in AndroidKeyCodes.KEYCODE_BUTTON_1..AndroidKeyCodes.KEYCODE_BUTTON_16 ->
+                    "B${keyCode - AndroidKeyCodes.KEYCODE_BUTTON_1 + 1}"
                 else -> keyCodeToString(keyCode).removePrefix("KEYCODE_")
             }
         }

@@ -51,6 +51,10 @@ actual class ApkInstallManager @Inject constructor(
     actual val state: StateFlow<ApkInstallState> = _state.asStateFlow()
 
     init {
+        if (!com.nendo.argosy.libretro.slot.GameSlots.isSlotProcess) startMainProcessWork()
+    }
+
+    private fun startMainProcessWork() {
         observeDownloadCompletions()
         observePackageChanges()
     }

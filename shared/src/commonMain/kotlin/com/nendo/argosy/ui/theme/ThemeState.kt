@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.theme
 
+import com.nendo.argosy.data.preferences.SurfaceMaterial
+import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.data.cache.GradientPreset
 import com.nendo.argosy.data.preferences.BoxArtBorderStyle
 import com.nendo.argosy.data.preferences.BoxArtBorderThickness
@@ -25,6 +27,8 @@ data class ThemeState(
     val secondaryColor: Int? = null,
     val tertiaryColor: Int? = null,
     val surfaceTintBleed: Int = 0,
+    val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.AUTO,
+    val surfaceMaterialStrength: Int = ComponentDefaults.SurfaceMaterial.strengthDefault,
     val surfaceBackdrop: BackdropConfig = BackdropConfig(),
     val boxArtShape: BoxArtShape = BoxArtShape.STANDARD,
     val boxArtCornerRadius: BoxArtCornerRadius = BoxArtCornerRadius.MEDIUM,
@@ -45,6 +49,7 @@ data class ThemeState(
     val useAccentColorFooter: Boolean = false,
     val compactFooter: Boolean = false,
     val uiScale: Int = 100,
+    val reduceAnimations: Boolean = false,
     val gripReserveMode: GripReserveMode = GripReserveMode.OFF,
     val gripReservePercent: Int = GRIP_RESERVE_DEFAULT_PERCENT,
     val gripAutoControllerConnected: Boolean = false,

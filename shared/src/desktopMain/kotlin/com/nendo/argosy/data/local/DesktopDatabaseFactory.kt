@@ -12,5 +12,6 @@ object DesktopDatabaseFactory {
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .addMigrations(*DesktopMigrations.ALL)
+            .addCallback(DesktopChangeStamps.callback)
             .build()
 }

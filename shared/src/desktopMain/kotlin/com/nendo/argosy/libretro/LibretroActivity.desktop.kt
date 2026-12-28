@@ -21,6 +21,7 @@ actual class LibretroActivity @Inject constructor() {
         actual const val EXTRA_PLATFORM_SLUG: String = "platform_slug"
 
         actual const val EXTRA_CORE_NAME: String = "core_name"
+        actual const val EXTRA_LAUNCH_BACKDROP: String = "launch_backdrop"
 
         actual const val EXTRA_CORE_VAR_KEYS: String = "core_var_keys"
 

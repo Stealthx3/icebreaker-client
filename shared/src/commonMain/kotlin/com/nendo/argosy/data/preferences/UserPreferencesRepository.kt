@@ -2,6 +2,8 @@ package com.nendo.argosy.data.preferences
 
 import com.nendo.argosy.data.cache.GradientPreset
 import com.nendo.argosy.data.emulator.LaunchOrigin
+import com.nendo.argosy.core.input.ControllerProfile
+import com.nendo.argosy.core.input.ControllerProfiles
 import com.nendo.argosy.core.input.SoundConfig
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.domain.model.ScreenLayouts
@@ -34,7 +36,8 @@ class UserPreferencesRepository @Inject constructor(
     private val appPrefs: AppPreferencesRepository,
     private val builtinPrefs: BuiltinEmulatorPreferencesRepository,
     private val sessionPrefs: SessionPreferencesRepository,
-    private val jellyfinPrefs: JellyfinPreferencesRepository
+    private val jellyfinPrefs: JellyfinPreferencesRepository,
+    private val metadataProviderPrefs: MetadataProviderPreferencesRepository
 ) {
     private val shareScope = com.nendo.argosy.util.SafeCoroutineScope(Dispatchers.Default, "UserPreferences")
 
@@ -49,15 +52,16 @@ class UserPreferencesRepository @Inject constructor(
             PreferencesSources(display, sync, controls, storage, app)
         },
         builtinPrefs.isBuiltinLibretroEnabled(),
-        jellyfinPrefs.preferences
-    ) { sources, builtinEnabled, jellyfin ->
+        jellyfinPrefs.preferences,
+        metadataProviderPrefs.preferences
+    ) { sources, builtinEnabled, jellyfin, metadataProviders ->
         val (display, sync, controls, storage, app) = sources
         UserPreferences(
-            firstRunComplete = app.firstRunComplete,
             rommBaseUrl = sync.rommBaseUrl,
             rommUsername = sync.rommUsername,
             rommUserId = sync.rommUserId,
             rommAvatarPath = sync.rommAvatarPath,
+            rommProfileUpdatedAt = sync.rommProfileUpdatedAt,
             rommToken = sync.rommToken,
             rommDeviceId = sync.rommDeviceId,
             rommDeviceClientVersion = sync.rommDeviceClientVersion,
@@ -67,14 +71,19 @@ class UserPreferencesRepository @Inject constructor(
             raProxyEnabled = sync.raProxyEnabled,
             raProxyAddress = sync.raProxyAddress,
             romStoragePath = storage.romStoragePath,
-            showStatusClock = display.showStatusClock,
-            showStatusBattery = display.showStatusBattery,
-            showStatusNetwork = display.showStatusNetwork,
+            statusBar = StatusBarPreferences(
+                showClock = display.showStatusClock,
+                showBattery = display.showStatusBattery,
+                showNetwork = display.showStatusNetwork,
+                compact = display.compactStatusBar
+            ),
             themeMode = display.themeMode,
             primaryColor = display.primaryColor,
             secondaryColor = display.secondaryColor,
             tertiaryColor = display.tertiaryColor,
             surfaceTintBleed = display.surfaceTintBleed,
+            surfaceMaterial = display.surfaceMaterial,
+            surfaceMaterialStrength = display.surfaceMaterialStrength,
             backdropEnabled = display.backdropEnabled,
             backdropPreset = display.backdropPreset,
             backdropCellSize = display.backdropCellSize,
@@ -97,15 +106,10 @@ class UserPreferencesRepository @Inject constructor(
             hapticStrength = controls.hapticStrength,
             soundEnabled = controls.soundEnabled,
             soundVolume = controls.soundVolume,
-            swapAB = controls.swapAB,
-            swapXY = controls.swapXY,
-            controllerLayout = controls.controllerLayout,
-            swapStartSelect = controls.swapStartSelect,
+            controllerProfiles = controls.controllerProfiles,
             selectLCombo = controls.selectLCombo,
             selectRCombo = controls.selectRCombo,
             menuWrapMode = controls.menuWrapMode,
-            controllerInputMode = controls.controllerInputMode,
-            navigationButtonMaps = controls.navigationButtonMaps,
             selectSwapMode = controls.selectSwapMode,
             openNavigationKey = controls.openNavigationKey,
             openQuickPanelKey = controls.openQuickPanelKey,
@@ -115,6 +119,7 @@ class UserPreferencesRepository @Inject constructor(
             navBarAutoHide = controls.navBarAutoHide,
             ignoreControllerTouchpad = controls.ignoreControllerTouchpad,
             systemHotkeysEnabled = controls.systemHotkeysEnabled,
+            homeButtonInGames = controls.homeButtonInGames,
             systemHomeCombo = controls.systemHomeCombo,
             systemBackCombo = controls.systemBackCombo,
             lastRommSync = sync.lastRommSync,
@@ -139,9 +144,13 @@ class UserPreferencesRepository @Inject constructor(
             compactFooter = display.compactFooter,
             hideSystemNavigationBar = display.hideSystemNavigationBar,
             hideSystemStatusBar = display.hideSystemStatusBar,
-            startFullScreen = display.startFullScreen,
-            displayProfile = display.displayProfile,
-            safeAreaPercent = display.safeAreaPercent,
+            desktop = DesktopPreferences(
+                controllerInputMode = controls.controllerInputMode,
+                navigationButtonMaps = controls.navigationButtonMaps,
+                startFullScreen = display.startFullScreen,
+                displayProfile = display.displayProfile,
+                safeAreaPercent = display.safeAreaPercent
+            ),
             screenOrientation = display.screenOrientation,
             lockScreenArt = display.lockScreenArt,
             homeAppAvailable = display.homeAppAvailable,
@@ -156,6 +165,7 @@ class UserPreferencesRepository @Inject constructor(
             instantDownloadThresholdMb = storage.instantDownloadThresholdMb,
             stageDownloadsInternally = storage.stageDownloadsInternally,
             folderNameFromRom = storage.folderNameFromRom,
+            platformFoldersFromServer = storage.platformFoldersFromServer,
             gridDensity = display.gridDensity,
             libraryLayout = display.libraryLayout,
             libraryListStyle = display.libraryListStyle,
@@ -170,13 +180,21 @@ class UserPreferencesRepository @Inject constructor(
             libraryDefaultPlayers = display.libraryDefaultPlayers,
             soundConfigs = controls.soundConfigs,
             betaUpdatesEnabled = app.betaUpdatesEnabled,
+            debugUpdateChecksEnabled = app.debugUpdateChecksEnabled,
             closeEmulatorOnSessionEnd = app.closeEmulatorOnSessionEnd,
             appLanguage = app.appLanguage,
             preLaunchRecapsEnabled = app.preLaunchRecapsEnabled,
             monthlyRecapEnabled = app.monthlyRecapEnabled,
             lastMonthlyRecapShown = app.lastMonthlyRecapShown,
             preLaunchRecapBaseline = app.preLaunchRecapBaseline,
+            notificationsEnabled = app.notificationsEnabled,
+            notifyDownloadsFinished = app.notifyDownloadsFinished,
+            notifyBattery = app.notifyBattery,
+            notifyCharging = app.notifyCharging,
+            notifyControllers = app.notifyControllers,
+            noticeCorner = app.noticeCorner,
             saveSyncEnabled = sync.saveSyncEnabled,
+            notOnDeviceAction = sync.notOnDeviceAction,
             secureSaves = sync.secureSaves,
             stateCacheEnabled = sync.stateCacheEnabled,
             saveCacheLimit = sync.saveCacheLimit,
@@ -212,19 +230,23 @@ class UserPreferencesRepository @Inject constructor(
             ambientAudioVolume = controls.ambientAudioVolume,
             ambientAudioUri = controls.ambientAudioUri,
             ambientAudioShuffle = controls.ambientAudioShuffle,
+            ambientAudioRepeat = controls.ambientAudioRepeat,
             ambientAudioPlayInBackground = controls.ambientAudioPlayInBackground,
+            ambientAudioGameVolume = controls.ambientAudioGameVolume,
             gameDetailThemeEnabled = controls.gameDetailThemeEnabled,
             imageCachePath = sync.imageCachePath,
             screenDimmerEnabled = display.screenDimmerEnabled,
             screenDimmerTimeoutMinutes = display.screenDimmerTimeoutMinutes,
             screenDimmerLevel = display.screenDimmerLevel,
             customBiosPath = storage.customBiosPath,
+            peanutsBuildPath = storage.peanutsBuildPath,
             weeklyIntegrityCheckEnabled = storage.weeklyIntegrityCheckEnabled,
             lastIntegrityCheckTime = storage.lastIntegrityCheckTime,
             videoWallpaperEnabled = display.videoWallpaperEnabled,
             videoWallpaperDelaySeconds = display.videoWallpaperDelaySeconds,
             videoWallpaperMuted = display.videoWallpaperMuted,
             uiScale = display.uiScale,
+            reduceAnimations = display.reduceAnimations,
             gripReserveMode = display.gripReserveMode,
             gripReservePercent = display.gripReservePercent,
             gripAutoControllers = display.gripAutoControllers,
@@ -284,7 +306,11 @@ class UserPreferencesRepository @Inject constructor(
             mediaSubtitleLanguage = jellyfin.subtitleLanguage,
             mediaBurnInImageSubtitles = jellyfin.burnInImageSubtitles,
             mediaConfirmPlayerExit = jellyfin.confirmPlayerExit,
-            shareMediaPresence = jellyfin.shareMediaPresence
+            shareMediaPresence = jellyfin.shareMediaPresence,
+            igdbClientId = metadataProviders.igdbClientId,
+            igdbClientSecret = metadataProviders.igdbClientSecret,
+            hasheousEnabled = metadataProviders.hasheousEnabled,
+            libretroThumbnailsEnabled = metadataProviders.libretroThumbnailsEnabled
         )
     }
 
@@ -301,6 +327,11 @@ class UserPreferencesRepository @Inject constructor(
      */
     val latest: UserPreferences? get() = hotPreferences.replayCache.firstOrNull()
 
+    /**
+     * Suspends until [latest] holds a value, then returns it.
+     */
+    suspend fun awaitLatest(): UserPreferences = hotPreferences.first()
+
     val menuWrapMode: MenuWrapMode get() = (latest ?: UserPreferences()).menuWrapMode
 
     // --- Display delegates ---
@@ -315,6 +346,8 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setPrimaryColor(color: Int?) = displayPrefs.setCustomColors(color, null, null)
     suspend fun setSecondaryColor(color: Int?) = displayPrefs.setSecondaryColor(color)
     suspend fun setSurfaceTintBleed(bleed: Int) = displayPrefs.setSurfaceTintBleed(bleed)
+    suspend fun setSurfaceMaterial(material: SurfaceMaterial) = displayPrefs.setSurfaceMaterial(material)
+    suspend fun setSurfaceMaterialStrength(strength: Int) = displayPrefs.setSurfaceMaterialStrength(strength)
     suspend fun setBackdropEnabled(enabled: Boolean) = displayPrefs.setBackdropEnabled(enabled)
     suspend fun setBackdropPreset(preset: BackdropPreset, edgeStyle: BackdropEdgeStyle, vertexIcons: BackdropVertexIcon) =
         displayPrefs.setBackdropPreset(preset, edgeStyle, vertexIcons)
@@ -357,6 +390,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun migrateLegacyDefaultPlatform(idForDisplayName: (String) -> Long?) =
         displayPrefs.migrateLegacyDefaultPlatform(idForDisplayName)
     suspend fun setUiScale(scale: Int) = displayPrefs.setUiScale(scale)
+    suspend fun setReduceAnimations(enabled: Boolean) = displayPrefs.setReduceAnimations(enabled)
     suspend fun setGripReserveEnabled(enabled: Boolean) = displayPrefs.setGripReserveEnabled(enabled)
     suspend fun setGripReservePercent(percent: Int) = displayPrefs.setGripReservePercent(percent)
     suspend fun setBackgroundBlur(blur: Int) = displayPrefs.setBackgroundBlur(blur)
@@ -436,11 +470,15 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setShowStatusNetwork(show: Boolean) = displayPrefs.setShowStatusNetwork(show)
 
+    suspend fun setCompactStatusBar(compact: Boolean) = displayPrefs.setCompactStatusBar(compact)
+
     // --- Sync delegates ---
 
     suspend fun setRommConfig(url: String?, username: String?) = syncPrefs.setRommConfig(url, username)
 
     suspend fun privateIgdbIds(): List<Long> = syncPrefs.privateIgdbIds()
+
+    suspend fun claimRaSignInNotice(): Boolean = syncPrefs.claimRaSignInNotice()
     suspend fun setDownloadCategoryDefault(categoryKey: String, include: Boolean) =
         syncPrefs.setDownloadCategoryDefault(categoryKey, include)
     suspend fun setDownloadCategoryPlatformOverride(platformSlug: String, categoryKey: String, include: Boolean?) =
@@ -453,13 +491,18 @@ class UserPreferencesRepository @Inject constructor(
         syncPrefs.getEffectiveDownloadDefaults(platformSlug)
     suspend fun setRomMCredentials(baseUrl: String, token: String, username: String? = null, userId: Long? = null) =
         syncPrefs.setRomMCredentials(baseUrl, token, username, userId)
-    suspend fun setRomMAvatarPath(path: String?) = syncPrefs.setRomMAvatarPath(path)
+    suspend fun refreshRomMProfile(userId: Long, username: String, avatarPath: String?, updatedAt: String?) =
+        syncPrefs.refreshRomMProfile(userId, username, avatarPath, updatedAt)
     suspend fun clearRomMCredentials() = syncPrefs.clearRomMCredentials()
     suspend fun setRommDeviceId(deviceId: String, clientVersion: String) = syncPrefs.setRommDeviceId(deviceId, clientVersion)
     suspend fun clearRommDeviceId() = syncPrefs.clearRommDeviceId()
     suspend fun getRommSnapshotSupport(serverKey: String): Boolean? = syncPrefs.getRommSnapshotSupport(serverKey)
     suspend fun setRommSnapshotSupport(serverKey: String, supported: Boolean) =
         syncPrefs.setRommSnapshotSupport(serverKey, supported)
+    suspend fun getRommPhysicalChannelsRejected(serverKey: String): Boolean =
+        syncPrefs.getRommPhysicalChannelsRejected(serverKey)
+    suspend fun setRommPhysicalChannelsRejected(serverKey: String, rejected: Boolean) =
+        syncPrefs.setRommPhysicalChannelsRejected(serverKey, rejected)
     suspend fun setRACredentials(username: String, token: String) = syncPrefs.setRACredentials(username, token)
     suspend fun clearRACredentials() = syncPrefs.clearRACredentials()
     suspend fun setRAWebApiKey(key: String?) = syncPrefs.setRAWebApiKey(key)
@@ -489,6 +532,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setUploadScreenshotsEnabled(enabled: Boolean) = syncPrefs.setUploadScreenshotsEnabled(enabled)
     suspend fun setBoxArtCacheEnabled(enabled: Boolean) = syncPrefs.setBoxArtCacheEnabled(enabled)
     suspend fun setSaveSyncEnabled(enabled: Boolean) = syncPrefs.setSaveSyncEnabled(enabled)
+    suspend fun setNotOnDeviceAction(action: NotOnDeviceAction) = syncPrefs.setNotOnDeviceAction(action)
     suspend fun setSecureSaves(enabled: Boolean) = syncPrefs.setSecureSaves(enabled)
     suspend fun setStateCacheEnabled(enabled: Boolean) = syncPrefs.setStateCacheEnabled(enabled)
     suspend fun setSaveCacheLimit(limit: Int) = syncPrefs.setSaveCacheLimit(limit)
@@ -530,16 +574,16 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setSoundVolume(volume: Int) = controlsPrefs.setSoundVolume(volume)
     suspend fun setSoundConfigs(configs: Map<SoundType, SoundConfig>) = controlsPrefs.setSoundConfigs(configs)
     suspend fun setSoundConfig(type: SoundType, config: SoundConfig?) = controlsPrefs.setSoundConfig(type, config)
-    suspend fun setSwapAB(enabled: Boolean) = controlsPrefs.setSwapAB(enabled)
-    suspend fun setSwapXY(enabled: Boolean) = controlsPrefs.setSwapXY(enabled)
-    suspend fun setControllerLayout(layout: String) = controlsPrefs.setControllerLayout(layout)
-    suspend fun setSwapStartSelect(enabled: Boolean) = controlsPrefs.setSwapStartSelect(enabled)
+    suspend fun editControllerProfile(controllerId: String?, change: (ControllerProfile) -> ControllerProfile) =
+        controlsPrefs.editControllerProfile(controllerId, change)
+    suspend fun forgetControllerProfile(controllerId: String) = controlsPrefs.forgetControllerProfile(controllerId)
     suspend fun setSelectLCombo(value: String) = controlsPrefs.setSelectLCombo(value)
     suspend fun setSelectRCombo(value: String) = controlsPrefs.setSelectRCombo(value)
     suspend fun setAmbientAudioEnabled(enabled: Boolean) = controlsPrefs.setAmbientAudioEnabled(enabled)
     suspend fun setAmbientAudioVolume(volume: Int) = controlsPrefs.setAmbientAudioVolume(volume)
     suspend fun setAmbientAudioUri(uri: String?) = controlsPrefs.setAmbientAudioUri(uri)
     suspend fun setAmbientAudioShuffle(shuffle: Boolean) = controlsPrefs.setAmbientAudioShuffle(shuffle)
+    suspend fun setAmbientAudioGameVolume(volume: Int) = controlsPrefs.setAmbientAudioGameVolume(volume)
     suspend fun setGameDetailThemeEnabled(enabled: Boolean) = controlsPrefs.setGameDetailThemeEnabled(enabled)
     suspend fun setMenuWrapMode(mode: MenuWrapMode) = controlsPrefs.setMenuWrapMode(mode)
     suspend fun setSelectSwapMode(mode: SelectSwapMode) = controlsPrefs.setSelectSwapMode(mode)
@@ -553,6 +597,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setNavBarAutoHide(enabled: Boolean) = controlsPrefs.setNavBarAutoHide(enabled)
     suspend fun setIgnoreControllerTouchpad(enabled: Boolean) = controlsPrefs.setIgnoreControllerTouchpad(enabled)
     suspend fun setSystemHotkeysEnabled(enabled: Boolean) = controlsPrefs.setSystemHotkeysEnabled(enabled)
+    suspend fun setHomeButtonInGames(enabled: Boolean) = controlsPrefs.setHomeButtonInGames(enabled)
     suspend fun setSystemHomeCombo(keyCodes: List<Int>?) = controlsPrefs.setSystemHomeCombo(keyCodes)
     suspend fun setSystemBackCombo(keyCodes: List<Int>?) = controlsPrefs.setSystemBackCombo(keyCodes)
 
@@ -567,7 +612,12 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setStageDownloadsInternally(enabled: Boolean) = storagePrefs.setStageDownloadsInternally(enabled)
 
     suspend fun setFolderNameFromRom(enabled: Boolean) = storagePrefs.setFolderNameFromRom(enabled)
+    suspend fun setPlatformFoldersFromServer(enabled: Boolean) = storagePrefs.setPlatformFoldersFromServer(enabled)
     suspend fun setCustomBiosPath(path: String?) = storagePrefs.setCustomBiosPath(path)
+    suspend fun getSkippedFirmwareIds(): Set<Long> = storagePrefs.getSkippedFirmwareIds()
+    suspend fun setFirmwareSkipped(rommId: Long, skipped: Boolean) = storagePrefs.setFirmwareSkipped(rommId, skipped)
+
+    suspend fun setPeanutsBuildPath(path: String?) = storagePrefs.setPeanutsBuildPath(path)
     suspend fun setWeeklyIntegrityCheckEnabled(enabled: Boolean) = storagePrefs.setWeeklyIntegrityCheckEnabled(enabled)
     suspend fun setLastIntegrityCheckTime(timeMs: Long) = storagePrefs.setLastIntegrityCheckTime(timeMs)
     suspend fun setMediaStoragePath(path: String?) = storagePrefs.setMediaStoragePath(path)
@@ -594,8 +644,8 @@ class UserPreferencesRepository @Inject constructor(
 
     // --- App delegates ---
 
-    suspend fun setFirstRunComplete() = appPrefs.setFirstRunComplete()
     suspend fun setBetaUpdatesEnabled(enabled: Boolean) = appPrefs.setBetaUpdatesEnabled(enabled)
+    suspend fun setDebugUpdateChecksEnabled(enabled: Boolean) = appPrefs.setDebugUpdateChecksEnabled(enabled)
     suspend fun setCloseEmulatorOnSessionEnd(enabled: Boolean) = appPrefs.setCloseEmulatorOnSessionEnd(enabled)
     suspend fun setHiddenApps(apps: Set<String>) = appPrefs.setHiddenApps(apps)
     suspend fun toggleDockPin(packageName: String) = appPrefs.toggleDockPin(packageName)
@@ -617,6 +667,12 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setPreLaunchRecapsEnabled(enabled: Boolean) = appPrefs.setPreLaunchRecapsEnabled(enabled)
     suspend fun setMonthlyRecapEnabled(enabled: Boolean) = appPrefs.setMonthlyRecapEnabled(enabled)
     suspend fun setLastMonthlyRecapShown(month: java.time.YearMonth) = appPrefs.setLastMonthlyRecapShown(month)
+    suspend fun setNotificationsEnabled(enabled: Boolean) = appPrefs.setNotificationsEnabled(enabled)
+    suspend fun setNotifyDownloadsFinished(enabled: Boolean) = appPrefs.setNotifyDownloadsFinished(enabled)
+    suspend fun setNotifyBattery(enabled: Boolean) = appPrefs.setNotifyBattery(enabled)
+    suspend fun setNotifyCharging(enabled: Boolean) = appPrefs.setNotifyCharging(enabled)
+    suspend fun setNotifyControllers(enabled: Boolean) = appPrefs.setNotifyControllers(enabled)
+    suspend fun setNoticeCorner(corner: NoticeCorner) = appPrefs.setNoticeCorner(corner)
 
     suspend fun setPreLaunchRecapBaseline(at: java.time.Instant) = appPrefs.setPreLaunchRecapBaseline(at)
 
@@ -624,6 +680,8 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setBuiltinShader(shader: String) = builtinPrefs.setBuiltinShader(shader)
     suspend fun setBuiltinShaderChain(chainJson: String) = builtinPrefs.setBuiltinShaderChain(chainJson)
+    fun getShaderSourcesJson() = builtinPrefs.getShaderSourcesJson()
+    suspend fun setShaderSourcesJson(json: String) = builtinPrefs.setShaderSourcesJson(json)
     suspend fun setBuiltinFilter(filter: String) = builtinPrefs.setBuiltinFilter(filter)
     suspend fun setBuiltinLibretroEnabled(enabled: Boolean) = builtinPrefs.setBuiltinLibretroEnabled(enabled)
     suspend fun setBuiltinAspectRatio(aspectRatio: String) = builtinPrefs.setBuiltinAspectRatio(aspectRatio)
@@ -696,6 +754,8 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setPs2StandalonePinDone() = builtinPrefs.setPs2StandalonePinDone()
     fun isBuiltinPriorityPinDone(): Flow<Boolean> = builtinPrefs.isBuiltinPriorityPinDone()
     suspend fun setBuiltinPriorityPinDone() = builtinPrefs.setBuiltinPriorityPinDone()
+    fun isBuiltinMicPermissionAsked(): Flow<Boolean> = builtinPrefs.isBuiltinMicPermissionAsked()
+    suspend fun setBuiltinMicPermissionAsked() = builtinPrefs.setBuiltinMicPermissionAsked()
 
     // --- Session delegates ---
 
@@ -710,8 +770,11 @@ class UserPreferencesRepository @Inject constructor(
         channelName: String? = null,
         variantFileId: Long? = null,
         origin: LaunchOrigin = LaunchOrigin.INTERNAL,
-        isNetplayGuest: Boolean = false
-    ) = sessionPrefs.persistActiveSession(gameId, emulatorPackage, startTime, coreName, isHardcore, channelName, variantFileId, origin, isNetplayGuest)
+        isNetplayGuest: Boolean = false,
+        streamClaim: com.nendo.argosy.data.streaming.StreamClaim? = null
+    ) = sessionPrefs.persistActiveSession(
+        gameId, emulatorPackage, startTime, coreName, isHardcore, channelName, variantFileId, origin, isNetplayGuest, streamClaim
+    )
 
     suspend fun clearActiveSession(startedAt: Instant? = null) = sessionPrefs.clearActiveSession(startedAt)
 

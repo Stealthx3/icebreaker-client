@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.settings.sections
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,23 +39,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import com.nendo.argosy.ui.components.ListSection
+import com.nendo.argosy.ui.components.Scrim
 import com.nendo.argosy.ui.components.SectionFocusedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import com.nendo.argosy.res.pluralStringResource
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.util.formatBytes
+import com.nendo.argosy.ui.components.ActionPreference
 import com.nendo.argosy.ui.components.ExpandedChildItem
 import com.nendo.argosy.ui.components.ImageCachePreference
+import com.nendo.argosy.ui.primitives.ArgosyConfirmModalHost
 import com.nendo.argosy.ui.screens.settings.BiosFirmwareItem
 import com.nendo.argosy.ui.screens.settings.BiosPlatformGroup
 import com.nendo.argosy.ui.screens.settings.BiosDownloadFailureItem
+import com.nendo.argosy.ui.screens.settings.ConnectionStatus
 import com.nendo.argosy.ui.screens.settings.DistributeResultItem
 import com.nendo.argosy.ui.screens.settings.SettingsUiState
 import com.nendo.argosy.ui.screens.settings.SettingsViewModel
@@ -67,18 +72,21 @@ import com.nendo.argosy.ui.primitives.ModalScaffold
 import com.nendo.argosy.ui.screens.settings.components.LocalSettingsTouchFocus
 import com.nendo.argosy.ui.screens.settings.components.settingsRowItems
 import com.nendo.argosy.ui.screens.settings.menu.SettingsLayout
+import com.nendo.argosy.ui.screens.settings.search.SearchableSetting
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import kotlinx.coroutines.launch
 
-// --- Item definitions ---
-
 internal sealed class BiosItem(val key: String, val section: String) {
-    val isFocusable: Boolean get() = this !is PlatformsHeader && this !is EmptyNotice && this !is FooterNote
+    val isFocusable: Boolean get() = this is SearchableSetting || this is Platform || this is FirmwareFile
 
-    data object Summary : BiosItem("summary", "actions")
-    data object BiosPath : BiosItem("biosPath", "actions")
+    sealed class Row(key: String, section: String, @StringRes override val labelRes: Int) :
+        BiosItem(key, section), SearchableSetting
+
+    data object Summary : Row("summary", "actions", R.string.settings_bios_summary_title)
+    data object BiosPath : Row("biosPath", "actions", R.string.settings_bios_path_title)
+    data object FindLocal : Row("findLocal", "actions", R.string.settings_bios_find_local_title)
     data object PlatformsHeader : BiosItem("platformsHeader", "platforms")
     data object EmptyNotice : BiosItem("emptyNotice", "platforms")
     data class Platform(val group: BiosPlatformGroup, val index: Int) : BiosItem("platform_${group.platformSlug}", "platforms")
@@ -93,6 +101,7 @@ internal fun buildBiosItems(
 ): List<BiosItem> = buildList {
     add(BiosItem.Summary)
     add(BiosItem.BiosPath)
+    add(BiosItem.FindLocal)
     add(BiosItem.PlatformsHeader)
 
     if (platformGroups.isEmpty()) {
@@ -118,6 +127,8 @@ internal fun createBiosLayout(items: List<BiosItem>) =
         visibleWhen = { _, _ -> true },
         sectionOf = { it.section }
     )
+
+internal val biosSettingsLayout = createBiosLayout(buildBiosItems(emptyList(), -1))
 
 internal data class BiosLayoutInfo(
     val layout: SettingsLayout<BiosItem, Unit>,
@@ -191,7 +202,7 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
             focusIndexOf = { layout.focusIndexOf(it, Unit) }
         ) { item ->
             when (item) {
-                BiosItem.Summary -> BiosSummaryCard(
+                is BiosItem.Summary -> BiosSummaryCard(
                     totalFiles = bios.totalFiles,
                     downloadedFiles = bios.downloadedFiles,
                     isDownloading = bios.isDownloading,
@@ -208,7 +219,7 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                     onDistributeAll = { viewModel.distributeAllBios() }
                 )
 
-                BiosItem.BiosPath -> {
+                is BiosItem.BiosPath -> {
                     val pathDisplay = bios.customBiosPath?.let { path ->
                         val folderName = path.substringAfterLast("/")
                         if (folderName.equals("bios", ignoreCase = true)) {
@@ -219,7 +230,7 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                     } ?: stringResource(R.string.settings_bios_path_internal)
 
                     ImageCachePreference(
-                        title = stringResource(R.string.settings_bios_path_title),
+                        title = stringResource(item.labelRes),
                         displayPath = pathDisplay,
                         hasCustomPath = bios.customBiosPath != null,
                         isFocused = isFocused(item),
@@ -230,12 +241,25 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                     )
                 }
 
+                is BiosItem.FindLocal -> ActionPreference(
+                    title = stringResource(item.labelRes),
+                    subtitle = if (bios.isFindingLocal) {
+                        stringResource(R.string.settings_bios_find_local_searching)
+                    } else {
+                        stringResource(R.string.settings_bios_find_local_subtitle)
+                    },
+                    isFocused = isFocused(item),
+                    icon = Icons.Default.Search,
+                    isEnabled = !bios.isFindingLocal,
+                    onClick = { viewModel.findLocalBios() }
+                )
+
                 BiosItem.PlatformsHeader -> {
                     Spacer(modifier = Modifier.height(Dimens.spacingMd))
                     Text(
                         text = stringResource(R.string.settings_bios_section_platforms),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = LocalArgosyTheme.current.accentInk,
                         modifier = Modifier.padding(start = Dimens.spacingSm)
                     )
                 }
@@ -248,7 +272,11 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(R.string.settings_bios_empty_notice),
+                            text = if (uiState.server.connectionStatus == ConnectionStatus.NOT_CONFIGURED) {
+                                stringResource(R.string.settings_bios_empty_notice_local)
+                            } else {
+                                stringResource(R.string.settings_bios_empty_notice)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -274,16 +302,21 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                     ExpandedChildItem(
                         title = item.firmware.fileName,
                         value = when {
+                            item.firmware.isDownloaded && item.firmware.isFromDevice ->
+                                stringResource(R.string.settings_bios_firmware_from_device)
                             item.firmware.isDownloaded ->
                                 stringResource(R.string.settings_bios_firmware_downloaded)
                             isThisDownloading ->
                                 stringResource(R.string.settings_bios_firmware_downloading)
+                            item.firmware.isSkipped ->
+                                stringResource(R.string.settings_bios_firmware_removed)
                             else -> formatBytes(item.firmware.fileSizeBytes)
                         },
                         isFocused = isFocused(item),
                         onClick = {
-                            if (!item.firmware.isDownloaded && !isThisDownloading) {
-                                viewModel.downloadSingleBios(item.firmware.rommId)
+                            when {
+                                item.firmware.isDownloaded -> viewModel.requestPruneBios(item.firmware)
+                                !isThisDownloading -> viewModel.downloadSingleBios(item.firmware.rommId)
                             }
                         }
                     )
@@ -292,7 +325,11 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
                 BiosItem.FooterNote -> {
                     Spacer(modifier = Modifier.height(Dimens.spacingMd))
                     Text(
-                        text = stringResource(R.string.settings_bios_footer_note),
+                        text = if (uiState.server.connectionStatus == ConnectionStatus.NOT_CONFIGURED) {
+                            stringResource(R.string.settings_bios_footer_note_local)
+                        } else {
+                            stringResource(R.string.settings_bios_footer_note)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         modifier = Modifier.padding(horizontal = Dimens.spacingSm)
@@ -301,6 +338,19 @@ fun BiosSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
             }
         }
     }
+
+    ArgosyConfirmModalHost(
+        visible = bios.pruneConfirm != null,
+        title = stringResource(R.string.settings_bios_prune_confirm_title),
+        message = stringResource(
+            R.string.settings_bios_prune_confirm_message,
+            bios.pruneConfirm?.fileName.orEmpty()
+        ),
+        confirmLabel = stringResource(R.string.settings_bios_prune_confirm_action),
+        destructive = true,
+        onConfirm = { viewModel.confirmPruneBios() },
+        onDismiss = { viewModel.dismissPruneBios() }
+    )
 
     if (bios.showGpuDriverPrompt) {
         GpuDriverPromptModal(
@@ -425,31 +475,40 @@ internal fun DistributeResultModal(
                         )
 
                         emulator.platformResults.forEach { platform ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = Dimens.spacingMd, top = Dimens.spacingXs),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = platform.platformName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = theme.textDim
-                                )
-                                val failureRes = platform.failureRes
-                                Text(
-                                    text = if (failureRes != null) {
-                                        stringResource(failureRes)
-                                    } else {
-                                        pluralStringResource(
+                            val failureRes = platform.failureRes
+                            val rowModifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = Dimens.spacingMd, top = Dimens.spacingXs)
+                            if (failureRes != null) {
+                                Column(modifier = rowModifier) {
+                                    Text(
+                                        text = platform.platformName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = theme.textDim
+                                    )
+                                    Text(
+                                        text = stringResource(failureRes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (platform.isNextStep) theme.textMute else MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            } else {
+                                Row(modifier = rowModifier, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(
+                                        text = platform.platformName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = theme.textDim
+                                    )
+                                    Text(
+                                        text = pluralStringResource(
                                             R.plurals.settings_bios_distribute_result_files,
                                             platform.filesCopied,
                                             platform.filesCopied
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (failureRes != null) MaterialTheme.colorScheme.error else theme.textMute
-                                )
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = theme.textMute
+                                    )
+                                }
                             }
                         }
                     }
@@ -611,11 +670,11 @@ private fun GpuDriverPromptModal(
     val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
     val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(enabled = !isInstalling) { onSkip() },
+            .clickableSurfaceNoFocus(enabled = !isInstalling, onClick = onSkip),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -724,7 +783,7 @@ private fun BiosSummaryCard(
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
     val contentColor = if (isFocused) {
-        lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+        LocalArgosyTheme.current.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -778,7 +837,7 @@ private fun BiosSummaryCard(
             Icon(
                 imageVector = if (isComplete) Icons.Default.CheckCircle else Icons.Default.Warning,
                 contentDescription = null,
-                tint = if (isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                tint = if (isComplete) LocalArgosyTheme.current.accentInk else MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(Dimens.iconMd)
             )
         }
@@ -913,7 +972,7 @@ private fun BiosPlatformItem(
         MaterialTheme.colorScheme.surface
     }
     val contentColor = if (isFocused) {
-        lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+        LocalArgosyTheme.current.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -931,7 +990,7 @@ private fun BiosPlatformItem(
         Icon(
             imageVector = if (group.isComplete) Icons.Default.CheckCircle else Icons.Default.Memory,
             contentDescription = null,
-            tint = if (group.isComplete) MaterialTheme.colorScheme.primary else contentColor,
+            tint = if (group.isComplete) LocalArgosyTheme.current.accentInk else contentColor,
             modifier = Modifier.size(Dimens.iconMd)
         )
         Spacer(modifier = Modifier.width(Dimens.spacingMd))
@@ -957,7 +1016,7 @@ private fun BiosPlatformItem(
         val downloadTextColor = if (downloadSubFocused) {
             MaterialTheme.colorScheme.onPrimary
         } else {
-            MaterialTheme.colorScheme.primary
+            LocalArgosyTheme.current.accentInk
         }
         Box(
             modifier = Modifier

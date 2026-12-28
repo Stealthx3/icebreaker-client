@@ -43,6 +43,7 @@ class SyncSaveOnSessionEndUseCaseTest {
     private val preferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
     private val romMRepository = mockk<RomMRepository>(relaxed = true)
     private val fileAccessLayer = mockk<FileAccessLayer>(relaxed = true)
+    private val saveCacheManager = mockk<com.nendo.argosy.data.repository.SaveCacheManager>(relaxed = true)
 
     private val duckstation = EmulatorRegistry.getById("duckstation")!!
     private val retroarch = EmulatorRegistry.getById("retroarch")!!
@@ -72,7 +73,8 @@ class SyncSaveOnSessionEndUseCaseTest {
         ),
         preferencesRepository = preferencesRepository,
         romMRepository = romMRepository,
-        fileAccessLayer = fileAccessLayer
+        fileAccessLayer = fileAccessLayer,
+        saveCacheManager = saveCacheManager
     )
 
     @Before
@@ -145,6 +147,18 @@ class SyncSaveOnSessionEndUseCaseTest {
     }
 
     @Test
+    fun `a save still byte-identical to the server save placed before launch is not uploaded`() = runTest {
+        val save = givenReadableSave()
+        coEvery { saveCacheManager.isUnchangedServerPlacement(GAME_ID, "duckstation", any(), save) } returns true
+
+        val result = useCase(GAME_ID, duckstation.packageName)
+
+        assertEquals(SyncSaveOnSessionEndUseCase.Result.NoChange, result)
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.queueUpload(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `offline at session end queues the upload`() = runTest {
         val save = givenReadableSave()
         coEvery { romMRepository.isConnected() } returns false
@@ -168,6 +182,23 @@ class SyncSaveOnSessionEndUseCaseTest {
         assertEquals(SyncSaveOnSessionEndUseCase.Result.Queued, result)
         coVerify(exactly = 1) { saveSyncRepository.uploadSave(GAME_ID, "duckstation", any(), any(), any(), any()) }
         coVerify(exactly = 1) { saveSyncRepository.queueUpload(GAME_ID, "duckstation", save, any()) }
+    }
+
+    @Test
+    fun `a steam game, which never carries a rom id, skips save sync at session end`() = runTest {
+        coEvery { gameDao.getById(GAME_ID) } returns game.copy(
+            platformSlug = "steam",
+            rommId = null,
+            localPath = null,
+            steamAppId = 400L,
+            source = GameSource.STEAM
+        )
+
+        val result = useCase(GAME_ID, "app.gamenative")
+
+        assertEquals(SyncSaveOnSessionEndUseCase.Result.NotConfigured, result)
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.queueUpload(any(), any(), any(), any()) }
     }
 
     @Test

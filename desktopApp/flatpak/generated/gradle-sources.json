@@ -169,27 +169,6 @@
   },
   {
     "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.1.0/appcompat-1.1.0.pom",
-    "sha256": "340d617121f8ef8e02a6680c8f357aa3e542276d0c8a1cdcb6fd98984b2cb7b9",
-    "dest": "offline-repository/androidx/appcompat/appcompat/1.1.0",
-    "dest-filename": "appcompat-1.1.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.6.1/appcompat-1.6.1.module",
-    "sha256": "f755380d80563eecca7db0bf6368b796afbefe381554c87b752bf9e291f3c1a6",
-    "dest": "offline-repository/androidx/appcompat/appcompat/1.6.1",
-    "dest-filename": "appcompat-1.6.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.6.1/appcompat-1.6.1.pom",
-    "sha256": "962dda9beaf8d1c2cc51ffd2ce2be293ebca7172a76ac0cf3470113365cf8088",
-    "dest": "offline-repository/androidx/appcompat/appcompat/1.6.1",
-    "dest-filename": "appcompat-1.6.1.pom"
-  },
-  {
-    "type": "file",
     "url": "https://dl.google.com/dl/android/maven2/androidx/arch/core/core-common/2.1.0/core-common-2.1.0.pom",
     "sha256": "83bbb3960eaabc600ac366c94cb59414e441532a1d6aa9388b0b8bfface5cf01",
     "dest": "offline-repository/androidx/arch/core/core-common/2.1.0",
@@ -236,76 +215,6 @@
     "sha256": "3677abead5d4e06cf76cbacb954151e051779c2274494451fb424e375aa9e450",
     "dest": "offline-repository/androidx/autofill/autofill/1.0.0",
     "dest-filename": "autofill-1.0.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-camera2/1.4.1/camera-camera2-1.4.1.module",
-    "sha256": "8411fabeaf245766663d29d89faa84f953de6f45a64cfda7a986c3ed80909c8c",
-    "dest": "offline-repository/androidx/camera/camera-camera2/1.4.1",
-    "dest-filename": "camera-camera2-1.4.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-camera2/1.4.1/camera-camera2-1.4.1.pom",
-    "sha256": "276024d3f1de9314bff1ca600808ccc297ebf633abeb9e05c1d100b071d7d1a5",
-    "dest": "offline-repository/androidx/camera/camera-camera2/1.4.1",
-    "dest-filename": "camera-camera2-1.4.1.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-core/1.4.1/camera-core-1.4.1.module",
-    "sha256": "032c419c2248aa71f308551f56e843b628d10f5c0308b5bb97637108222c0187",
-    "dest": "offline-repository/androidx/camera/camera-core/1.4.1",
-    "dest-filename": "camera-core-1.4.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-core/1.4.1/camera-core-1.4.1.pom",
-    "sha256": "6b9be4cad9b3d26ed85c368b186732b0d1846639b59237c55ec225b89a182925",
-    "dest": "offline-repository/androidx/camera/camera-core/1.4.1",
-    "dest-filename": "camera-core-1.4.1.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-lifecycle/1.4.1/camera-lifecycle-1.4.1.module",
-    "sha256": "ac6667d04179e88f00bef946f1d4af770083d5ec1b9e54a21c51e64b642bbbdc",
-    "dest": "offline-repository/androidx/camera/camera-lifecycle/1.4.1",
-    "dest-filename": "camera-lifecycle-1.4.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-lifecycle/1.4.1/camera-lifecycle-1.4.1.pom",
-    "sha256": "80cf0bb97de9f92cba8012c459068ee85ce50f00b620a9a91e433f0d6a14ddfc",
-    "dest": "offline-repository/androidx/camera/camera-lifecycle/1.4.1",
-    "dest-filename": "camera-lifecycle-1.4.1.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-video/1.4.1/camera-video-1.4.1.module",
-    "sha256": "c5decbf344a8daccb84697c69e0476f74fbe75ad8ec4833324c9a97b17ea1511",
-    "dest": "offline-repository/androidx/camera/camera-video/1.4.1",
-    "dest-filename": "camera-video-1.4.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-video/1.4.1/camera-video-1.4.1.pom",
-    "sha256": "5952cbaf423d9e78f02682d1111fe6e70f9877e7f5ebec89c5a0c0bf14c9123c",
-    "dest": "offline-repository/androidx/camera/camera-video/1.4.1",
-    "dest-filename": "camera-video-1.4.1.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-view/1.4.1/camera-view-1.4.1.module",
-    "sha256": "f0b7831c127089422e649e0d80b03965489b913df54c94b9668a6ccb645941cb",
-    "dest": "offline-repository/androidx/camera/camera-view/1.4.1",
-    "dest-filename": "camera-view-1.4.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/camera/camera-view/1.4.1/camera-view-1.4.1.pom",
-    "sha256": "49b5afdf9c175131ce2c876b06926474f0456c4c34853be069e1cfb4725ee93c",
-    "dest": "offline-repository/androidx/camera/camera-view/1.4.1",
-    "dest-filename": "camera-view-1.4.1.pom"
   },
   {
     "type": "file",
@@ -1142,6 +1051,13 @@
   },
   {
     "type": "file",
+    "url": "https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures/1.0.0/concurrent-futures-1.0.0.pom",
+    "sha256": "4505b9a5e30a9418b59a9ad6702c3e4193aea6e691a3d03cf220c7640ad083e2",
+    "dest": "offline-repository/androidx/concurrent/concurrent-futures/1.0.0",
+    "dest-filename": "concurrent-futures-1.0.0.pom"
+  },
+  {
+    "type": "file",
     "url": "https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures/1.1.0/concurrent-futures-1.1.0.module",
     "sha256": "77639a0b051e22510bad93affcea0ebd781ef124bf9b7621a95749937bcfcdfd",
     "dest": "offline-repository/androidx/concurrent/concurrent-futures/1.1.0",
@@ -1181,13 +1097,6 @@
     "sha256": "e168ae56064b8e5a40bce415ef95ffd5a813abb5456d2775f0fef426ed49e35a",
     "dest": "offline-repository/androidx/core/core/1.15.0",
     "dest-filename": "core-1.15.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/cursoradapter/cursoradapter/1.0.0/cursoradapter-1.0.0.pom",
-    "sha256": "62d95c89850af21030b19f14d5f7ecd6d8bcc9a3014c59002ec99624caac8100",
-    "dest": "offline-repository/androidx/cursoradapter/cursoradapter/1.0.0",
-    "dest-filename": "cursoradapter-1.0.0.pom"
   },
   {
     "type": "file",
@@ -1461,41 +1370,6 @@
     "sha256": "013288a9317a552706ce625fb24493e8223288529223ec578cf855a5ae9c16e5",
     "dest": "offline-repository/androidx/documentfile/documentfile/1.0.0",
     "dest-filename": "documentfile-1.0.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/drawerlayout/drawerlayout/1.0.0/drawerlayout-1.0.0.pom",
-    "sha256": "da6733425a83f5ce850878fa7201082345fed7c668dd58550fdd19c0396c6fa4",
-    "dest": "offline-repository/androidx/drawerlayout/drawerlayout/1.0.0",
-    "dest-filename": "drawerlayout-1.0.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.2.0/emoji2-views-helper-1.2.0.module",
-    "sha256": "a3a9db581abf1787b01ff15c40f059530e8e64f3937caa2d788f42eb39893268",
-    "dest": "offline-repository/androidx/emoji2/emoji2-views-helper/1.2.0",
-    "dest-filename": "emoji2-views-helper-1.2.0.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.2.0/emoji2-views-helper-1.2.0.pom",
-    "sha256": "db59052e89d13b79464b04bd1f874d797f1d97d83f4937f669a53e1f68a80237",
-    "dest": "offline-repository/androidx/emoji2/emoji2-views-helper/1.2.0",
-    "dest-filename": "emoji2-views-helper-1.2.0.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.3.0/emoji2-views-helper-1.3.0.module",
-    "sha256": "09974bb5ef9780de9d56715d71171a35c78fb2e17fd865773b0c83a3acac039c",
-    "dest": "offline-repository/androidx/emoji2/emoji2-views-helper/1.3.0",
-    "dest-filename": "emoji2-views-helper-1.3.0.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.3.0/emoji2-views-helper-1.3.0.pom",
-    "sha256": "2673b0f5859d4361a4e9a30457852a6745d0c3c85b5e0412070483f3963ef526",
-    "dest": "offline-repository/androidx/emoji2/emoji2-views-helper/1.3.0",
-    "dest-filename": "emoji2-views-helper-1.3.0.pom"
   },
   {
     "type": "file",
@@ -2367,20 +2241,6 @@
   },
   {
     "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/resourceinspection/resourceinspection-annotation/1.0.1/resourceinspection-annotation-1.0.1.module",
-    "sha256": "352a11a8d8a4c1bd6cd2c2fefff9c94ca954d7b5202a0656959db95297f6a2b7",
-    "dest": "offline-repository/androidx/resourceinspection/resourceinspection-annotation/1.0.1",
-    "dest-filename": "resourceinspection-annotation-1.0.1.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/resourceinspection/resourceinspection-annotation/1.0.1/resourceinspection-annotation-1.0.1.pom",
-    "sha256": "b8eb4938ed95d7fcdaa2712ebca363e46a0f9228b8be7f23154def56846815dc",
-    "dest": "offline-repository/androidx/resourceinspection/resourceinspection-annotation/1.0.1",
-    "dest-filename": "resourceinspection-annotation-1.0.1.pom"
-  },
-  {
-    "type": "file",
     "url": "https://dl.google.com/dl/android/maven2/androidx/room/androidx.room.gradle.plugin/2.7.1/androidx.room.gradle.plugin-2.7.1.pom",
     "sha256": "5509f4f193da1998123351ee0141eaf399b488881c15e7d16ae58c64a528ea5f",
     "dest": "offline-repository/androidx/room/androidx.room.gradle.plugin/2.7.1",
@@ -2801,20 +2661,6 @@
   },
   {
     "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.2.0/startup-runtime-1.2.0.module",
-    "sha256": "39387ad16429950ac100a055bc7cc809b0ecef86da29c5b41f2fb0d2ff063c1c",
-    "dest": "offline-repository/androidx/startup/startup-runtime/1.2.0",
-    "dest-filename": "startup-runtime-1.2.0.module"
-  },
-  {
-    "type": "file",
-    "url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.2.0/startup-runtime-1.2.0.pom",
-    "sha256": "69594163d8bb148df97a9fbb5aa8a92486bb8961db5f73871b8a84122616593b",
-    "dest": "offline-repository/androidx/startup/startup-runtime/1.2.0",
-    "dest-filename": "startup-runtime-1.2.0.pom"
-  },
-  {
-    "type": "file",
     "url": "https://dl.google.com/dl/android/maven2/androidx/tracing/tracing-ktx/1.2.0/tracing-ktx-1.2.0.module",
     "sha256": "39288b23c71a4391132aec9951f5e27f41727a2cdff69c6e4b4ece49f63e540c",
     "dest": "offline-repository/androidx/tracing/tracing-ktx/1.2.0",
@@ -2826,6 +2672,20 @@
     "sha256": "8958b5a0153c1a82cb133703d3d11155898738280a354e92ca1817d7ca6f4cb7",
     "dest": "offline-repository/androidx/tracing/tracing-ktx/1.2.0",
     "dest-filename": "tracing-ktx-1.2.0.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://dl.google.com/dl/android/maven2/androidx/tracing/tracing/1.0.0/tracing-1.0.0.module",
+    "sha256": "fc8b21ebe5fa3a7c96ee098bcdcd00f077ebce73f243fa858e2b0671615f75d8",
+    "dest": "offline-repository/androidx/tracing/tracing/1.0.0",
+    "dest-filename": "tracing-1.0.0.module"
+  },
+  {
+    "type": "file",
+    "url": "https://dl.google.com/dl/android/maven2/androidx/tracing/tracing/1.0.0/tracing-1.0.0.pom",
+    "sha256": "cd0299a90d4720d78f1cfb5ff7505f4dbc1a70d05fe23fd9f4d4b77ea59ca05e",
+    "dest": "offline-repository/androidx/tracing/tracing/1.0.0",
+    "dest-filename": "tracing-1.0.0.pom"
   },
   {
     "type": "file",
@@ -4453,13 +4313,6 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-bom/4.31.1/protobuf-bom-4.31.1.pom",
-    "sha256": "b8bb96cb34de1f4b4e15a64f4e24ec266f2f618aedaff63daeebc695f779cbd1",
-    "dest": "offline-repository/com/google/protobuf/protobuf-bom/4.31.1",
-    "dest-filename": "protobuf-bom-4.31.1.pom"
-  },
-  {
-    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java-util/3.22.3/protobuf-java-util-3.22.3.jar",
     "sha256": "c615f76879dc5c303e4df5b94a6afa39534058c7545db2d483fd95d9f63c8bfe",
     "dest": "offline-repository/com/google/protobuf/protobuf-java-util/3.22.3",
@@ -4502,20 +4355,6 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/4.31.1/protobuf-java-4.31.1.jar",
-    "sha256": "d60dfe7c68a0d38a248cca96924f289dc7e1966a887ee7cae397701af08575ae",
-    "dest": "offline-repository/com/google/protobuf/protobuf-java/4.31.1",
-    "dest-filename": "protobuf-java-4.31.1.jar"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/4.31.1/protobuf-java-4.31.1.pom",
-    "sha256": "85f082b52cd06f35f42006ccb81b27dda5ee246fe386aee9f75184591f99af5c",
-    "dest": "offline-repository/com/google/protobuf/protobuf-java/4.31.1",
-    "dest-filename": "protobuf-java-4.31.1.pom"
-  },
-  {
-    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-parent/3.22.3/protobuf-parent-3.22.3.pom",
     "sha256": "399133d7f6f57934dd76c4b18e86348f424532108daf4a01c8f820b8665f0929",
     "dest": "offline-repository/com/google/protobuf/protobuf-parent/3.22.3",
@@ -4527,13 +4366,6 @@
     "sha256": "9b3c46b4f4ce6d5930ac5210c706f41af13ecf308e28989bf71f119e98d9c22f",
     "dest": "offline-repository/com/google/protobuf/protobuf-parent/4.30.2",
     "dest-filename": "protobuf-parent-4.30.2.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-parent/4.31.1/protobuf-parent-4.31.1.pom",
-    "sha256": "986b774d443ef5c96e19f320274bcd7a1edc4a8f61ccc23e63126fa644d7f430",
-    "dest": "offline-repository/com/google/protobuf/protobuf-parent/4.31.1",
-    "dest-filename": "protobuf-parent-4.31.1.pom"
   },
   {
     "type": "file",
@@ -4796,62 +4628,6 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-android/5.3.2/okhttp-android-5.3.2.module",
-    "sha256": "1cdc2e14a56795213d9b6f34d5f6dad235cd199ca39dc8d3e427e91e5a5b63e8",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-android/5.3.2",
-    "dest-filename": "okhttp-android-5.3.2.module"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-android/5.3.2/okhttp-android-5.3.2.pom",
-    "sha256": "a426409e978b821d5ccf075e7daf10f8c670761a8d9085b704977b1a54942bf4",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-android/5.3.2",
-    "dest-filename": "okhttp-android-5.3.2.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-coroutines/5.3.2/okhttp-coroutines-5.3.2.jar",
-    "sha256": "44371091a9a5821f58cc8149781f5f8a05691dc562fa3f96775f4310e6aa277e",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-coroutines/5.3.2",
-    "dest-filename": "okhttp-coroutines-5.3.2.jar"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-coroutines/5.3.2/okhttp-coroutines-5.3.2.module",
-    "sha256": "58648e33aaf7f0671e01747dcb93b0ee4cb61643fa35825d5aedde448318cf66",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-coroutines/5.3.2",
-    "dest-filename": "okhttp-coroutines-5.3.2.module"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-coroutines/5.3.2/okhttp-coroutines-5.3.2.pom",
-    "sha256": "92db4dba6a0478bf46a868f115df5bb7ec4e7ff670cb206bbf8ea2e54b4f114e",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-coroutines/5.3.2",
-    "dest-filename": "okhttp-coroutines-5.3.2.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-jvm/5.3.2/okhttp-jvm-5.3.2.jar",
-    "sha256": "c771f48075b763f6c322055e21129a94b7de4c1faf3f8f58ace320b0c9517a30",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-jvm/5.3.2",
-    "dest-filename": "okhttp-jvm-5.3.2.jar"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-jvm/5.3.2/okhttp-jvm-5.3.2.module",
-    "sha256": "39130cf6065280d90de2e827350c3170bb55eb2f4835c2b4416f3b83b1f1ab85",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-jvm/5.3.2",
-    "dest-filename": "okhttp-jvm-5.3.2.module"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-jvm/5.3.2/okhttp-jvm-5.3.2.pom",
-    "sha256": "aee87197bbfb2d7424b6241d300eb0cbffb1844c9cab0129cae5390408b33fa4",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp-jvm/5.3.2",
-    "dest-filename": "okhttp-jvm-5.3.2.pom"
-  },
-  {
-    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar",
     "sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0",
     "dest": "offline-repository/com/squareup/okhttp3/okhttp/4.12.0",
@@ -4873,38 +4649,24 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.3.2/okhttp-5.3.2.module",
-    "sha256": "0b7774203a736b5d22fc45b522ec927bbe2c90487dd5865b64e57e00605e4711",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp/5.3.2",
-    "dest-filename": "okhttp-5.3.2.module"
+    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.0.0-alpha.14/okhttp-5.0.0-alpha.14.jar",
+    "sha256": "f0e3ffcbba6744ab4918a55aa32ff4f408fcd21e45ab8bd5f7883a1793b2a253",
+    "dest": "offline-repository/com/squareup/okhttp3/okhttp/5.0.0-alpha.14",
+    "dest-filename": "okhttp-5.0.0-alpha.14.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.3.2/okhttp-5.3.2.pom",
-    "sha256": "f947372c4dd848f752aef6837d1517461c444c1d43af5aeb15e6f2bd737bb072",
-    "dest": "offline-repository/com/squareup/okhttp3/okhttp/5.3.2",
-    "dest-filename": "okhttp-5.3.2.pom"
+    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.0.0-alpha.14/okhttp-5.0.0-alpha.14.module",
+    "sha256": "8ccd00dfba35a87ce43dccd2d612d163d89a9df568b655bca492ab20897be642",
+    "dest": "offline-repository/com/squareup/okhttp3/okhttp/5.0.0-alpha.14",
+    "dest-filename": "okhttp-5.0.0-alpha.14.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.16.4/okio-jvm-3.16.4.jar",
-    "sha256": "2196b993cd34dbbd919e7e01f57a4781b58bee80f86106163e287c20343a96a7",
-    "dest": "offline-repository/com/squareup/okio/okio-jvm/3.16.4",
-    "dest-filename": "okio-jvm-3.16.4.jar"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.16.4/okio-jvm-3.16.4.module",
-    "sha256": "9008d5a2954a068c6848274f6eebdff48b14a70dbc693d3302e08c570cca032f",
-    "dest": "offline-repository/com/squareup/okio/okio-jvm/3.16.4",
-    "dest-filename": "okio-jvm-3.16.4.module"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.16.4/okio-jvm-3.16.4.pom",
-    "sha256": "66778f4d0597bce63f91ec000c575cc029b3201f7dd092cb808875155b3e86a1",
-    "dest": "offline-repository/com/squareup/okio/okio-jvm/3.16.4",
-    "dest-filename": "okio-jvm-3.16.4.pom"
+    "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.0.0-alpha.14/okhttp-5.0.0-alpha.14.pom",
+    "sha256": "165642d47e0c1edf55a89cbba2e6d01c99e8c93d4ba7b9f174d68a73125b28f3",
+    "dest": "offline-repository/com/squareup/okhttp3/okhttp/5.0.0-alpha.14",
+    "dest-filename": "okhttp-5.0.0-alpha.14.pom"
   },
   {
     "type": "file",
@@ -4929,6 +4691,20 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.9.0/okio-jvm-3.9.0.module",
+    "sha256": "cf97284ec61bb51e6dfcbc7f2b6d9556c9b7b3e3cb22cc0e2d4f0eefbf36195b",
+    "dest": "offline-repository/com/squareup/okio/okio-jvm/3.9.0",
+    "dest-filename": "okio-jvm-3.9.0.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.9.0/okio-jvm-3.9.0.pom",
+    "sha256": "54488d454aaccaf68f7199f3de5dcdb380816e57d4609049174e85652011387e",
+    "dest": "offline-repository/com/squareup/okio/okio-jvm/3.9.0",
+    "dest-filename": "okio-jvm-3.9.0.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.9.1/okio-jvm-3.9.1.jar",
     "sha256": "fe6fe91378f9bfa7b08c3864828ce418005cf28acca12e8847eb65c565c37500",
     "dest": "offline-repository/com/squareup/okio/okio-jvm/3.9.1",
@@ -4947,20 +4723,6 @@
     "sha256": "5576489cef2405336800fc6de95854535f33571a4efe5a5ad0ec9b9b090d21d5",
     "dest": "offline-repository/com/squareup/okio/okio-jvm/3.9.1",
     "dest-filename": "okio-jvm-3.9.1.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio/3.16.4/okio-3.16.4.module",
-    "sha256": "c8441a8726db1a4f9d4f39e068ebb42df6a59d647e32a9c61c15b5390ed59252",
-    "dest": "offline-repository/com/squareup/okio/okio/3.16.4",
-    "dest-filename": "okio-3.16.4.module"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio/3.16.4/okio-3.16.4.pom",
-    "sha256": "08fbe97e1e2e815a14caf16ff5ac8708511bef5dde739d60c0713951876da263",
-    "dest": "offline-repository/com/squareup/okio/okio/3.16.4",
-    "dest-filename": "okio-3.16.4.pom"
   },
   {
     "type": "file",
@@ -5160,6 +4922,20 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-beanutils/commons-beanutils/1.9.4/commons-beanutils-1.9.4.jar",
+    "sha256": "7d938c81789028045c08c065e94be75fc280527620d5bd62b519d5838532368a",
+    "dest": "offline-repository/commons-beanutils/commons-beanutils/1.9.4",
+    "dest-filename": "commons-beanutils-1.9.4.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-beanutils/commons-beanutils/1.9.4/commons-beanutils-1.9.4.pom",
+    "sha256": "c35cca7b61d4678d9578cbc0b901b8717b539abf9254441da78b8fe60de064d0",
+    "dest": "offline-repository/commons-beanutils/commons-beanutils/1.9.4",
+    "dest-filename": "commons-beanutils-1.9.4.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/commons-codec/commons-codec/1.10/commons-codec-1.10.pom",
     "sha256": "bdb8db7012d112a6e3ea8fdb7c510b300d99eff0819d27dddba9c43397ea4cfb",
     "dest": "offline-repository/commons-codec/commons-codec/1.10",
@@ -5209,6 +4985,34 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-collections/commons-collections/3.2.2/commons-collections-3.2.2.jar",
+    "sha256": "eeeae917917144a68a741d4c0dff66aa5c5c5fd85593ff217bced3fc8ca783b8",
+    "dest": "offline-repository/commons-collections/commons-collections/3.2.2",
+    "dest-filename": "commons-collections-3.2.2.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-collections/commons-collections/3.2.2/commons-collections-3.2.2.pom",
+    "sha256": "d5d81fcc288c0d8c711c302007cada4aa9a226ed1a112d4baa64cb1d6322170b",
+    "dest": "offline-repository/commons-collections/commons-collections/3.2.2",
+    "dest-filename": "commons-collections-3.2.2.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-digester/commons-digester/2.1/commons-digester-2.1.jar",
+    "sha256": "e0b2b980a84fc6533c5ce291f1917b32c507f62bcad64198fff44368c2196a3d",
+    "dest": "offline-repository/commons-digester/commons-digester/2.1",
+    "dest-filename": "commons-digester-2.1.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-digester/commons-digester/2.1/commons-digester-2.1.pom",
+    "sha256": "15a59c0e757c6c07c3d1b689d735c8e3a9ec5695d6ceb6a941d4062ab22901b7",
+    "dest": "offline-repository/commons-digester/commons-digester/2.1",
+    "dest-filename": "commons-digester-2.1.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.13.0/commons-io-2.13.0.jar",
     "sha256": "671eaa39688dac2ffaa4645b3c9980ae2d0ea2471e4ae6a5da199cd15ae23666",
     "dest": "offline-repository/commons-io/commons-io/2.13.0",
@@ -5237,6 +5041,20 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.18.0/commons-io-2.18.0.jar",
+    "sha256": "f3ca0f8d63c40e23a56d54101c60d5edee136b42d84bfb85bc7963093109cf8b",
+    "dest": "offline-repository/commons-io/commons-io/2.18.0",
+    "dest-filename": "commons-io-2.18.0.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.18.0/commons-io-2.18.0.pom",
+    "sha256": "63d96941eb44df9c90d2adb2ad8c3f699c2e065e707045c5daf713fca52bcfca",
+    "dest": "offline-repository/commons-io/commons-io/2.18.0",
+    "dest-filename": "commons-io-2.18.0.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
     "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636",
     "dest": "offline-repository/commons-logging/commons-logging/1.2",
@@ -5248,6 +5066,34 @@
     "sha256": "c91ab5aa570d86f6fd07cc158ec6bc2c50080402972ee9179fe24100739fbb20",
     "dest": "offline-repository/commons-logging/commons-logging/1.2",
     "dest-filename": "commons-logging-1.2.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.3.2/commons-logging-1.3.2.jar",
+    "sha256": "6b858424f518015f32bfcd1183a373f4a827d72d026b6031da0c91cf0e8f3489",
+    "dest": "offline-repository/commons-logging/commons-logging/1.3.2",
+    "dest-filename": "commons-logging-1.3.2.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.3.2/commons-logging-1.3.2.pom",
+    "sha256": "64c146aac4918cc3e21e13228f5fe417855933b181374ccc2f899ef1e156b26d",
+    "dest": "offline-repository/commons-logging/commons-logging/1.3.2",
+    "dest-filename": "commons-logging-1.3.2.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-validator/commons-validator/1.9.0/commons-validator-1.9.0.jar",
+    "sha256": "c3c14748e2d78db58df88808740711bd643b32c45ffa7b8a739f00fb467cd7d7",
+    "dest": "offline-repository/commons-validator/commons-validator/1.9.0",
+    "dest-filename": "commons-validator-1.9.0.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/commons-validator/commons-validator/1.9.0/commons-validator-1.9.0.pom",
+    "sha256": "9c9db314108e2f5dbe64964a673ed455c6f876c5aec774d999062ae5b992b63b",
+    "dest": "offline-repository/commons-validator/commons-validator/1.9.0",
+    "dest-filename": "commons-validator-1.9.0.pom"
   },
   {
     "type": "file",
@@ -5307,6 +5153,27 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/in/dragonbra/javasteam/1.6.0/javasteam-1.6.0.jar",
+    "sha256": "8f12ce9446ce5f4cf004ee5a5e26926ca79ad0090d74688c9e2c3fad4b4438d4",
+    "dest": "offline-repository/in/dragonbra/javasteam/1.6.0",
+    "dest-filename": "javasteam-1.6.0.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/in/dragonbra/javasteam/1.6.0/javasteam-1.6.0.module",
+    "sha256": "724b38d32a50cb2f508b77016d5153fc3b8abfc3a1249d1848938f3ea7170711",
+    "dest": "offline-repository/in/dragonbra/javasteam/1.6.0",
+    "dest-filename": "javasteam-1.6.0.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/in/dragonbra/javasteam/1.6.0/javasteam-1.6.0.pom",
+    "sha256": "509d5c92739024ada7636803e281a2fe19c14f0f5aecc56e1f4a8b14d4249f78",
+    "dest": "offline-repository/in/dragonbra/javasteam/1.6.0",
+    "dest-filename": "javasteam-1.6.0.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-base/2.7.0/coil-base-2.7.0.module",
     "sha256": "40c132500be5d17439761617e56b78eb208fce131929866a6af43f6a8a10c69d",
     "dest": "offline-repository/io/coil-kt/coil-base/2.7.0",
@@ -5349,6 +5216,20 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-gif/2.7.0/coil-gif-2.7.0.module",
+    "sha256": "ee5a9bde2d1ad7525f9a166277be902a38642d4969f2b1a0856effe6cabbbc3b",
+    "dest": "offline-repository/io/coil-kt/coil-gif/2.7.0",
+    "dest-filename": "coil-gif-2.7.0.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-gif/2.7.0/coil-gif-2.7.0.pom",
+    "sha256": "05927cc4cf81d941ed57faaf80325c3813144e888e92b7660fd7e32ec37ce266",
+    "dest": "offline-repository/io/coil-kt/coil-gif/2.7.0",
+    "dest-filename": "coil-gif-2.7.0.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-svg/2.7.0/coil-svg-2.7.0.module",
     "sha256": "e312e69f82d6171964fa127e478702560570d7ad54407b7a6feb0d2163ab5924",
     "dest": "offline-repository/io/coil-kt/coil-svg/2.7.0",
@@ -5360,6 +5241,20 @@
     "sha256": "562b22b93f27185e8d875524a03f832aa33ed1b86e163a71d53ad77e24b83801",
     "dest": "offline-repository/io/coil-kt/coil-svg/2.7.0",
     "dest-filename": "coil-svg-2.7.0.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-video/2.7.0/coil-video-2.7.0.module",
+    "sha256": "53151ac9ddf360a4341f50536426207f8e9af26b763ff5a123380bab0c064e35",
+    "dest": "offline-repository/io/coil-kt/coil-video/2.7.0",
+    "dest-filename": "coil-video-2.7.0.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/io/coil-kt/coil-video/2.7.0/coil-video-2.7.0.pom",
+    "sha256": "d83224e443362427fd414e607298be8f3a0f7c168c00730a318450598dc5f922",
+    "dest": "offline-repository/io/coil-kt/coil-video/2.7.0",
+    "dest-filename": "coil-video-2.7.0.pom"
   },
   {
     "type": "file",
@@ -5748,493 +5643,493 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.3.3/ktor-client-cio-jvm-3.3.3.jar",
-    "sha256": "f07dc1b330fd8900b584d2101c41ae5a8652da8a13c0a26754203ef30ef811c0",
-    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.3.3",
-    "dest-filename": "ktor-client-cio-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.0.3/ktor-client-cio-jvm-3.0.3.jar",
+    "sha256": "0d3bbfc7698254bd93f52522ac9b8ed92597d5cf80ea3ffc0f0c9f237f3396ce",
+    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.0.3",
+    "dest-filename": "ktor-client-cio-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.3.3/ktor-client-cio-jvm-3.3.3.module",
-    "sha256": "6d5a076a4bc8d9ae13ad5095360874ed1410b9478a132715367521601e0702f5",
-    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.3.3",
-    "dest-filename": "ktor-client-cio-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.0.3/ktor-client-cio-jvm-3.0.3.module",
+    "sha256": "146bb5a3b8822e6298a1e67ad3b12cd631f11cc77e80d1fc6f1731e35eb288fa",
+    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.0.3",
+    "dest-filename": "ktor-client-cio-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.3.3/ktor-client-cio-jvm-3.3.3.pom",
-    "sha256": "0ff508871460fa8706532dd9b95439e2f7233bef12869792c64960cacb85416d",
-    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.3.3",
-    "dest-filename": "ktor-client-cio-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio-jvm/3.0.3/ktor-client-cio-jvm-3.0.3.pom",
+    "sha256": "e6a4050e8cdb1cc9dc8ce8508d04b8d5a2685a125cfb62e6a7a715254ada2de5",
+    "dest": "offline-repository/io/ktor/ktor-client-cio-jvm/3.0.3",
+    "dest-filename": "ktor-client-cio-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio/3.3.3/ktor-client-cio-3.3.3.module",
-    "sha256": "6bbbc4d598a455513a98385c4aa8994c9ff9f27599014312f6588098b9647708",
-    "dest": "offline-repository/io/ktor/ktor-client-cio/3.3.3",
-    "dest-filename": "ktor-client-cio-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio/3.0.3/ktor-client-cio-3.0.3.module",
+    "sha256": "9b723899918cf04f02d57eff97abfd5484269eb738967ce02e2d366a7ec5d914",
+    "dest": "offline-repository/io/ktor/ktor-client-cio/3.0.3",
+    "dest-filename": "ktor-client-cio-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio/3.3.3/ktor-client-cio-3.3.3.pom",
-    "sha256": "837cfda5868e760f4e4e01b313c67d181859b36182241ffb00bc571de3d9f541",
-    "dest": "offline-repository/io/ktor/ktor-client-cio/3.3.3",
-    "dest-filename": "ktor-client-cio-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-cio/3.0.3/ktor-client-cio-3.0.3.pom",
+    "sha256": "356d2f9ea0fd250333fb2d736574cff3d69cdf688bd2cc7249a2a6c37cba3cf2",
+    "dest": "offline-repository/io/ktor/ktor-client-cio/3.0.3",
+    "dest-filename": "ktor-client-cio-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.3.3/ktor-client-core-jvm-3.3.3.jar",
-    "sha256": "6c403b39cac342892839c251275cc441b27c7f194983b9226cb46bc3a44259f9",
-    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.3.3",
-    "dest-filename": "ktor-client-core-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.0.3/ktor-client-core-jvm-3.0.3.jar",
+    "sha256": "e3d174d16548023805041b29a42fb135bfe3182534d3bf9f839d5821337f8d69",
+    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.0.3",
+    "dest-filename": "ktor-client-core-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.3.3/ktor-client-core-jvm-3.3.3.module",
-    "sha256": "ed89c8f5868297f2c43b0f3ed5fb41d6faad330646e2da0ad6e7ddfa95a93a99",
-    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.3.3",
-    "dest-filename": "ktor-client-core-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.0.3/ktor-client-core-jvm-3.0.3.module",
+    "sha256": "decc5faee3551c13931acf94640128406dda08e75e4bd910a5524fcbbce645c6",
+    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.0.3",
+    "dest-filename": "ktor-client-core-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.3.3/ktor-client-core-jvm-3.3.3.pom",
-    "sha256": "e86048239b7290948eb8a3f6ea916f3a9c168cd31fb37c33e0ff40ec9ab8e032",
-    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.3.3",
-    "dest-filename": "ktor-client-core-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.0.3/ktor-client-core-jvm-3.0.3.pom",
+    "sha256": "5607263019195e7b2bdcbe485cdfba4344d0dab7be06e88353443a90cb55b901",
+    "dest": "offline-repository/io/ktor/ktor-client-core-jvm/3.0.3",
+    "dest-filename": "ktor-client-core-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.3.3/ktor-client-core-3.3.3.module",
-    "sha256": "ea2be4038f41c7edab10440b3cb5d98c4035daf3184e2ea00208d9e43f2723fc",
-    "dest": "offline-repository/io/ktor/ktor-client-core/3.3.3",
-    "dest-filename": "ktor-client-core-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.0.3/ktor-client-core-3.0.3.module",
+    "sha256": "c5cb754d330e91d1cd7f77cc08205e793e7bc669a9cae187aa210fb3e75cd9ab",
+    "dest": "offline-repository/io/ktor/ktor-client-core/3.0.3",
+    "dest-filename": "ktor-client-core-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.3.3/ktor-client-core-3.3.3.pom",
-    "sha256": "b5b31f9672b73a3e01fb4e033e92230c60106aee72cc61fec4aa3410087b9fd5",
-    "dest": "offline-repository/io/ktor/ktor-client-core/3.3.3",
-    "dest-filename": "ktor-client-core-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.0.3/ktor-client-core-3.0.3.pom",
+    "sha256": "e9fe7bea480529d421396ce400c0c684f1cb643a5dd8ef70e34c6b3923d4d160",
+    "dest": "offline-repository/io/ktor/ktor-client-core/3.0.3",
+    "dest-filename": "ktor-client-core-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.3.3/ktor-client-websockets-jvm-3.3.3.jar",
-    "sha256": "aa073b8a48f5e57af1759a12fd65eb9d277f23f597ca6014b3c2ae75332d7f4e",
-    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-client-websockets-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.0.3/ktor-client-websockets-jvm-3.0.3.jar",
+    "sha256": "34c5c303ec3ddbeb9dc452582136c55819597fc4b80f89559d6510c90b28684d",
+    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-client-websockets-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.3.3/ktor-client-websockets-jvm-3.3.3.module",
-    "sha256": "0c24edda5eeb37101cf781fc6b916e9313668c90b1245b719a6636f6c94c0b20",
-    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-client-websockets-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.0.3/ktor-client-websockets-jvm-3.0.3.module",
+    "sha256": "0c08d92450fadbe908cc1eb3fd249d06dd8a4cdfc7cfd33cb90ab71c1b1702a8",
+    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-client-websockets-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.3.3/ktor-client-websockets-jvm-3.3.3.pom",
-    "sha256": "e77705b10d5c5860c42aacf85a0c8183ce88f4ef83b2bf69bcdaa64bd6f9d6e2",
-    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-client-websockets-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets-jvm/3.0.3/ktor-client-websockets-jvm-3.0.3.pom",
+    "sha256": "36139f222152eb6bf68ccba61a5df1b6b6db3fea8e3e31467f91564f75fc6729",
+    "dest": "offline-repository/io/ktor/ktor-client-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-client-websockets-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets/3.3.3/ktor-client-websockets-3.3.3.module",
-    "sha256": "33d5311566a21ea7384f2e22c8a4e6cf317b0d05563fa8cbdec10cc70f157c23",
-    "dest": "offline-repository/io/ktor/ktor-client-websockets/3.3.3",
-    "dest-filename": "ktor-client-websockets-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets/3.0.3/ktor-client-websockets-3.0.3.module",
+    "sha256": "716677cfe66de4e9e56676e11e2d11ad5c330998de392c1349984de2ad0b7b8f",
+    "dest": "offline-repository/io/ktor/ktor-client-websockets/3.0.3",
+    "dest-filename": "ktor-client-websockets-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets/3.3.3/ktor-client-websockets-3.3.3.pom",
-    "sha256": "8b7f671985268001112bee1ced43b567a1e88eb76858bc759f5543a8a1e58378",
-    "dest": "offline-repository/io/ktor/ktor-client-websockets/3.3.3",
-    "dest-filename": "ktor-client-websockets-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-websockets/3.0.3/ktor-client-websockets-3.0.3.pom",
+    "sha256": "71eff77979c130d9e9b2ef728caf43aae726a567eb88d0e666dca5b88d604cce",
+    "dest": "offline-repository/io/ktor/ktor-client-websockets/3.0.3",
+    "dest-filename": "ktor-client-websockets-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.3.3/ktor-events-jvm-3.3.3.jar",
-    "sha256": "0d786a12576309dedc16f9a2ff464016d51cfc1fe20d7890912200ff2abce0ea",
-    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.3.3",
-    "dest-filename": "ktor-events-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.0.3/ktor-events-jvm-3.0.3.jar",
+    "sha256": "317ee7adeb43e197717a5ab61fa3d8761514805ca0bcff49de029c4d6f2b3df2",
+    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.0.3",
+    "dest-filename": "ktor-events-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.3.3/ktor-events-jvm-3.3.3.module",
-    "sha256": "83dbb3edb85b153ba684df0cc6986031569d58a1e650a25e3c5dac311bc575cd",
-    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.3.3",
-    "dest-filename": "ktor-events-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.0.3/ktor-events-jvm-3.0.3.module",
+    "sha256": "455cc34aebae0dd48d8d606b0d38f6599156a679094e018c1baec3f41f0aceac",
+    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.0.3",
+    "dest-filename": "ktor-events-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.3.3/ktor-events-jvm-3.3.3.pom",
-    "sha256": "328c37b03524af39f39fcaf253a731cdaa73a9814761b4848ed7870a1fd6f681",
-    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.3.3",
-    "dest-filename": "ktor-events-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.0.3/ktor-events-jvm-3.0.3.pom",
+    "sha256": "6362882240bce77b315eb2e5d925c5bf0e333757b0516d678a71b99ad9199e9a",
+    "dest": "offline-repository/io/ktor/ktor-events-jvm/3.0.3",
+    "dest-filename": "ktor-events-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events/3.3.3/ktor-events-3.3.3.module",
-    "sha256": "cd68b79e0016f18268ed3624c6e322ad5f9856a422be7bf2a1321aba8a2f1d8a",
-    "dest": "offline-repository/io/ktor/ktor-events/3.3.3",
-    "dest-filename": "ktor-events-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events/3.0.3/ktor-events-3.0.3.module",
+    "sha256": "54d0c3a6705926e65ff1f7f824bcbf79fd55defe30887208224bee12c0c21202",
+    "dest": "offline-repository/io/ktor/ktor-events/3.0.3",
+    "dest-filename": "ktor-events-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events/3.3.3/ktor-events-3.3.3.pom",
-    "sha256": "30caa491c81c88e3de8a81df57e193bfc0cdef56a5d26aae232d6cfe89df6786",
-    "dest": "offline-repository/io/ktor/ktor-events/3.3.3",
-    "dest-filename": "ktor-events-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events/3.0.3/ktor-events-3.0.3.pom",
+    "sha256": "4a2dd1f350338e75e3d1ab9b1e3ad74aa7303a25c5b90215ca2e153c8cd7bcfe",
+    "dest": "offline-repository/io/ktor/ktor-events/3.0.3",
+    "dest-filename": "ktor-events-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.3.3/ktor-http-cio-jvm-3.3.3.jar",
-    "sha256": "ff43508bf8fcc179bf672ac6e5e058f8010a62adf944a1e0cf0982b6657e064f",
-    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.3.3",
-    "dest-filename": "ktor-http-cio-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.0.3/ktor-http-cio-jvm-3.0.3.jar",
+    "sha256": "2574639ce266e33419ecbbb729c8f921274b2588ed1dfeb4aa87039115df0666",
+    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.0.3",
+    "dest-filename": "ktor-http-cio-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.3.3/ktor-http-cio-jvm-3.3.3.module",
-    "sha256": "0d463d06ef7ad22ea65dbf450dc128e786780a1713d055d6708e7af093167c0d",
-    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.3.3",
-    "dest-filename": "ktor-http-cio-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.0.3/ktor-http-cio-jvm-3.0.3.module",
+    "sha256": "e0daeb85b6bc0a705034145570836f9a1763a644b69b1af02bd9b57caf5709d4",
+    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.0.3",
+    "dest-filename": "ktor-http-cio-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.3.3/ktor-http-cio-jvm-3.3.3.pom",
-    "sha256": "ccbbe9040aa192fcc0230fb3da06ec0e6c935e7b152385d26d6d4263e1667355",
-    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.3.3",
-    "dest-filename": "ktor-http-cio-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.0.3/ktor-http-cio-jvm-3.0.3.pom",
+    "sha256": "c4d6beec3cf1d422da760befc2bc691f5e5fc48cb99219f849f124c88618aba6",
+    "dest": "offline-repository/io/ktor/ktor-http-cio-jvm/3.0.3",
+    "dest-filename": "ktor-http-cio-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio/3.3.3/ktor-http-cio-3.3.3.module",
-    "sha256": "0a9ba962a264a80b279aacc6358d7abebec8a32b66c50c6b47c5644af2df7ef8",
-    "dest": "offline-repository/io/ktor/ktor-http-cio/3.3.3",
-    "dest-filename": "ktor-http-cio-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio/3.0.3/ktor-http-cio-3.0.3.module",
+    "sha256": "36a52129459c8efb7755e82babbd43b239b4c0b634dc2901bcb49ec4c05aa2b6",
+    "dest": "offline-repository/io/ktor/ktor-http-cio/3.0.3",
+    "dest-filename": "ktor-http-cio-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio/3.3.3/ktor-http-cio-3.3.3.pom",
-    "sha256": "af0800a9198165cc54cd6c3a4d6a20751adaca0013f02caa1ec80a0485b590c3",
-    "dest": "offline-repository/io/ktor/ktor-http-cio/3.3.3",
-    "dest-filename": "ktor-http-cio-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio/3.0.3/ktor-http-cio-3.0.3.pom",
+    "sha256": "0c79a93cac0d48613ce69e779e06ee08aec2e9fd34001e69999020cb2f092d3d",
+    "dest": "offline-repository/io/ktor/ktor-http-cio/3.0.3",
+    "dest-filename": "ktor-http-cio-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.3.3/ktor-http-jvm-3.3.3.jar",
-    "sha256": "7f70cf5011d9cbafc0a2cc8dc51943e47aea5b25d6fb20b2dfb8b5dc6d591085",
-    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.3.3",
-    "dest-filename": "ktor-http-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.0.3/ktor-http-jvm-3.0.3.jar",
+    "sha256": "0e4e38b5f7098f269f39962cd78f3479027637f3970176798a41be82bd46d2ca",
+    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.0.3",
+    "dest-filename": "ktor-http-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.3.3/ktor-http-jvm-3.3.3.module",
-    "sha256": "4d31c79ec284cb144611c026a5bb32d70ed52e3f2b9ac60692d62a4d63332076",
-    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.3.3",
-    "dest-filename": "ktor-http-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.0.3/ktor-http-jvm-3.0.3.module",
+    "sha256": "8b2e1a4715ddeb7f1adfca0bb27a66e4b57f0ba5fdbdbc6ff63e40d79828f954",
+    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.0.3",
+    "dest-filename": "ktor-http-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.3.3/ktor-http-jvm-3.3.3.pom",
-    "sha256": "99f8cc92bb7204f6c9711be1ee9d0bf84bfaa692564b924e46e5cc5dbc1c2c87",
-    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.3.3",
-    "dest-filename": "ktor-http-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.0.3/ktor-http-jvm-3.0.3.pom",
+    "sha256": "d3d15db7b84f282646fca0acf63c9ac3b1811bc167202800f2e4c6b834e1f1ad",
+    "dest": "offline-repository/io/ktor/ktor-http-jvm/3.0.3",
+    "dest-filename": "ktor-http-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http/3.3.3/ktor-http-3.3.3.module",
-    "sha256": "07dd06fd16448b0f8e5eea14a733a257c840bcb6d9da04da64b1c07cfecb13f7",
-    "dest": "offline-repository/io/ktor/ktor-http/3.3.3",
-    "dest-filename": "ktor-http-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http/3.0.3/ktor-http-3.0.3.module",
+    "sha256": "61561f448b3f96bc52cdeedcb555e56685c7e8f33fbeadb951794c5625f6a7a5",
+    "dest": "offline-repository/io/ktor/ktor-http/3.0.3",
+    "dest-filename": "ktor-http-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http/3.3.3/ktor-http-3.3.3.pom",
-    "sha256": "9b00877a04843086225cce3ad1430f1f12cb96cfb54725e0da61667e024ab7a6",
-    "dest": "offline-repository/io/ktor/ktor-http/3.3.3",
-    "dest-filename": "ktor-http-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http/3.0.3/ktor-http-3.0.3.pom",
+    "sha256": "c4d5b9bfba5702c27ad71e3f9e823d126ea5b4bffc9baffb95d16ecd710bc2ec",
+    "dest": "offline-repository/io/ktor/ktor-http/3.0.3",
+    "dest-filename": "ktor-http-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.3.3/ktor-io-jvm-3.3.3.jar",
-    "sha256": "c1bead8c0a2218456a3b7c2bdfea79ac1395ad5b20f2c502a7f39e35911b2710",
-    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.3.3",
-    "dest-filename": "ktor-io-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.0.3/ktor-io-jvm-3.0.3.jar",
+    "sha256": "587f6aa4a22daf484ebb84ee5513f1b898e0feeeac714bd2fe0dd2232f57ade5",
+    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.0.3",
+    "dest-filename": "ktor-io-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.3.3/ktor-io-jvm-3.3.3.module",
-    "sha256": "d0d749868e5f4c438e7861ad01c4f75c56ee85b9753ff20b9c4193637300d519",
-    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.3.3",
-    "dest-filename": "ktor-io-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.0.3/ktor-io-jvm-3.0.3.module",
+    "sha256": "ab5df1f96a46f2b362d4dfec60b7d6497267d5e00f2110c47f298959042e1931",
+    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.0.3",
+    "dest-filename": "ktor-io-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.3.3/ktor-io-jvm-3.3.3.pom",
-    "sha256": "300c492be45328aa60680ab20566349e3946795368fd2dadb015fae17ca56302",
-    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.3.3",
-    "dest-filename": "ktor-io-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.0.3/ktor-io-jvm-3.0.3.pom",
+    "sha256": "2dd10ba5cd872723ed0cb44db52958cc010e5280134cfbfb09ecce2df626fa5c",
+    "dest": "offline-repository/io/ktor/ktor-io-jvm/3.0.3",
+    "dest-filename": "ktor-io-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io/3.3.3/ktor-io-3.3.3.module",
-    "sha256": "52b01a1a74f2a2b396cd58d38fe05c9dc3c72750c6754823a6dbcfa314b4e11b",
-    "dest": "offline-repository/io/ktor/ktor-io/3.3.3",
-    "dest-filename": "ktor-io-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io/3.0.3/ktor-io-3.0.3.module",
+    "sha256": "c356c2510e8192feec183967a315b388062df082e227b66bd9aa30d0628eb81b",
+    "dest": "offline-repository/io/ktor/ktor-io/3.0.3",
+    "dest-filename": "ktor-io-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io/3.3.3/ktor-io-3.3.3.pom",
-    "sha256": "6fc13ab500aa242c5bd76fe9522e951160ed04234fe6741a78326a0baefbea85",
-    "dest": "offline-repository/io/ktor/ktor-io/3.3.3",
-    "dest-filename": "ktor-io-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io/3.0.3/ktor-io-3.0.3.pom",
+    "sha256": "2e249e188f0a56e76484824fa720de28ce38c9ebcde945c1ea4d0c35dbb5446a",
+    "dest": "offline-repository/io/ktor/ktor-io/3.0.3",
+    "dest-filename": "ktor-io-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.3.3/ktor-network-jvm-3.3.3.jar",
-    "sha256": "f50c3898289c2bfb76aae862b4fa1b19de32e11ed5e3d8090b49eeb57ddf6626",
-    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.3.3",
-    "dest-filename": "ktor-network-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.0.3/ktor-network-jvm-3.0.3.jar",
+    "sha256": "c7c440822e0dcd90b3c794b17c85a50851cb92fa406693bd08d858141ecdc6c1",
+    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.0.3",
+    "dest-filename": "ktor-network-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.3.3/ktor-network-jvm-3.3.3.module",
-    "sha256": "96f719a9c8e6d2830f8ce0a83a76e23f25d94bdb89b510a5c28b1564f0b40afd",
-    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.3.3",
-    "dest-filename": "ktor-network-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.0.3/ktor-network-jvm-3.0.3.module",
+    "sha256": "ad02f17619f4289c8f44f0b7e9c18dd3fe0a732b8cf7d88b3f215b3c372bf68c",
+    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.0.3",
+    "dest-filename": "ktor-network-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.3.3/ktor-network-jvm-3.3.3.pom",
-    "sha256": "b0ab78947e3e23f1f3760da433f7cf55dbed9f932a88959d18d2aa525cd2523c",
-    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.3.3",
-    "dest-filename": "ktor-network-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.0.3/ktor-network-jvm-3.0.3.pom",
+    "sha256": "b8b4d5274fbc4e4be1849c7ce6ed70b4e5bae418e762806332b7d64455074998",
+    "dest": "offline-repository/io/ktor/ktor-network-jvm/3.0.3",
+    "dest-filename": "ktor-network-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.3.3/ktor-network-tls-jvm-3.3.3.jar",
-    "sha256": "dd5df7a441dce06f3f5b567b5590598bc4d2cf57793d85fb9a00b20e79ab8302",
-    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.3.3",
-    "dest-filename": "ktor-network-tls-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.0.3/ktor-network-tls-jvm-3.0.3.jar",
+    "sha256": "65e9a916e918fc76dd72764d17235506190ec1ec92dd7a4633246b2db12579c8",
+    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.0.3",
+    "dest-filename": "ktor-network-tls-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.3.3/ktor-network-tls-jvm-3.3.3.module",
-    "sha256": "e6afeb20782422ab04f260383c1642d3027158f2ad1465d333c8c1a25774ce41",
-    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.3.3",
-    "dest-filename": "ktor-network-tls-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.0.3/ktor-network-tls-jvm-3.0.3.module",
+    "sha256": "7763be1abe5e9cb9ab7798a2ed9d56aee7973fb9f4fc69107a2539b4f1e82f36",
+    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.0.3",
+    "dest-filename": "ktor-network-tls-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.3.3/ktor-network-tls-jvm-3.3.3.pom",
-    "sha256": "74b728a1b9f2e65198ea374d462bad5abd826c8a5422d5675d5880f57ee37b91",
-    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.3.3",
-    "dest-filename": "ktor-network-tls-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls-jvm/3.0.3/ktor-network-tls-jvm-3.0.3.pom",
+    "sha256": "5c48a453e7b17939879b4dc35dc285235ac421bbdcbdfbe7fb7642b922b2f556",
+    "dest": "offline-repository/io/ktor/ktor-network-tls-jvm/3.0.3",
+    "dest-filename": "ktor-network-tls-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls/3.3.3/ktor-network-tls-3.3.3.module",
-    "sha256": "cc12017d30c70d53fa08c2134146d1e13ed9684062885a3ee8ab8445a597c515",
-    "dest": "offline-repository/io/ktor/ktor-network-tls/3.3.3",
-    "dest-filename": "ktor-network-tls-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls/3.0.3/ktor-network-tls-3.0.3.module",
+    "sha256": "d034c57796ebbf7b6bb288c23fb313d651443a489c33f225c2b957271110e977",
+    "dest": "offline-repository/io/ktor/ktor-network-tls/3.0.3",
+    "dest-filename": "ktor-network-tls-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls/3.3.3/ktor-network-tls-3.3.3.pom",
-    "sha256": "c1298dd26fa6c90205b4d1a8747cb9ca8a26493378be87bf12c56b3555e1defa",
-    "dest": "offline-repository/io/ktor/ktor-network-tls/3.3.3",
-    "dest-filename": "ktor-network-tls-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-tls/3.0.3/ktor-network-tls-3.0.3.pom",
+    "sha256": "0a600eced15ab8019edb34094fc946d7daee7ca1fc832cc6da600a92347ecd39",
+    "dest": "offline-repository/io/ktor/ktor-network-tls/3.0.3",
+    "dest-filename": "ktor-network-tls-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network/3.3.3/ktor-network-3.3.3.module",
-    "sha256": "94b943bacaa04fd30ced10fa33f8ea6e2c62605121f8baad14593d20515a92cc",
-    "dest": "offline-repository/io/ktor/ktor-network/3.3.3",
-    "dest-filename": "ktor-network-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network/3.0.3/ktor-network-3.0.3.module",
+    "sha256": "73c39de0ca18fbab92a8db36da967569fe8659224c3b28e620af46ff9be07872",
+    "dest": "offline-repository/io/ktor/ktor-network/3.0.3",
+    "dest-filename": "ktor-network-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network/3.3.3/ktor-network-3.3.3.pom",
-    "sha256": "dce4a2e03d49ee37b3ea2b8452292f81a0fe576e48c8331d7b37e016621ab318",
-    "dest": "offline-repository/io/ktor/ktor-network/3.3.3",
-    "dest-filename": "ktor-network-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network/3.0.3/ktor-network-3.0.3.pom",
+    "sha256": "e9d4bc7a76070ce68d881ae4c19f64cacd5835b1cad0db9d4a3a8115597ceb94",
+    "dest": "offline-repository/io/ktor/ktor-network/3.0.3",
+    "dest-filename": "ktor-network-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.3.3/ktor-serialization-jvm-3.3.3.jar",
-    "sha256": "5a77106c9737f5abe3a13c41e567148eb9f3d7223fb2bc9613ec28175920fdf7",
-    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-serialization-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.0.3/ktor-serialization-jvm-3.0.3.jar",
+    "sha256": "78eb204e4b58f9357cd7f5c7a92d301518488c721befedb6c3832dc4c32a0354",
+    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-serialization-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.3.3/ktor-serialization-jvm-3.3.3.module",
-    "sha256": "12b90db3432d4a01cb0171d903bd4eaaef26db0091903e3ff9db075efdfd431b",
-    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-serialization-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.0.3/ktor-serialization-jvm-3.0.3.module",
+    "sha256": "fd0041c62452b663b32990384d90645845c7bbbd8df1dfcd52d4330c3c8d0482",
+    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-serialization-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.3.3/ktor-serialization-jvm-3.3.3.pom",
-    "sha256": "71ca9fb62e3dc2a69a2cb4e9d2edc1fe403e44c685400df9ae64c78ac6165400",
-    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-serialization-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.0.3/ktor-serialization-jvm-3.0.3.pom",
+    "sha256": "2f78426875128ea37f3ced37a30a47870c60434eb921fbdca390f1a171d1340b",
+    "dest": "offline-repository/io/ktor/ktor-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-serialization-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization/3.3.3/ktor-serialization-3.3.3.module",
-    "sha256": "671765d3989a47e48b3c1e2a60c6ec68e114d47903202a02755bbeee15ab5eb3",
-    "dest": "offline-repository/io/ktor/ktor-serialization/3.3.3",
-    "dest-filename": "ktor-serialization-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization/3.0.3/ktor-serialization-3.0.3.module",
+    "sha256": "ccd59cc65adfcd7a255c5ec69d386df8f96b08c37f118036ae0452e6cc476091",
+    "dest": "offline-repository/io/ktor/ktor-serialization/3.0.3",
+    "dest-filename": "ktor-serialization-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization/3.3.3/ktor-serialization-3.3.3.pom",
-    "sha256": "0968f640518a0357ac0b6dee7cb47bf39cfb9497be6a0c42925cf07995ad9572",
-    "dest": "offline-repository/io/ktor/ktor-serialization/3.3.3",
-    "dest-filename": "ktor-serialization-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization/3.0.3/ktor-serialization-3.0.3.pom",
+    "sha256": "69706d6841ac02a8940db9464442529711518449ff408e5fb303e703b8e63044",
+    "dest": "offline-repository/io/ktor/ktor-serialization/3.0.3",
+    "dest-filename": "ktor-serialization-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.3.3/ktor-sse-jvm-3.3.3.jar",
-    "sha256": "a87a8a0168671af46bdc762d9f345daca1ea8133a9c9d367334cc1e9b2c4ae2c",
-    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.3.3",
-    "dest-filename": "ktor-sse-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.0.3/ktor-sse-jvm-3.0.3.jar",
+    "sha256": "5fbfc2833738bc283d5bb8464bff48e08e7b526014e0eff5828efa9e69bffdf3",
+    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.0.3",
+    "dest-filename": "ktor-sse-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.3.3/ktor-sse-jvm-3.3.3.module",
-    "sha256": "95978d10ad3adeb99bcea3a2b448f1947104e95d6b6f3d4f78dbdbd5b88b4987",
-    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.3.3",
-    "dest-filename": "ktor-sse-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.0.3/ktor-sse-jvm-3.0.3.module",
+    "sha256": "fa63884291c8619245d9abd834e17dd03a1785f815709584bf9b69a781d67c98",
+    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.0.3",
+    "dest-filename": "ktor-sse-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.3.3/ktor-sse-jvm-3.3.3.pom",
-    "sha256": "17d26aed56815eb350e5a5e13c61f05ebd7d86e3339de25e466ab9aa8e1f3666",
-    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.3.3",
-    "dest-filename": "ktor-sse-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.0.3/ktor-sse-jvm-3.0.3.pom",
+    "sha256": "332aabcb654780d83e6afe810abd77dd314b2220ff243fe8a929e9335de0e4dc",
+    "dest": "offline-repository/io/ktor/ktor-sse-jvm/3.0.3",
+    "dest-filename": "ktor-sse-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse/3.3.3/ktor-sse-3.3.3.module",
-    "sha256": "994d7b67cab91e1ea15749bf1f4a263ec8acca912dbd130380c188f98c277629",
-    "dest": "offline-repository/io/ktor/ktor-sse/3.3.3",
-    "dest-filename": "ktor-sse-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse/3.0.3/ktor-sse-3.0.3.module",
+    "sha256": "3cc25a737043aaa33c84664e12fc672ee3ad32a47bc845dbdda87e1cadf966e9",
+    "dest": "offline-repository/io/ktor/ktor-sse/3.0.3",
+    "dest-filename": "ktor-sse-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse/3.3.3/ktor-sse-3.3.3.pom",
-    "sha256": "ce8f1ec88a5695d8ec48dc6d84cd493031487701de7c76bac300c379fae5d435",
-    "dest": "offline-repository/io/ktor/ktor-sse/3.3.3",
-    "dest-filename": "ktor-sse-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse/3.0.3/ktor-sse-3.0.3.pom",
+    "sha256": "162faef4129fd22cb2db1badc3df252d458f85077fdfe73c29f40d7ff9ca0df5",
+    "dest": "offline-repository/io/ktor/ktor-sse/3.0.3",
+    "dest-filename": "ktor-sse-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.3.3/ktor-utils-jvm-3.3.3.jar",
-    "sha256": "ad020bd9cd5cae0f5f5d743fc8786dfbffb9dc1d8efb76a6b1972b3578c81d7a",
-    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.3.3",
-    "dest-filename": "ktor-utils-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.0.3/ktor-utils-jvm-3.0.3.jar",
+    "sha256": "4948ec013b71417fffcae187e4aa7943f24eaf907210a4ac9bf853af27131b72",
+    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.0.3",
+    "dest-filename": "ktor-utils-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.3.3/ktor-utils-jvm-3.3.3.module",
-    "sha256": "bf4814b8e96ac5701fd72461804e99dd60fcca0b0c64c8a1232602b5fb9c3ee8",
-    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.3.3",
-    "dest-filename": "ktor-utils-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.0.3/ktor-utils-jvm-3.0.3.module",
+    "sha256": "a543d283f1eb98f6aa1ba506740ef43386d2ae15209614590c7719e4425184bc",
+    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.0.3",
+    "dest-filename": "ktor-utils-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.3.3/ktor-utils-jvm-3.3.3.pom",
-    "sha256": "4e74571ad4a446ebae670dbabdd9d9218ea62bea6ad5150bbdbfe4c35b6114b9",
-    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.3.3",
-    "dest-filename": "ktor-utils-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.0.3/ktor-utils-jvm-3.0.3.pom",
+    "sha256": "f84a005408de0b9c7adccd12c26a37ec30f44bc89f987c34bd00210c96a102e2",
+    "dest": "offline-repository/io/ktor/ktor-utils-jvm/3.0.3",
+    "dest-filename": "ktor-utils-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils/3.3.3/ktor-utils-3.3.3.module",
-    "sha256": "043617c7c2517344f779886699e65699cda99368f2e80607eeff407a9c018cc1",
-    "dest": "offline-repository/io/ktor/ktor-utils/3.3.3",
-    "dest-filename": "ktor-utils-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils/3.0.3/ktor-utils-3.0.3.module",
+    "sha256": "3ab78af783c732b200c4acbf669b0060f2cf98048079da9127dc9c75912fecf4",
+    "dest": "offline-repository/io/ktor/ktor-utils/3.0.3",
+    "dest-filename": "ktor-utils-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils/3.3.3/ktor-utils-3.3.3.pom",
-    "sha256": "726e3ff5e334c6897a7cc26a331c6baad8f1d63e2eaf6228c1ac498c57eae3c1",
-    "dest": "offline-repository/io/ktor/ktor-utils/3.3.3",
-    "dest-filename": "ktor-utils-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils/3.0.3/ktor-utils-3.0.3.pom",
+    "sha256": "97162d7574116945aab53b96d03e0822e5e877fc6b22a1df49e0ea993701ec77",
+    "dest": "offline-repository/io/ktor/ktor-utils/3.0.3",
+    "dest-filename": "ktor-utils-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.3.3/ktor-websocket-serialization-jvm-3.3.3.jar",
-    "sha256": "3fc9047c79ca3f174d86c37855ea846025d56341f7774addd1d369668fcb4f82",
-    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-websocket-serialization-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.0.3/ktor-websocket-serialization-jvm-3.0.3.jar",
+    "sha256": "80cdcfd738948e123744e24534a752e90b353b3485a5c48c8af17a2467a96e76",
+    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-websocket-serialization-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.3.3/ktor-websocket-serialization-jvm-3.3.3.module",
-    "sha256": "662a3831665a1cfe04405fc253b4620c9a99ef836d7f5d6795c416789766416c",
-    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-websocket-serialization-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.0.3/ktor-websocket-serialization-jvm-3.0.3.module",
+    "sha256": "26030a5f1ea68476703d36fc14b372b5a8a3ca5609889ed6729fe836d16135ec",
+    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-websocket-serialization-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.3.3/ktor-websocket-serialization-jvm-3.3.3.pom",
-    "sha256": "3247e6dc07ff2150233cb48694062fa371f1e6cd31cd9159df9f6efe03c88bcf",
-    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.3.3",
-    "dest-filename": "ktor-websocket-serialization-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.0.3/ktor-websocket-serialization-jvm-3.0.3.pom",
+    "sha256": "cf0eb7dc9b6439ec187f47d3a193368fb85722dc69ec9f131daeeea6ba9cc86d",
+    "dest": "offline-repository/io/ktor/ktor-websocket-serialization-jvm/3.0.3",
+    "dest-filename": "ktor-websocket-serialization-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization/3.3.3/ktor-websocket-serialization-3.3.3.module",
-    "sha256": "aef26c71da98fb712047ed213f1f541dda76e1341d1ff1786b6ed48ba3aea802",
-    "dest": "offline-repository/io/ktor/ktor-websocket-serialization/3.3.3",
-    "dest-filename": "ktor-websocket-serialization-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization/3.0.3/ktor-websocket-serialization-3.0.3.module",
+    "sha256": "7f7249af825136bfe86cbdf18602f138fa38f0ed9d33383246bbe07c18bd2814",
+    "dest": "offline-repository/io/ktor/ktor-websocket-serialization/3.0.3",
+    "dest-filename": "ktor-websocket-serialization-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization/3.3.3/ktor-websocket-serialization-3.3.3.pom",
-    "sha256": "5b388fc551f0d2f83071f129caa0f32add22bfc686135ddd584a11542acdb0e1",
-    "dest": "offline-repository/io/ktor/ktor-websocket-serialization/3.3.3",
-    "dest-filename": "ktor-websocket-serialization-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization/3.0.3/ktor-websocket-serialization-3.0.3.pom",
+    "sha256": "60ed0d67291ab91e5927b7bd983f496762b31a59957567518d8a07c88dacca27",
+    "dest": "offline-repository/io/ktor/ktor-websocket-serialization/3.0.3",
+    "dest-filename": "ktor-websocket-serialization-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.3.3/ktor-websockets-jvm-3.3.3.jar",
-    "sha256": "129cf6de3ee4ef12ad2a265acb932056eac9243ab6e5f053e8eb02e9cb14d894",
-    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-websockets-jvm-3.3.3.jar"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.0.3/ktor-websockets-jvm-3.0.3.jar",
+    "sha256": "4ecb08d33dc0d7c9d6b943b2b3e706f3d55fabef584b0c72fb2f0c5ba8a0eb7a",
+    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-websockets-jvm-3.0.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.3.3/ktor-websockets-jvm-3.3.3.module",
-    "sha256": "09b124943902005d04ce638f6e612d3d971c27820bd447efcffaa251712e0230",
-    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-websockets-jvm-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.0.3/ktor-websockets-jvm-3.0.3.module",
+    "sha256": "180fc3e25de24c284fbf41ba0f3b3ded56e8f37995f4ce74a5d22f899c3fc988",
+    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-websockets-jvm-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.3.3/ktor-websockets-jvm-3.3.3.pom",
-    "sha256": "c067f3e105c60bb17d64c8a13f68745c9d5142f21e7f4adba170b949eabfbcb6",
-    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.3.3",
-    "dest-filename": "ktor-websockets-jvm-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.0.3/ktor-websockets-jvm-3.0.3.pom",
+    "sha256": "4273fd4f4ee4ac1d65f3e8bc8ab8f67e088c92be8feec7f94d5197333c83ca19",
+    "dest": "offline-repository/io/ktor/ktor-websockets-jvm/3.0.3",
+    "dest-filename": "ktor-websockets-jvm-3.0.3.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets/3.3.3/ktor-websockets-3.3.3.module",
-    "sha256": "d91bd795073fa2e9510a379592107feec2b4f422b0ea242041b257bb5750fdbb",
-    "dest": "offline-repository/io/ktor/ktor-websockets/3.3.3",
-    "dest-filename": "ktor-websockets-3.3.3.module"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets/3.0.3/ktor-websockets-3.0.3.module",
+    "sha256": "86a0ca724a4e4671542b9347dcf7d1d55d5b92dfe8bbaac6d5a0af8028952da7",
+    "dest": "offline-repository/io/ktor/ktor-websockets/3.0.3",
+    "dest-filename": "ktor-websockets-3.0.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets/3.3.3/ktor-websockets-3.3.3.pom",
-    "sha256": "5ceca2622b6a9acdc89735a52d0d472a7ef3ffe15628a3eb7def2cf541926f3f",
-    "dest": "offline-repository/io/ktor/ktor-websockets/3.3.3",
-    "dest-filename": "ktor-websockets-3.3.3.pom"
+    "url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets/3.0.3/ktor-websockets-3.0.3.pom",
+    "sha256": "33bd02a871947c9538ca7e8265eeaf6d69b64e78f7ecce545f0184b6cb04e918",
+    "dest": "offline-repository/io/ktor/ktor-websockets/3.0.3",
+    "dest-filename": "ktor-websockets-3.0.3.pom"
   },
   {
     "type": "file",
@@ -6651,10 +6546,24 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/apache/16/apache-16.pom",
+    "sha256": "9f85ff2fd7d6cb3097aa47fb419ee7f0ebe869109f98aba9f4eca3f49e74a40e",
+    "dest": "offline-repository/org/apache/apache/16",
+    "dest-filename": "apache-16.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/org/apache/apache/18/apache-18.pom",
     "sha256": "7831307285fd475bbc36b20ae38e7882f11c3153b1d5930f852d44eda8f33c17",
     "dest": "offline-repository/org/apache/apache/18",
     "dest-filename": "apache-18.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/apache/19/apache-19.pom",
+    "sha256": "91f7a33096ea69bac2cbaf6d01feb934cac002c48d8c8cfa9c240b40f1ec21df",
+    "dest": "offline-repository/org/apache/apache/19",
+    "dest-filename": "apache-19.pom"
   },
   {
     "type": "file",
@@ -6700,10 +6609,10 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/apache/apache/35/apache-35.pom",
-    "sha256": "ea297dcd114136e8b8e8b630230d52a76c2fc69f6c5db25d672b1857000728b8",
-    "dest": "offline-repository/org/apache/apache/35",
-    "dest-filename": "apache-35.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/apache/apache/7/apache-7.pom",
+    "sha256": "1397ce1db433adc9f223dbf07496d133681448751f4ae29e58f68e78fb4b6c25",
+    "dest": "offline-repository/org/apache/apache/7",
+    "dest-filename": "apache-7.pom"
   },
   {
     "type": "file",
@@ -6749,17 +6658,24 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.jar",
-    "sha256": "69e5c9fa35da7a51a5fd2099dfe56a2d8d32cf233e2f6d770e796146440263f4",
-    "dest": "offline-repository/org/apache/commons/commons-lang3/3.20.0",
-    "dest-filename": "commons-lang3-3.20.0.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar",
+    "sha256": "6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4",
+    "dest": "offline-repository/org/apache/commons/commons-lang3/3.17.0",
+    "dest-filename": "commons-lang3-3.17.0.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.pom",
-    "sha256": "7ca83b2709c1e7a9e03b576cd41422190379489a80866e542f8c8b955411a2aa",
-    "dest": "offline-repository/org/apache/commons/commons-lang3/3.20.0",
-    "dest-filename": "commons-lang3-3.20.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.pom",
+    "sha256": "351c6e4940e939b1f330df47f60f13ba383db81ee008181af541f3a2a6d2a56c",
+    "dest": "offline-repository/org/apache/commons/commons-lang3/3.17.0",
+    "dest-filename": "commons-lang3-3.17.0.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/17/commons-parent-17.pom",
+    "sha256": "96e718baf534874ee62ce4d42de265f2ddacd88391a540e030d59d98fa7c4408",
+    "dest": "offline-repository/org/apache/commons/commons-parent/17",
+    "dest-filename": "commons-parent-17.pom"
   },
   {
     "type": "file",
@@ -6777,10 +6693,24 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/39/commons-parent-39.pom",
+    "sha256": "87cd27e1a02a5c3eb6d85059ce98696bb1b44c2b8b650f0567c86df60fa61da7",
+    "dest": "offline-repository/org/apache/commons/commons-parent/39",
+    "dest-filename": "commons-parent-39.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/42/commons-parent-42.pom",
     "sha256": "cd313494c670b483ec256972af1698b330e598f807002354eb765479f604b09c",
     "dest": "offline-repository/org/apache/commons/commons-parent/42",
     "dest-filename": "commons-parent-42.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/47/commons-parent-47.pom",
+    "sha256": "8a8ecb570553bf9f1ffae211a8d4ca9ee630c17afe59293368fba7bd9b42fcb7",
+    "dest": "offline-repository/org/apache/commons/commons-parent/47",
+    "dest-filename": "commons-parent-47.pom"
   },
   {
     "type": "file",
@@ -6805,6 +6735,13 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/70/commons-parent-70.pom",
+    "sha256": "60335a34e91f49ce50723b007d7c12514fd5766da17dfffb6732e1131e58cd1b",
+    "dest": "offline-repository/org/apache/commons/commons-parent/70",
+    "dest-filename": "commons-parent-70.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/71/commons-parent-71.pom",
     "sha256": "95b7be70f316ae4ca22f6fbdd08de2182e87cd874a650de7c3d3386a747a82a3",
     "dest": "offline-repository/org/apache/commons/commons-parent/71",
@@ -6819,10 +6756,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/92/commons-parent-92.pom",
-    "sha256": "94f6c027b15f6402995dd1b2c7ea35bfe1ebc88b6832b3134368b41998721953",
-    "dest": "offline-repository/org/apache/commons/commons-parent/92",
-    "dest-filename": "commons-parent-92.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/73/commons-parent-73.pom",
+    "sha256": "4ed44560b07f8448479dfd1e83a422ba4e83e60b36e51b2871ac502a6d5c1bea",
+    "dest": "offline-repository/org/apache/commons/commons-parent/73",
+    "dest-filename": "commons-parent-73.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/78/commons-parent-78.pom",
+    "sha256": "022d202e655edd04f2a10ecbe453d92977924d38380a4ca8c359f1817a80320e",
+    "dest": "offline-repository/org/apache/commons/commons-parent/78",
+    "dest-filename": "commons-parent-78.pom"
   },
   {
     "type": "file",
@@ -9023,17 +8967,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.2.21/kotlin-stdlib-jdk7-2.2.21.jar",
-    "sha256": "b785922f11e6d91a6dd1d75cb0aef1ce37b83f8de0e3a2139139dfb823bb8a2c",
-    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.2.21",
-    "dest-filename": "kotlin-stdlib-jdk7-2.2.21.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.1.0/kotlin-stdlib-jdk7-2.1.0.jar",
+    "sha256": "fdea6c4203724f42e8e64bef2f0bf79129ccd1df1edf1ccffdc22de7df498c76",
+    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.1.0",
+    "dest-filename": "kotlin-stdlib-jdk7-2.1.0.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.2.21/kotlin-stdlib-jdk7-2.2.21.pom",
-    "sha256": "237c4f35166957beccc26ec9f16c4d8dd4c9b52359f7c71d01dce77d8ab07662",
-    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.2.21",
-    "dest-filename": "kotlin-stdlib-jdk7-2.2.21.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.1.0/kotlin-stdlib-jdk7-2.1.0.pom",
+    "sha256": "06fbc14ecb14a0af47b5a3f8d34763f4933d5cba5a3d245045bfe2f2bdb91b1e",
+    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk7/2.1.0",
+    "dest-filename": "kotlin-stdlib-jdk7-2.1.0.pom"
   },
   {
     "type": "file",
@@ -9079,17 +9023,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.21/kotlin-stdlib-jdk8-2.2.21.jar",
-    "sha256": "c62275c50ee591ca2f82c7ba42696b791600c25844f47e84bd9460302a0d5238",
-    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.21",
-    "dest-filename": "kotlin-stdlib-jdk8-2.2.21.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.1.0/kotlin-stdlib-jdk8-2.1.0.jar",
+    "sha256": "238d3c7e492f119b50da1c22546dd762462e55f22409611f5e53dd77625cd544",
+    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.1.0",
+    "dest-filename": "kotlin-stdlib-jdk8-2.1.0.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.21/kotlin-stdlib-jdk8-2.2.21.pom",
-    "sha256": "44de864180cfe763cf07c1268cf279b98a9555a423bb2c811deddb55ac2cc859",
-    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.21",
-    "dest-filename": "kotlin-stdlib-jdk8-2.2.21.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.1.0/kotlin-stdlib-jdk8-2.1.0.pom",
+    "sha256": "e762b8c45690ae8a6a35df584f54be9c9da65885e61a905426aeafca5937e1ce",
+    "dest": "offline-repository/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.1.0",
+    "dest-filename": "kotlin-stdlib-jdk8-2.1.0.pom"
   },
   {
     "type": "file",
@@ -9275,17 +9219,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2/kotlinx-coroutines-android-1.10.2.module",
-    "sha256": "092fe38103eec62e94540ca0cd61039ef8f7d8e46694ec033be1f63f0ea2013d",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2",
-    "dest-filename": "kotlinx-coroutines-android-1.10.2.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.1/kotlinx-coroutines-android-1.10.1.module",
+    "sha256": "b3707d750fae0a4b04b0995160da6a4e84e0226491ac71d8efa315cd5fb89f33",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.1",
+    "dest-filename": "kotlinx-coroutines-android-1.10.1.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2/kotlinx-coroutines-android-1.10.2.pom",
-    "sha256": "b92d3672e7f9e8f4c4e2ab187c3e31fecc506496396f4a5f27ee1c957a42b319",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2",
-    "dest-filename": "kotlinx-coroutines-android-1.10.2.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.1/kotlinx-coroutines-android-1.10.1.pom",
+    "sha256": "fa25e4c6f6e8e2c115d661bc392be5c804a6510f24115ceed8999448a384113d",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.1",
+    "dest-filename": "kotlinx-coroutines-android-1.10.1.pom"
   },
   {
     "type": "file",
@@ -9300,6 +9244,13 @@
     "sha256": "be86020cd5b93b8a68ca43185a049b9b0baa345fd1be1fdaa014fdaef92d6e7c",
     "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.9.0",
     "dest-filename": "kotlinx-coroutines-android-1.9.0.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.10.1/kotlinx-coroutines-bom-1.10.1.pom",
+    "sha256": "9cbd04ba63e7399856745713e312d2f2161a1d44eda506ded47c8d56daf8461f",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.10.1",
+    "dest-filename": "kotlinx-coroutines-bom-1.10.1.pom"
   },
   {
     "type": "file",
@@ -9321,6 +9272,27 @@
     "sha256": "bea5511e9001f2c593ab5080df131b219ab5e2085cc5979ce583eacd4946fd78",
     "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.9.0",
     "dest-filename": "kotlinx-coroutines-bom-1.9.0.pom"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1/kotlinx-coroutines-core-jvm-1.10.1.jar",
+    "sha256": "069c5988633230e074ec0d39321ec3cdaa4547c49e90ba936c63d8fc91c8c00d",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1",
+    "dest-filename": "kotlinx-coroutines-core-jvm-1.10.1.jar"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1/kotlinx-coroutines-core-jvm-1.10.1.module",
+    "sha256": "18dd65465ec80d0e6e5d71818bf1192ef4817cf5d201282b5b9b1b713ac7969a",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1",
+    "dest-filename": "kotlinx-coroutines-core-jvm-1.10.1.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1/kotlinx-coroutines-core-jvm-1.10.1.pom",
+    "sha256": "7f9014465c3aba17a8357a8965ca9c9ca8c9e1a0447c7aea117c6407808a52d6",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.1",
+    "dest-filename": "kotlinx-coroutines-core-jvm-1.10.1.pom"
   },
   {
     "type": "file",
@@ -9387,17 +9359,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.2/kotlinx-coroutines-core-1.10.2.module",
-    "sha256": "8fe254177e711a7cd18a3c06d8242fce945f41c2cca13dc19b33ae42a5435016",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.2",
-    "dest-filename": "kotlinx-coroutines-core-1.10.2.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.1/kotlinx-coroutines-core-1.10.1.module",
+    "sha256": "cbfd6d173e0a5c2986af953f8b1ccf29802aad09eaca6a4e9114108f8acac8b1",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.1",
+    "dest-filename": "kotlinx-coroutines-core-1.10.1.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.2/kotlinx-coroutines-core-1.10.2.pom",
-    "sha256": "519da5400096f3462a4dae80783ad050413d4bc81ec7ae53fae76aef0ccbed4c",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.2",
-    "dest-filename": "kotlinx-coroutines-core-1.10.2.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.1/kotlinx-coroutines-core-1.10.1.pom",
+    "sha256": "229ed223181c3caf27b7ac301c8169dca2d863191b710e613551a58795c03655",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.10.1",
+    "dest-filename": "kotlinx-coroutines-core-1.10.1.pom"
   },
   {
     "type": "file",
@@ -9415,45 +9387,45 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2/kotlinx-coroutines-slf4j-1.10.2.jar",
-    "sha256": "d65dee3cafa6f7bfaefedb493fc68b5c63abe750734fb8af92fac7a0d3101457",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2",
-    "dest-filename": "kotlinx-coroutines-slf4j-1.10.2.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1/kotlinx-coroutines-slf4j-1.10.1.jar",
+    "sha256": "e5fa674e3da6a70fe1188fc0d65f86705379aeda34c59cbd30bd15c0e465b6cf",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1",
+    "dest-filename": "kotlinx-coroutines-slf4j-1.10.1.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2/kotlinx-coroutines-slf4j-1.10.2.module",
-    "sha256": "07bc490022c658042941f52b171c0f5ce064bd6c63522904303992e417a045bb",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2",
-    "dest-filename": "kotlinx-coroutines-slf4j-1.10.2.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1/kotlinx-coroutines-slf4j-1.10.1.module",
+    "sha256": "679dd564291a9dbcc7ee56e6642cf3a9d07b0571968fd94de4169c87327f8bc5",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1",
+    "dest-filename": "kotlinx-coroutines-slf4j-1.10.1.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2/kotlinx-coroutines-slf4j-1.10.2.pom",
-    "sha256": "c47763fac88dbb0943849d16e11b9c05d45e60384c7cd13105ee710fb4dd5fb3",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.2",
-    "dest-filename": "kotlinx-coroutines-slf4j-1.10.2.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1/kotlinx-coroutines-slf4j-1.10.1.pom",
+    "sha256": "52a25f6f664cc459094264d510339e5583aac9027f0eaaaa3d70355c75509246",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.10.1",
+    "dest-filename": "kotlinx-coroutines-slf4j-1.10.1.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2/kotlinx-coroutines-swing-1.10.2.jar",
-    "sha256": "02bdb85f20ec08004429abf6887e8d0e40f3ab637d7462f817f0f8abbe7d1eb5",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2",
-    "dest-filename": "kotlinx-coroutines-swing-1.10.2.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1/kotlinx-coroutines-swing-1.10.1.jar",
+    "sha256": "a8e87ab0ef74d9af0a916a37cb752d7c2aeb6211f25d62379982359c96561dda",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1",
+    "dest-filename": "kotlinx-coroutines-swing-1.10.1.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2/kotlinx-coroutines-swing-1.10.2.module",
-    "sha256": "9052bb4944b916a5065f618d7d46fe12a4c0c689d021bc98435bf8977588b164",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2",
-    "dest-filename": "kotlinx-coroutines-swing-1.10.2.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1/kotlinx-coroutines-swing-1.10.1.module",
+    "sha256": "3fc76f722fce51d66c59e99e9b01e614ca332c1a625b58f5ffb1ff66fa011a00",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1",
+    "dest-filename": "kotlinx-coroutines-swing-1.10.1.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2/kotlinx-coroutines-swing-1.10.2.pom",
-    "sha256": "cedfb4322bb9715917ae698209ea12df388aba5895cbbad1c56722b61e8443c0",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.2",
-    "dest-filename": "kotlinx-coroutines-swing-1.10.2.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1/kotlinx-coroutines-swing-1.10.1.pom",
+    "sha256": "a71ca0a28595d53f182d2693f45582d0ab2e8506187b86b3a9058d3144786367",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.10.1",
+    "dest-filename": "kotlinx-coroutines-swing-1.10.1.pom"
   },
   {
     "type": "file",
@@ -9513,73 +9485,73 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0/kotlinx-io-bytestring-jvm-0.8.0.jar",
-    "sha256": "3da805e9da2ff3cb119f744dcd11de6a18e32a5b933518f17418ba5795cfa775",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-bytestring-jvm-0.8.0.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4/kotlinx-io-bytestring-jvm-0.5.4.jar",
+    "sha256": "1fc96e19b445387dbc49183d0cc623c5a61bfa47c86cf81aaf5aff4845154fab",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-bytestring-jvm-0.5.4.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0/kotlinx-io-bytestring-jvm-0.8.0.module",
-    "sha256": "2d02921bcd2fc411451cc1ef4bc338ea789483386af43d1f63b298ce914fe9a6",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-bytestring-jvm-0.8.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4/kotlinx-io-bytestring-jvm-0.5.4.module",
+    "sha256": "0fa6b79f5c107e7369fc832ab860cb63501cf7aa07fe8bd94d1513ce614e0287",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-bytestring-jvm-0.5.4.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0/kotlinx-io-bytestring-jvm-0.8.0.pom",
-    "sha256": "1ce8643566b18cd2160701b261ae43209a32a2ab0e980710266f9140f256f222",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-bytestring-jvm-0.8.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4/kotlinx-io-bytestring-jvm-0.5.4.pom",
+    "sha256": "0cc02c17cb09480fea954466bfcfcef8962aebe02e57edf9b476746447a4d5e4",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-bytestring-jvm-0.5.4.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.8.0/kotlinx-io-bytestring-0.8.0.module",
-    "sha256": "370dc2964bd0e9a8edd71158041109d3b7387bd86ab684c45ec47e6be8980f16",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.8.0",
-    "dest-filename": "kotlinx-io-bytestring-0.8.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.5.4/kotlinx-io-bytestring-0.5.4.module",
+    "sha256": "9e979f98b9e81262b08c01c5a2c2b005213013d4a280d4759c1904605bdc6777",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.5.4",
+    "dest-filename": "kotlinx-io-bytestring-0.5.4.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.8.0/kotlinx-io-bytestring-0.8.0.pom",
-    "sha256": "b500cc80ce72a687fb6985a6d99d1a870de2916ed2a00829525e4fb560663a41",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.8.0",
-    "dest-filename": "kotlinx-io-bytestring-0.8.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.5.4/kotlinx-io-bytestring-0.5.4.pom",
+    "sha256": "6ca60e679f2d009c3de230a749a630ab18bc67e600a23fb8778c4fbbcdb4b614",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-bytestring/0.5.4",
+    "dest-filename": "kotlinx-io-bytestring-0.5.4.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0/kotlinx-io-core-jvm-0.8.0.jar",
-    "sha256": "610770cc855edf1c57d9fcd7c69fd040af57adaf8834505f91805de680783d13",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-core-jvm-0.8.0.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4/kotlinx-io-core-jvm-0.5.4.jar",
+    "sha256": "dc3587c12795af01231591c0ef09a4139dfca8113c2989273b96b958006853c3",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-core-jvm-0.5.4.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0/kotlinx-io-core-jvm-0.8.0.module",
-    "sha256": "8b001180fe038611e7c7c477cbea6c035be877553af080bc9d7717bedc7c7258",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-core-jvm-0.8.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4/kotlinx-io-core-jvm-0.5.4.module",
+    "sha256": "3d38b3333eb65c132a7c566e0310dfa09130dadf928ab92304702cb4f1668db1",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-core-jvm-0.5.4.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0/kotlinx-io-core-jvm-0.8.0.pom",
-    "sha256": "9716cc366c39081daf114fca1cd2f3914ce10789a01b6acaf07adbfff6136c2f",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.8.0",
-    "dest-filename": "kotlinx-io-core-jvm-0.8.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4/kotlinx-io-core-jvm-0.5.4.pom",
+    "sha256": "0e2cb7318e33c80d94f0cfc4c849fc62c5cbcd0c3160eca1a239b679b9fe7573",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.5.4",
+    "dest-filename": "kotlinx-io-core-jvm-0.5.4.pom"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core/0.8.0/kotlinx-io-core-0.8.0.module",
-    "sha256": "9b928a2d3e70a5504070e16b1e05bdc24743744cb3c6d5c17a07ce312fd1eaad",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core/0.8.0",
-    "dest-filename": "kotlinx-io-core-0.8.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core/0.5.4/kotlinx-io-core-0.5.4.module",
+    "sha256": "de3feaf39bdf70a95b4fce458cc308e8c3737cf97fac872f49b4f6ebf5577605",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core/0.5.4",
+    "dest-filename": "kotlinx-io-core-0.5.4.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core/0.8.0/kotlinx-io-core-0.8.0.pom",
-    "sha256": "29a9fc5cfc608e124176f6c99b32cbe478418f7ca9c2cd9246014d2c329aaa5d",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core/0.8.0",
-    "dest-filename": "kotlinx-io-core-0.8.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core/0.5.4/kotlinx-io-core-0.5.4.pom",
+    "sha256": "a2dfd7989aedb3ba272adae598f7eeb834e69e154d4aeca5305630c18f8af425",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-io-core/0.5.4",
+    "dest-filename": "kotlinx-io-core-0.5.4.pom"
   },
   {
     "type": "file",
@@ -9597,10 +9569,10 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-bom/1.9.0/kotlinx-serialization-bom-1.9.0.pom",
-    "sha256": "6d7ff365c0ef1cd376fb54b1a16c80a21ed58feb46c33f3450b6cf22e2b1353d",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-bom/1.9.0",
-    "dest-filename": "kotlinx-serialization-bom-1.9.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-bom/1.7.3/kotlinx-serialization-bom-1.7.3.pom",
+    "sha256": "4226a491c5b59ce909f73b65aa98944191c8dcac3825637c6be1069e6b589a46",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-bom/1.7.3",
+    "dest-filename": "kotlinx-serialization-bom-1.7.3.pom"
   },
   {
     "type": "file",
@@ -9639,24 +9611,24 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0/kotlinx-serialization-core-jvm-1.9.0.jar",
-    "sha256": "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0",
-    "dest-filename": "kotlinx-serialization-core-jvm-1.9.0.jar"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar",
+    "sha256": "f0adde45864144475385cf4aa7e0b7feb27f61fcf9472665ed98cc971b06b1eb",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3",
+    "dest-filename": "kotlinx-serialization-core-jvm-1.7.3.jar"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0/kotlinx-serialization-core-jvm-1.9.0.module",
-    "sha256": "70c87e316192ab7729aa6399220290f7c8d9fdd4d9342dc9f9c0e42856ab346d",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0",
-    "dest-filename": "kotlinx-serialization-core-jvm-1.9.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.module",
+    "sha256": "73bb4c02793f87c29ef64bea4ba0258076f4d4c963fcda633d1248ef24b4b4ef",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3",
+    "dest-filename": "kotlinx-serialization-core-jvm-1.7.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0/kotlinx-serialization-core-jvm-1.9.0.pom",
-    "sha256": "87190d434e6272fed605af0fced15f6bc082d8a55040c5198e6d4b2d6a2fcac2",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0",
-    "dest-filename": "kotlinx-serialization-core-jvm-1.9.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.pom",
+    "sha256": "734f5f749208dd0bef3d98caa594cf9222afdf0fee5b6843347a8fe64e240427",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3",
+    "dest-filename": "kotlinx-serialization-core-jvm-1.7.3.pom"
   },
   {
     "type": "file",
@@ -9688,17 +9660,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/1.9.0/kotlinx-serialization-core-1.9.0.module",
-    "sha256": "8cd118130bf220802029e239974a33d272f4d023a5610f557ece6b0f8995f89f",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core/1.9.0",
-    "dest-filename": "kotlinx-serialization-core-1.9.0.module"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/1.7.3/kotlinx-serialization-core-1.7.3.module",
+    "sha256": "39d09a6e02df2b32558440a64c628f9c605fae8c4f6090321798334c82177e64",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core/1.7.3",
+    "dest-filename": "kotlinx-serialization-core-1.7.3.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/1.9.0/kotlinx-serialization-core-1.9.0.pom",
-    "sha256": "953b760dcb363a8aa0cfe5f918c3ddd124668785d918ac3f400b191996acac9d",
-    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core/1.9.0",
-    "dest-filename": "kotlinx-serialization-core-1.9.0.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/1.7.3/kotlinx-serialization-core-1.7.3.pom",
+    "sha256": "31d111776b9af777ca167103f2d61fbeeaa32dae6dd6635906b76d8278ba5730",
+    "dest": "offline-repository/org/jetbrains/kotlinx/kotlinx-serialization-core/1.7.3",
+    "dest-filename": "kotlinx-serialization-core-1.7.3.pom"
   },
   {
     "type": "file",
@@ -9861,6 +9833,20 @@
   },
   {
     "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.0-M1/junit-bom-5.11.0-M1.module",
+    "sha256": "8f632f8965e9b6f4069e3d58b9ea26b9a5bc76a98e89b43233777ace6dadb237",
+    "dest": "offline-repository/org/junit/junit-bom/5.11.0-M1",
+    "dest-filename": "junit-bom-5.11.0-M1.module"
+  },
+  {
+    "type": "file",
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.0-M1/junit-bom-5.11.0-M1.pom",
+    "sha256": "b50975f5cba86204abda3dcd6f097af919fe22e21ef69478dd6b919f6c740d85",
+    "dest": "offline-repository/org/junit/junit-bom/5.11.0-M1",
+    "dest-filename": "junit-bom-5.11.0-M1.pom"
+  },
+  {
+    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.0-M2/junit-bom-5.11.0-M2.module",
     "sha256": "86477abcf490d6ca059aa9973cb108d22a506f49d1a5569bb32cc6cbf43c2cce",
     "dest": "offline-repository/org/junit/junit-bom/5.11.0-M2",
@@ -9889,17 +9875,17 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.module",
-    "sha256": "e959288fde1b1b050d9bc082fc786789128da5d2853091468fca504104bdf400",
-    "dest": "offline-repository/org/junit/junit-bom/5.13.4",
-    "dest-filename": "junit-bom-5.13.4.module"
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.2/junit-bom-5.11.2.module",
+    "sha256": "883a05b892f11859f3836de79b7207e247e14125583ccb8a3bef4d8bc0f58f2c",
+    "dest": "offline-repository/org/junit/junit-bom/5.11.2",
+    "dest-filename": "junit-bom-5.11.2.module"
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.pom",
-    "sha256": "d7a08a99b2502f0bb68cd4e1f984f0bf69324aaa208bd0f73366c03fc3548a42",
-    "dest": "offline-repository/org/junit/junit-bom/5.13.4",
-    "dest-filename": "junit-bom-5.13.4.pom"
+    "url": "https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.2/junit-bom-5.11.2.pom",
+    "sha256": "f48e88538aac145eb3ae0345a9ebd055b28f329a35dce8d1e9281325ca9b0ea2",
+    "dest": "offline-repository/org/junit/junit-bom/5.11.2",
+    "dest-filename": "junit-bom-5.11.2.pom"
   },
   {
     "type": "file",
@@ -10078,31 +10064,10 @@
   },
   {
     "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
-    "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832",
-    "dest": "offline-repository/org/slf4j/slf4j-api/2.0.17",
-    "dest-filename": "slf4j-api-2.0.17.jar"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.pom",
-    "sha256": "150c40287f7cecdc21b9380caac98e928c4f33c023db6b348df1c5ac977026bf",
-    "dest": "offline-repository/org/slf4j/slf4j-api/2.0.17",
-    "dest-filename": "slf4j-api-2.0.17.pom"
-  },
-  {
-    "type": "file",
     "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-bom/2.0.16/slf4j-bom-2.0.16.pom",
     "sha256": "0566048ec825cdf28758620af64d9e14ae38a9cd8748dd6fafa6df4a4194c279",
     "dest": "offline-repository/org/slf4j/slf4j-bom/2.0.16",
     "dest-filename": "slf4j-bom-2.0.16.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom",
-    "sha256": "f78d27b642b4b886eb839fc102b5cd9fe7f30f37599ffe68185be4e1609031e9",
-    "dest": "offline-repository/org/slf4j/slf4j-bom/2.0.17",
-    "dest-filename": "slf4j-bom-2.0.17.pom"
   },
   {
     "type": "file",
@@ -10117,13 +10082,6 @@
     "sha256": "09a0b4cc814d7274616c9b16d4c0fd9aaf1ecc813334de5131e547271b1982e5",
     "dest": "offline-repository/org/slf4j/slf4j-parent/2.0.16",
     "dest-filename": "slf4j-parent-2.0.16.pom"
-  },
-  {
-    "type": "file",
-    "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.pom",
-    "sha256": "95cd71e852dfdb29126e58b7b939d57ec2b2e6024391852e0b545dee082bbf3b",
-    "dest": "offline-repository/org/slf4j/slf4j-parent/2.0.17",
-    "dest-filename": "slf4j-parent-2.0.17.pom"
   },
   {
     "type": "file",

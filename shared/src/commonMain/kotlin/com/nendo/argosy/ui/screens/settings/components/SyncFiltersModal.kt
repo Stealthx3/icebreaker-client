@@ -1,11 +1,8 @@
 package com.nendo.argosy.ui.screens.settings.components
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,8 +34,13 @@ import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.SwitchPreference
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
-import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
+import com.nendo.argosy.ui.theme.animateModalBlur
+import com.nendo.argosy.ui.theme.modalScrim
 
 @Composable
 fun SyncFiltersModal(
@@ -61,24 +63,19 @@ fun SyncFiltersModal(
 ) {
     val listState = rememberLazyListState()
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
-    val modalBlur by animateDpAsState(
-        targetValue = if (showRegionPicker) Motion.blurRadiusModal else 0.dp,
-        animationSpec = Motion.focusSpringDp,
-        label = "regionPickerBlur"
-    )
+    val modalBlur by animateModalBlur(showRegionPicker, label = "regionPickerBlur")
 
     FocusedScroll(
         listState = listState,
         focusedIndex = focusIndex
     )
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
@@ -86,16 +83,17 @@ fun SyncFiltersModal(
             modifier = Modifier
                 .width(Dimens.modalWidthXl)
                 .clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusLg))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg)
-                .blur(modalBlur),
+                .blur(modalBlur)
+                .modalScrim(showRegionPicker),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
         ) {
             Text(
                 text = stringResource(R.string.settings_sync_filters_title),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = stringResource(R.string.settings_sync_filters_subtitle),

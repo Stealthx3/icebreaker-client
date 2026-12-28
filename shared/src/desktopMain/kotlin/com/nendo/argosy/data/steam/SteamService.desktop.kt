@@ -15,20 +15,4 @@ actual class SteamService @Inject constructor() {
         actual const val EXTRA_CONNECT_FOR_AUTH: String = "connect_for_auth"
     }
 
-    actual val state: StateFlow<SteamServiceState> = kotlinx.coroutines.flow.MutableStateFlow(SteamServiceState())
-
-    actual fun connect() {
-    }
-
-    actual fun disconnect() {
-    }
-
-    actual fun getSteamClient(): SteamClient? = null
-
-    actual fun getSteamUser(): SteamUser? = null
-
-    actual fun getSteamApps(): SteamApps? = null
-
-    actual fun getCallbackManager(): CallbackManager? = null
-    actual fun getLibraryManager(): SteamLibraryManager = TODO("desktop: getLibraryManager")
 }

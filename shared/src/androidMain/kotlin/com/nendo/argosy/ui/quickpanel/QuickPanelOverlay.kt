@@ -1,6 +1,6 @@
 package com.nendo.argosy.ui.quickpanel
 
-import com.nendo.argosy.platform.PlatformContext as Context
+import android.content.Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
 import com.nendo.argosy.platform.getApplicationLabel
@@ -27,10 +27,10 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import com.nendo.argosy.platform.PlatformBuild as Build
-import com.nendo.argosy.platform.PlatformSettings as Settings
+import android.os.Build
+import android.provider.Settings
 import com.nendo.argosy.util.PlatformLog as Log
-import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
+import android.view.KeyEvent
 import com.nendo.argosy.platform.name
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.device
@@ -79,7 +79,10 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.nendo.argosy.DualScreenManagerHolder
 import com.nendo.argosy.core.input.ConnectedControllerTracker
 import com.nendo.argosy.core.input.SoundType
+import com.nendo.argosy.data.music.analysis.TrackAnalysisStore
 import com.nendo.argosy.data.preferences.ControlsPreferencesRepository
+import com.nendo.argosy.data.preferences.NowPlayingPreferencesRepository
+import com.nendo.argosy.ui.audio.AmbientMusicSwitch
 import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.social.SocialRepository
@@ -87,6 +90,7 @@ import com.nendo.argosy.domain.usecase.music.GetMusicPlaylistsUseCase
 import com.nendo.argosy.domain.usecase.music.ResolveMusicQueueUseCase
 import com.nendo.argosy.domain.usecase.music.SearchSoundtrackGamesUseCase
 import com.nendo.argosy.hardware.AmbientLedManager
+import com.nendo.argosy.hardware.LEDController
 import com.nendo.argosy.hardware.BrightnessController
 import com.nendo.argosy.hardware.DevicePerformanceResolver
 import com.nendo.argosy.hardware.PerformanceModeStore
@@ -95,9 +99,16 @@ import com.nendo.argosy.hardware.HardwareStatsReader
 import com.nendo.argosy.hardware.RadioController
 import com.nendo.argosy.hardware.VolumeController
 import com.nendo.argosy.ui.audio.AmbientAudioManager
+import com.nendo.argosy.core.notification.ActivityHistory
+import com.nendo.argosy.data.download.DownloadManager
+import com.nendo.argosy.data.sync.SyncQueueManager
+import com.nendo.argosy.hardware.PowerActions
 import com.nendo.argosy.ui.components.FooterHost
 import com.nendo.argosy.ui.components.FooterHostController
 import com.nendo.argosy.ui.components.LocalFooterHost
+import com.nendo.argosy.ui.components.activity.QuickActivityController
+import com.nendo.argosy.ui.components.power.QuickPowerController
+import com.nendo.argosy.ui.components.power.QuickPowerModals
 import com.nendo.argosy.ui.components.QuickSettingsController
 import com.nendo.argosy.ui.components.QuickSettingsInputRouter
 import com.nendo.argosy.ui.components.QuickSettingsPage
@@ -124,8 +135,11 @@ import com.nendo.argosy.ui.input.LocalSwapStartSelect
 import com.nendo.argosy.ui.input.LocalXYIconsSwapped
 import com.nendo.argosy.ui.input.SoundFeedbackManager
 import com.nendo.argosy.ui.input.buttonGlyphSwaps
-import com.nendo.argosy.ui.input.mapKeycodeToGamepadEvent
+import com.nendo.argosy.ui.input.gamepadEventFor
 import com.nendo.argosy.ui.input.GamepadEvent
+import com.nendo.argosy.core.input.forDevice
+import com.nendo.argosy.data.preferences.ActiveControllerProfiles
+import com.nendo.argosy.ui.common.OverlayPanelState
 import com.nendo.argosy.ui.theme.ALauncherTheme
 import com.nendo.argosy.ui.theme.ThemeViewModel
 import com.nendo.argosy.util.hideWindowSystemBars
@@ -171,8 +185,10 @@ class QuickPanelOverlay @Inject constructor(
     private val volumeController: VolumeController,
     private val performanceResolver: DevicePerformanceResolver,
     private val performanceStore: PerformanceModeStore,
+    private val tuningSession: com.nendo.argosy.hardware.PerformanceProfileSession,
     private val refreshController: DisplayRefreshController,
     private val hardwareStatsReader: HardwareStatsReader,
+    private val ledController: LEDController,
     private val socialRepository: SocialRepository,
     private val radioController: RadioController,
     private val hapticManager: HapticFeedbackManager,
@@ -181,9 +197,17 @@ class QuickPanelOverlay @Inject constructor(
     private val controllerTracker: ConnectedControllerTracker,
     private val ambientAudioManager: AmbientAudioManager,
     private val controlsPreferences: ControlsPreferencesRepository,
+    private val nowPlayingPreferences: NowPlayingPreferencesRepository,
+    private val ambientMusicSwitch: AmbientMusicSwitch,
     private val getMusicPlaylists: GetMusicPlaylistsUseCase,
     private val searchSoundtrackGames: SearchSoundtrackGamesUseCase,
-    private val resolveMusicQueue: ResolveMusicQueueUseCase
+    private val resolveMusicQueue: ResolveMusicQueueUseCase,
+    private val analysisStore: TrackAnalysisStore,
+    private val powerActions: PowerActions,
+    private val downloadManager: DownloadManager,
+    private val syncQueueManager: SyncQueueManager,
+    private val activityHistory: ActivityHistory,
+    private val activeControllerProfiles: ActiveControllerProfiles
 ) {
     private val _isOpen = MutableStateFlow(false)
     val isOpen: StateFlow<Boolean> = _isOpen.asStateFlow()
@@ -197,19 +221,25 @@ class QuickPanelOverlay @Inject constructor(
      * Opens the panel on [displayId]. False when overlay permission is missing or the window
      * cannot be added, so the caller can fall back to its own menu. [resultOwner] runs the
      * panel's permission requests, such as Bluetooth access on the Connections page; without one,
-     * each request answers as declined.
+     * each request answers as declined. [tuningControls] replaces this process's tuning session,
+     * for a game process whose play session lives in Argosy's main process.
      */
-    fun show(displayId: Int, resultOwner: ActivityResultRegistryOwner?): Boolean {
+    fun show(
+        displayId: Int,
+        resultOwner: ActivityResultRegistryOwner?,
+        tuningControls: com.nendo.argosy.hardware.PerformanceTuningControls? = null
+    ): Boolean {
         if (session != null) return true
         if (!canShow()) return false
         val windowContext = windowContextFor(displayId) ?: return false
-        val next = Session(windowContext, resultOwner ?: DeclinedResultRegistryOwner())
+        val next = Session(windowContext, resultOwner ?: DeclinedResultRegistryOwner(), tuningControls ?: tuningSession)
         if (!next.attach()) {
             next.detach()
             return false
         }
         session = next
         _isOpen.value = true
+        OverlayPanelState.open(next, displayId)
         soundManager.play(SoundType.OPEN_MODAL)
         return true
     }
@@ -232,6 +262,7 @@ class QuickPanelOverlay @Inject constructor(
         session = null
         target.detach()
         _isOpen.value = false
+        OverlayPanelState.close(target)
     }
 
     private fun windowContextFor(displayId: Int): Context? {
@@ -247,7 +278,8 @@ class QuickPanelOverlay @Inject constructor(
 
     private inner class Session(
         private val windowContext: Context,
-        private val resultOwner: ActivityResultRegistryOwner
+        private val resultOwner: ActivityResultRegistryOwner,
+        private val tuningControls: com.nendo.argosy.hardware.PerformanceTuningControls
     ) {
         private val owner = OverlayWindowOwner()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -259,16 +291,21 @@ class QuickPanelOverlay @Inject constructor(
         private val connections = QuickConnectionsController(radioController, scope)
         private val settings = QuickSettingsController(
             preferencesRepository = preferencesRepository,
+            activeControllerProfiles = activeControllerProfiles,
             brightnessController = brightnessController,
             volumeController = volumeController,
             performanceResolver = performanceResolver,
             performanceStore = performanceStore,
+            tuningControls = tuningControls,
             refreshController = refreshController,
             hardwareStatsReader = hardwareStatsReader,
+            ledController = ledController,
             socialRepository = socialRepository,
             hapticManager = hapticManager,
             soundManager = soundManager,
             quickFriends = friends,
+            power = QuickPowerController(powerActions, scope),
+            activity = QuickActivityController(downloadManager, syncQueueManager, activityHistory, scope),
             wrapMode = { prefs.value.menuWrapMode },
             scope = scope
         )
@@ -289,7 +326,7 @@ class QuickPanelOverlay @Inject constructor(
             wrapMode = { prefs.value.menuWrapMode }
         )
         private val router = QuickSettingsInputRouter(
-            panelHandler = settings.createInputHandler(onDismiss = ::hide, onOpenDeviceAccess = null),
+            panelHandler = settings.createInputHandler(onDismiss = ::hide, onOpenDeviceAccess = null, onOpenRoute = null),
             pageHandlers = mapOf(
                 QuickSettingsPage.FRIENDS to friendsHandler,
                 QuickSettingsPage.CONNECTIONS to connectionsHandler,
@@ -357,8 +394,8 @@ class QuickPanelOverlay @Inject constructor(
         @Composable
         private fun PanelContent() {
             val preferences by prefs.collectAsState()
-            val activeLayout by controllerTracker.activeLayout.collectAsState()
-            val swaps = remember(preferences, activeLayout) { preferences.buttonGlyphSwaps(activeLayout) }
+            val activePad by controllerTracker.activePad.collectAsState()
+            val swaps = remember(preferences, activePad) { preferences.buttonGlyphSwaps(activePad) }
             val state by settings.state.collectAsState()
             val page by settings.page.collectAsState()
             val focusIndex by settings.focusIndex.collectAsState()
@@ -386,9 +423,13 @@ class QuickPanelOverlay @Inject constructor(
                     LocalFooterHost provides footerHost,
                     LocalActivityResultRegistryOwner provides resultOwner
                 ) {
+                    com.nendo.argosy.ui.components.ProvideArtworkScraping(
+                        DualScreenManagerHolder.instance?.imageCacheManager?.progress
+                    ) {
                     QuickConnectionsEffects(
                         controller = connections,
-                        pageVisible = page == QuickSettingsPage.CONNECTIONS
+                        pageVisible = page == QuickSettingsPage.CONNECTIONS,
+                        onLeave = ::hide
                     )
                     Box(modifier = Modifier.fillMaxSize()) {
                         key(warmed) {
@@ -400,6 +441,7 @@ class QuickPanelOverlay @Inject constructor(
                                 focusedIndex = focusIndex,
                                 controller = settings,
                                 onOpenDeviceAccess = null,
+                                onOpenRoute = null,
                                 onDismiss = ::hide,
                                 friendsPage = {
                                     QuickSettingsFriendsPage(
@@ -414,9 +456,11 @@ class QuickPanelOverlay @Inject constructor(
                                 connectionsPage = {
                                     QuickSettingsConnectionsPage(
                                         state = connectionsState,
+                                        forgetHold = connections.forgetHold,
                                         onRowClick = connectionsHandler::tapRow,
                                         onShowList = connectionsHandler::tapList,
-                                        onForget = connectionsHandler::tapForget
+                                        onFocusRow = connectionsHandler::focusRow,
+                                        onForget = connectionsHandler::forget
                                     )
                                 },
                                 musicPage = { QuickSettingsMusicPage(viewModel = music, onOpenRommSignIn = null) }
@@ -429,9 +473,15 @@ class QuickPanelOverlay @Inject constructor(
                             onEditAvatar = null
                         )
                         QuickConnectionsModals(state = connectionsState, controller = connections)
+                        QuickPowerModals(controller = settings.power)
+                        com.nendo.argosy.ui.components.tuning.QuickTuningModals(
+                            controller = settings.tuningSheets,
+                            tuning = state.tuning
+                        )
                         if (isShown) {
                             FooterHost(controller = footerHost, modifier = Modifier.align(Alignment.BottomCenter))
                         }
+                    }
                     }
                 }
             }
@@ -449,14 +499,10 @@ class QuickPanelOverlay @Inject constructor(
             }
 
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                if (event.action != AndroidKeyCodes.ACTION_DOWN || exiting || !shown.value) return true
-                val swaps = prefs.value
-                val gamepadEvent = mapKeycodeToGamepadEvent(
-                    event.keyCode,
-                    swaps.swapAB,
-                    swaps.swapXY,
-                    swaps.swapStartSelect
-                ) ?: return super.dispatchKeyEvent(event)
+                if (event.action != KeyEvent.ACTION_DOWN || exiting || !shown.value) return true
+                val gamepadEvent = prefs.value.controllerProfiles.forDevice(event.deviceId)
+                    .gamepadEventFor(event.keyCode)
+                    ?: return super.dispatchKeyEvent(event)
                 if (gamepadEvent == GamepadEvent.Back && event.repeatCount > 0) return true
                 dispatcher.dispatch(GamepadInput(gamepadEvent, isRepeat = event.repeatCount > 0))
                 return true
@@ -470,9 +516,12 @@ class QuickPanelOverlay @Inject constructor(
             MusicPlayerViewModel::class.java -> MusicPlayerViewModel(
                 ambientAudioManager = ambientAudioManager,
                 controlsPreferences = controlsPreferences,
+                nowPlayingPreferences = nowPlayingPreferences,
+                ambientMusicSwitch = ambientMusicSwitch,
                 getMusicPlaylists = getMusicPlaylists,
                 searchSoundtrackGames = searchSoundtrackGames,
-                resolveMusicQueue = resolveMusicQueue
+                resolveMusicQueue = resolveMusicQueue,
+                analysisStore = analysisStore
             )
             ThemeViewModel::class.java -> ThemeViewModel(
                 preferencesRepository = preferencesRepository,

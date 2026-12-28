@@ -6,11 +6,9 @@ import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -47,14 +45,21 @@ import com.nendo.argosy.ui.common.builtinCoreSubtitle
 import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.ModalBackdrop
 import com.nendo.argosy.core.emulator.EmulatorDownloadState
 import com.nendo.argosy.ui.screens.settings.EmulatorPickerInfo
 import com.nendo.argosy.ui.screens.settings.EmulatorUpdateInfo
+import com.nendo.argosy.ui.screens.settings.pickerDownloadBaseIndex
+import com.nendo.argosy.ui.screens.settings.pickerIsAutoCurrent
+import com.nendo.argosy.ui.screens.settings.pickerIsCurrent
 import com.nendo.argosy.ui.screens.settings.menu.SettingsLayout
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
+import com.nendo.argosy.ui.theme.SurfaceRole
 
 private data class PickerLayoutState(
     val hasInstalled: Boolean,
@@ -94,7 +99,7 @@ private sealed class PickerItem(
                 items.add(InstalledItem(emulator, 1 + index))
             }
             items.add(DownloadHeader)
-            val downloadBaseIndex = if (info.installedEmulators.isNotEmpty()) 1 + info.installedEmulators.size else 0
+            val downloadBaseIndex = pickerDownloadBaseIndex(info)
             info.downloadableEmulators.forEachIndexed { index, emulator ->
                 items.add(DownloadableItem(emulator, downloadBaseIndex + index))
             }
@@ -114,7 +119,6 @@ private fun createPickerLayout(items: List<PickerItem>) = SettingsLayout<PickerI
 fun EmulatorPickerPopup(
     info: EmulatorPickerInfo,
     focusIndex: Int,
-    selectedIndex: Int?,
     onItemTap: (Int) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -141,23 +145,16 @@ fun EmulatorPickerPopup(
     )
 
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = overlayColor, onDismiss = onDismiss) {
         val popupMaxHeight = maxHeight * 0.85f
         Column(
             modifier = Modifier
                 .width(Dimens.modalWidthLg)
                 .heightIn(max = popupMaxHeight)
                 .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -165,7 +162,7 @@ fun EmulatorPickerPopup(
             Text(
                 text = stringResource(R.string.settings_emulator_picker_title),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = info.platformName,
@@ -183,13 +180,11 @@ fun EmulatorPickerPopup(
                 items(visibleItems, key = { it.key }) { item ->
                     when (item) {
                         PickerItem.AutoItem -> {
-                            val isTouchSelected = selectedIndex == 0
-                            val isCurrentEmulator = info.selectedEmulatorName == null
+                            val isCurrentEmulator = pickerIsAutoCurrent(info)
                             EmulatorPickerItem(
                                 name = stringResource(R.string.settings_emulator_picker_auto_name),
                                 subtitle = stringResource(R.string.settings_emulator_picker_auto_subtitle),
                                 isFocused = isFocused(item),
-                                isTouchSelected = isTouchSelected,
                                 isCurrentEmulator = isCurrentEmulator,
                                 isDownload = false,
                                 onClick = { onItemTap(0) }
@@ -197,8 +192,7 @@ fun EmulatorPickerPopup(
                         }
 
                         is PickerItem.InstalledItem -> {
-                            val isTouchSelected = selectedIndex == item.itemIndex
-                            val isCurrentEmulator = item.emulator.def.displayName == info.selectedEmulatorName
+                            val isCurrentEmulator = pickerIsCurrent(info, item.emulator)
                             val updateInfo = info.updates[item.emulator.def.id]
                             val isDownloading = info.downloadingEmulatorId == item.emulator.def.id
                             val downloadState = if (isDownloading) info.downloadState else EmulatorDownloadState.Idle
@@ -234,7 +228,6 @@ fun EmulatorPickerPopup(
                                 name = item.emulator.def.displayName,
                                 subtitle = subtitle,
                                 isFocused = isFocused(item),
-                                isTouchSelected = isTouchSelected,
                                 isCurrentEmulator = isCurrentEmulator,
                                 isDownload = false,
                                 hasUpdate = updateInfo != null,
@@ -257,9 +250,6 @@ fun EmulatorPickerPopup(
                         }
 
                         is PickerItem.DownloadableItem -> {
-                            val isTouchSelected = selectedIndex == item.itemIndex
-                            val isPlayStore = item.emulator.downloadUrl?.contains("play.google.com") == true
-                            val isFlathub = item.emulator.downloadUrl?.startsWith(FLATHUB_APPS) == true
                             val isDownloading = info.downloadingEmulatorId == item.emulator.id
                             val downloadState = if (isDownloading) info.downloadState else EmulatorDownloadState.Idle
                             val isDisabled = info.downloadState !is EmulatorDownloadState.Idle && !isDownloading
@@ -274,16 +264,25 @@ fun EmulatorPickerPopup(
                                     stringResource(R.string.settings_emulator_picker_downloadable_installing)
                                 downloadState is EmulatorDownloadState.Failed ->
                                     stringResource(R.string.settings_emulator_picker_downloadable_download_error)
-                                isPlayStore -> stringResource(R.string.settings_emulator_picker_source_play_store)
-                                isFlathub -> stringResource(R.string.settings_emulator_picker_source_flathub)
-                                else -> stringResource(R.string.settings_emulator_picker_source_github)
+                                else -> when (val source = item.emulator.downloadSource()) {
+                                    EmulatorDownloadSource.PlayStore ->
+                                        stringResource(R.string.settings_emulator_picker_source_play_store)
+                                    EmulatorDownloadSource.GitHub ->
+                                        stringResource(R.string.settings_emulator_picker_source_github)
+                                    is EmulatorDownloadSource.Site ->
+                                        if (source.host == FLATHUB_HOST) {
+                                            stringResource(R.string.settings_emulator_picker_source_flathub)
+                                        } else {
+                                            source.host
+                                        }
+                                    null -> null
+                                }
                             }
 
                             EmulatorPickerItem(
                                 name = item.emulator.displayName,
                                 subtitle = subtitle,
                                 isFocused = isFocused(item),
-                                isTouchSelected = isTouchSelected,
                                 isCurrentEmulator = false,
                                 isDownload = true,
                                 downloadState = downloadState,
@@ -297,7 +296,6 @@ fun EmulatorPickerPopup(
                                 name = stringResource(R.string.settings_emulator_picker_other_app_name),
                                 subtitle = stringResource(R.string.settings_emulator_picker_other_app_subtitle),
                                 isFocused = isFocused(item),
-                                isTouchSelected = selectedIndex == item.itemIndex,
                                 isCurrentEmulator = false,
                                 isDownload = false,
                                 onClick = { onItemTap(item.itemIndex) }
@@ -330,9 +328,8 @@ fun EmulatorPickerPopup(
 @Composable
 private fun EmulatorPickerItem(
     name: String,
-    subtitle: String,
+    subtitle: String?,
     isFocused: Boolean,
-    isTouchSelected: Boolean,
     isCurrentEmulator: Boolean,
     isDownload: Boolean,
     hasUpdate: Boolean = false,
@@ -340,10 +337,10 @@ private fun EmulatorPickerItem(
     isDisabled: Boolean = false,
     onClick: () -> Unit
 ) {
-    val isHighlighted = (isFocused || isTouchSelected) && !isDisabled
+    val isHighlighted = isFocused && !isDisabled
     val isDownloading = downloadState is EmulatorDownloadState.Downloading
     val isFailed = downloadState is EmulatorDownloadState.Failed
-    val focusContent = lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+    val focusContent = LocalArgosyTheme.current.focusLabel
 
     val contentAlpha = if (isDisabled) 0.5f else 1f
 
@@ -361,11 +358,8 @@ private fun EmulatorPickerItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(
-                when {
-                    isHighlighted -> LocalArgosyTheme.current.focusAccent.copy(alpha = 0.15f)
-                    isCurrentEmulator -> MaterialTheme.colorScheme.surfaceVariant
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                }
+                if (isHighlighted) LocalArgosyTheme.current.focusAccent.copy(alpha = 0.15f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             )
             .clickableNoFocus(enabled = !isDisabled, onClick = onClick)
     ) {
@@ -380,18 +374,23 @@ private fun EmulatorPickerItem(
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = (if (isHighlighted) focusContent
-                            else MaterialTheme.colorScheme.onSurface).copy(alpha = contentAlpha)
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        isFailed -> MaterialTheme.colorScheme.error
-                        isHighlighted -> focusContent.copy(alpha = 0.7f * contentAlpha)
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
-                    }
+                        isHighlighted -> focusContent
+                        isCurrentEmulator -> LocalArgosyTheme.current.accentInk
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }.copy(alpha = contentAlpha)
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            isFailed -> MaterialTheme.colorScheme.error
+                            isHighlighted -> focusContent.copy(alpha = 0.7f * contentAlpha)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
+                        }
+                    )
+                }
             }
 
             when {
@@ -405,7 +404,7 @@ private fun EmulatorPickerItem(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
                     tint = (if (isHighlighted) focusContent
-                           else MaterialTheme.colorScheme.primary).copy(alpha = contentAlpha),
+                           else LocalArgosyTheme.current.accentInk).copy(alpha = contentAlpha),
                     modifier = Modifier.size(Dimens.iconSm)
                 )
                 hasUpdate -> Icon(
@@ -419,7 +418,7 @@ private fun EmulatorPickerItem(
                     imageVector = Icons.Default.Cloud,
                     contentDescription = null,
                     tint = (if (isHighlighted) focusContent
-                           else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)).copy(alpha = contentAlpha),
+                           else LocalArgosyTheme.current.accentInk.copy(alpha = 0.7f)).copy(alpha = contentAlpha),
                     modifier = Modifier.size(Dimens.iconSm)
                 )
             }
@@ -445,4 +444,4 @@ private fun EmulatorPickerItem(
     }
 }
 
-private const val FLATHUB_APPS = "https://flathub.org/apps/"
+private const val FLATHUB_HOST = "flathub.org"

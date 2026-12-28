@@ -89,7 +89,7 @@ class RomMReachabilityTest {
         val context = mockk<Context> {
             every { getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
         }
-        return RomMReachability(context, mockk(relaxed = true))
+        return RomMReachability(context, mockk(relaxed = true), mockk(relaxed = true))
     }
 
     private fun chainAnswering(code: Int, path: String = "api/saves"): Interceptor.Chain {
@@ -181,6 +181,18 @@ class RomMReachabilityTest {
         h.runQueued()
         assertEquals(2, h.probes)
         assertFalse(h.ledger.isReachable(root))
+    }
+
+    @Test
+    fun `a probe now ignores a fresh failure and lets the next call through once the server answers`() {
+        val h = Harness(serverUp = false)
+        assertFalse(h.ledger.isReachable(root))
+
+        h.serverUp = true
+        h.clock = 2_000L
+        assertFalse("a fresh failure still fails fast", h.ledger.isReachable(root))
+        assertTrue(h.ledger.probeNow(root))
+        assertTrue(h.ledger.isReachable(root))
     }
 
     @Test

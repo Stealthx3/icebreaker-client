@@ -1,5 +1,7 @@
 package com.nendo.argosy.data.emulator
 
+import com.nendo.argosy.core.notification.NoticeImage
+import com.nendo.argosy.data.streaming.StreamClaim
 import com.nendo.argosy.core.event.GameUpdateBus
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
@@ -74,7 +76,8 @@ actual class PlaySessionTracker @Inject constructor(
     private val sessionSaveFinalizer: SessionSaveFinalizer,
     private val syncStatesOnSessionEndUseCase: dagger.Lazy<SyncStatesOnSessionEndUseCase>,
     private val notificationManager: NotificationManager,
-    private val gameArtDao: GameArtDao
+    private val gameArtDao: GameArtDao,
+    private val sessionScreenshots: DesktopSessionScreenshots
 ) {
     actual companion object {
         private const val TAG = "PlaySessionTracker"
@@ -152,7 +155,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_uploaded_orphan),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.SUCCESS,
-                imagePath = coverPathFor(orphaned.gameId),
+                images = listOfNotNull(coverPathFor(orphaned.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.MEDIUM,
                 key = "sync-${orphaned.gameId}",
                 immediate = true
@@ -233,6 +236,7 @@ actual class PlaySessionTracker @Inject constructor(
                 Logger.error(TAG, "[SaveSync] SESSION gameId=${session.gameId} | Recording the play session failed", e)
             }
             reconcileAchievementsInBackground(session.gameId)
+            queueScreenshotsInBackground(session.gameId, session.emulatorPackage, session.startTime, endTime)
 
             val effectiveSkipSaveSync = skipSaveSync || session.isNetplayGuest || session.variantFileId != null
             val outcome = try {
@@ -332,6 +336,18 @@ actual class PlaySessionTracker @Inject constructor(
         gameUpdateBus.emit(GameUpdateBus.GameUpdate(gameId = session.gameId, status = "incomplete"))
     }
 
+    private fun queueScreenshotsInBackground(gameId: Long, emulatorPackage: String, start: Instant, end: Instant) {
+        scope.launch {
+            try {
+                sessionScreenshots.queue(gameId, emulatorPackage, start, end)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.warn(TAG, "[Screenshots] Session screenshot scan failed for gameId=$gameId", e)
+            }
+        }
+    }
+
     private fun reconcileAchievementsInBackground(gameId: Long) {
         scope.launch {
             try {
@@ -372,7 +388,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_uploaded),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.SUCCESS,
-                imagePath = coverPathFor(session.gameId),
+                images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.MEDIUM,
                 key = "sync-${session.gameId}",
                 immediate = true
@@ -381,7 +397,7 @@ actual class PlaySessionTracker @Inject constructor(
                 title = NotificationText.Res(R.string.sync_session_save_unchanged),
                 subtitle = game?.title?.let { NotificationText.Raw(it) },
                 type = NotificationType.INFO,
-                imagePath = coverPathFor(session.gameId),
+                images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                 duration = NotificationDuration.SHORT,
                 key = "sync-${session.gameId}",
                 immediate = true
@@ -399,7 +415,7 @@ actual class PlaySessionTracker @Inject constructor(
                         )
                     ),
                     type = NotificationType.ERROR,
-                    imagePath = coverPathFor(session.gameId),
+                    images = listOfNotNull(coverPathFor(session.gameId)?.let(NoticeImage::Cover)),
                     duration = NotificationDuration.MEDIUM,
                     key = "sync-${session.gameId}",
                     immediate = true
@@ -453,6 +469,7 @@ actual class PlaySessionTracker @Inject constructor(
         if (!saveRecoveryGate.tryClaimSessionEnd()) return
         _activeSession.value = null
         Logger.debug(TAG, "[SaveSync] SESSION gameId=${session.gameId} | Cancelled (no save backup)")
+        queueScreenshotsInBackground(session.gameId, session.emulatorPackage, session.startTime, Instant.now())
         scope.launch {
             try {
                 releaseSession(keepRecord = false)
@@ -474,7 +491,7 @@ actual class PlaySessionTracker @Inject constructor(
     actual fun forceStopService() {
     }
 
-    actual fun canResumeSession(gameId: Long, variantFileId: Long?): Boolean {
+    actual suspend fun canResumeSession(gameId: Long, variantFileId: Long?): Boolean {
         val session = _activeSession.value ?: return false
         if (session.gameId != gameId || session.variantFileId != variantFileId) return false
         return HostGameProcess.running.value?.packageName == session.emulatorPackage
@@ -482,6 +499,14 @@ actual class PlaySessionTracker @Inject constructor(
 
     actual val sessionEnding: kotlinx.coroutines.flow.StateFlow<Boolean> =
         kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    actual fun endStreamSession(claim: StreamClaim) = Unit
+
+    actual fun onBuiltInGamePaused() = Unit
+
+    actual fun onBuiltInGameResumed() = Unit
+
+    actual fun startStreamSession(gameId: Long, claim: StreamClaim): Boolean = false
 }
 
 private fun ActiveSession.toSaveInput() = SessionSaveInput(

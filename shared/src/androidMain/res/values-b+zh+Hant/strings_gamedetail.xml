@@ -31,6 +31,8 @@
     <string name="gamedetail_menu_play_button_download">下載</string>
     <string name="gamedetail_menu_play_button_progress_percent">%1$d%%</string>
     <string name="gamedetail_menu_play_button_waiting_for_server">等待伺服器&#8230;</string>
+    <string name="gamedetail_menu_play_button_retrying">正在重試&#8230;</string>
+    <string name="gamedetail_menu_play_button_waiting_for_network">正在等待網路&#8230;</string>
 
     <string name="gamedetail_menu_saves_syncing">同步中...</string>
 
@@ -64,6 +66,7 @@
 
     <string name="gamedetail_footer_saves_syncing">同步中...</string>
     <string name="gamedetail_footer_saves_sync">同步</string>
+    <string name="gamedetail_footer_saves_manage">管理</string>
 
     <string name="gamedetail_footer_menu_unfavorite">取消最愛</string>
     <string name="gamedetail_footer_menu_favorite">加入最愛</string>
@@ -88,6 +91,7 @@
 
     <string name="gamedetail_section_description_heading">簡介</string>
     <string name="gamedetail_section_screenshots_heading">截圖</string>
+    <string name="gamedetail_section_screenshots_video_label">遊戲影片</string>
     <string name="gamedetail_section_related_heading">相關遊戲</string>
     <string name="gamedetail_section_reviews_heading">評論</string>
     <string name="gamedetail_section_achievements_heading">成就</string>
@@ -137,11 +141,30 @@
     </plurals>
     <string name="gamedetail_achievement_list_footer_navigate">移動</string>
     <string name="gamedetail_achievement_list_footer_back">返回</string>
+    <string name="gamedetail_achievement_list_footer_comments">留言</string>
+    <string name="achievement_comments_heading">留言</string>
+    <string name="achievement_comments_loading">正在載入留言...</string>
+    <string name="achievement_comments_empty">還沒有人在這個成就留言。</string>
+    <string name="achievement_comments_unavailable">無法連線至 RetroAchievements。</string>
+    <string name="achievement_comments_retry">再試一次</string>
+    <string name="achievement_comments_not_signed_in">請在設定中登入 RetroAchievements 以查看留言。</string>
+    <string name="achievement_comments_needs_key">留言來自 RetroAchievements，需要你的 Web API 金鑰。</string>
+    <string name="achievement_comments_key_rejected">RetroAchievements 未接受你儲存的 Web API 金鑰。</string>
+    <string name="achievement_comments_open_settings">新增 Web API 金鑰</string>
+    <string name="achievement_comments_enter_key">輸入 Web API 金鑰</string>
+    <string name="achievement_comments_key_field_label">Web API 金鑰</string>
+    <string name="achievement_comments_key_save">儲存</string>
+    <string name="achievement_comments_key_checking">正在向 RetroAchievements 驗證金鑰...</string>
+    <string name="achievement_comments_key_status_rejected">RetroAchievements 未接受此金鑰。</string>
+    <string name="achievement_comments_key_status_unreachable">無法連線至 RetroAchievements。請再試一次。</string>
+    <string name="achievement_comments_back">返回</string>
 
     <string name="gamedetail_screenshot_viewer_position">%1$d / %2$d</string>
     <string name="gamedetail_screenshot_viewer_footer_navigate">移動</string>
     <string name="gamedetail_screenshot_viewer_footer_close">關閉</string>
     <string name="gamedetail_screenshot_viewer_footer_set_background">設為背景</string>
+    <string name="gamedetail_screenshot_viewer_footer_play">播放</string>
+    <string name="gamedetail_screenshot_viewer_footer_pause">暫停</string>
 
     <string name="gamedetail_option_item_current_description">目前使用中</string>
     <string name="gamedetail_option_item_value">[%1$s]</string>
@@ -181,7 +204,9 @@
     <string name="gamedetail_more_options_unlink_from_launcher">取消與%1$s的連結</string>
     <string name="gamedetail_more_options_unlink_launcher_fallback">啟動程式</string>
     <string name="gamedetail_more_options_delete_download">刪除下載</string>
+    <string name="gamedetail_more_options_delete_local_game">刪除遊戲</string>
     <string name="gamedetail_more_options_remove_from_library">從遊戲庫中移除</string>
+    <string name="gamedetail_more_options_remove_original">移除原始檔案</string>
     <string name="gamedetail_more_options_show">顯示</string>
     <string name="gamedetail_more_options_hide">隱藏</string>
 
@@ -238,6 +263,7 @@
     <string name="gamedetail_play_options_new_hardcore">硬核</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_online">僅限連線，無法使用即時存檔或作弊碼</string>
     <string name="gamedetail_play_options_new_hardcore_subtext_offline">需要網際網路連線</string>
+    <string name="gamedetail_play_options_hardcore_softcore_notice">硬核規則照常生效，但在 RetroAchievements 核准 Argosy 的硬核模式之前，這些解鎖會記為軟核成就。</string>
 
     <string name="gamedetail_permission_storage_title">需要權限</string>
     <string name="gamedetail_permission_storage_message">存檔同步已啟用，但尚未授予檔案存取權限。請授予權限以同步存檔，或停用存檔同步以繼續。</string>
@@ -263,10 +289,15 @@
 
     <string name="gamedetail_core_picker_title">選擇核心</string>
     <string name="gamedetail_core_picker_subtitle">核心必須先安裝在RetroArch中</string>
+    <string name="gamedetail_core_picker_no_save_sync_desc">不同步存檔</string>
     <string name="gamedetail_core_picker_platform_default">使用平台預設</string>
 
     <string name="gamedetail_emulator_picker_title">選擇模擬器</string>
     <string name="gamedetail_emulator_picker_platform_default">使用平台預設</string>
+    <string name="gamedetail_emulator_picker_other_app">其他應用程式...</string>
+    <string name="gamedetail_emulator_picker_other_app_subtitle">用任何已安裝的應用程式啟動此遊戲</string>
+    <string name="gamedetail_app_picker_title">用以下應用程式啟動 %1$s</string>
+    <string name="gamedetail_app_picker_intro">為此遊戲選擇任何已安裝的應用程式。該平台的其他遊戲仍使用原模擬器。</string>
     <string name="gamedetail_emulator_picker_builtin_core_build">%1$s（建置於 %2$s）</string>
 
     <string name="gamedetail_variant_picker_title">選擇版本</string>
@@ -301,6 +332,11 @@
     <string name="gamedetail_file_picker_footer_confirm">確認</string>
     <string name="gamedetail_file_picker_expand_description">展開</string>
     <string name="gamedetail_file_picker_collapse_description">收合</string>
+    <string name="gamedetail_file_picker_footer_fold">展開 / 收合</string>
+    <string name="gamedetail_file_picker_folder_select_description">全選資料夾內容</string>
+    <plurals name="gamedetail_file_picker_folder_file_count">
+        <item quantity="other">%1$d 個檔案</item>
+    </plurals>
     <string name="gamedetail_file_picker_pending_remove">將被移除</string>
     <string name="gamedetail_file_picker_pending_add">將下載</string>
     <string name="gamedetail_file_picker_on_device">已在裝置上</string>
@@ -360,6 +396,8 @@
     <string name="gamedetail_speedrun_empty_suffix">建立一個，或從社群匯入。</string>
     <string name="gamedetail_speedrun_category_summary">%1$d個分段 · %2$d次嘗試</string>
     <string name="gamedetail_speedrun_import_row">匯入分段...</string>
+    <string name="gamedetail_speedrun_new_category_row">新增類別</string>
+    <string name="gamedetail_speedrun_add_segment_row">新增分段</string>
     <string name="gamedetail_speedrun_import_loading_title">搜尋中...</string>
     <string name="gamedetail_speedrun_import_loading_message">正在therun.gg與speedrun.com上查詢類別</string>
     <string name="gamedetail_speedrun_import_importing_title">匯入中...</string>
@@ -378,8 +416,7 @@
     <string name="gamedetail_speedrun_source_speedruncom">speedrun.com · 僅類別名稱</string>
     <string name="gamedetail_speedrun_prompt_confirm">確認</string>
     <string name="gamedetail_speedrun_prompt_cancel">取消</string>
-    <string name="gamedetail_speedrun_prompt_placeholder">名稱</string>
-    <string name="gamedetail_speedrun_confirm_delete_title">要刪除「%1$s」嗎？</string>
+    <string name="gamedetail_speedrun_prompt_placeholder">名稱</string>    <string name="gamedetail_speedrun_confirm_delete_title">要刪除「%1$s」嗎？</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_delete">刪除</string>
     <string name="gamedetail_speedrun_confirm_delete_footer_cancel">取消</string>
     <string name="gamedetail_speedrun_confirm_delete_category_message">這將刪除該類別、其分段以及所有已記錄的嘗試。</string>
@@ -429,6 +466,7 @@
     <string name="gamedetail_notice_redownload_started">已開始重新下載</string>
     <string name="gamedetail_notice_apk_install_failed">無法安裝APK</string>
     <string name="gamedetail_notice_download_deleted">下載已刪除</string>
+    <string name="gamedetail_notice_game_deleted">遊戲已刪除</string>
     <string name="gamedetail_notice_removed_from_library">已從遊戲庫移除</string>
     <string name="gamedetail_notice_remove_failed">無法移除此遊戲</string>
     <string name="gamedetail_notice_game_data_refreshed">遊戲資料已重新整理</string>
@@ -504,4 +542,40 @@
     <string name="gamedetail_per_game_gpu_driver_reason_core_unknown">此核心</string>
     <string name="gamedetail_per_game_gpu_driver_reason_backend">渲染後端為 Vulkan 時生效</string>
     <string name="gamedetail_per_game_gpu_driver_reason_device">自訂驅動程式需要 Adreno GPU</string>
+    <string name="gamedetail_menu_play_button_resume_game">繼續遊戲</string>
+    <string name="gamedetail_menu_play_button_saving">正在儲存</string>
+    <string name="gamedetail_menu_play_sub_running">執行中</string>
+    <string name="gamedetail_menu_play_sub_running_in">正在 %1$s 中執行</string>
+    <string name="gamedetail_menu_play_sub_closing">正在關閉遊戲</string>
+    <string name="gamedetail_menu_play_sub_running_with_time">已執行 %1$s</string>
+    <string name="gamedetail_menu_close_game">關閉遊戲</string>
+    <string name="gamedetail_menu_move_to_display">移至顯示器 %1$d</string>
+    <string name="gamedetail_running_frame_saved">%1$s儲存</string>
+    <string name="gamedetail_footer_play_resume_game">繼續遊戲</string>
+    <string name="gamedetail_footer_play_closing_game">正在儲存</string>
+    <string name="gamedetail_footer_close_game">關閉遊戲</string>
+    <string name="gamedetail_more_options_steam_backups">Steam 雲端備份</string>
+    <string name="gamedetail_steam_backups_title">Steam 雲端備份</string>
+    <string name="gamedetail_steam_backups_back_up_now">立即備份</string>
+    <string name="gamedetail_steam_backups_backing_up">正在備份&#8230;</string>
+    <string name="gamedetail_steam_backups_empty">此裝置上沒有備份</string>
+    <string name="gamedetail_steam_backups_load_failed">無法讀取此裝置上的備份。請重新開啟清單。</string>
+    <string name="gamedetail_steam_backups_result_backed_up">已備份</string>
+    <string name="gamedetail_steam_backups_result_current">已是最新</string>
+    <string name="gamedetail_steam_backups_result_no_cloud_files">Steam 雲端中沒有此遊戲的檔案</string>
+    <string name="gamedetail_steam_backups_result_in_progress">已有備份正在進行</string>
+    <string name="gamedetail_steam_backups_result_not_connected">Steam 未連線。請登入 Steam 後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_romm_signed_out">未登入 RomM 帳戶。請登入 RomM 後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_not_on_server">此遊戲尚未加入 RomM。請同步遊戲庫後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_cloud_failed">無法讀取 Steam Cloud。請檢查網路連線後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_cache_failed">無法在此裝置上儲存備份。請檢查可用空間後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_upload_failed">已保留在此裝置上，未傳送至 RomM。請檢查 RomM 連線後再試一次。</string>
+    <string name="gamedetail_steam_backups_result_failed">備份失敗。請檢查 Steam 與 RomM 的連線後再試一次。</string>
+    <string name="gamedetail_steam_backups_delete_title">刪除備份？</string>
+    <string name="gamedetail_steam_backups_delete_message">從此裝置刪除 %1$s 的備份。</string>
+    <string name="gamedetail_steam_backups_delete_confirm">刪除</string>
+    <string name="gamedetail_steam_backups_delete_cancel">取消</string>
+    <string name="gamedetail_steam_backups_delete_failed">無法刪除備份。請再試一次。</string>
+    <string name="gamedetail_steam_backups_hint_delete">刪除</string>
+    <string name="gamedetail_steam_backups_delete_description">刪除備份</string>
 </resources>

@@ -25,6 +25,7 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.components.withNavBarClearance
 import com.nendo.argosy.ui.input.LocalInputDispatcher
 import com.nendo.argosy.ui.navigation.Screen
@@ -87,10 +88,12 @@ fun MediaLibraryScreen(
         }
     }
 
+    val reduced = reducedMotion()
     LaunchedEffect(uiState.focusedIndex, uiState.selectedLibraryIndex) {
         if (uiState.items.isNotEmpty()) {
             gridState.animateScrollToItemCentered(
-                uiState.focusedIndex.coerceIn(0, uiState.items.lastIndex)
+                uiState.focusedIndex.coerceIn(0, uiState.items.lastIndex),
+                reduced
             )
         }
     }
@@ -100,7 +103,7 @@ fun MediaLibraryScreen(
             Text(
                 text = stringResource(R.string.media_library_heading),
                 style = MaterialTheme.typography.labelLarge,
-                color = theme.focusAccent,
+                color = theme.accentInk,
                 modifier = Modifier.padding(
                     start = Dimens.spacingLg,
                     end = Dimens.spacingLg,

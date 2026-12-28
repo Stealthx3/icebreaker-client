@@ -10,6 +10,7 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import com.nendo.argosy.core.storage.StorageVolumeType
 import com.nendo.argosy.data.cache.ImageCacheManager
+import com.nendo.argosy.data.download.RomStagingManager
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.GameDiscDao
 import com.nendo.argosy.data.local.dao.GameFileDao
@@ -75,7 +76,10 @@ private val CHEAP_CATEGORIES = setOf(
 )
 
 /** PC game stores whose app data (game installs included) attributes to STEAM instead of GAMES. */
-private val PC_STORE_PACKAGES = setOf("app.gamenative")
+private val PC_STORE_PACKAGES = setOf(
+    com.nendo.argosy.data.launcher.GameNativeLauncher.packageName,
+    com.nendo.argosy.data.launcher.DroidDeckLauncher.packageName
+)
 
 private val NIO_CATEGORIES = setOf(
     StorageCategory.MUSIC,
@@ -99,7 +103,8 @@ actual class StorageAttributionRepository @Inject constructor(
     private val gameFileDao: GameFileDao,
     private val gameDiscDao: GameDiscDao,
     private val platformDao: PlatformDao,
-    private val permissionHelper: PermissionHelper
+    private val permissionHelper: PermissionHelper,
+    private val romStagingManager: RomStagingManager
 ) {
     private val scope = SafeCoroutineScope(Dispatchers.IO, "StorageAttribution")
     private val refreshLock = Any()
@@ -843,7 +848,7 @@ actual class StorageAttributionRepository @Inject constructor(
                 AppPaths.stateCacheDir(filesDir)
             ),
             StorageCategory.ROM_EXTRACTION to listOf(AppPaths.romCacheDir(filesDir)),
-            StorageCategory.ROM_STAGING to listOf(AppPaths.romStagingRoot(filesDir)),
+            StorageCategory.ROM_STAGING to romStagingManager.stagingRoots(),
             StorageCategory.SFX_CACHE to listOf(File(cacheDir, "sfx")),
             StorageCategory.BIOS to listOfNotNull(
                 File(filesDir, "bios"),

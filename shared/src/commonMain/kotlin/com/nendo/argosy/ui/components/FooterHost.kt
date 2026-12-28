@@ -33,7 +33,8 @@ data class FooterEntry(
     val onHintClick: ((InputButton) -> Unit)?,
     val trailingContent: (@Composable () -> Unit)?,
     val forced: Boolean = false,
-    val reservesSpace: Boolean = true
+    val reservesSpace: Boolean = true,
+    val leadingContent: (@Composable () -> Unit)? = null
 )
 
 /** Singleton hint stack backing the app-root guide bar; the most recently registered active surface wins. */
@@ -83,6 +84,12 @@ internal val LocalFooterHintTracker = staticCompositionLocalOf<FooterHostControl
  */
 val LocalNavBarClearance = compositionLocalOf { 0.dp }
 
+/**
+ * Bottom space an auto-hiding floating nav bar covers when it rises over content without holding
+ * space. The settings section shell pads its list end and its focus band by it.
+ */
+val LocalNavBarOverlayInset = compositionLocalOf { 0.dp }
+
 /** Registers gamepad hints on the app-root guide bar for the lifetime of the calling composable. */
 @Composable
 fun FooterHints(
@@ -91,7 +98,8 @@ fun FooterHints(
     onHintClick: ((InputButton) -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     forced: Boolean = false,
-    reservesSpace: Boolean = true
+    reservesSpace: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null
 ) {
     FooterHintsWithState(
         hints = remember(hints) { hints.map { FooterHintItem(it.first, it.second) } },
@@ -99,7 +107,8 @@ fun FooterHints(
         onHintClick = onHintClick,
         trailingContent = trailingContent,
         forced = forced,
-        reservesSpace = reservesSpace
+        reservesSpace = reservesSpace,
+        leadingContent = leadingContent
     )
 }
 
@@ -111,12 +120,13 @@ fun FooterHintsWithState(
     onHintClick: ((InputButton) -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     forced: Boolean = false,
-    reservesSpace: Boolean = true
+    reservesSpace: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null
 ) {
     val controller = LocalFooterHost.current
     val style = LocalFooterStyle.current
     val id = remember(controller) { controller.allocateId() }
-    val entry = FooterEntry(hints, style, variant, onHintClick, trailingContent, forced, reservesSpace)
+    val entry = FooterEntry(hints, style, variant, onHintClick, trailingContent, forced, reservesSpace, leadingContent)
     SideEffect { controller.set(id, entry) }
     DisposableEffect(controller, id) {
         onDispose { controller.remove(id) }
@@ -140,6 +150,7 @@ fun FooterHost(
                 hints = entry.hints.map { it.button to it.action },
                 modifier = modifier,
                 onHintClick = entry.onHintClick,
+                forceVisible = entry.forced,
                 onMenuClick = menuClick
             )
             else -> FooterBarWithState(
@@ -147,6 +158,7 @@ fun FooterHost(
                 modifier = modifier,
                 onHintClick = entry?.onHintClick,
                 trailingContent = entry?.trailingContent,
+                leadingContent = entry?.leadingContent,
                 forceVisible = entry?.forced == true,
                 onMenuClick = menuClick
             )
@@ -156,7 +168,7 @@ fun FooterHost(
 
 val FooterHostController.isBarVisible: Boolean
     get() = (menuAction != null && top?.hints.orEmpty().none { it.button == InputButton.START }) || spaceEntry?.let { entry ->
-        entry.forced || entry.hints.any { !isObviousHint(it.button) }
+        entry.forced || entry.leadingContent != null || entry.hints.any { !isObviousHint(it.button) }
     } == true
 
 @Composable

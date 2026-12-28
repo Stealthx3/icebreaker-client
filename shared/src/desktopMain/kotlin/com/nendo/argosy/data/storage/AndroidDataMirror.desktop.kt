@@ -17,5 +17,7 @@ actual class AndroidDataMirror @Inject constructor() {
 
     actual data class Entry(actual val isDirectory: Boolean, actual val size: Long, actual val mtimeSec: Long)
 
-    actual companion object {}
+    actual companion object {
+        internal actual fun lowerOf(path: String): String? = null
+    }
 }

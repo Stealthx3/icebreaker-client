@@ -1054,6 +1054,8 @@ class DualScreenManagerRoleSwapTest {
             if (arrives) onMoved(displayId)
             return true
         }
+
+        override suspend fun moveTask(taskId: Int, displayId: Int): Boolean = arrives
     }
 
     private fun thorWithLayout(
@@ -1164,6 +1166,7 @@ class DualScreenManagerRoleSwapTest {
         steamRepository = mockk(relaxed = true),
         playSessionTracker = playSessionTracker,
         permissionHelper = permissionHelper,
+        slotRegistry = com.nendo.argosy.libretro.slot.SlotRegistry(),
         repairImageCacheUseCase = mockk(relaxed = true),
         downloadFileStatusRepository = mockk(relaxed = true),
         gradientExtractionDelegate = mockk(relaxed = true),

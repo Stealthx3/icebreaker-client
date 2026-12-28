@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.screens.downloads
 
+import com.nendo.argosy.ui.common.retryStatusLabelRes
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,6 +92,7 @@ import com.nendo.argosy.ui.common.toNotificationText
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.components.withNavBarClearance
 import com.nendo.argosy.ui.input.LocalInputDispatcher
 import com.nendo.argosy.ui.navigation.Screen
@@ -141,10 +144,11 @@ fun DownloadsScreen(
     val state = uiState.downloadState
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    val reduced = reducedMotion()
 
     LaunchedEffect(uiState.focusedListIndex) {
         if (uiState.allItems.isNotEmpty()) {
-            listState.animateScrollToItemCentered(uiState.focusedListIndex)
+            listState.animateScrollToItemCentered(uiState.focusedListIndex, reduced)
         }
     }
 
@@ -370,6 +374,8 @@ private fun GroupFileRows(group: DownloadGroup) {
                         DownloadState.COMPLETED -> stringResource(R.string.downloads_file_state_done)
                         DownloadState.EXTRACTING -> stringResource(R.string.downloads_file_state_extracting)
                         DownloadState.MOVING -> stringResource(R.string.downloads_file_state_moving)
+                        DownloadState.RETRYING -> stringResource(R.string.downloads_file_state_retrying)
+                        DownloadState.WAITING_FOR_NETWORK -> stringResource(R.string.downloads_file_state_waiting_for_network)
                         DownloadState.DOWNLOADING -> if (file.isAwaitingServer) {
                             stringResource(R.string.downloads_file_state_waiting_for_server)
                         } else {
@@ -402,7 +408,7 @@ private fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = LocalArgosyTheme.current.accentInk
         )
         if (speedSuffix != null) {
             Text(
@@ -573,7 +579,7 @@ private fun DownloadItem(
     val (statusIcon, iconTint) = when {
         isMoving -> Icons.Filled.DriveFileMove to workingColor
         isExtracting -> Icons.Filled.FolderZip to workingColor
-        isActiveDownload -> Icons.Default.Download to theme.focusAccent
+        isActiveDownload -> Icons.Default.Download to theme.accentInk
         download.state == DownloadState.PAUSED -> Icons.Default.Pause to theme.textMute
         download.state == DownloadState.WAITING_FOR_STORAGE -> Icons.Default.Warning to LocalArgosyTheme.current.destructive
         download.state == DownloadState.FAILED -> Icons.Default.Error to LocalArgosyTheme.current.destructive
@@ -620,11 +626,12 @@ private fun DownloadItem(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val status = download.statusMessage
+                            ?: download.state.retryStatusLabelRes?.let { stringResource(it) }
                             ?: stringResource(R.string.downloads_item_status_waiting_for_server).takeIf { download.isAwaitingServer }
                         Text(
                             text = if (status != null) "$byteText $status" else byteText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = theme.focusAccent,
+                            color = theme.accentInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -696,7 +703,7 @@ private fun CompletedDownloadItem(
 ) {
     val theme = LocalArgosyTheme.current
     val (icon, iconColor) = when (download.state) {
-        DownloadState.COMPLETED -> Icons.Default.CheckCircle to theme.focusAccent
+        DownloadState.COMPLETED -> Icons.Default.CheckCircle to theme.accentInk
         DownloadState.FAILED -> Icons.Default.Error to LocalArgosyTheme.current.destructive
         else -> Icons.Default.CheckCircle to theme.textMute
     }
@@ -724,7 +731,7 @@ private fun CompletedDownloadItem(
                 download.state == DownloadState.COMPLETED -> Text(
                     text = stringResource(R.string.downloads_completed_status_installed),
                     style = MaterialTheme.typography.bodySmall,
-                    color = theme.focusAccent
+                    color = theme.accentInk
                 )
             }
         }
@@ -764,7 +771,7 @@ private fun DownloadCover(download: DownloadProgress, modifier: Modifier) {
                 imageVector = Icons.Default.Download,
                 contentDescription = null,
                 modifier = Modifier.size(Dimens.iconLg),
-                tint = theme.focusAccent
+                tint = theme.accentInk
             )
         }
     }
@@ -774,4 +781,3 @@ private fun DownloadCover(download: DownloadProgress, modifier: Modifier) {
 private fun formatSpeed(bytesPerSecond: Long): String {
     return stringResource(R.string.downloads_speed_suffix, formatBytes(bytesPerSecond))
 }
-

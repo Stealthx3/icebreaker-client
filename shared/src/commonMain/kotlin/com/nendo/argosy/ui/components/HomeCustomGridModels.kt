@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components
 
+import androidx.compose.ui.graphics.Color
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -40,6 +41,11 @@ data class CustomGridTileContent(
     val isMissing: Boolean = false,
     val packageName: String? = null,
     val coverPath: String? = null,
+    /**
+     * A picture the owner chose for this tile, drawn in place of [game]'s cover and [coverPath].
+     */
+    val customCoverPath: String? = null,
+    val showName: Boolean = true,
     val posterUrl: String? = null,
     val subtitle: String? = null,
     val stats: List<TileStat> = emptyList(),
@@ -62,7 +68,43 @@ data class CustomGridTileContent(
      * What a RetroAchievements tile draws, in place of every other field here. Present only on
      * that tile, which owns its own layout in each cell shape rather than borrowing one.
      */
-    val ra: RaTileUi? = null
+    val ra: RaTileUi? = null,
+    val folder: FolderTileContent? = null,
+    val decor: DecorTileContent? = null,
+    /**
+     * A library link tile's games as a card stack. Null when the link matches nothing, which draws
+     * the summary instead.
+     */
+    val libraryStack: LibraryStackContent? = null,
+    /**
+     * The artwork gradient of the cover this tile shows, which its focus frame and glow take their
+     * colours from. Null for a picture no game owns, which falls back to the accent.
+     */
+    val coverGradient: Pair<Color, Color>? = null
+)
+
+/**
+ * A folder tile's face: [picturePath] drawn as [coverStyle], or the covers of its first members as a
+ * mosaic when the style is the mosaic or no picture resolves.
+ */
+data class FolderTileContent(
+    val coverPaths: List<String>,
+    val memberCount: Int,
+    val isAuto: Boolean,
+    val coverStyle: com.nendo.argosy.domain.model.FolderCoverStyle = com.nendo.argosy.domain.model.FolderCoverStyle.MOSAIC,
+    val picturePath: String? = null,
+    val outline: com.nendo.argosy.domain.model.StickerOutline? = null,
+    val showName: Boolean = true
+)
+
+/**
+ * An image or sticker tile's picture, resolved to a file on this device, or null when its source is
+ * gone. [outline] is null for an image and for a sticker drawn without one.
+ */
+data class DecorTileContent(
+    val path: String?,
+    val isSticker: Boolean,
+    val outline: com.nendo.argosy.domain.model.StickerOutline? = null
 )
 
 /**
@@ -78,7 +120,8 @@ data class TileStat(val label: String, val value: String)
 data class TileCollectionUi(
     val name: String,
     val coverPaths: List<String> = emptyList(),
-    val gameCount: Int = 0
+    val gameCount: Int = 0,
+    val coverGameId: Long? = null
 ) {
     val coverPath: String? get() = coverPaths.firstOrNull()
 }

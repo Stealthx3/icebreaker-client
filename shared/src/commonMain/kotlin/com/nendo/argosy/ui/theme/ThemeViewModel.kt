@@ -7,12 +7,14 @@ import com.nendo.argosy.config.AppBuildConfig as BuildConfig
 import com.nendo.argosy.data.preferences.GripReserveMode
 import androidx.compose.ui.text.font.FontFamily
 import com.nendo.argosy.data.preferences.FontSlot
+import com.nendo.argosy.data.preferences.SurfaceMaterial
 import com.nendo.argosy.data.preferences.ThemeMode
 import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.hardware.AmbientLedManager
 import com.nendo.argosy.ui.theme.backdrop.BackdropConfig
 import com.nendo.argosy.di.HiltViewModel
+import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import kotlinx.coroutines.Dispatchers
 import com.nendo.argosy.core.input.ConnectedControllerTracker
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,10 +68,21 @@ class ThemeViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
+    private val seedPreferences: UserPreferences? = preferencesRepository.latest
+
     val themeState: StateFlow<ThemeState> = combine(
         preferencesRepository.userPreferences,
         connectedControllerTracker.connectedControllerIds
-    ) { prefs, connectedIds ->
+    ) { prefs, connectedIds -> themeStateFor(prefs, connectedIds) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = seedPreferences
+                ?.let { themeStateFor(it, connectedControllerTracker.connectedControllerIds.value) }
+                ?: ThemeState()
+        )
+
+    private fun themeStateFor(prefs: UserPreferences, connectedIds: Set<String>): ThemeState =
         prefs.toThemeState().copy(
             gripAutoControllerConnected = isGripAutoControllerConnected(
                 autoEnabled = prefs.gripReserveMode == GripReserveMode.AUTO,
@@ -77,14 +90,6 @@ class ThemeViewModel @Inject constructor(
                 connectedControllerIds = connectedIds
             )
         )
-    }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ThemeState()
-        )
-
-    private val fontFamilyCache = mutableMapOf<String, FontFamily>()
 
     val customFonts: StateFlow<CustomFontFamilies> = preferencesRepository.userPreferences
         .map { it.displayFontPath to it.bodyFontPath }
@@ -100,18 +105,15 @@ class ThemeViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = CustomFontFamilies()
+            initialValue = seedPreferences
+                ?.let { CustomFontLoader.loadedFamilies(it.displayFontPath, it.bodyFontPath) }
+                ?: CustomFontFamilies()
         )
 
     private suspend fun resolveFontFamily(slot: FontSlot, path: String?): FontFamily? {
         if (path == null) return null
-        fontFamilyCache[path]?.let { return it }
-        val family = CustomFontLoader.loadFamily(path)
-        if (family == null) {
-            preferencesRepository.setCustomFont(slot, null, null)
-        } else {
-            fontFamilyCache[path] = family
-        }
+        val family = CustomFontLoader.loadFamilyCached(path)
+        if (family == null) preferencesRepository.setCustomFont(slot, null, null)
         return family
     }
 
@@ -147,6 +149,8 @@ fun UserPreferences.toThemeState(): ThemeState = ThemeState(
     secondaryColor = secondaryColor,
     tertiaryColor = tertiaryColor,
     surfaceTintBleed = surfaceTintBleed,
+    surfaceMaterial = autoMaterialFor(surfaceMaterial, displayProfile ?: com.nendo.argosy.platform.DisplayProfileDetection.detect()),
+    surfaceMaterialStrength = surfaceMaterialStrength,
     surfaceBackdrop = BackdropConfig(
         enabled = backdropEnabled,
         preset = backdropPreset,
@@ -180,6 +184,7 @@ fun UserPreferences.toThemeState(): ThemeState = ThemeState(
     useAccentColorFooter = useAccentColorFooter,
     compactFooter = compactFooter,
     uiScale = uiScale,
+    reduceAnimations = reduceAnimations,
     gripReserveMode = gripReserveMode,
     gripReservePercent = gripReservePercent,
     displayFontScale = displayFontScale,

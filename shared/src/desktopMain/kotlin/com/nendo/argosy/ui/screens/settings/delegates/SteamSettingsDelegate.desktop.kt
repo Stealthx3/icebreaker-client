@@ -56,18 +56,12 @@ actual class SteamSettingsDelegate @Inject constructor() {
     actual fun updateState(newState: SteamSettingsState) {
     }
 
-    actual fun bindService(service: SteamService, scope: CoroutineScope) {
-    }
-
     actual fun loadSteamSettings(context: Context, scope: CoroutineScope) {
     }
     actual fun installSteamLauncher(emulatorId: String, scope: CoroutineScope) {
     }
 
     actual fun connectToSteam(context: Context, scope: CoroutineScope) {
-    }
-
-    actual fun unbindService(context: Context) {
     }
 
     actual fun startQrAuth() {

@@ -7,7 +7,9 @@ expect class AndroidDataMirror {
         val mtimeSec: Long
     }
 
-    companion object {}
+    companion object {
+        internal fun lowerOf(path: String): String?
+    }
 
     val isActive: Boolean
 

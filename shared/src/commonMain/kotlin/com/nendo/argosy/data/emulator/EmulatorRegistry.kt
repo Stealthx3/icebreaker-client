@@ -8,6 +8,12 @@ sealed class ReleaseSource {
     data class GitHub(val repo: String) : ReleaseSource()
     data class Gitea(val baseUrl: String, val repo: String) : ReleaseSource()
     data class GitLab(val baseUrl: String, val projectPath: String) : ReleaseSource()
+
+    /**
+     * A project's own site serving its newest release at [latestUrl] in GitHub's release JSON
+     * shape, assets carrying `browser_download_url`.
+     */
+    data class ReleaseFeed(val latestUrl: String) : ReleaseSource()
 }
 
 data class EmulatorDef(
@@ -28,14 +34,12 @@ data class EmulatorDef(
     val releaseSource: ReleaseSource? = null,
     val packagePatterns: List<String> = emptyList(),
     /**
-     * Set when the emulator draws its own second screen: the display its game opens on, leaving the
-     * other to the emulator. [BothScreensHost.DEFAULT_DISPLAY] is for an emulator that only puts its
-     * second screen on a display other than the default one.
+     * Set when the emulator draws its own second screen. Its game always opens on the default
+     * display, the panel that hosts DS mode, whatever the screen roles or display target say, and
+     * the emulator takes the other display for its second screen.
      */
-    val bothScreensHost: BothScreensHost? = null
+    val drawsBothScreens: Boolean = false
 )
-
-enum class BothScreensHost { LARGEST_DISPLAY, DEFAULT_DISPLAY }
 
 data class EmulatorFamily(
     val baseId: String,
@@ -46,7 +50,7 @@ data class EmulatorFamily(
     val launchConfig: LaunchConfig = LaunchConfig.FileUri,
     val defaultLaunchMethod: LaunchMethod = LaunchMethod.INTENT,
     val downloadUrl: String? = null,
-    val bothScreensHost: BothScreensHost? = null
+    val drawsBothScreens: Boolean = false
 )
 
 /**
@@ -183,6 +187,11 @@ sealed class LaunchConfig {
                     extras = "None",
                     clipData = "None"
                 )
+                action == Intent.ACTION_VIEW && defaultDataBinding == RomBindingFormat.ABSOLUTE_PATH -> BindingDefaults(
+                    data = "Absolute path",
+                    extras = "None",
+                    clipData = "None"
+                )
                 action == Intent.ACTION_VIEW -> BindingDefaults(
                     data = "FileProvider URI",
                     extras = "None",
@@ -192,6 +201,7 @@ sealed class LaunchConfig {
                     val hasDocUri = intentExtras.values.any { it is ExtraValue.DocumentUri }
                     val hasFileUri = intentExtras.values.any { it is ExtraValue.FileUri }
                     val hasFileUriString = intentExtras.values.any { it is ExtraValue.FileUriString }
+                    val hasPathFromBuild = intentExtras.values.any { it is ExtraValue.PathFromBuild }
                     val hasFilePath = intentExtras.values.any { it is ExtraValue.FilePath }
                     val hasAbsPath = useAbsolutePath
 
@@ -199,6 +209,7 @@ sealed class LaunchConfig {
                         hasDocUri -> "Document URI (SAF)"
                         hasFileUri -> "FileProvider URI"
                         hasFileUriString -> "FileProvider URI (string)"
+                        hasPathFromBuild -> "Absolute path (FileProvider URI on older builds)"
                         hasFilePath || hasAbsPath -> "Absolute path"
                         else -> "None"
                     }
@@ -207,6 +218,7 @@ sealed class LaunchConfig {
                             it.value is ExtraValue.FilePath ||
                                 it.value is ExtraValue.FileUri ||
                                 it.value is ExtraValue.FileUriString ||
+                                it.value is ExtraValue.PathFromBuild ||
                                 it.value is ExtraValue.DocumentUri
                         }
                         .map { it.key }
@@ -270,6 +282,23 @@ sealed class LaunchConfig {
         )
     }
 
+    data class Peanuts(
+        val activityClass: String = PeanutsNative.LAUNCH_ACTIVITY,
+        val titleIdExtra: String = PeanutsNative.EXTRA_TITLE_ID,
+        val gameExtra: String = PeanutsNative.EXTRA_GAME
+    ) : LaunchConfig() {
+        override val defaultIntentFlags: Int =
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+        override fun bindingDefaults(emulator: EmulatorDef): BindingDefaults = BindingDefaults(
+            data = "None",
+            extras = "Title ID ($titleIdExtra) or game path ($gameExtra)",
+            clipData = "None",
+            dataLocked = true,
+            extrasLocked = true
+        )
+    }
+
     object BuiltIn : LaunchConfig() {
         override val defaultIntentFlags: Int = Intent.FLAG_ACTIVITY_NEW_TASK
 
@@ -317,7 +346,20 @@ sealed class ExtraValue {
     object Platform : ExtraValue()
     data class Literal(val value: String) : ExtraValue()
     data class BooleanLiteral(val value: Boolean) : ExtraValue()
+
+    /**
+     * A ROM path extra that is the plain absolute path when the installed build number is at least
+     * [minBuild], and a FileProvider URI string below it or when the build cannot be read.
+     */
+    data class PathFromBuild(val minBuild: Int) : ExtraValue()
 }
+
+private val BUILD_NUMBER = Regex("""^\d+\.\d+-(\d+)""")
+
+fun buildNumberOf(versionName: String?): Int? =
+    versionName?.let { BUILD_NUMBER.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+
+const val DUCKSTATION_PLAIN_PATH_MIN_BUILD = 10_000
 
 data class RetroArchCore(
     val id: String,
@@ -340,6 +382,7 @@ object EmulatorRegistry {
 
     const val BUILTIN_PACKAGE = "argosy.builtin.libretro"
     const val BUILTIN_ID = "argosy"
+    const val JOEY64_ID = "joey64"
 
     /** Id older builds sent for the built-in emulator; server rows written by them still carry it. */
     const val LEGACY_BUILTIN_ID = "builtin"
@@ -367,13 +410,14 @@ object EmulatorRegistry {
                 "nes", "snes", "n64", "gc", "wii", "gb", "gbc", "gba", "nds", "3ds",
                 "genesis", "sms", "sg1000", "gg", "scd", "32x",
                 "psx", "psp", "saturn", "dreamcast",
+                "ps2", "ps3", "vita", "wiiu", "xbox360",
                 "tg16", "tgcd", "pcfx", "3do",
                 "atari2600", "atari5200", "atari7800", "atari8bit", "lynx", "jaguar",
                 "ngp", "ngpc", "neogeo", "neogeocd",
                 "msx", "msx2", "coleco",
                 "wonderswan", "wsc", "pokemini", "gameandwatch",
-                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "supergrafx",
-                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "zx", "pc9800",
+                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "model2", "model3", "supergrafx",
+                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "win3x", "win9x", "zx", "pc9800",
                 "pc8800", "amstradcpc", "pico8", "scummvm", "appleii", "mac", "enterprise",
                 "ti83", "j2me", "intellivision", "megaduck", "cdi"
             ),
@@ -389,13 +433,14 @@ object EmulatorRegistry {
                 "nes", "snes", "n64", "gc", "wii", "gb", "gbc", "gba", "nds", "3ds",
                 "genesis", "sms", "sg1000", "gg", "scd", "32x",
                 "psx", "psp", "saturn", "dreamcast",
+                "ps2", "ps3", "vita", "wiiu", "xbox360",
                 "tg16", "tgcd", "pcfx", "3do",
                 "atari2600", "atari5200", "atari7800", "atari8bit", "lynx", "jaguar",
                 "ngp", "ngpc", "neogeo", "neogeocd",
                 "msx", "msx2", "coleco",
                 "wonderswan", "wsc", "pokemini", "gameandwatch",
-                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "supergrafx",
-                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "zx", "pc9800",
+                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "model2", "model3", "supergrafx",
+                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "win3x", "win9x", "zx", "pc9800",
                 "pc8800", "amstradcpc", "pico8", "scummvm", "appleii", "mac", "enterprise",
                 "ti83", "j2me", "intellivision", "megaduck", "cdi"
             ),
@@ -416,8 +461,8 @@ object EmulatorRegistry {
                 "ngp", "ngpc", "neogeo", "neogeocd",
                 "msx", "msx2", "coleco",
                 "wonderswan", "wsc", "pokemini", "gameandwatch",
-                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "supergrafx",
-                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "zx", "pc9800",
+                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "model2", "model3", "supergrafx",
+                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "win3x", "win9x", "zx", "pc9800",
                 "pc8800", "amstradcpc", "pico8", "scummvm", "appleii", "mac", "enterprise",
                 "ti83", "j2me", "intellivision", "megaduck", "cdi"
             ),
@@ -460,6 +505,16 @@ object EmulatorRegistry {
             downloadUrl = "https://play.google.com/store/apps/details?id=com.m64.fx.plus.emulate"
         ),
         EmulatorDef(
+            id = JOEY64_ID,
+            packageName = "com.joeysretro.joey64",
+            displayName = "Joey64",
+            supportedPlatforms = setOf("n64"),
+            launchAction = Intent.ACTION_VIEW,
+            launchConfig = LaunchConfig.FileUri,
+            downloadUrl = "https://github.com/JoeysRetroHandhelds/Joey64/releases",
+            releaseSource = ReleaseSource.GitHub("JoeysRetroHandhelds/Joey64")
+        ),
+        EmulatorDef(
             id = "picpic",
             packageName = "com.sa_moo_rai.picpic",
             displayName = "PicPic",
@@ -477,7 +532,8 @@ object EmulatorRegistry {
             supportedPlatforms = setOf("pico8"),
             launchAction = Intent.ACTION_VIEW,
             launchConfig = LaunchConfig.Custom(
-                activityClass = "com.godot.game.GodotAppLauncher"
+                activityClass = "com.godot.game.GodotAppLauncher",
+                defaultDataBinding = RomBindingFormat.ABSOLUTE_PATH
             ),
             downloadUrl = "https://github.com/Macs75/pico8-android/releases",
             releaseSource = ReleaseSource.GitHub("Macs75/pico8-android")
@@ -530,7 +586,8 @@ object EmulatorRegistry {
                 activityClass = "info.cemu.cemu.emulation.EmulationActivity"
             ),
             downloadUrl = "https://github.com/SSimco/Cemu/releases",
-            releaseSource = ReleaseSource.GitHub("SSimco/Cemu")
+            releaseSource = ReleaseSource.GitHub("SSimco/Cemu"),
+            drawsBothScreens = true
         ),
         // NOTE: Dual-screen fork uses same package name as official Cemu - only one can be installed
         EmulatorDef(
@@ -542,7 +599,8 @@ object EmulatorRegistry {
                 activityClass = "info.cemu.cemu.emulation.EmulationActivity"
             ),
             downloadUrl = "https://github.com/SapphireRhodonite/Cemu/releases",
-            releaseSource = ReleaseSource.GitHub("SapphireRhodonite/Cemu")
+            releaseSource = ReleaseSource.GitHub("SapphireRhodonite/Cemu"),
+            drawsBothScreens = true
         ),
         // NOTE: Original Citra is discontinued - use Azahar or Borked3DS instead
         EmulatorDef(
@@ -582,7 +640,7 @@ object EmulatorRegistry {
             defaultLaunchMethod = LaunchMethod.SHELL,
             downloadUrl = "https://github.com/azahar-emu/azahar/releases",
             releaseSource = ReleaseSource.GitHub("azahar-emu/azahar"),
-            bothScreensHost = BothScreensHost.DEFAULT_DISPLAY
+            drawsBothScreens = true
         ),
         EmulatorDef(
             id = "borked3ds",
@@ -629,6 +687,31 @@ object EmulatorRegistry {
             releaseSource = ReleaseSource.Gitea("https://git.eden-emu.dev", "eden-emu/eden")
         ),
         EmulatorDef(
+            id = "eden_nx2",
+            packageName = "dev.eden.nx2",
+            displayName = "Eden NX2",
+            supportedPlatforms = setOf("switch2"),
+            launchConfig = LaunchConfig.Custom(
+                activityClass = "org.yuzu.yuzu_emu.activities.EmulationActivity",
+            ),
+            defaultLaunchMethod = LaunchMethod.SHELL,
+            downloadUrl = "https://github.com/JaviiDeveloper/eden-nx2-android/releases",
+            releaseSource = ReleaseSource.GitHub("JaviiDeveloper/eden-nx2-android")
+        ),
+        EmulatorDef(
+            id = BananaNative.EMULATOR_ID,
+            packageName = BananaNative.PACKAGE,
+            displayName = "Banana Native",
+            supportedPlatforms = setOf(BananaNative.PLATFORM_SLUG),
+            launchAction = Intent.ACTION_MAIN,
+            launchConfig = LaunchConfig.Custom(
+                activityClass = BananaNative.LAUNCH_ACTIVITY,
+                intentExtras = mapOf(BananaNative.EXTRA_GAME to ExtraValue.FilePath)
+            ),
+            downloadUrl = "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative/releases",
+            releaseSource = ReleaseSource.Gitea("https://git.eden-emu.dev", "Wick3dPhant0m/BananaNative")
+        ),
+        EmulatorDef(
             id = "eden_duo",
             packageName = "dev.igawa6.edenduo",
             displayName = "Eden Duo",
@@ -637,7 +720,19 @@ object EmulatorRegistry {
                 activityClass = "org.yuzu.yuzu_emu.activities.EmulationActivity",
             ),
             defaultLaunchMethod = LaunchMethod.SHELL,
-            downloadUrl = "https://github.com/igawa6/eden-duo/releases"
+            downloadUrl = "https://github.com/igawa6/eden-duo/releases",
+            releaseSource = ReleaseSource.GitHub("igawa6/eden-duo")
+        ),
+        EmulatorDef(
+            id = PeanutsNative.EMULATOR_ID,
+            packageName = PeanutsNative.PACKAGE,
+            displayName = "Peanuts Native",
+            supportedPlatforms = setOf(PeanutsNative.PLATFORM_SLUG),
+            launchAction = Intent.ACTION_MAIN,
+            launchConfig = LaunchConfig.Peanuts(),
+            downloadUrl = "https://github.com/igawa6/peanuts-native/releases",
+            releaseSource = ReleaseSource.GitHub("igawa6/peanuts-native"),
+            drawsBothScreens = true
         ),
         EmulatorDef(
             id = "lemon",
@@ -723,7 +818,7 @@ object EmulatorRegistry {
             ),
             downloadUrl = "https://github.com/SapphireRhodonite/melonDS-android/releases",
             releaseSource = ReleaseSource.GitHub("SapphireRhodonite/melonDS-android"),
-            bothScreensHost = BothScreensHost.LARGEST_DISPLAY
+            drawsBothScreens = true
         ),
         EmulatorDef(
             id = "seedlessds",
@@ -741,15 +836,15 @@ object EmulatorRegistry {
             id = "pokedaisy",
             packageName = "com.pokedaisy.app",
             displayName = "PokeDaisy",
-            supportedPlatforms = setOf("gb", "gbc", "gba", "nds"),
+            supportedPlatforms = setOf("gb", "gbc", "gba", "nds", "3ds"),
             launchAction = Intent.ACTION_MAIN,
             launchConfig = LaunchConfig.Custom(
                 activityClass = "com.pokedaisy.app.LaunchActivity",
                 intentExtras = mapOf("rom" to ExtraValue.FilePath)
             ),
-            downloadUrl = "https://github.com/lidor30/pokedaisy/releases",
-            releaseSource = ReleaseSource.GitHub("lidor30/pokedaisy"),
-            bothScreensHost = BothScreensHost.LARGEST_DISPLAY
+            downloadUrl = "https://pokedaisy.com/releases/",
+            releaseSource = ReleaseSource.ReleaseFeed("https://pokedaisy.com/api/releases/v1/latest.json"),
+            drawsBothScreens = true
         ),
         EmulatorDef(
             id = "pizza_boy_gba",
@@ -759,6 +854,15 @@ object EmulatorRegistry {
             launchAction = Intent.ACTION_MAIN,
             launchConfig = pizzaBoyLaunch("it.dbtecno.pizzaboygba"),
             downloadUrl = "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygba"
+        ),
+        EmulatorDef(
+            id = "pizza_boy_ds",
+            packageName = "com.pizzaemulators.pbds",
+            displayName = "Pizza Boy Double Slice",
+            supportedPlatforms = setOf("nds"),
+            launchAction = Intent.ACTION_MAIN,
+            launchConfig = pizzaBoyLaunch("com.pizzaemulators.pbds"),
+            downloadUrl = "https://play.google.com/store/apps/details?id=com.pizzaemulators.pbds"
         ),
         EmulatorDef(
             id = "pizza_boy_gb",
@@ -818,7 +922,7 @@ object EmulatorRegistry {
             launchConfig = LaunchConfig.Custom(
                 activityClass = "com.github.stenzek.duckstation.EmulationActivity",
                 intentExtras = mapOf(
-                    "bootPath" to ExtraValue.FileUriString,
+                    "bootPath" to ExtraValue.PathFromBuild(DUCKSTATION_PLAIN_PATH_MIN_BUILD),
                     "resumeState" to ExtraValue.BooleanLiteral(false)
                 )
             ),
@@ -1076,7 +1180,8 @@ object EmulatorRegistry {
             packageName = "com.rfandango.haku_x",
             displayName = "hakuX",
             supportedPlatforms = setOf("xbox"),
-            downloadUrl = "https://github.com/rfandango/hakuX/releases"
+            downloadUrl = "https://github.com/rfandango/hakuX/releases",
+            releaseSource = ReleaseSource.GitHub("rfandango/hakuX")
         ),
 
         EmulatorDef(
@@ -1091,6 +1196,7 @@ object EmulatorRegistry {
             ),
             defaultLaunchMethod = LaunchMethod.SHELL,
             downloadUrl = "https://github.com/rfandango/XenDroid/releases",
+            releaseSource = ReleaseSource.GitHub("rfandango/XenDroid"),
             packagePatterns = listOf("xendroid.compose*")
         ),
         EmulatorDef(
@@ -1237,6 +1343,10 @@ object EmulatorRegistry {
 
     fun isKnownPackage(packageName: String): Boolean = getByPackage(packageName) != null
 
+    fun isAdHoc(def: EmulatorDef): Boolean = def.id.startsWith(ADHOC_ID_PREFIX)
+
+    private const val ADHOC_ID_PREFIX = "adhoc_"
+
     /**
      * Synthesize an [EmulatorDef] for an ad-hoc app binding. The `id` is deterministic per
      * package so [EmulatorLaunchArgsEntity] overrides persist across restarts.
@@ -1246,7 +1356,7 @@ object EmulatorRegistry {
         displayName: String,
         platformSlug: String
     ): EmulatorDef = EmulatorDef(
-        id = "adhoc_$packageName",
+        id = "$ADHOC_ID_PREFIX$packageName",
         packageName = packageName,
         displayName = displayName,
         supportedPlatforms = setOf(platformSlug),
@@ -1274,17 +1384,18 @@ object EmulatorRegistry {
         ),
         "vita" to listOf("vita3k-zx", "vita3k", "vita3k-plus"),
         "n64" to listOf(
-            BUILTIN_ID, "mupen64plus_fz", "mupen64plus_fz_pro", "retroarch", "retroarch_64", "retroarch_32"
+            BUILTIN_ID, JOEY64_ID, "mupen64plus_fz", "mupen64plus_fz_pro", "retroarch", "retroarch_64", "retroarch_32"
         ),
-        "nds" to listOf(BUILTIN_ID, "drastic", "seedlessds", "melonds", "melondualds", "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"),
+        "nds" to listOf(BUILTIN_ID, "drastic", "seedlessds", "melonds", "melondualds", "pizza_boy_ds", "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"),
         "3ds" to listOf(
             BUILTIN_ID, "azahar", "citra_mmj", "borked3ds", "citra",
-            "retroarch", "retroarch_64", "retroarch_32"
+            "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"
         ),
         "gc" to listOf(BUILTIN_ID, "dolphin", "dolphin_handheld", "dolphin_cs", "retroarch", "retroarch_64", "retroarch_32"),
         "wii" to listOf(BUILTIN_ID, "dolphin", "dolphin_handheld", "dolphin_cs", "retroarch", "retroarch_64", "retroarch_32"),
         "wiiu" to listOf("cemu", "cemu_dualscreen"),
-        "switch" to listOf("eden", "eden_duo", "lemon", "citron", "sudachi", "ryujinx", "yuzu", "strato", "skyline"),
+        "switch" to listOf("eden", "eden_duo", PeanutsNative.EMULATOR_ID, "lemon", "citron", "sudachi", "ryujinx", "yuzu", "strato", "skyline"),
+        "switch2" to listOf("eden_nx2", BananaNative.EMULATOR_ID),
         "gba" to listOf(BUILTIN_ID, "pizza_boy_gba_pro", "pizza_boy_gba", "linkboy", "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"),
         "gb" to listOf(BUILTIN_ID, "pizza_boy_gb_pro", "pizza_boy_gb", "linkboy", "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"),
         "gbc" to listOf(BUILTIN_ID, "pizza_boy_gb_pro", "pizza_boy_gb", "linkboy", "retroarch", "retroarch_64", "retroarch_32", "pokedaisy"),
@@ -1306,8 +1417,12 @@ object EmulatorRegistry {
         "cps1" to listOf(BUILTIN_ID, "fbalpha", "retroarch", "retroarch_64", "retroarch_32"),
         "cps2" to listOf(BUILTIN_ID, "fbalpha", "retroarch", "retroarch_64", "retroarch_32"),
         "cps3" to listOf(BUILTIN_ID, "fbalpha", "retroarch", "retroarch_64", "retroarch_32"),
+        "model2" to listOf("retroarch", "retroarch_64", "retroarch_32"),
+        "model3" to listOf("retroarch", "retroarch_64", "retroarch_32"),
         "neogeo" to listOf(BUILTIN_ID, "fbalpha", "retroarch", "retroarch_64", "retroarch_32"),
         "dos" to listOf(BUILTIN_ID, "magic_dosbox", "dosbox_turbo"),
+        "win3x" to listOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32"),
+        "win9x" to listOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32"),
         "scummvm" to listOf(BUILTIN_ID, "scummvm", "retroarch", "retroarch_64", "retroarch_32"),
         "ps3" to listOf("armsx3", "armsx3_play", "aps3e"),
         "atari2600" to listOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32"),
@@ -1381,7 +1496,11 @@ object EmulatorRegistry {
         "cps1" to "fbneo",
         "cps2" to "fbneo",
         "cps3" to "fbneo",
+        "model2" to "mamearcade",
+        "model3" to "supermodel",
         "dos" to "dosbox_pure",
+        "win3x" to "dosbox_pure",
+        "win9x" to "dosbox_pure",
         "msx" to "bluemsx",
         "msx2" to "bluemsx",
         "wonderswan" to "mednafen_wswan",
@@ -1398,51 +1517,60 @@ object EmulatorRegistry {
     fun getRetroArchCorePatterns(): Map<String, List<String>> = retroArchCorePatterns
 
     private val retroArchCorePatterns: Map<String, List<String>> = mapOf(
-        "nes" to listOf("fceumm", "nestopia", "quicknes", "mesen"),
-        "snes" to listOf("snes9x", "bsnes", "mesen"),
+        "nes" to listOf("fceumm", "nestopia", "quicknes", "mesen", "mesen2"),
+        "snes" to listOf("snes9x", "bsnes", "mesen", "mesen2"),
         "n64" to listOf("mupen64plus_next_gles3", "mupen64plus_next_gles2", "parallel_n64"),
         "gc" to listOf("dolphin"),
         "ngc" to listOf("dolphin"),
         "wii" to listOf("dolphin"),
-        "gb" to listOf("gambatte", "mgba", "sameboy", "gearboy", "tgbdual"),
-        "gbc" to listOf("gambatte", "mgba", "sameboy", "gearboy", "tgbdual"),
-        "gba" to listOf("mgba", "vbam", "gpsp"),
-        "nds" to listOf("melondsds", "melonds", "desmume"),
-        "3ds" to listOf("citra"),
+        "gb" to listOf("gambatte", "mgba", "sameboy", "gearboy", "tgbdual", "armgba", "mesen2", "gba_ds"),
+        "gbc" to listOf("gambatte", "mgba", "sameboy", "gearboy", "tgbdual", "armgba", "mesen2", "gba_ds"),
+        "gba" to listOf("mgba", "vbam", "gpsp", "armgba", "mesen2", "skyemu", "gba_ds"),
+        "nds" to listOf("melondsds", "melonds", "desmume", "noods", "skyemu"),
+        "3ds" to listOf("citra", "panda3ds", "citra2018"),
+        "ps2" to listOf("pcsx2", "play", "armsx2"),
+        "ps3" to listOf("rpcs3"),
+        "vita" to listOf("vita3k"),
+        "wiiu" to listOf("cemu"),
+        "xbox360" to listOf("xenia_edge"),
         "genesis" to listOf("genesis_plus_gx", "picodrive"),
-        "sms" to listOf("genesis_plus_gx", "picodrive", "gearsystem"),
+        "sms" to listOf("genesis_plus_gx", "picodrive", "gearsystem", "mesen2"),
         "sg1000" to listOf("genesis_plus_gx", "gearsystem", "bluemsx"),
-        "gg" to listOf("genesis_plus_gx", "gearsystem"),
+        "gg" to listOf("genesis_plus_gx", "gearsystem", "mesen2"),
         "scd" to listOf("genesis_plus_gx", "picodrive"),
         "32x" to listOf("picodrive"),
         "psx" to listOf("pcsx_rearmed", "swanstation", "mednafen_psx"),
         "psp" to listOf("ppsspp"),
-        "saturn" to listOf("yabasanshiro", "yabause", "mednafen_saturn"),
+        "saturn" to listOf("yabasanshiro", "yabause", "mednafen_saturn", "ymir"),
         "dreamcast" to listOf("flycast"),
         "dc" to listOf("flycast"),
-        "tg16" to listOf("mednafen_pce"),
-        "tgcd" to listOf("mednafen_pce"),
+        "tg16" to listOf("mednafen_pce", "geargrafx", "mesen2"),
+        "tgcd" to listOf("mednafen_pce", "geargrafx", "mesen2"),
         "pcfx" to listOf("mednafen_pcfx"),
         "3do" to listOf("opera"),
         "atari2600" to listOf("stella"),
         "atari5200" to listOf("atari800", "a5200"),
         "atari7800" to listOf("prosystem"),
         "jaguar" to listOf("virtualjaguar"),
-        "lynx" to listOf("handy", "mednafen_lynx"),
+        "lynx" to listOf("handy", "mednafen_lynx", "gearlynx"),
         "ngp" to listOf("mednafen_ngp"),
         "ngpc" to listOf("mednafen_ngp"),
-        "neogeo" to listOf("fbneo", "fbalpha"),
-        "neogeocd" to listOf("neocd", "fbneo"),
-        "supergrafx" to listOf("mednafen_supergrafx"),
-        "arcade" to listOf("fbneo", "mame", "fbalpha"),
+        "neogeo" to listOf("fbneo", "fbalpha", "geolith"),
+        "neogeocd" to listOf("neocd", "fbneo", "geolith"),
+        "supergrafx" to listOf("mednafen_supergrafx", "geargrafx"),
+        "arcade" to listOf("fbneo", "mame", "mamearcade", "mame2003_plus", "mame2010", "fbalpha", "fbalpha2012"),
         "fbneo" to listOf("fbneo", "fbalpha"),
-        "mame" to listOf("mame", "mame2003_plus", "mame2010"),
+        "mame" to listOf("mame", "mamearcade", "mame2003_plus", "mame2010", "fbneo"),
         "cps1" to listOf("fbneo", "fbalpha2012_cps1"),
         "cps2" to listOf("fbneo", "fbalpha2012_cps2"),
         "cps3" to listOf("fbneo", "fbalpha2012_cps3"),
+        "model2" to listOf("mamearcade"),
+        "model3" to listOf("supermodel"),
         "amstradcpc" to listOf("cap32", "crocods"),
         "dos" to listOf("dosbox_pure", "dosbox_core", "dosbox_svn"),
         "windows" to listOf("dosbox_pure", "dosbox_core"),
+        "win3x" to listOf("dosbox_pure", "dosbox_core"),
+        "win9x" to listOf("dosbox_pure", "dosbox_core"),
         "c128" to listOf("vice_x128"),
         "plus4" to listOf("vice_xplus4"),
         "cpet" to listOf("vice_xpet"),
@@ -1456,8 +1584,8 @@ object EmulatorRegistry {
         "pc8800" to listOf("quasi88"),
         "msx" to listOf("bluemsx", "fmsx"),
         "msx2" to listOf("bluemsx", "fmsx"),
-        "wonderswan" to listOf("mednafen_wswan"),
-        "wsc" to listOf("mednafen_wswan"),
+        "wonderswan" to listOf("mednafen_wswan", "mesen2"),
+        "wsc" to listOf("mednafen_wswan", "mesen2"),
         "pokemini" to listOf("pokemini"),
         "gameandwatch" to listOf("gw", "mamemess"),
         "pico8" to listOf("retro8"),
@@ -1473,14 +1601,16 @@ object EmulatorRegistry {
             RetroArchCore("fceumm", "FCEUmm"),
             RetroArchCore("nestopia", "Nestopia"),
             RetroArchCore("mesen", "Mesen"),
-            RetroArchCore("quicknes", "QuickNES")
+            RetroArchCore("quicknes", "QuickNES"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "snes" to listOf(
             RetroArchCore("snes9x", "Snes9x"),
             RetroArchCore("snes9x2010", "Snes9x 2010"),
             RetroArchCore("bsnes", "bsnes"),
             RetroArchCore("bsnes2014_accuracy", "bsnes 2014 Accuracy"),
-            RetroArchCore("mesen-s", "Mesen-S")
+            RetroArchCore("mesen-s", "Mesen-S"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "n64" to listOf(
             RetroArchCore("mupen64plus_next_gles3", "Mupen64Plus-Next (GLES3)"),
@@ -1492,29 +1622,60 @@ object EmulatorRegistry {
             RetroArchCore("mgba", "mGBA"),
             RetroArchCore("sameboy", "SameBoy"),
             RetroArchCore("gearboy", "Gearboy"),
-            RetroArchCore("tgbdual", "TGB Dual")
+            RetroArchCore("tgbdual", "TGB Dual"),
+            RetroArchCore("armgba", "armGBA"),
+            RetroArchCore("mesen2", "MesenCE"),
+            RetroArchCore("gba_ds", "GBA DS")
         ),
         "gbc" to listOf(
             RetroArchCore("gambatte", "Gambatte"),
             RetroArchCore("mgba", "mGBA"),
             RetroArchCore("sameboy", "SameBoy"),
             RetroArchCore("gearboy", "Gearboy"),
-            RetroArchCore("tgbdual", "TGB Dual")
+            RetroArchCore("tgbdual", "TGB Dual"),
+            RetroArchCore("armgba", "armGBA"),
+            RetroArchCore("mesen2", "MesenCE"),
+            RetroArchCore("gba_ds", "GBA DS")
         ),
         "gba" to listOf(
             RetroArchCore("mgba", "mGBA"),
             RetroArchCore("vba_next", "VBA Next"),
             RetroArchCore("vbam", "VBA-M"),
-            RetroArchCore("gpsp", "gpSP")
+            RetroArchCore("gpsp", "gpSP"),
+            RetroArchCore("armgba", "armGBA"),
+            RetroArchCore("mesen2", "MesenCE"),
+            RetroArchCore("skyemu", "SkyEmu"),
+            RetroArchCore("gba_ds", "GBA DS")
         ),
         "nds" to listOf(
             RetroArchCore("melondsds", "melonDS DS"),
             RetroArchCore("melonds", "melonDS"),
             RetroArchCore("desmume", "DeSmuME"),
             RetroArchCore("desmume2015", "DeSmuME 2015"),
+            RetroArchCore("noods", "NooDS"),
+            RetroArchCore("skyemu", "SkyEmu")
         ),
         "3ds" to listOf(
-            RetroArchCore("citra", "Citra")
+            RetroArchCore("citra", "Citra"),
+            RetroArchCore("panda3ds", "Panda3DS"),
+            RetroArchCore("citra2018", "Citra 2018")
+        ),
+        "ps2" to listOf(
+            RetroArchCore("pcsx2", "LRPS2"),
+            RetroArchCore("play", "Play!"),
+            RetroArchCore("armsx2", "ARMSX2")
+        ),
+        "ps3" to listOf(
+            RetroArchCore("rpcs3", "RPCS3")
+        ),
+        "vita" to listOf(
+            RetroArchCore("vita3k", "Vita3K")
+        ),
+        "wiiu" to listOf(
+            RetroArchCore("cemu", "Cemu")
+        ),
+        "xbox360" to listOf(
+            RetroArchCore("xenia_edge", "Xenia Edge")
         ),
         "gc" to listOf(
             RetroArchCore("dolphin", "Dolphin")
@@ -1529,7 +1690,8 @@ object EmulatorRegistry {
         "sms" to listOf(
             RetroArchCore("genesis_plus_gx", "Genesis Plus GX"),
             RetroArchCore("picodrive", "PicoDrive"),
-            RetroArchCore("gearsystem", "Gearsystem")
+            RetroArchCore("gearsystem", "Gearsystem"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "sg1000" to listOf(
             RetroArchCore("genesis_plus_gx", "Genesis Plus GX"),
@@ -1538,7 +1700,8 @@ object EmulatorRegistry {
         ),
         "gg" to listOf(
             RetroArchCore("genesis_plus_gx", "Genesis Plus GX"),
-            RetroArchCore("gearsystem", "Gearsystem")
+            RetroArchCore("gearsystem", "Gearsystem"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "scd" to listOf(
             RetroArchCore("genesis_plus_gx", "Genesis Plus GX"),
@@ -1559,7 +1722,8 @@ object EmulatorRegistry {
         "saturn" to listOf(
             RetroArchCore("yabasanshiro", "YabaSanshiro"),
             RetroArchCore("yabause", "Yabause"),
-            RetroArchCore("mednafen_saturn", "Beetle Saturn")
+            RetroArchCore("mednafen_saturn", "Beetle Saturn"),
+            RetroArchCore("ymir", "Emir")
         ),
         "dreamcast" to listOf(
             RetroArchCore("flycast", "Flycast")
@@ -1569,11 +1733,15 @@ object EmulatorRegistry {
         ),
         "tg16" to listOf(
             RetroArchCore("mednafen_pce_fast", "Beetle PCE Fast"),
-            RetroArchCore("mednafen_pce", "Beetle PCE")
+            RetroArchCore("mednafen_pce", "Beetle PCE"),
+            RetroArchCore("geargrafx", "Geargrafx"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "tgcd" to listOf(
             RetroArchCore("mednafen_pce_fast", "Beetle PCE Fast"),
-            RetroArchCore("mednafen_pce", "Beetle PCE")
+            RetroArchCore("mednafen_pce", "Beetle PCE"),
+            RetroArchCore("geargrafx", "Geargrafx"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "pcfx" to listOf(
             RetroArchCore("mednafen_pcfx", "Beetle PC-FX")
@@ -1599,7 +1767,8 @@ object EmulatorRegistry {
         ),
         "lynx" to listOf(
             RetroArchCore("handy", "Handy"),
-            RetroArchCore("mednafen_lynx", "Beetle Lynx")
+            RetroArchCore("mednafen_lynx", "Beetle Lynx"),
+            RetroArchCore("gearlynx", "Gearlynx")
         ),
         "ngp" to listOf(
             RetroArchCore("mednafen_ngp", "Beetle NeoPop")
@@ -1609,20 +1778,31 @@ object EmulatorRegistry {
         ),
         "neogeo" to listOf(
             RetroArchCore("fbneo", "FinalBurn Neo"),
-            RetroArchCore("fbalpha2012_neogeo", "FB Alpha 2012 Neo Geo")
+            RetroArchCore("fbalpha2012_neogeo", "FB Alpha 2012 Neo Geo"),
+            RetroArchCore("geolith", "Geolith")
         ),
         "neogeocd" to listOf(
             RetroArchCore("neocd", "NeoCD"),
-            RetroArchCore("fbneo", "FinalBurn Neo")
+            RetroArchCore("fbneo", "FinalBurn Neo"),
+            RetroArchCore("geolith", "Geolith")
         ),
         "supergrafx" to listOf(
-            RetroArchCore("mednafen_supergrafx", "Beetle SuperGrafx")
+            RetroArchCore("mednafen_supergrafx", "Beetle SuperGrafx"),
+            RetroArchCore("geargrafx", "Geargrafx")
         ),
         "amstradcpc" to listOf(
             RetroArchCore("cap32", "Caprice32"),
             RetroArchCore("crocods", "CrocoDS")
         ),
         "windows" to listOf(
+            RetroArchCore("dosbox_pure", "DOSBox-pure"),
+            RetroArchCore("dosbox_core", "DOSBox-core")
+        ),
+        "win3x" to listOf(
+            RetroArchCore("dosbox_pure", "DOSBox-pure"),
+            RetroArchCore("dosbox_core", "DOSBox-core")
+        ),
+        "win9x" to listOf(
             RetroArchCore("dosbox_pure", "DOSBox-pure"),
             RetroArchCore("dosbox_core", "DOSBox-core")
         ),
@@ -1661,6 +1841,7 @@ object EmulatorRegistry {
         ),
         "arcade" to listOf(
             RetroArchCore("fbneo", "FinalBurn Neo"),
+            RetroArchCore("mamearcade", "MAME (Git)"),
             RetroArchCore("mame2003_plus", "MAME 2003-Plus"),
             RetroArchCore("mame2010", "MAME 2010 (0.139)"),
             RetroArchCore("fbalpha2012", "FB Alpha 2012")
@@ -1671,7 +1852,12 @@ object EmulatorRegistry {
         ),
         "mame" to listOf(
             RetroArchCore("mame2003_plus", "MAME 2003-Plus"),
-            RetroArchCore("mame2010", "MAME 2010 (0.139)")
+            RetroArchCore("mamearcade", "MAME (Git)"),
+            RetroArchCore("mame2010", "MAME 2010 (0.139)"),
+            RetroArchCore("fbneo", "FinalBurn Neo")
+        ),
+        "model2" to listOf(
+            RetroArchCore("mamearcade", "MAME (Git)")
         ),
         "cps1" to listOf(
             RetroArchCore("fbneo", "FinalBurn Neo"),
@@ -1685,6 +1871,9 @@ object EmulatorRegistry {
             RetroArchCore("fbneo", "FinalBurn Neo"),
             RetroArchCore("fbalpha2012_cps3", "FB Alpha 2012 CPS-3")
         ),
+        "model3" to listOf(
+            RetroArchCore("supermodel", "Supermodel")
+        ),
         "msx" to listOf(
             RetroArchCore("bluemsx", "blueMSX"),
             RetroArchCore("fmsx", "fMSX")
@@ -1694,10 +1883,12 @@ object EmulatorRegistry {
             RetroArchCore("fmsx", "fMSX")
         ),
         "wonderswan" to listOf(
-            RetroArchCore("mednafen_wswan", "Beetle WonderSwan")
+            RetroArchCore("mednafen_wswan", "Beetle WonderSwan"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "wsc" to listOf(
-            RetroArchCore("mednafen_wswan", "Beetle WonderSwan")
+            RetroArchCore("mednafen_wswan", "Beetle WonderSwan"),
+            RetroArchCore("mesen2", "MesenCE")
         ),
         "pokemini" to listOf(
             RetroArchCore("pokemini", "PokeMini")
@@ -1784,6 +1975,8 @@ object EmulatorRegistry {
         "mupen64plus_next_gles2" to "Mupen64Plus-Next",
         "parallel_n64" to "ParaLLEl N64",
         "tgbdual" to "TGB Dual",
+        "armgba" to "armGBA",
+        "gba_ds" to "GBA DS",
         "vba_next" to "VBA Next",
         "vbam" to "VBA-M",
         "desmume2015" to "DeSmuME 2015",
@@ -1810,6 +2003,8 @@ object EmulatorRegistry {
         "fbalpha2012_cps1" to "FB Alpha 2012 CPS-1",
         "fbalpha2012_cps2" to "FB Alpha 2012 CPS-2",
         "fbalpha2012_cps3" to "FB Alpha 2012 CPS-3",
+        "supermodel" to "Supermodel",
+        "mamearcade" to "MAME",
         "mame2003_plus" to "MAME 2003-Plus",
         "mame2010" to "MAME 2010 (0.139)",
         "cap32" to "Caprice32",
@@ -1817,31 +2012,61 @@ object EmulatorRegistry {
         "vice_x64sc" to "VICE x64sc",
         "vice_xvic" to "VICE xvic",
         "virtualjaguar" to "Virtual Jaguar",
-        "np2kai" to "Neko Project II Kai"
+        "np2kai" to "Neko Project II Kai",
+        "mesen2" to "MesenCE",
+        "citra2018" to "Citra 2018",
+        "ymir" to "Emir",
+        "pcsx2" to "LRPS2",
+        "play" to "Play!",
+        "xenia_edge" to "Xenia Edge"
     )
 
     /**
      * On-disk save/state folder name RetroArch uses for a core when sort-into-folders is on: the
      * libretro `corename`, which is decoupled from the core id used for config/server identity.
      * Falls back to the id for cores whose folder differs by no more than case (case-insensitive FS).
+     * Upstream sources for each entry: docs/save-id-to-path.md.
      */
     fun getRetroArchSaveDirName(coreId: String): String =
         retroArchSaveDirByCore[coreId] ?: coreId
+
+    private val retroArchSideloadedCores = setOf("gba_ds")
+
+    /**
+     * Whether RetroArch's core downloader lacks [coreId], so the player installs it from
+     * RetroArch's downloads folder through Load Core > Install or Restore a Core.
+     */
+    fun isSideloadedRetroArchCore(coreId: String): Boolean = coreId in retroArchSideloadedCores
+
+    private val retroArchCoresWithoutSaveSync = setOf(
+        "mesen2", "skyemu", "noods", "panda3ds", "citra2018", "ymir", "geolith",
+        "pcsx2", "play", "armsx2", "rpcs3", "vita3k", "cemu", "xenia_edge"
+    )
+
+    /**
+     * Whether Argosy syncs saves for a RetroArch core. False for cores whose save location is not
+     * verified (docs/save-id-to-path.md).
+     */
+    fun retroArchCoreSyncsSaves(coreId: String): Boolean = coreId !in retroArchCoresWithoutSaveSync
 
     private val libretroHostEmulators = setOf(BUILTIN_ID, "retroarch", "retroarch_64", "retroarch_32")
 
     /**
      * Server-side save emulator label: for libretro hosts (built-in + RetroArch) the libretro core
-     * slug, matching RomM's EmulatorJS naming. Other emulators keep their own id.
+     * slug, matching RomM's EmulatorJS naming. Joey64 runs a Mupen64Plus-Next fork that reads and
+     * writes that core's saves, so it shares the core's label. Other emulators keep their own id.
      */
     fun toServerEmulator(emulatorId: String, coreId: String?): String {
+        if (emulatorId == JOEY64_ID) return MUPEN64PLUS_NEXT
         if (emulatorId !in libretroHostEmulators) return emulatorId
         val core = coreId ?: return emulatorId
         return when (core) {
-            "mupen64plus_next_gles2", "mupen64plus_next_gles3" -> "mupen64plus_next"
+            "mupen64plus_next_gles2", "mupen64plus_next_gles3" -> MUPEN64PLUS_NEXT
             else -> core
         }
     }
+
+    private const val MUPEN64PLUS_NEXT = "mupen64plus_next"
 
     private val emulatorFamilies = listOf(
         EmulatorFamily(
@@ -1884,14 +2109,19 @@ object EmulatorRegistry {
         EmulatorFamily(
             baseId = "azahar",
             displayNamePrefix = "Azahar",
-            packagePatterns = listOf("org.azahar_emu.*", "io.github.lime3ds.*", "io.github.azahar_emu.*"),
+            packagePatterns = listOf(
+                "org.azahar_emu.*",
+                "io.github.lime3ds.*",
+                "io.github.azahar_emu.*",
+                "io.github.rfandango.azahar*"
+            ),
             supportedPlatforms = setOf("3ds"),
             launchConfig = LaunchConfig.Custom(
                 activityClass = "org.citra.citra_emu.activities.EmulationActivity",
                 intentExtras = mapOf("SelectedGame" to ExtraValue.FilePath)
             ),
             downloadUrl = "https://github.com/azahar-emu/azahar/releases",
-            bothScreensHost = BothScreensHost.DEFAULT_DISPLAY
+            drawsBothScreens = true
         ),
         EmulatorFamily(
             baseId = "borked3ds",
@@ -2010,7 +2240,7 @@ object EmulatorRegistry {
             launchConfig = LaunchConfig.Custom(
                 activityClass = "com.github.stenzek.duckstation.EmulationActivity",
                 intentExtras = mapOf(
-                    "bootPath" to ExtraValue.FileUriString,
+                    "bootPath" to ExtraValue.PathFromBuild(DUCKSTATION_PLAIN_PATH_MIN_BUILD),
                     "resumeState" to ExtraValue.BooleanLiteral(false)
                 )
             ),
@@ -2051,8 +2281,8 @@ object EmulatorRegistry {
                 "ngp", "ngpc", "neogeo", "neogeocd",
                 "msx", "msx2", "coleco",
                 "wonderswan", "wsc", "pokemini", "gameandwatch",
-                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "supergrafx",
-                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "zx", "pc9800",
+                "arcade", "fbneo", "mame", "cps1", "cps2", "cps3", "model2", "model3", "supergrafx",
+                "c64", "c128", "plus4", "cpet", "vic20", "amiga", "dos", "windows", "win3x", "win9x", "zx", "pc9800",
                 "pc8800", "amstradcpc", "pico8", "scummvm", "appleii", "mac", "enterprise",
                 "ti83", "j2me", "intellivision", "megaduck", "cdi"
             ),
@@ -2156,7 +2386,7 @@ object EmulatorRegistry {
             launchConfig = family.launchConfig,
             defaultLaunchMethod = family.defaultLaunchMethod,
             downloadUrl = family.downloadUrl,
-            bothScreensHost = family.bothScreensHost
+            drawsBothScreens = family.drawsBothScreens
         )
     }
 }

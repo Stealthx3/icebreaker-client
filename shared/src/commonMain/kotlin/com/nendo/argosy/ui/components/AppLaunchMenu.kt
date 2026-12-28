@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.nendo.argosy.res.stringResource
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.platform.image.AsyncImage
@@ -47,6 +48,8 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.coil.AppIconData
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.focusLabelFor
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.util.clickableNoFocus
 
 private val APP_DRAWER_MAX_HEIGHT =
@@ -77,7 +80,7 @@ fun AppLaunchMenuRow(number: Int, isFocused: Boolean, onClick: () -> Unit) {
     val accent = LocalArgosyTheme.current.focusAccent
     val background = if (isFocused) accent.copy(alpha = 0.15f) else Color.Transparent
     val content = if (isFocused) {
-        lerp(accent, Color.White, 0.45f)
+        LocalArgosyTheme.current.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -150,15 +153,16 @@ fun AppMenuItemRow(
         isFocused -> theme.focusAccent.copy(alpha = 0.15f)
         else -> Color.Transparent
     }
+    val dangerFocusLabel = theme.focusLabelFor(theme.destructive, backgroundColor.compositeOver(theme.surfaceElevated))
     val contentColor = when {
-        isFocused && isDangerous -> lerp(theme.destructive, Color.White, 0.45f)
-        isFocused -> lerp(theme.focusAccent, Color.White, 0.45f)
+        isFocused && isDangerous -> dangerFocusLabel
+        isFocused -> theme.focusLabel
         isDangerous -> theme.destructive
         else -> MaterialTheme.colorScheme.onSurface
     }
     val iconColor = when {
-        isFocused && isDangerous -> lerp(theme.destructive, Color.White, 0.45f)
-        isFocused -> lerp(theme.focusAccent, Color.White, 0.45f)
+        isFocused && isDangerous -> dangerFocusLabel
+        isFocused -> theme.focusLabel
         isDangerous -> theme.destructive
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -220,8 +224,9 @@ fun CompanionAppDrawer(
     onDismiss: () -> Unit
 ) {
     val listState = rememberLazyListState()
+    val reduced = reducedMotion()
     LaunchedEffect(focusIndex) {
-        if (focusIndex in apps.indices) listState.animateScrollToItemCentered(focusIndex)
+        if (focusIndex in apps.indices) listState.animateScrollToItemCentered(focusIndex, reduced)
     }
     CenteredModal(title = stringResource(R.string.dual_companion_app_drawer_title), onDismiss = onDismiss) {
         LazyColumn(
@@ -251,7 +256,7 @@ private fun AppDrawerRow(
     val accent = LocalArgosyTheme.current.focusAccent
     val background = if (isFocused) accent.copy(alpha = 0.15f) else Color.Transparent
     val content = if (isFocused) {
-        lerp(accent, Color.White, 0.45f)
+        LocalArgosyTheme.current.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }

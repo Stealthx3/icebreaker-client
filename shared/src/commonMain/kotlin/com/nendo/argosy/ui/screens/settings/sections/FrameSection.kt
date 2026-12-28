@@ -221,13 +221,10 @@ private fun FrameListItem(
     modifier: Modifier = Modifier
 ) {
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val backgroundColor = when {
-        isFocused -> focusAccent.copy(alpha = 0.15f)
-        isSelected -> MaterialTheme.colorScheme.surfaceVariant
-        else -> Color.Transparent
-    }
+    val backgroundColor = if (isFocused) focusAccent.copy(alpha = 0.15f) else Color.Transparent
     val contentColor = when {
-        isFocused -> lerp(focusAccent, Color.White, 0.45f)
+        isFocused -> LocalArgosyTheme.current.focusLabel
+        isSelected -> LocalArgosyTheme.current.accentInk
         else -> MaterialTheme.colorScheme.onSurface
     }
 

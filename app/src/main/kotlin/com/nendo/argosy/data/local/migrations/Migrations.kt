@@ -2,6 +2,7 @@ package com.nendo.argosy.data.local.migrations
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.nendo.argosy.data.local.entity.MusicDownloadEntity
 import com.nendo.argosy.util.SearchNormalizer
 
 object Migration_1_2 : Migration(1, 2) {
@@ -4328,6 +4329,389 @@ object Migration_221_222 : Migration(221, 222) {
         db.execSQL("ALTER TABLE `game_screenshots_new` RENAME TO `game_screenshots`")
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_game_screenshots_gameId` ON `game_screenshots` (`gameId`)"
+        )
+    }
+}
+
+object Migration_222_223 : Migration(222, 223) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `resumeValidator` TEXT")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `responseTotalBytes` INTEGER")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `validatedBytes` INTEGER")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `retryAttempt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `nextRetryAt` INTEGER")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `requestKey` TEXT")
+        db.execSQL("ALTER TABLE `download_queue` ADD COLUMN `representationChecksum` TEXT")
+    }
+}
+
+object Migration_223_224 : Migration(223, 224) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `games` ADD COLUMN `videoNormalizedPath` TEXT")
+    }
+}
+
+object Migration_224_225 : Migration(224, 225) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `home_tiles` ADD COLUMN `parentTileId` INTEGER")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_home_tiles_parentTileId` ON `home_tiles` (`parentTileId`)"
+        )
+    }
+}
+
+object Migration_225_226 : Migration(225, 226) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `managed_installers` ADD COLUMN `includePrereleases` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
+object Migration_226_227 : Migration(226, 227) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `save_sync` ADD COLUMN `localIdentityHash` TEXT")
+    }
+}
+
+object Migration_227_228 : Migration(227, 228) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `platform_libretro_settings` ADD COLUMN `audioLatencyMs` INTEGER")
+    }
+}
+
+object Migration_228_229 : Migration(228, 229) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `play_sessions` ADD COLUMN `foldedIntoTotal` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+object Migration_229_230 : Migration(229, 230) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_downloads` (" +
+                "`trackKey` TEXT NOT NULL, `source` TEXT NOT NULL, `trackId` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT, `album` TEXT, `albumId` TEXT, " +
+                "`trackNumber` INTEGER, `durationSec` INTEGER, `year` INTEGER, `genre` TEXT, " +
+                "`artCacheKey` TEXT, `artLocalPath` TEXT, `filePath` TEXT, `status` TEXT NOT NULL, " +
+                "`sizeBytes` INTEGER, `downloadedAt` INTEGER, PRIMARY KEY(`trackKey`))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_music_downloads_source_albumId` " +
+                "ON `music_downloads` (`source`, `albumId`)"
+        )
+    }
+}
+
+object Migration_230_231 : Migration(230, 231) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `romm_music_tracks` (" +
+                "`ownerUserId` INTEGER NOT NULL, `romFileId` INTEGER NOT NULL, `romId` INTEGER NOT NULL, " +
+                "`title` TEXT, `artist` TEXT, `album` TEXT, `genre` TEXT, `year` INTEGER, " +
+                "`track` INTEGER, `disc` INTEGER, `durationSeconds` REAL, `gameName` TEXT, " +
+                "`platformId` INTEGER NOT NULL, `platformSlug` TEXT NOT NULL, `platformName` TEXT NOT NULL, " +
+                "`streamUrl` TEXT NOT NULL, `coverUrl` TEXT, `gameCoverUrl` TEXT, " +
+                "PRIMARY KEY(`ownerUserId`, `romFileId`))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_romm_music_tracks_ownerUserId_romId` " +
+                "ON `romm_music_tracks` (`ownerUserId`, `romId`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `romm_music_index_state` (" +
+                "`ownerUserId` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, `trackCount` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`ownerUserId`))"
+        )
+    }
+}
+
+object Migration_231_232 : Migration(231, 232) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_game_contexts` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerKey` INTEGER NOT NULL, " +
+                "`gameId` INTEGER NOT NULL, `sessionStartTime` INTEGER NOT NULL, `gameKey` TEXT NOT NULL, " +
+                "`rommId` INTEGER, `igdbId` INTEGER, `platformSlug` TEXT NOT NULL, `gameTitle` TEXT NOT NULL, " +
+                "`emulatorPackage` TEXT NOT NULL, `isBuiltIn` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_music_game_contexts_ownerKey_gameId_sessionStartTime` " +
+                "ON `music_game_contexts` (`ownerKey`, `gameId`, `sessionStartTime`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_game_context_tags` (" +
+                "`contextId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `tagKey` TEXT NOT NULL, " +
+                "`ownerKey` INTEGER NOT NULL, `label` TEXT NOT NULL, " +
+                "PRIMARY KEY(`contextId`, `kind`, `tagKey`), " +
+                "FOREIGN KEY(`contextId`) REFERENCES `music_game_contexts`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_music_game_context_tags_ownerKey_kind_tagKey` " +
+                "ON `music_game_context_tags` (`ownerKey`, `kind`, `tagKey`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_listens` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerKey` INTEGER NOT NULL, " +
+                "`startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `localDay` INTEGER NOT NULL, " +
+                "`listenedMs` INTEGER NOT NULL, `endPositionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                "`counted` INTEGER NOT NULL, `endReason` TEXT, `source` TEXT NOT NULL, " +
+                "`sourceAccountKey` TEXT NOT NULL, `sourceTrackId` TEXT NOT NULL, `trackKey` TEXT NOT NULL, " +
+                "`recordingKey` TEXT, `albumKey` TEXT, `selectionId` TEXT, `romId` INTEGER, `romFileId` INTEGER, " +
+                "`isrc` TEXT, `title` TEXT NOT NULL, `artistCredit` TEXT, `albumTitle` TEXT, " +
+                "`trackGameTitle` TEXT, `contextId` INTEGER, `scrobbleState` TEXT NOT NULL, `scrobbledAt` INTEGER, " +
+                "FOREIGN KEY(`contextId`) REFERENCES `music_game_contexts`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE SET NULL )"
+        )
+        listOf(
+            "ownerKey_startedAt" to "`ownerKey`, `startedAt`",
+            "ownerKey_trackKey" to "`ownerKey`, `trackKey`",
+            "ownerKey_albumKey" to "`ownerKey`, `albumKey`",
+            "ownerKey_localDay" to "`ownerKey`, `localDay`",
+            "ownerKey_scrobbleState" to "`ownerKey`, `scrobbleState`",
+            "contextId" to "`contextId`"
+        ).forEach { (suffix, columns) ->
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_music_listens_$suffix` ON `music_listens` ($columns)")
+        }
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_listen_artists` (" +
+                "`listenId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `ownerKey` INTEGER NOT NULL, " +
+                "`artistKey` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "PRIMARY KEY(`listenId`, `position`), " +
+                "FOREIGN KEY(`listenId`) REFERENCES `music_listens`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_music_listen_artists_ownerKey_artistKey` " +
+                "ON `music_listen_artists` (`ownerKey`, `artistKey`)"
+        )
+    }
+}
+
+object Migration_232_233 : Migration(232, 233) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_playlist_orders` (" +
+                "`ownerKey` INTEGER NOT NULL, `playlistName` TEXT NOT NULL, `entries` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`ownerKey`, `playlistName`))"
+        )
+    }
+}
+
+object Migration_233_234 : Migration(233, 234) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `game_art` ADD COLUMN `changeSeq` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_art_changeSeq` ON `game_art` (`changeSeq`)")
+        GameArtChangeTriggers.create(db)
+        db.execSQL("ALTER TABLE `games` ADD COLUMN `changeSeq` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_games_changeSeq` ON `games` (`changeSeq`)")
+        GameChangeTriggers.create(db)
+    }
+}
+
+/**
+ * Scopes `music_downloads` to the server that issued each track key and records the RomM user who
+ * downloaded it. RomM rows are attributed to the active account and its server; other rows, and
+ * RomM rows on a device with no active account, keep the unscoped server key for
+ * [com.nendo.argosy.data.music.library.MusicDownloadScopeReader] to adopt at runtime.
+ */
+object Migration_234_235 : Migration(234, 235) {
+    private const val ROMM_SOURCE = "romm"
+    private const val CARRIED_COLUMNS = "`trackKey`, `source`, `trackId`, `title`, `artist`, `album`, " +
+        "`albumId`, `trackNumber`, `durationSec`, `year`, `genre`, `artCacheKey`, `artLocalPath`, " +
+        "`filePath`, `status`, `sizeBytes`, `downloadedAt`"
+
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val active = db.query(
+            "SELECT `rommUserId`, `baseUrl` FROM `romm_accounts` WHERE `isActive` = 1 LIMIT 1"
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) to cursor.getString(1) else null }
+        val ownerKey = active?.first ?: 0L
+        val rommServerKey = MusicDownloadEntity.serverKeyOf(ROMM_SOURCE, active?.second)
+            ?: MusicDownloadEntity.UNSCOPED_SERVER_KEY
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_downloads_new` (" +
+                "`trackKey` TEXT NOT NULL, `serverKey` TEXT NOT NULL, `ownerKey` INTEGER NOT NULL, " +
+                "`source` TEXT NOT NULL, `trackId` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT, `album` TEXT, `albumId` TEXT, " +
+                "`trackNumber` INTEGER, `durationSec` INTEGER, `year` INTEGER, `genre` TEXT, " +
+                "`artCacheKey` TEXT, `artLocalPath` TEXT, `filePath` TEXT, `status` TEXT NOT NULL, " +
+                "`sizeBytes` INTEGER, `downloadedAt` INTEGER, PRIMARY KEY(`serverKey`, `trackKey`))"
+        )
+        db.execSQL(
+            "INSERT INTO `music_downloads_new` ($CARRIED_COLUMNS, `serverKey`, `ownerKey`) " +
+                "SELECT $CARRIED_COLUMNS, " +
+                "CASE WHEN `source` = '$ROMM_SOURCE' THEN ? ELSE '${MusicDownloadEntity.UNSCOPED_SERVER_KEY}' END, ? " +
+                "FROM `music_downloads`",
+            arrayOf<Any>(rommServerKey, ownerKey)
+        )
+        db.execSQL("DROP TABLE `music_downloads`")
+        db.execSQL("ALTER TABLE `music_downloads_new` RENAME TO `music_downloads`")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_music_downloads_source_albumId` " +
+                "ON `music_downloads` (`source`, `albumId`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_music_downloads_ownerKey` ON `music_downloads` (`ownerKey`)"
+        )
+    }
+}
+
+/**
+ * Clears the cached cart features of every Game Boy and Game Boy Color game so the next scan
+ * records the Pokemon scratch-RAM bits Sigil now reads, which take that RAM out of the save
+ * identity. A game keeping its old features would hash the same save two ways.
+ */
+object Migration_235_236 : Migration(235, 236) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE `games` SET `saveFeatures` = NULL WHERE `platformSlug` IN " +
+                "('gb', 'gbc', 'gameboy', 'game_boy', 'game-boy', 'gameboycolor', 'game_boy_color', 'game-boy-color')"
+        )
+    }
+}
+
+object Migration_236_237 : Migration(236, 237) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `games` ADD COLUMN `playableInPeanuts` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * Gives grid pages a grid kind, a section start line, a blur and a dim, and re-keys their unique
+ * index on all four keys so scrolling-grid sections sit beside pages. Gives tiles a fill-row flag.
+ */
+object Migration_237_238 : Migration(237, 238) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `gridKind` TEXT NOT NULL DEFAULT 'PAGED'")
+        db.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `startLine` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `blurPercent` INTEGER")
+        db.execSQL("ALTER TABLE `home_grid_pages` ADD COLUMN `dimPercent` INTEGER")
+        db.execSQL("DROP INDEX IF EXISTS `index_home_grid_pages_ownerUserId_sortOrder`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_home_grid_pages_ownerUserId_gridKind_sortOrder_startLine` " +
+                "ON `home_grid_pages` (`ownerUserId`, `gridKind`, `sortOrder`, `startLine`)"
+        )
+        db.execSQL("ALTER TABLE `home_tiles` ADD COLUMN `fillRow` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * Gives games a nullable local metadata state. Every existing row reads null, not a local game.
+ */
+object Migration_238_239 : Migration(238, 239) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `games` ADD COLUMN `metadataState` INTEGER")
+    }
+}
+
+object Migration_239_240 : Migration(239, 240) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `firmware` ADD COLUMN `isLocal` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+object Migration_240_241 : Migration(240, 241) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `romm_steam_games` (" +
+                "`rommId` INTEGER NOT NULL, `steamAppId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                "`rommPlatformId` INTEGER NOT NULL, `lastBackupChangeNumber` INTEGER, " +
+                "PRIMARY KEY(`rommId`))"
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_romm_steam_games_steamAppId` " +
+                "ON `romm_steam_games` (`steamAppId`)"
+        )
+    }
+}
+
+object Migration_241_242 : Migration(241, 242) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `performance_profiles` (" +
+                "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `board` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, " +
+                "`cpuMaxKhz` TEXT NOT NULL, `gpuMaxHz` INTEGER NOT NULL, `performanceMode` TEXT, " +
+                "`fanMode` INTEGER, `fanDuty` INTEGER, `refreshRateHz` INTEGER, `targetFps` INTEGER, " +
+                "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `performance_profile_assignments` (" +
+                "`tier` TEXT NOT NULL, `scopeKey` TEXT NOT NULL, `profileId` TEXT NOT NULL, " +
+                "PRIMARY KEY(`tier`, `scopeKey`))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_performance_profile_assignments_profileId` " +
+                "ON `performance_profile_assignments` (`profileId`)"
+        )
+    }
+}
+
+object Migration_242_243 : Migration(242, 243) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE platforms ADD COLUMN decompressNsw INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
+/**
+ * Keys `romm_steam_games` by owner. Existing rows move to the active RomM account, or to the
+ * only account when none is active; with no account, or several and none active, they are
+ * dropped. Drops `performance_profiles.targetFps`, keeping every row.
+ */
+object Migration_243_244 : Migration(243, 244) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `romm_steam_games_new` (" +
+                "`ownerUserId` INTEGER NOT NULL, `rommId` INTEGER NOT NULL, `steamAppId` INTEGER NOT NULL, " +
+                "`name` TEXT NOT NULL, `rommPlatformId` INTEGER NOT NULL, `lastBackupChangeNumber` INTEGER, " +
+                "PRIMARY KEY(`ownerUserId`, `rommId`))"
+        )
+        db.execSQL(
+            "INSERT INTO `romm_steam_games_new` " +
+                "(`ownerUserId`, `rommId`, `steamAppId`, `name`, `rommPlatformId`, `lastBackupChangeNumber`) " +
+                "SELECT a.`rommUserId`, g.`rommId`, g.`steamAppId`, g.`name`, g.`rommPlatformId`, " +
+                "g.`lastBackupChangeNumber` FROM `romm_steam_games` g " +
+                "JOIN (SELECT `rommUserId` FROM `romm_accounts` " +
+                "WHERE `isActive` = 1 OR (SELECT COUNT(*) FROM `romm_accounts`) = 1 " +
+                "ORDER BY `isActive` DESC LIMIT 1) a"
+        )
+        db.execSQL("DROP TABLE `romm_steam_games`")
+        db.execSQL("ALTER TABLE `romm_steam_games_new` RENAME TO `romm_steam_games`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_romm_steam_games_ownerUserId_steamAppId` " +
+                "ON `romm_steam_games` (`ownerUserId`, `steamAppId`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `performance_profiles_new` (" +
+                "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `board` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, " +
+                "`cpuMaxKhz` TEXT NOT NULL, `gpuMaxHz` INTEGER NOT NULL, `performanceMode` TEXT, " +
+                "`fanMode` INTEGER, `fanDuty` INTEGER, `refreshRateHz` INTEGER, " +
+                "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "INSERT INTO `performance_profiles_new` " +
+                "(`id`, `name`, `board`, `deviceModel`, `cpuMaxKhz`, `gpuMaxHz`, `performanceMode`, " +
+                "`fanMode`, `fanDuty`, `refreshRateHz`, `createdAt`) " +
+                "SELECT `id`, `name`, `board`, `deviceModel`, `cpuMaxKhz`, `gpuMaxHz`, `performanceMode`, " +
+                "`fanMode`, `fanDuty`, `refreshRateHz`, `createdAt` FROM `performance_profiles`"
+        )
+        db.execSQL("DROP TABLE `performance_profiles`")
+        db.execSQL("ALTER TABLE `performance_profiles_new` RENAME TO `performance_profiles`")
+    }
+}
+
+/**
+ * Adds a profile's Auto target and the per-game Auto tuning table.
+ */
+object Migration_244_245 : Migration(244, 245) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `performance_profiles` ADD COLUMN `autoTargetFps` INTEGER")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `auto_tuning_games` (" +
+                "`gameId` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `targetFps` INTEGER NOT NULL, " +
+                "`board` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `ceilingKey` TEXT, `memory` TEXT, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`gameId`))"
         )
     }
 }

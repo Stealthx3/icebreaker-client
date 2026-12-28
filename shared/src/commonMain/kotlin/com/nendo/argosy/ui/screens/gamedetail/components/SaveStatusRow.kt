@@ -58,6 +58,7 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.repository.SaveSyncApiClient
 import com.nendo.argosy.data.local.entity.SaveSyncEntity
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.util.formatRelativeTimeVerbose
 import java.time.Instant
 
@@ -175,7 +176,7 @@ internal val SaveSyncStatus.icon: ImageVector
 
 @Composable
 private fun SaveSyncStatus.color() = when (this) {
-    SaveSyncStatus.SYNCED -> MaterialTheme.colorScheme.primary
+    SaveSyncStatus.SYNCED -> LocalArgosyTheme.current.accentInk
     SaveSyncStatus.LOCAL_NEWER -> LocalLauncherTheme.current.semanticColors.warning
     SaveSyncStatus.SERVER_NEWER -> LocalLauncherTheme.current.semanticColors.warning
     SaveSyncStatus.LOCAL_ONLY -> MaterialTheme.colorScheme.onSurfaceVariant

@@ -10,5 +10,8 @@ data class MenuLayoutState(
     val hasSaveSync: Boolean = false,
     val hasRelated: Boolean = false,
     val hasPerGameSettings: Boolean = false,
-    val hasDocuments: Boolean = false
+    val hasDocuments: Boolean = false,
+    val isRunning: Boolean = false,
+    val moveTargetCount: Int = 0,
+    val stream: com.nendo.argosy.ui.screens.stream.StreamOffer? = null
 )

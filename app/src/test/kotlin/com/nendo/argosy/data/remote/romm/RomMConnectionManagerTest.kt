@@ -13,12 +13,15 @@ import io.mockk.mockk
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -28,6 +31,8 @@ class RomMConnectionManagerTest {
     private val heartbeats = AtomicInteger()
 
     private val preferences: UserPreferencesRepository = mockk(relaxed = true)
+    private val apiFactory: RomMApiFactory = mockk()
+    private val createdUrls = mutableListOf<String>()
 
     private fun manager(
         serverVersion: String = "5.4.0",
@@ -39,9 +44,12 @@ class RomMConnectionManagerTest {
         every { preferences.preferences } returns flowOf(stored)
         coEvery { preferences.getRommSnapshotSupport(any()) } returns null
         coEvery { preferences.getRommSnapshotSupport("romm.local") } returns rememberedSnapshots
-        val apiFactory: RomMApiFactory = mockk()
-        every { apiFactory.create(any(), any(), any()) } returns api
+        every { apiFactory.create(any(), any(), any()) } answers {
+            createdUrls += firstArg<String>()
+            api
+        }
         every { apiFactory.reachability } returns mockk(relaxed = true)
+        every { apiFactory.requestedClientCertificate(any()) } returns false
         coEvery { api.heartbeat() } coAnswers {
             heartbeats.incrementAndGet()
             delay(HEARTBEAT_DELAY_MS)
@@ -49,7 +57,7 @@ class RomMConnectionManagerTest {
             Response.success(
                 RomMHeartbeatResponse(
                     system = RomMSystem(version = serverVersion),
-                    saveSync = RomMSaveSyncFeatures(snapshots = snapshots)
+                    saveSync = if (snapshots) RomMSaveSyncFeatures(snapshotRetention = 10) else null
                 )
             )
         }
@@ -61,6 +69,7 @@ class RomMConnectionManagerTest {
         )
         val saveSyncRepository: SaveSyncRepository = mockk(relaxed = true)
         val accountRepository: RomMAccountRepository = mockk(relaxed = true)
+        every { accountRepository.observeActiveAccount() } returns flowOf(null)
         val biosRepository: BiosRepository = mockk(relaxed = true)
         val context = mockk<Context>(relaxed = true)
         every { context.getSystemService(Context.CONNECTIVITY_SERVICE) } returns
@@ -93,6 +102,62 @@ class RomMConnectionManagerTest {
 
         assertTrue("connect: $result", result is RomMResult.Success)
         assertEquals("device-1", manager.deviceIdState.value)
+    }
+
+    @Test
+    fun `a client certificate rejection over https survives the plain http fallback`() = runBlocking {
+        val manager = manager()
+        val tlsApi: RomMApi = mockk(relaxed = true)
+        coEvery { tlsApi.heartbeat() } throws javax.net.ssl.SSLHandshakeException(
+            "error:10000074:SSL routines:OPENSSL_internal:TLSV1_ALERT_CERTIFICATE_REQUIRED"
+        )
+        coEvery { api.heartbeat() } returns Response.error(
+            400,
+            "The plain HTTP request was sent to HTTPS port".toResponseBody()
+        )
+        every { apiFactory.create(match { it.startsWith("https://") }, any(), any()) } answers {
+            createdUrls += firstArg<String>()
+            tlsApi
+        }
+
+        val result = manager.connect("romm.example:8443")
+
+        assertEquals(RomMErrorKind.CLIENT_CERTIFICATE_REQUIRED, (result as RomMResult.Error).kind)
+        assertEquals(listOf("https://romm.example:8443/", "http://romm.example:8443/"), createdUrls)
+    }
+
+    @Test
+    fun `a stored server that does not answer reads as configured offline`() = runBlocking {
+        val manager = manager(stored = storedAccount(), reachable = false)
+
+        manager.initialize()
+
+        val state = withTimeout(SERVER_STATE_TIMEOUT_MS) {
+            manager.serverState.first { it != ServerState.NOT_CONFIGURED }
+        }
+        assertEquals(ServerState.CONFIGURED_OFFLINE, state)
+    }
+
+    @Test
+    fun `a stored server that answers reads as online`() = runBlocking {
+        val manager = manager(stored = storedAccount())
+
+        manager.initialize()
+
+        val state = withTimeout(SERVER_STATE_TIMEOUT_MS) {
+            manager.serverState.first { it == ServerState.ONLINE }
+        }
+        assertEquals(ServerState.ONLINE, state)
+    }
+
+    @Test
+    fun `no stored server stays not configured`() = runBlocking {
+        val manager = manager()
+
+        manager.initialize()
+        delay(HEARTBEAT_DELAY_MS)
+
+        assertEquals(ServerState.NOT_CONFIGURED, manager.serverState.value)
     }
 
     @Test
@@ -174,5 +239,6 @@ class RomMConnectionManagerTest {
 
     private companion object {
         const val HEARTBEAT_DELAY_MS = 50L
+        const val SERVER_STATE_TIMEOUT_MS = 2_000L
     }
 }

@@ -60,9 +60,13 @@
     <string name="dual_dashboard_rail_settings">Settings</string>
     <!-- Rail entry that saves and closes the game. Verb. Keep very short. -->
     <string name="dual_dashboard_rail_quit">Quit</string>
+    <string name="dual_dashboard_exit_return">Return to Argosy</string>
+    <string name="dual_dashboard_exit_title">Leave the game?</string>
+    <string name="dual_dashboard_exit_message">Return to Argosy leaves the game running in the background. Close game stops it, and anything not saved in the game is lost.</string>
+    <string name="dual_dashboard_exit_message_return_only">The game keeps running in the background while you are in Argosy.</string>
+    <string name="dual_dashboard_exit_close">Close game</string>
     <!-- What the quit entry reads after the first tap, while it waits for a second. Instruction
          addressed to the user. Keep very short. -->
-    <string name="dual_dashboard_rail_quit_confirm">Tap again</string>
     <!-- Page the manual was left open at, beside its rail entry. %1$d is the page number. -->
     <string name="dual_dashboard_rail_page">p. %1$d</string>
     <!-- How much of the walkthrough has been read, beside its rail entry. %1$d is a percentage. -->
@@ -85,6 +89,8 @@
     <string name="dual_dashboard_state_latest">Latest</string>
     <!-- Total play time beside the save status. %1$s is a duration such as "12h 4m". -->
     <string name="dual_dashboard_total_play">%1$s total</string>
+    <!-- Time played this sitting, below the total. %1$s is a duration such as "1h 12m" or "12m 30s". -->
+    <string name="dual_dashboard_session_play">%1$s this session</string>
     <!-- Detail on the manual card: reopening resumes at this page. %1$d is the page number. -->
     <string name="dual_dashboard_manual_resume">Continue at page %1$d</string>
     <!-- Detail on the walkthrough card. %1$d is a percentage of the text read. -->
@@ -565,9 +571,6 @@
     <string name="dual_library_grid_active_filters_label">Filters:</string>
     <!-- Heading in place of the library grid when it holds nothing. -->
     <string name="dual_library_grid_empty_title">No games yet</string>
-    <!-- Body under that heading when no filter is on. "Rom Manager" is the name of the server
-         product and stays untranslated; "Settings" names Argosy's own settings screen. -->
-    <string name="dual_library_grid_empty_body">Sync your library from Rom Manager in Settings</string>
     <!-- Body under that heading when filters emptied the grid. %1$s names the filters: one
          filter's own value such as "Playable" or a search term in quotes, or a count such as
          "3 filters", assembled elsewhere and not translated here. -->
@@ -993,6 +996,15 @@
     <string name="dual_showcase_progress_main">%1$s of %2$s main story</string>
     <!-- On the presentation screen, how long the player has played. %1$s is a duration such as "27h". -->
     <string name="dual_showcase_played">%1$s played</string>
+    <!-- On the presentation screen, under the title of a game still running in the background.
+         Adjective: the game is running. -->
+    <string name="dual_showcase_running">Running</string>
+    <!-- Same line for a game an external emulator holds. %1$s is the emulator's name. -->
+    <string name="dual_showcase_running_in">Running in %1$s</string>
+    <!-- Same line while the running game saves before it closes. Verb in progress. -->
+    <string name="dual_showcase_saving">Saving</string>
+    <!-- Same line with this run's play time. %1$s is a duration such as "1h 12m". -->
+    <string name="dual_showcase_running_with_time">Running %1$s</string>
     <!-- Header of the progress card on the presentation screen's journal layout. -->
     <string name="dual_showcase_journey_header">Your journey</string>
     <!-- Right side of that card: how long the main story takes, e.g. "Main story 13h". -->

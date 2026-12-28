@@ -27,11 +27,14 @@ data class DisplayPreferences(
     val showStatusClock: Boolean = true,
     val showStatusBattery: Boolean = true,
     val showStatusNetwork: Boolean = false,
+    val compactStatusBar: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val primaryColor: Int? = null,
     val secondaryColor: Int? = null,
     val tertiaryColor: Int? = null,
     val surfaceTintBleed: Int = 0,
+    val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.AUTO,
+    val surfaceMaterialStrength: Int = ComponentDefaults.SurfaceMaterial.strengthDefault,
     val backdropEnabled: Boolean = false,
     val backdropPreset: BackdropPreset = BackdropPreset.DOTS,
     val backdropCellSize: Int = ComponentDefaults.SurfaceBackdrop.cellSizeDefaultDp,
@@ -63,6 +66,7 @@ data class DisplayPreferences(
     val libraryDefaultRegions: Set<String> = emptySet(),
     val libraryDefaultPlayers: com.nendo.argosy.domain.model.PlayerCountBucket? = null,
     val uiScale: Int = 100,
+    val reduceAnimations: Boolean = false,
     val gripReserveMode: GripReserveMode = GripReserveMode.OFF,
     val gripReservePercent: Int = 35,
     val gripAutoControllers: com.nendo.argosy.domain.model.GripAutoControllers =
@@ -109,7 +113,7 @@ data class DisplayPreferences(
     val defaultView: DefaultView = DefaultView.HOME,
     val videoWallpaperEnabled: Boolean = false,
     val videoWallpaperDelaySeconds: Int = 3,
-    val videoWallpaperMuted: Boolean = false,
+    val videoWallpaperMuted: Boolean = ComponentDefaults.Background.videoWallpaperMuted,
     val ambientLedEnabled: Boolean = false,
     val ambientLedBrightness: Int = 100,
     val ambientLedAudioBrightness: Boolean = true,
@@ -157,11 +161,14 @@ class DisplayPreferencesRepository @Inject constructor(
         val SHOW_STATUS_CLOCK = booleanPreferencesKey("show_status_clock")
         val SHOW_STATUS_BATTERY = booleanPreferencesKey("show_status_battery")
         val SHOW_STATUS_NETWORK = booleanPreferencesKey("show_status_network")
+        val COMPACT_STATUS_BAR = booleanPreferencesKey("compact_status_bar")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val PRIMARY_COLOR = intPreferencesKey("primary_color")
         val SECONDARY_COLOR = intPreferencesKey("secondary_color")
         val TERTIARY_COLOR = intPreferencesKey("tertiary_color")
         val SURFACE_TINT_BLEED = intPreferencesKey("surface_tint_bleed")
+        val SURFACE_MATERIAL = stringPreferencesKey("surface_material")
+        val SURFACE_MATERIAL_STRENGTH = intPreferencesKey("surface_material_strength")
         val BACKDROP_ENABLED = booleanPreferencesKey("backdrop_enabled")
         val BACKDROP_PRESET = stringPreferencesKey("backdrop_preset")
         val BACKDROP_CELL_SIZE = intPreferencesKey("backdrop_cell_size")
@@ -194,6 +201,7 @@ class DisplayPreferencesRepository @Inject constructor(
         val LIBRARY_DEFAULT_REGIONS = stringSetPreferencesKey("library_default_regions")
         val LIBRARY_DEFAULT_PLAYERS = stringPreferencesKey("library_default_players")
         val UI_SCALE = intPreferencesKey("ui_scale")
+        val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
         val GRIP_RESERVE_ENABLED = booleanPreferencesKey("grip_reserve_enabled")
         val GRIP_RESERVE_PERCENT = intPreferencesKey("grip_reserve_percent")
         val BACKGROUND_BLUR = intPreferencesKey("background_blur")
@@ -274,12 +282,17 @@ class DisplayPreferencesRepository @Inject constructor(
             showStatusClock = prefs[Keys.SHOW_STATUS_CLOCK] ?: true,
             showStatusBattery = prefs[Keys.SHOW_STATUS_BATTERY] ?: true,
             showStatusNetwork = prefs[Keys.SHOW_STATUS_NETWORK] ?: false,
+            compactStatusBar = prefs[Keys.COMPACT_STATUS_BAR] ?: false,
             themeMode = prefs[Keys.THEME_MODE]?.let(ThemeMode::fromString)
                 ?: if (PlatformFeatures.darkThemeByDefault) ThemeMode.DARK else ThemeMode.SYSTEM,
             primaryColor = prefs[Keys.PRIMARY_COLOR],
             secondaryColor = prefs[Keys.SECONDARY_COLOR],
             tertiaryColor = prefs[Keys.TERTIARY_COLOR],
             surfaceTintBleed = prefs[Keys.SURFACE_TINT_BLEED] ?: 0,
+            surfaceMaterial = SurfaceMaterial.fromString(prefs[Keys.SURFACE_MATERIAL]),
+            surfaceMaterialStrength = clampSurfaceMaterialStrength(
+                prefs[Keys.SURFACE_MATERIAL_STRENGTH] ?: ComponentDefaults.SurfaceMaterial.strengthDefault
+            ),
             backdropEnabled = prefs[Keys.BACKDROP_ENABLED] ?: false,
             backdropPreset = BackdropPreset.fromString(prefs[Keys.BACKDROP_PRESET]),
             backdropCellSize = prefs[Keys.BACKDROP_CELL_SIZE] ?: ComponentDefaults.SurfaceBackdrop.cellSizeDefaultDp,
@@ -313,6 +326,7 @@ class DisplayPreferencesRepository @Inject constructor(
                 prefs[Keys.LIBRARY_DEFAULT_PLAYERS]
             ),
             uiScale = prefs[Keys.UI_SCALE] ?: 100,
+            reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
             gripReserveMode = readGripReserveMode(prefs),
             gripReservePercent = (prefs[Keys.GRIP_RESERVE_PERCENT] ?: 35).coerceIn(10, 40),
             gripAutoControllers = readGripAutoControllers(prefs),
@@ -364,7 +378,7 @@ class DisplayPreferencesRepository @Inject constructor(
             defaultView = DefaultView.fromString(prefs[Keys.DEFAULT_VIEW]),
             videoWallpaperEnabled = prefs[Keys.VIDEO_WALLPAPER_ENABLED] ?: false,
             videoWallpaperDelaySeconds = prefs[Keys.VIDEO_WALLPAPER_DELAY_SECONDS] ?: 3,
-            videoWallpaperMuted = prefs[Keys.VIDEO_WALLPAPER_MUTED] ?: false,
+            videoWallpaperMuted = prefs[Keys.VIDEO_WALLPAPER_MUTED] ?: ComponentDefaults.Background.videoWallpaperMuted,
             ambientLedEnabled = prefs[Keys.AMBIENT_LED_ENABLED] ?: false,
             ambientLedBrightness = prefs[Keys.AMBIENT_LED_BRIGHTNESS] ?: 100,
             ambientLedAudioBrightness = prefs[Keys.AMBIENT_LED_AUDIO_BRIGHTNESS] ?: true,
@@ -414,6 +428,10 @@ class DisplayPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.SHOW_STATUS_NETWORK] = show }
     }
 
+    suspend fun setCompactStatusBar(compact: Boolean) {
+        dataStore.edit { it[Keys.COMPACT_STATUS_BAR] = compact }
+    }
+
     suspend fun setCustomColors(primary: Int?, secondary: Int?, tertiary: Int?) {
         dataStore.edit { prefs ->
             if (primary != null) prefs[Keys.PRIMARY_COLOR] = primary else prefs.remove(Keys.PRIMARY_COLOR)
@@ -431,6 +449,14 @@ class DisplayPreferencesRepository @Inject constructor(
 
     suspend fun setSurfaceTintBleed(bleed: Int) {
         dataStore.edit { it[Keys.SURFACE_TINT_BLEED] = bleed.coerceIn(0, 100) }
+    }
+
+    suspend fun setSurfaceMaterial(material: SurfaceMaterial) {
+        dataStore.edit { it[Keys.SURFACE_MATERIAL] = material.name }
+    }
+
+    suspend fun setSurfaceMaterialStrength(strength: Int) {
+        dataStore.edit { it[Keys.SURFACE_MATERIAL_STRENGTH] = clampSurfaceMaterialStrength(strength) }
     }
 
     suspend fun setBackdropEnabled(enabled: Boolean) {
@@ -594,6 +620,10 @@ class DisplayPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.UI_SCALE] = scale.coerceIn(50, 150) }
     }
 
+    suspend fun setReduceAnimations(enabled: Boolean) {
+        dataStore.edit { it[Keys.REDUCE_ANIMATIONS] = enabled }
+    }
+
     suspend fun setGripReserveEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.GRIP_RESERVE_ENABLED] = enabled }
     }
@@ -631,6 +661,15 @@ class DisplayPreferencesRepository @Inject constructor(
 
     suspend fun setHomeLayout(settings: com.nendo.argosy.domain.model.HomeLayoutSettings) {
         dataStore.edit { it[Keys.HOME_LAYOUT_CONFIG] = settings.toJson() }
+    }
+
+    /**
+     * Writes [settings] only when no home layout is stored yet, in the same edit that checks.
+     */
+    suspend fun setHomeLayoutIfAbsent(settings: com.nendo.argosy.domain.model.HomeLayoutSettings) {
+        dataStore.edit { prefs ->
+            if (Keys.HOME_LAYOUT_CONFIG !in prefs) prefs[Keys.HOME_LAYOUT_CONFIG] = settings.toJson()
+        }
     }
 
     suspend fun setPresentationStyle(style: com.nendo.argosy.domain.model.PresentationStyle) {

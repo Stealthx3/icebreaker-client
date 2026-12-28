@@ -117,11 +117,12 @@ lands on the wrapper, not the gates.
 
 ```bash
 grep -n "isHardcoreMode()" app/src/main/kotlin/com/nendo/argosy/libretro/HotkeyDispatcher.kt
-grep -n "disabled in Hardcore mode" app/src/main/kotlin/com/nendo/argosy/libretro/HotkeyDispatcher.kt
+grep -n "_hardcore_title" app/src/main/kotlin/com/nendo/argosy/libretro/HotkeyDispatcher.kt
 ```
 
-Expect three `isHardcoreMode()` gates and toasts "Save states disabled in
-Hardcore mode" (x2) and "Rewind disabled in Hardcore mode".
+Expect three `isHardcoreMode()` gates and three in-game notices: "Save states
+off / Hardcore mode" (quick save and quick load) and "Rewind off / Hardcore
+mode" (`ingame_hotkey_*_hardcore_*` in `res/values/strings_ingame.xml`).
 
 Belt-and-suspenders: LibretroActivity never allocates the rewind buffer in
 hardcore (grep `rewindEnabled && !hardcoreMode`), and `checkStateSupport()`
@@ -391,7 +392,17 @@ grep -n "SyncType.ACHIEVEMENT" app/src/main/kotlin/com/nendo/argosy/data/sync/Sy
   go together only when the hash is known (the hash is passed only when the
   session's game id came from hash verification), and `l` carries the rcheevos
   version (`RAApi.RCHEEVOS_VERSION`). Awards send `forHardcoreMode`; the periodic
-  `sendHeartbeat` carries no mode. Unlocks are stored split
+  `sendHeartbeat` carries no mode.
+- **Hardcore acceptance gate**: `RAHardcorePolicy.ACCEPTS_ARGOSY_HARDCORE`
+  (`data/remote/ra/RAHardcorePolicy.kt`) is false while RetroAchievements has not
+  approved Argosy's hardcore. `RetroAchievementsSessionManager` (its
+  `raAcceptsHardcore` parameter and `submitsHardcore`) then sends `h=0` on
+  startsession and every award, arms against the softcore unlock set, and records
+  unlocks locally as softcore. `sessionMode` still reaches HARDCORE, so every
+  on-device rule, the save `isHardcore` tag and the HARDCORE badge are unchanged.
+  The play options modal (`playOptionsHardcoreNoticeRes`) and the RA settings Play
+  Mode row (`raPlayModeSubtitleRes`) show a notice off the same constant. Approval
+  is the one-line flip to true, which also removes both notices. Unlocks are stored split
   (`markUnlockedHardcore` vs `markUnlocked`) and social/LED surfaces receive
   `isHardcore`.
 - **Unlock validation hash (upstream-exact, do not "simplify")**:
@@ -477,8 +488,8 @@ Run when hardcore logic changed. Log tag anchors:
 
 ### Blocking in-session (hardcore)
 1. In-game menu shows no Quick Save / Quick Load / Manage States rows.
-2. Quick-save hotkey -> toast "Save states disabled in Hardcore mode";
-   quick-load likewise; rewind hotkey -> "Rewind disabled in Hardcore mode".
+2. Quick-save hotkey -> notice "Save states off / Hardcore mode";
+   quick-load likewise; rewind hotkey -> "Rewind off / Hardcore mode".
 3. No Cheats row; cheats previously enabled for the game are not applied.
 4. Exit the game: no auto-save state written; relaunch does not auto-restore
    a state.

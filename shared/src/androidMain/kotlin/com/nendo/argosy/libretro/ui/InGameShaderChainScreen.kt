@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -21,6 +22,9 @@ import com.nendo.argosy.shared.R
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.libretro.shader.ShaderChainManager
 import com.nendo.argosy.ui.components.FooterBar
+import com.nendo.argosy.ui.components.FooterHost
+import com.nendo.argosy.ui.components.FooterHostController
+import com.nendo.argosy.ui.components.LocalFooterHost
 import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.liftedReorderHints
 import com.nendo.argosy.ui.input.InputHandler
@@ -39,45 +43,37 @@ fun InGameShaderChainScreen(
                        else Color.White.copy(alpha = 0.5f)
 
     val currentOnDismiss = rememberUpdatedState(onDismiss)
+    val pickerFooter = remember { FooterHostController() }
 
     val inputHandler = remember {
         object : InputHandler {
             private val stack get() = manager.shaderStack
+            private val picker get() = manager.pickerInputHandler.takeIf { stack.showShaderPicker }
 
             override fun onUp(): InputResult {
-                when {
-                    stack.isReordering -> Unit
-                    stack.showShaderPicker -> manager.moveShaderPickerFocus(-1)
-                    else -> manager.moveShaderParamFocus(-1)
-                }
+                picker?.let { return it.onUp() }
+                if (!stack.isReordering) manager.moveShaderParamFocus(-1)
                 return InputResult.HANDLED
             }
 
             override fun onDown(): InputResult {
-                when {
-                    stack.isReordering -> Unit
-                    stack.showShaderPicker -> manager.moveShaderPickerFocus(1)
-                    else -> manager.moveShaderParamFocus(1)
-                }
+                picker?.let { return it.onDown() }
+                if (!stack.isReordering) manager.moveShaderParamFocus(1)
                 return InputResult.HANDLED
             }
 
-            override fun onLeft(): InputResult = when {
-                stack.isReordering -> moveHeld(-1)
-                stack.showShaderPicker -> InputResult.HANDLED
-                else -> {
-                    manager.adjustShaderParam(-1)
-                    InputResult.HANDLED
-                }
+            override fun onLeft(): InputResult {
+                picker?.let { return it.onLeft() }
+                if (stack.isReordering) return moveHeld(-1)
+                manager.adjustShaderParam(-1)
+                return InputResult.HANDLED
             }
 
-            override fun onRight(): InputResult = when {
-                stack.isReordering -> moveHeld(1)
-                stack.showShaderPicker -> InputResult.HANDLED
-                else -> {
-                    manager.adjustShaderParam(1)
-                    InputResult.HANDLED
-                }
+            override fun onRight(): InputResult {
+                picker?.let { return it.onRight() }
+                if (stack.isReordering) return moveHeld(1)
+                manager.adjustShaderParam(1)
+                return InputResult.HANDLED
             }
 
             private fun moveHeld(delta: Int): InputResult =
@@ -85,57 +81,44 @@ fun InGameShaderChainScreen(
                 else InputResult.handled(SoundType.BOUNDARY)
 
             override fun onConfirm(): InputResult {
-                when {
-                    stack.isReordering -> manager.dropShader()
-                    stack.showShaderPicker -> manager.confirmShaderPickerSelection()
-                    else -> manager.resetShaderParam()
-                }
+                picker?.let { return it.onConfirm() }
+                if (stack.isReordering) manager.dropShader() else manager.resetShaderParam()
                 return InputResult.HANDLED
             }
 
             override fun onBack(): InputResult {
-                when {
-                    stack.isReordering -> manager.cancelShaderLift()
-                    stack.showShaderPicker -> manager.dismissShaderPicker()
-                    else -> currentOnDismiss.value()
-                }
+                picker?.let { return it.onBack() }
+                if (stack.isReordering) manager.cancelShaderLift() else currentOnDismiss.value()
                 return InputResult.HANDLED
             }
 
             override fun onPrevSection(): InputResult {
-                if (!stack.showShaderPicker && !stack.isReordering) {
-                    manager.cycleShaderTab(-1)
-                }
+                picker?.let { return it.onPrevSection() }
+                if (!stack.isReordering) manager.cycleShaderTab(-1)
                 return InputResult.HANDLED
             }
 
             override fun onNextSection(): InputResult {
-                if (!stack.showShaderPicker && !stack.isReordering) {
-                    manager.cycleShaderTab(1)
-                }
+                picker?.let { return it.onNextSection() }
+                if (!stack.isReordering) manager.cycleShaderTab(1)
                 return InputResult.HANDLED
             }
 
             override fun onContextMenu(): InputResult {
-                if (!stack.showShaderPicker && !stack.isReordering) {
-                    manager.removeShaderFromStack()
-                }
+                picker?.let { return it.onContextMenu() }
+                if (!stack.isReordering) manager.removeShaderFromStack()
                 return InputResult.HANDLED
             }
 
             override fun onSecondaryAction(): InputResult {
-                when {
-                    stack.showShaderPicker -> Unit
-                    stack.isReordering -> manager.dropShader()
-                    else -> manager.liftShader()
-                }
+                picker?.let { return it.onSecondaryAction() }
+                if (stack.isReordering) manager.dropShader() else manager.liftShader()
                 return InputResult.HANDLED
             }
 
             override fun onSelect(): InputResult {
-                if (!stack.showShaderPicker && !stack.isReordering) {
-                    manager.showShaderPicker()
-                }
+                picker?.let { return it.onSelect() }
+                if (!stack.isReordering) manager.showShaderPicker()
                 return InputResult.HANDLED
             }
 
@@ -172,12 +155,15 @@ fun InGameShaderChainScreen(
                         .fillMaxSize()
                         .focusProperties { canFocus = false }
                 ) {
-                    ShaderStackSection(manager = manager)
+                    CompositionLocalProvider(LocalFooterHost provides pickerFooter) {
+                        ShaderStackSection(manager = manager)
+                    }
                 }
 
-                FooterBar(
+                if (manager.shaderStack.showShaderPicker) {
+                    FooterHost(controller = pickerFooter)
+                } else FooterBar(
                     hints = buildShaderChainFooterHints(
-                        pickerOpen = manager.shaderStack.showShaderPicker,
                         reordering = manager.shaderStack.isReordering,
                         hasEntries = manager.shaderStack.entries.isNotEmpty()
                     ),
@@ -201,13 +187,9 @@ fun InGameShaderChainScreen(
 
 @Composable
 private fun buildShaderChainFooterHints(
-    pickerOpen: Boolean,
     reordering: Boolean,
     hasEntries: Boolean
 ): List<Pair<InputButton, String>> {
-    val browseLabel = stringResource(R.string.ingame_shader_footer_picker_browse)
-    val pickerSelectLabel = stringResource(R.string.ingame_shader_footer_picker_select)
-    val pickerCancelLabel = stringResource(R.string.ingame_shader_footer_picker_cancel)
     val shaderLabel = stringResource(R.string.ingame_shader_footer_shader)
     val reorderLabel = stringResource(R.string.ingame_shader_footer_reorder)
     val moveLabel = stringResource(R.string.ingame_shader_footer_move)
@@ -224,20 +206,14 @@ private fun buildShaderChainFooterHints(
     )
     if (reordering) return liftedHints
     return buildList {
-        if (pickerOpen) {
-            add(InputButton.DPAD_VERTICAL to browseLabel)
-            add(InputButton.A to pickerSelectLabel)
-            add(InputButton.B to pickerCancelLabel)
-        } else {
-            if (hasEntries) {
-                add(InputButton.LB_RB to shaderLabel)
-                add(InputButton.Y to reorderLabel)
-                add(InputButton.X to removeLabel)
-            }
-            add(InputButton.DPAD_HORIZONTAL to adjustLabel)
-            add(InputButton.SELECT to addLabel)
-            add(InputButton.A to resetLabel)
-            add(InputButton.B to backLabel)
+        if (hasEntries) {
+            add(InputButton.LB_RB to shaderLabel)
+            add(InputButton.Y to reorderLabel)
+            add(InputButton.X to removeLabel)
         }
+        add(InputButton.DPAD_HORIZONTAL to adjustLabel)
+        add(InputButton.SELECT to addLabel)
+        add(InputButton.A to resetLabel)
+        add(InputButton.B to backLabel)
     }
 }

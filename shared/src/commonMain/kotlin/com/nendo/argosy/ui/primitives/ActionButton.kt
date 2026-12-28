@@ -29,6 +29,7 @@ import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.focusLabelFor
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.rememberHoverFocus
@@ -94,6 +95,23 @@ fun ActionButton(
 }
 
 @Composable
+fun actionButtonLabelColor(
+    focused: Boolean,
+    primary: Boolean = false,
+    accentColor: Color? = null,
+    enabled: Boolean = true,
+): Color {
+    val theme = LocalArgosyTheme.current
+    val accent = accentColor ?: theme.focusAccent
+    return when {
+        !enabled -> theme.textMute
+        primary -> Color.White
+        focused -> theme.focusLabelFor(accent, accent.copy(alpha = 0.2f).compositeOver(theme.surfaceElevated))
+        else -> theme.textPrimary
+    }
+}
+
+@Composable
 fun ActionButton(
     label: String,
     onClick: () -> Unit,
@@ -104,13 +122,7 @@ fun ActionButton(
     enabled: Boolean = true,
     glyph: InputButton? = null,
 ) {
-    val theme = LocalArgosyTheme.current
-    val labelColor = when {
-        !enabled -> theme.textMute
-        primary -> Color.White
-        focused -> lerp(accentColor ?: theme.focusAccent, Color.White, 0.45f)
-        else -> theme.textPrimary
-    }
+    val labelColor = actionButtonLabelColor(focused = focused, primary = primary, accentColor = accentColor, enabled = enabled)
     ActionButton(
         onClick = onClick,
         modifier = modifier,

@@ -19,6 +19,7 @@ object NavRing {
         DrawerItem(Screen.Collections.route, R.string.ui_drawer_nav_collections),
         DrawerItem(Screen.Library.route, R.string.ui_drawer_nav_library),
         DrawerItem(Screen.MediaLibrary.route, R.string.ui_drawer_nav_media),
+        DrawerItem(Screen.Music.route, R.string.ui_drawer_nav_music),
         DrawerItem(Screen.Downloads.route, R.string.ui_drawer_nav_downloads),
         DrawerItem(Screen.SyncMonitor.route, R.string.syncmonitor_drawer_title),
         DrawerItem(Screen.SaveSync.route, R.string.ui_drawer_nav_save_sync),
@@ -33,6 +34,7 @@ object NavRing {
         Screen.Collections.route,
         Screen.Social.route,
         Screen.MediaLibrary.route,
+        Screen.Music.route,
         Screen.Downloads.route,
         Screen.Settings.route
     ).map { token(it) }
@@ -46,6 +48,7 @@ object NavRing {
     private fun isOffered(route: String): Boolean = when (route) {
         Screen.Social.route, Screen.QuayPass.route -> PlatformFeatures.social
         Screen.MediaLibrary.route -> PlatformFeatures.jellyfin
+        Screen.Music.route -> PlatformFeatures.music
         else -> true
     }
 
@@ -67,8 +70,26 @@ object NavRing {
         return cleaned
     }
 
-    fun rows(enabled: List<String>): List<String> =
-        enabled + PAGES.map { token(it.route) }.filter { it !in enabled }
+    /**
+     * Editor rows: the enabled tokens in ring order, then every other page. Tokens in [hidden]
+     * name pages that do not exist right now and are left out of both parts.
+     */
+    fun rows(enabled: List<String>, hidden: Set<String> = emptySet()): List<String> {
+        val shown = visible(enabled, hidden)
+        return shown + PAGES.map { token(it.route) }.filter { it !in shown && it !in hidden }
+    }
+
+    fun visible(enabled: List<String>, hidden: Set<String>): List<String> = enabled.filter { it !in hidden }
+
+    /**
+     * The stored ring after an edit made on [visible]: hidden tokens that were enabled stay
+     * enabled, after the visible ones, so they come back when their page does.
+     */
+    fun merge(visible: List<String>, stored: List<String>, hidden: Set<String>): List<String> =
+        visible + stored.filter { it in hidden && it !in visible }
+
+    fun hiddenTokens(availability: NavAvailability): Set<String> =
+        PAGES.filterNot { availability.allows(it.route) }.map { token(it.route) }.toSet()
 
     fun toggle(enabled: List<String>, token: String): List<String> = when {
         token !in knownTokens || isPinned(token) -> enabled

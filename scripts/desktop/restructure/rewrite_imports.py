@@ -53,10 +53,10 @@ RULES = [
     (re.compile(r"^import com\.nendo\.argosy\.shared\.R$", re.M), "import com.nendo.argosy.res.ArgosyR as R"),
     (re.compile(r"\bcom\.nendo\.argosy\.shared\.R\."), "com.nendo.argosy.res.ArgosyR."),
     (
-        re.compile(r"^import androidx\.compose\.ui\.res\.(stringResource|pluralStringResource|painterResource)$", re.M),
+        re.compile(r"^import androidx\.compose\.ui\.res\.(stringResource|pluralStringResource|painterResource|vectorResource)$", re.M),
         r"import com.nendo.argosy.res.\1",
     ),
-    (re.compile(r"(?<!import )\bandroidx\.compose\.ui\.res\.(stringResource|pluralStringResource|painterResource)\b"), r"com.nendo.argosy.res.\1"),
+    (re.compile(r"(?<!import )\bandroidx\.compose\.ui\.res\.(stringResource|pluralStringResource|painterResource|vectorResource)\b"), r"com.nendo.argosy.res.\1"),
     (
         re.compile(r"^import android\.content\.Context$", re.M),
         "import com.nendo.argosy.platform.PlatformContext as Context\nimport com.nendo.argosy.platform.cacheDir\nimport com.nendo.argosy.platform.filesDir\nimport com.nendo.argosy.platform.getQuantityString\nimport com.nendo.argosy.platform.getString\nimport com.nendo.argosy.platform.resources",

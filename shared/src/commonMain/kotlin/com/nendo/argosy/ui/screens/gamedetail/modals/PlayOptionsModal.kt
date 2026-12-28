@@ -24,11 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.remote.ra.RAHardcorePolicy
 import com.nendo.argosy.ui.components.Modal
 import com.nendo.argosy.ui.theme.ALauncherColors
 import com.nendo.argosy.ui.theme.Dimens
@@ -154,6 +154,21 @@ fun buildPlayOptions(
     }
 }
 
+/**
+ * The notice shown under the play options while RetroAchievements does not accept hardcore
+ * unlocks from Argosy, or null when no hardcore row is offered or hardcore is accepted.
+ */
+@StringRes
+fun playOptionsHardcoreNoticeRes(
+    items: List<PlayOptionItem>,
+    hardcoreAccepted: Boolean = RAHardcorePolicy.ACCEPTS_ARGOSY_HARDCORE
+): Int? {
+    val offersHardcore = items.any {
+        it.action == PlayOptionAction.NewHardcore || it.action == PlayOptionAction.ResumeHardcore
+    }
+    return R.string.gamedetail_play_options_hardcore_softcore_notice.takeIf { offersHardcore && !hardcoreAccepted }
+}
+
 @Composable
 fun PlayOptionsModal(
     focusIndex: Int,
@@ -176,6 +191,7 @@ fun PlayOptionsModal(
         canSkipSync = canSkipSync,
         statesAvailable = statesAvailable
     )
+    val hardcoreNoticeRes = playOptionsHardcoreNoticeRes(items)
 
     Modal(
         title = stringResource(R.string.gamedetail_play_options_title),
@@ -199,6 +215,15 @@ fun PlayOptionsModal(
                 onClick = { onAction(item.action) }
             )
         }
+        if (hardcoreNoticeRes != null) {
+            Spacer(Modifier.height(Dimens.spacingMd))
+            Text(
+                text = stringResource(hardcoreNoticeRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Dimens.spacingXs)
+            )
+        }
     }
 }
 
@@ -207,7 +232,7 @@ private fun SectionLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalArgosyTheme.current.accentInk,
         modifier = Modifier.padding(horizontal = Dimens.spacingXs)
     )
 }
@@ -225,12 +250,12 @@ private fun PlayOptionRow(
     val disabledAlpha = 0.38f
     val contentColor = when {
         !isEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha)
-        isFocused -> lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+        isFocused -> LocalArgosyTheme.current.focusLabel
         else -> MaterialTheme.colorScheme.onSurface
     }
     val subtextColor = when {
         !isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = disabledAlpha)
-        isFocused -> lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f).copy(alpha = 0.7f)
+        isFocused -> LocalArgosyTheme.current.focusLabel.copy(alpha = 0.7f)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val backgroundColor = when {

@@ -35,8 +35,8 @@ import com.nendo.argosy.core.notification.showError
 import com.nendo.argosy.core.notification.showSuccess
 import com.nendo.argosy.ui.common.notificationType
 import com.nendo.argosy.ui.common.toNotificationText
+import com.nendo.argosy.data.emulator.PeanutsBuilds
 import com.nendo.argosy.data.platform.PlatformFolderResolver
-import com.nendo.argosy.data.platform.platformDownloadDir
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.repository.DatabaseAdminRepository
 import com.nendo.argosy.data.repository.HardResetBlocker
@@ -44,6 +44,10 @@ import com.nendo.argosy.data.repository.PlatformRepository
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.domain.usecase.MigratePlatformStorageUseCase
 import com.nendo.argosy.domain.usecase.MigrateStorageUseCase
+import com.nendo.argosy.domain.usecase.FolderNameSwitchResult
+import com.nendo.argosy.domain.usecase.SwitchPlatformFolderNamesUseCase
+import com.nendo.argosy.data.download.DownloadManager
+import com.nendo.argosy.ui.screens.settings.FolderNameSwitchInfo
 import com.nendo.argosy.domain.usecase.PurgePlatformUseCase
 import com.nendo.argosy.domain.usecase.sync.SyncPlatformUseCase
 import com.nendo.argosy.libretro.LibretroCoreRegistry
@@ -87,7 +91,10 @@ class StorageSettingsDelegate @Inject constructor(
     private val databaseAdminRepository: DatabaseAdminRepository,
     private val saveCacheRepository: com.nendo.argosy.data.repository.SaveCacheRepository,
     private val notificationManager: NotificationManager,
-    private val platformFolderResolver: PlatformFolderResolver
+    private val platformFolderResolver: PlatformFolderResolver,
+    private val switchPlatformFolderNames: SwitchPlatformFolderNamesUseCase,
+    private val downloadManager: DownloadManager,
+    private val peanutsBuilds: PeanutsBuilds
 ) {
     private val _state = MutableStateFlow(StorageState())
     val state: StateFlow<StorageState> = _state.asStateFlow()
@@ -186,6 +193,65 @@ class StorageSettingsDelegate @Inject constructor(
             preferencesRepository.setFolderNameFromRom(next)
             _state.update { it.copy(folderNameFromRom = next) }
         }
+    }
+
+    fun togglePlatformFoldersFromServer(scope: CoroutineScope) =
+        requestPlatformFolderNames(scope, !_state.value.platformFoldersFromServer)
+
+    /**
+     * Switches platform folders to [useServerNames], asking first when downloaded games would
+     * move. Refused while any download is queued or running.
+     */
+    fun requestPlatformFolderNames(scope: CoroutineScope, useServerNames: Boolean) {
+        scope.launch {
+            if (!downloadsIdle()) {
+                notificationManager.showError(NotificationText.Res(R.string.notif_storage_folder_names_busy))
+                return@launch
+            }
+            val games = switchPlatformFolderNames.pendingMoves(useServerNames)
+            if (games == 0) {
+                applyPlatformFolderNames(scope, useServerNames)
+            } else {
+                _state.update { it.copy(showFolderNameSwitchConfirm = FolderNameSwitchInfo(useServerNames, games)) }
+            }
+        }
+    }
+
+    fun confirmPlatformFolderNames(scope: CoroutineScope) {
+        val info = _state.value.showFolderNameSwitchConfirm ?: return
+        _state.update { it.copy(showFolderNameSwitchConfirm = null) }
+        scope.launch {
+            if (!downloadsIdle()) {
+                notificationManager.showError(NotificationText.Res(R.string.notif_storage_folder_names_busy))
+                return@launch
+            }
+            applyPlatformFolderNames(scope, info.useServerNames)
+        }
+    }
+
+    fun cancelPlatformFolderNames() {
+        _state.update { it.copy(showFolderNameSwitchConfirm = null) }
+    }
+
+    private fun downloadsIdle(): Boolean =
+        downloadManager.state.value.let { it.activeDownloads.isEmpty() && it.queue.isEmpty() }
+
+    private suspend fun applyPlatformFolderNames(scope: CoroutineScope, useServerNames: Boolean) {
+        when (val result = switchPlatformFolderNames(useServerNames)) {
+            is FolderNameSwitchResult.Switched -> {
+                _state.update { it.copy(platformFoldersFromServer = useServerNames) }
+                if (result.moved > 0) {
+                    notificationManager.showSuccess(NotificationText.Res(R.string.notif_storage_folder_names_done))
+                }
+            }
+            is FolderNameSwitchResult.Failed -> notificationManager.show(
+                title = NotificationText.Res(R.string.notif_storage_folder_names_failed_title),
+                subtitle = NotificationText.Res(R.string.notif_storage_folder_names_failed_subtitle, listOf(result.path)),
+                type = NotificationType.ERROR
+            )
+        }
+        rediscoverAllPlatforms()
+        loadPlatformConfigs(scope)
     }
 
     fun cycleInstantDownloadThreshold(scope: CoroutineScope, direction: Int = 1) {
@@ -364,18 +430,22 @@ class StorageSettingsDelegate @Inject constructor(
     private val _launchPlatformFolderPicker = MutableSharedFlow<Long>()
     val launchPlatformFolderPicker: SharedFlow<Long> = _launchPlatformFolderPicker.asSharedFlow()
 
+    private val _launchPeanutsBuildFolderPicker = MutableSharedFlow<Unit>()
+    val launchPeanutsBuildFolderPicker: SharedFlow<Unit> = _launchPeanutsBuildFolderPicker.asSharedFlow()
+
     private var pendingPlatformId: Long? = null
 
     private var pendingEmulatorInfo: Map<Long, PlatformEmulatorInfo>? = null
 
     fun loadPlatformConfigs(scope: CoroutineScope) {
         scope.launch {
-            val storageBase = platformFolderResolver.storageBase()
             val platforms = platformRepository.observeConfigurablePlatforms().first()
             val emulatorInfo = pendingEmulatorInfo
 
             val configs = platforms.map { platform ->
-                val effectivePath = platformDownloadDir(platform, platform.slug, storageBase).absolutePath
+                val effectivePath = platformFolderResolver.downloadDirForPlatform(platform.id, platform.slug)
+                    ?.absolutePath
+                    ?: platform.customRomPath.orEmpty()
                 val downloadedCount = gameRepository.countDownloadedByPlatform(platform.id)
                 val info = emulatorInfo?.get(platform.id)
                 PlatformStorageConfig(
@@ -386,6 +456,7 @@ class StorageSettingsDelegate @Inject constructor(
                     downloadedCount = downloadedCount,
                     syncEnabled = platform.syncEnabled,
                     combineContent = platform.combineContent,
+                    decompressNsw = platform.decompressNsw,
                     skipFullSync = platform.skipFullSync,
                     customRomPath = platform.customRomPath,
                     effectivePath = effectivePath,
@@ -466,6 +537,13 @@ class StorageSettingsDelegate @Inject constructor(
         }
     }
 
+    fun togglePlatformDecompressNsw(scope: CoroutineScope, platformId: Long, enabled: Boolean) {
+        scope.launch {
+            platformRepository.updateDecompressNsw(platformId, enabled)
+            updatePlatformConfigInState(platformId) { it.copy(decompressNsw = enabled) }
+        }
+    }
+
     fun togglePlatformSkipFullSync(scope: CoroutineScope, platformId: Long, skip: Boolean) {
         scope.launch {
             platformRepository.updateSkipFullSync(platformId, skip)
@@ -493,15 +571,28 @@ class StorageSettingsDelegate @Inject constructor(
         }
     }
 
+    fun openPeanutsBuildFolderPicker(scope: CoroutineScope) {
+        scope.launch { _launchPeanutsBuildFolderPicker.emit(Unit) }
+    }
+
+    fun setPeanutsBuildPath(scope: CoroutineScope, path: String?) {
+        if (path != null && rejectIfPrivateAppPath(path)) return
+        scope.launch {
+            preferencesRepository.setPeanutsBuildPath(path)
+            _state.update { it.copy(peanutsBuildPath = path) }
+            peanutsBuilds.refresh()
+        }
+    }
+
     fun setPlatformPath(scope: CoroutineScope, platformId: Long, newPath: String) {
         if (rejectIfPrivateAppPath(newPath)) return
         scope.launch {
             val platform = platformRepository.getById(platformId) ?: return@launch
-            val oldPath = platformDownloadDir(platform, platform.slug, platformFolderResolver.storageBase())
-                .absolutePath
+            val oldPath = platformFolderResolver.downloadDirForPlatform(platformId, platform.slug)?.absolutePath
+                ?: platform.customRomPath
 
             val gamesWithPaths = gameRepository.getGamesWithLocalPathsForPlatform(platformId)
-            if (gamesWithPaths.isNotEmpty()) {
+            if (oldPath != null && gamesWithPaths.isNotEmpty()) {
                 _state.update {
                     it.copy(
                         showMigratePlatformConfirm = PlatformMigrationInfo(
@@ -540,9 +631,10 @@ class StorageSettingsDelegate @Inject constructor(
         scope.launch {
             val platform = platformRepository.getById(platformId) ?: return@launch
             val customPath = platform.customRomPath ?: return@launch
-            val newPath = platformDownloadDir(
-                platform.copy(customRomPath = null), platform.slug, platformFolderResolver.storageBase()
-            ).absolutePath
+            val newPath = platformFolderResolver.sharedDirForPlatform(platform)?.absolutePath ?: run {
+                Logger.warn(TAG, "resetPlatformToGlobal: no game folder to reset platform $platformId to")
+                return@launch
+            }
 
             val gamesWithPaths = gameRepository.getGamesWithLocalPathsForPlatform(platformId)
             if (gamesWithPaths.isNotEmpty()) {
@@ -973,8 +1065,13 @@ class StorageSettingsDelegate @Inject constructor(
     fun requestPurgeAll(scope: CoroutineScope) {
         scope.launch {
             val pendingUploads = saveCacheRepository.getPendingSyncCounts().pendingUploads
+            val localHistory = saveCacheRepository.getLocalHistoryCounts().total
             _state.update {
-                it.copy(showPurgeAllConfirm = true, purgeAllPendingUploads = pendingUploads)
+                it.copy(
+                    showPurgeAllConfirm = true,
+                    purgeAllPendingUploads = pendingUploads,
+                    purgeAllLocalHistory = localHistory
+                )
             }
         }
     }
@@ -996,11 +1093,13 @@ class StorageSettingsDelegate @Inject constructor(
         if (_state.value.isHardResetting || _state.value.isPurgingAll) return
         scope.launch {
             val pendingUploads = saveCacheRepository.getPendingSyncCounts().pendingUploads
+            val localHistory = saveCacheRepository.getLocalHistoryCounts().total
             val preview = databaseAdminRepository.previewHardReset()
             _state.update {
                 it.copy(
                     showHardResetModal = true,
                     hardResetPendingUploads = pendingUploads,
+                    hardResetLocalHistory = localHistory,
                     hardResetPreview = preview
                 )
             }

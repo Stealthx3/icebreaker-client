@@ -1,5 +1,8 @@
 package com.nendo.argosy.ui.components
 
+import com.nendo.argosy.core.input.ControllerProfile
+import com.nendo.argosy.data.preferences.ActiveControllerProfile
+import com.nendo.argosy.data.preferences.ActiveControllerProfiles
 import com.nendo.argosy.data.preferences.BuiltinEmulatorSettings
 import com.nendo.argosy.data.preferences.MenuWrapMode
 import com.nendo.argosy.data.preferences.UserPreferences
@@ -14,6 +17,10 @@ import com.nendo.argosy.hardware.DisplayVolume
 import com.nendo.argosy.hardware.PerformanceMode
 import com.nendo.argosy.hardware.PerformanceModeStore
 import com.nendo.argosy.hardware.VolumeController
+import com.nendo.argosy.ui.components.activity.QuickActivityController
+import com.nendo.argosy.ui.components.activity.QuickActivityState
+import com.nendo.argosy.ui.components.power.QuickPowerController
+import com.nendo.argosy.ui.components.power.QuickPowerState
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -77,6 +84,11 @@ class QuickSettingsRootAccessTest {
                 every { userPreferences } returns flowOf(UserPreferences())
                 every { getBuiltinEmulatorSettings() } returns flowOf(BuiltinEmulatorSettings())
             },
+            activeControllerProfiles = mockk<ActiveControllerProfiles>(relaxed = true) {
+                every { active } returns flowOf(
+                    ActiveControllerProfile(controllerId = null, profile = ControllerProfile(), saved = false)
+                )
+            },
             brightnessController = mockk<BrightnessController>(relaxed = true) {
                 every { getBrightness() } returns DisplayBrightness(primary = 0.5f, secondary = null)
             },
@@ -85,14 +97,22 @@ class QuickSettingsRootAccessTest {
             },
             performanceResolver = mockk<DevicePerformanceResolver> { every { resolve() } returns backend },
             performanceStore = store,
+            tuningControls = com.nendo.argosy.hardware.PerformanceTuningControls.Unavailable,
             refreshController = mockk(relaxed = true),
             hardwareStatsReader = mockk(relaxed = true),
+            ledController = mockk(relaxed = true),
             socialRepository = mockk<SocialRepository>(relaxed = true) {
                 every { connectionState } returns MutableStateFlow(SocialConnectionState.Disconnected)
             },
             hapticManager = mockk(relaxed = true),
             soundManager = mockk(relaxed = true),
             quickFriends = mockk(relaxed = true),
+            power = mockk<QuickPowerController>(relaxed = true) {
+                every { state } returns MutableStateFlow(QuickPowerState())
+            },
+            activity = mockk<QuickActivityController>(relaxed = true) {
+                every { state } returns MutableStateFlow(QuickActivityState())
+            },
             wrapMode = { MenuWrapMode.HARD_STOP },
             scope = backgroundScope,
             deviceDispatcher = StandardTestDispatcher(testScheduler)
@@ -103,7 +123,7 @@ class QuickSettingsRootAccessTest {
         runCurrent()
         controller.selectPage(QuickSettingsPage.PERFORMANCE)
         controller.focusItem(QuickSettingsItem.RootAccess)
-        controller.createInputHandler(onDismiss = {}, onOpenDeviceAccess = null).onConfirm()
+        controller.createInputHandler(onDismiss = {}, onOpenDeviceAccess = null, onOpenRoute = null).onConfirm()
         runCurrent()
 
         coVerify(exactly = 1) { store.requestAccess(backend) }

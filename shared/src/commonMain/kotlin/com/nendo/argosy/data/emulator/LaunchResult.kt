@@ -43,7 +43,11 @@ sealed class LaunchResult {
         val cards: List<com.nendo.argosy.data.sync.platform.MemcardInfo>
     ) : LaunchResult()
     data class NoEmulator(val platformSlug: String) : LaunchResult()
-    data class NoRomFile(val gamePath: String?) : LaunchResult()
+    /**
+     * @property needsOriginal the game has only its native build, which the resolved emulator
+     * cannot play; its original dump is needed.
+     */
+    data class NoRomFile(val gamePath: String?, val needsOriginal: Boolean = false) : LaunchResult()
     data class NoSteamLauncher(
         val launcherPackage: String,
         val reason: Reason = Reason.CONFIGURED_MISSING

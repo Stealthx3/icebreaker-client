@@ -12,10 +12,13 @@ import com.nendo.argosy.platform.packageName
 import com.nendo.argosy.platform.resources
 import androidx.annotation.StringRes
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.preferences.ActiveControllerProfile
+import com.nendo.argosy.data.preferences.ActiveControllerProfiles
 import com.nendo.argosy.data.preferences.ControlsPreferences
 import com.nendo.argosy.data.preferences.ControllerInputMode
 import com.nendo.argosy.data.preferences.MenuWrapMode
 import com.nendo.argosy.data.preferences.SelectSwapMode
+import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.core.input.ConnectedControllerTracker
 import com.nendo.argosy.core.input.DetectedLayout
@@ -31,6 +34,7 @@ import com.nendo.argosy.ui.input.NavigationAction
 import com.nendo.argosy.ui.input.NavigationButtonCapture
 import com.nendo.argosy.ui.input.UiShortcut
 import com.nendo.argosy.ui.input.UiShortcutKeys
+import com.nendo.argosy.ui.navigation.NavAvailabilitySource
 import com.nendo.argosy.ui.navigation.NavRing
 import com.nendo.argosy.data.preferences.NavigationButtonMaps
 import com.nendo.argosy.ui.screens.settings.ButtonMappingCapture
@@ -52,13 +56,50 @@ class ControlsSettingsDelegate @Inject constructor(
     private val hapticManager: HapticFeedbackManager,
     private val permissionHelper: PermissionHelper,
     private val controllerTracker: ConnectedControllerTracker,
-    private val buttonCapture: NavigationButtonCapture
+    private val buttonCapture: NavigationButtonCapture,
+    private val activeControllerProfiles: ActiveControllerProfiles,
+    private val navAvailability: NavAvailabilitySource
 ) {
     private val _state = MutableStateFlow(ControlsState())
     val state: StateFlow<ControlsState> = _state.asStateFlow()
 
     fun updateState(newState: ControlsState) {
         _state.value = newState
+    }
+
+    fun activeControllerProfile(prefs: UserPreferences): ActiveControllerProfile =
+        activeControllerProfiles.current(prefs)
+
+    fun observeActiveControllerProfile(scope: CoroutineScope) {
+        scope.launch {
+            activeControllerProfiles.active.collect { active ->
+                _state.update { it.withActiveProfile(active) }
+            }
+        }
+    }
+
+    fun navRingHiddenNow(): Set<String> = NavRing.hiddenTokens(navAvailability.state.value)
+
+    fun observeNavAvailability(scope: CoroutineScope) {
+        scope.launch {
+            navAvailability.state.collect { availability ->
+                val hidden = NavRing.hiddenTokens(availability)
+                _state.update { state ->
+                    if (state.navRingHidden == hidden) {
+                        state
+                    } else {
+                        state.copy(
+                            navRingRoutes = state.navRingReorder?.backup
+                                ?.let { NavRing.merge(it, state.navRingRoutes, state.navRingHidden) }
+                                ?: state.navRingRoutes,
+                            navRingHidden = hidden,
+                            navRingReorder = null,
+                            navRingFocusIndex = 0
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun setHapticEnabled(scope: CoroutineScope, enabled: Boolean) {
@@ -81,24 +122,19 @@ class ControlsSettingsDelegate @Inject constructor(
     }
 
     fun setSwapAB(scope: CoroutineScope, enabled: Boolean) {
-        scope.launch {
-            preferencesRepository.setSwapAB(enabled)
-            _state.update { it.copy(swapAB = enabled) }
-        }
+        scope.launch { activeControllerProfiles.setSwapAB(enabled) }
     }
 
     fun setSwapXY(scope: CoroutineScope, enabled: Boolean) {
-        scope.launch {
-            preferencesRepository.setSwapXY(enabled)
-            _state.update { it.copy(swapXY = enabled) }
-        }
+        scope.launch { activeControllerProfiles.setSwapXY(enabled) }
     }
 
     fun setControllerLayout(scope: CoroutineScope, layout: String) {
-        scope.launch {
-            preferencesRepository.setControllerLayout(layout)
-            _state.update { it.copy(controllerLayout = layout) }
-        }
+        scope.launch { activeControllerProfiles.setControllerLayout(layout) }
+    }
+
+    fun forgetActiveController(scope: CoroutineScope) {
+        scope.launch { activeControllerProfiles.forgetActive() }
     }
 
     fun detectActiveController(): DetectionResult = controllerTracker.detectActive()
@@ -140,10 +176,7 @@ class ControlsSettingsDelegate @Inject constructor(
     }
 
     fun setSwapStartSelect(scope: CoroutineScope, enabled: Boolean) {
-        scope.launch {
-            preferencesRepository.setSwapStartSelect(enabled)
-            _state.update { it.copy(swapStartSelect = enabled) }
-        }
+        scope.launch { activeControllerProfiles.setSwapStartSelect(enabled) }
     }
 
     fun setSelectLCombo(scope: CoroutineScope, value: String) {
@@ -159,6 +192,14 @@ class ControlsSettingsDelegate @Inject constructor(
             _state.update { it.copy(selectRCombo = value) }
         }
     }
+
+    private fun ControlsState.withActiveProfile(active: ActiveControllerProfile): ControlsState = copy(
+        controllerLayout = active.profile.controllerLayout,
+        swapAB = active.profile.swapAB,
+        swapXY = active.profile.swapXY,
+        swapStartSelect = active.profile.swapStartSelect,
+        controllerProfileSaved = active.saved
+    )
 
     companion object {
         val LAYOUT_OPTIONS = if (com.nendo.argosy.platform.PlatformFeatures.desktopWindow) {
@@ -206,6 +247,10 @@ class ControlsSettingsDelegate @Inject constructor(
         }
     }
 
+    fun setButtonCheckOpen(open: Boolean) {
+        _state.update { it.copy(showButtonCheck = open) }
+    }
+
     fun showNavRingModal() {
         _state.update {
             it.copy(
@@ -219,7 +264,9 @@ class ControlsSettingsDelegate @Inject constructor(
     fun dismissNavRingModal() {
         _state.update { state ->
             state.copy(
-                navRingRoutes = state.navRingReorder?.backup ?: state.navRingRoutes,
+                navRingRoutes = state.navRingReorder?.backup
+                    ?.let { NavRing.merge(it, state.navRingRoutes, state.navRingHidden) }
+                    ?: state.navRingRoutes,
                 showNavRingModal = false,
                 navRingFocusIndex = 0,
                 navRingReorder = null
@@ -233,7 +280,7 @@ class ControlsSettingsDelegate @Inject constructor(
 
     fun focusNavRing(index: Int) {
         _state.update { state ->
-            if (state.navRingReorder != null || index !in NavRing.rows(state.navRingRoutes).indices) {
+            if (state.navRingReorder != null || index !in state.navRingRows.indices) {
                 state
             } else {
                 state.copy(navRingFocusIndex = index)
@@ -245,9 +292,9 @@ class ControlsSettingsDelegate @Inject constructor(
         _state.update { state ->
             val reorder = state.navRingReorder
             if (reorder != null) {
-                applyNavRingStep(state, reorder.moveBy(state.navRingRoutes, delta))
+                applyNavRingStep(state, reorder.moveBy(state.navRingVisible, delta))
             } else {
-                val rowCount = NavRing.rows(state.navRingRoutes).size
+                val rowCount = state.navRingRows.size
                 state.copy(navRingFocusIndex = (state.navRingFocusIndex + delta).mod(rowCount))
             }
         }
@@ -259,19 +306,19 @@ class ControlsSettingsDelegate @Inject constructor(
             dropNavRing(scope)
             return
         }
-        NavRing.rows(state.navRingRoutes).getOrNull(state.navRingFocusIndex)?.let { toggleNavRing(scope, it) }
+        state.navRingRows.getOrNull(state.navRingFocusIndex)?.let { toggleNavRing(scope, it) }
     }
 
     fun toggleNavRing(scope: CoroutineScope, token: String) {
         var committed: List<String>? = null
         _state.update { state ->
-            if (state.navRingReorder != null) return@update state
+            if (state.navRingReorder != null || token in state.navRingHidden) return@update state
             val updated = NavRing.toggle(state.navRingRoutes, token)
             if (updated == state.navRingRoutes) return@update state
             committed = updated
             state.copy(
                 navRingRoutes = updated,
-                navRingFocusIndex = NavRing.rows(updated).indexOf(token).coerceAtLeast(0)
+                navRingFocusIndex = NavRing.rows(updated, state.navRingHidden).indexOf(token).coerceAtLeast(0)
             )
         }
         committed?.let { order -> scope.launch { preferencesRepository.setNavRingRoutes(order) } }
@@ -284,7 +331,7 @@ class ControlsSettingsDelegate @Inject constructor(
     fun liftNavRing() {
         _state.update { state ->
             if (state.navRingReorder != null) return@update state
-            val reorder = ListReorder.lift(state.navRingRoutes, state.navRingFocusIndex)
+            val reorder = ListReorder.lift(state.navRingVisible, state.navRingFocusIndex)
                 ?: return@update state
             state.copy(navRingReorder = reorder)
         }
@@ -292,8 +339,8 @@ class ControlsSettingsDelegate @Inject constructor(
 
     fun liftNavRingAt(token: String) {
         _state.update { state ->
-            val index = state.navRingRoutes.indexOf(token)
-            val reorder = ListReorder.liftOrRegrab(state.navRingReorder, state.navRingRoutes, index)
+            val index = state.navRingVisible.indexOf(token)
+            val reorder = ListReorder.liftOrRegrab(state.navRingReorder, state.navRingVisible, index)
                 ?: return@update state
             state.copy(navRingReorder = reorder, navRingFocusIndex = reorder.heldIndex)
         }
@@ -305,7 +352,7 @@ class ControlsSettingsDelegate @Inject constructor(
             if (reorder == null || state.navRingHeld != token) {
                 state
             } else {
-                applyNavRingStep(state, reorder.moveTo(state.navRingRoutes, targetIndex))
+                applyNavRingStep(state, reorder.moveTo(state.navRingVisible, targetIndex))
             }
         }
     }
@@ -314,7 +361,8 @@ class ControlsSettingsDelegate @Inject constructor(
         var committed: List<String>? = null
         _state.update { state ->
             val reorder = state.navRingReorder
-            committed = reorder?.changedOrder(state.navRingRoutes)
+            committed = reorder?.changedOrder(state.navRingVisible)
+                ?.let { NavRing.merge(it, state.navRingRoutes, state.navRingHidden) }
             if (reorder == null) state else state.copy(navRingReorder = null)
         }
         committed?.let { order -> scope.launch { preferencesRepository.setNavRingRoutes(order) } }
@@ -324,7 +372,7 @@ class ControlsSettingsDelegate @Inject constructor(
         _state.update { state ->
             val reorder = state.navRingReorder ?: return@update state
             state.copy(
-                navRingRoutes = reorder.backup,
+                navRingRoutes = NavRing.merge(reorder.backup, state.navRingRoutes, state.navRingHidden),
                 navRingReorder = null,
                 navRingFocusIndex = reorder.originIndex
             )
@@ -333,7 +381,7 @@ class ControlsSettingsDelegate @Inject constructor(
 
     private fun applyNavRingStep(state: ControlsState, step: ReorderStep<String>): ControlsState =
         state.copy(
-            navRingRoutes = step.items,
+            navRingRoutes = NavRing.merge(step.items, state.navRingRoutes, state.navRingHidden),
             navRingReorder = step.reorder,
             navRingFocusIndex = step.reorder.heldIndex
         )
@@ -437,6 +485,13 @@ class ControlsSettingsDelegate @Inject constructor(
         scope.launch {
             preferencesRepository.setSystemHotkeysEnabled(enabled)
             _state.update { it.copy(systemHotkeysEnabled = enabled) }
+        }
+    }
+
+    fun setHomeButtonInGames(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setHomeButtonInGames(enabled)
+            _state.update { it.copy(homeButtonInGames = enabled) }
         }
     }
 

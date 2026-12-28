@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nendo.argosy.core.input.ControllerPointerGuard
+import com.nendo.argosy.core.input.HomeKeys
 import com.nendo.argosy.core.input.controllerTouchpadGuarding
 import com.nendo.argosy.data.cache.ImageCacheManager
 import com.nendo.argosy.data.local.dao.DownloadQueueDao
@@ -120,6 +121,7 @@ actual class ArgosyActivity : ComponentActivity() {
     @Inject lateinit var downloadQueueRepository: com.nendo.argosy.data.repository.DownloadQueueRepository
     @Inject lateinit var gamepadInputHandler: GamepadInputHandler
     @Inject lateinit var connectedControllerTracker: com.nendo.argosy.core.input.ConnectedControllerTracker
+    @Inject lateinit var savedPadSeatsPublisher: com.nendo.argosy.hardware.pad.SavedPadSeatsPublisher
     @Inject lateinit var triggerAxisKeyEmitter: com.nendo.argosy.ui.input.TriggerAxisKeyEmitter
     @Inject lateinit var imageCacheManager: ImageCacheManager
     @Inject lateinit var resolveGameEmulatorContext:
@@ -146,6 +148,7 @@ actual class ArgosyActivity : ComponentActivity() {
     @Inject lateinit var screenCaptureManager: ScreenCaptureManager
     @Inject lateinit var displayAffinityHelper: DisplayAffinityHelper
     @Inject lateinit var permissionHelper: com.nendo.argosy.util.PermissionHelper
+    @Inject lateinit var slotRegistry: com.nendo.argosy.libretro.slot.SlotRegistry
     @Inject lateinit var gameActionsDelegate: GameActionsDelegate
     @Inject lateinit var platformSyncQueue: com.nendo.argosy.data.sync.PlatformSyncQueue
     @Inject lateinit var gameThemeAudioCoordinator: com.nendo.argosy.ui.audio.GameThemeAudioCoordinator
@@ -192,6 +195,8 @@ actual class ArgosyActivity : ComponentActivity() {
         com.nendo.argosy.ui.screens.media.delegates.MediaSeriesDelegate
     @Inject lateinit var mediaSiblingsDelegate:
         com.nendo.argosy.ui.screens.media.delegates.MediaSiblingsDelegate
+    @Inject lateinit var runningGames: com.nendo.argosy.data.emulator.background.RunningGames
+    @Inject lateinit var setupStateRepository: com.nendo.argosy.data.setup.SetupStateRepository
 
     private val sessionStateStore by lazy {
         com.nendo.argosy.data.preferences.SessionStateStore(this)
@@ -206,6 +211,8 @@ actual class ArgosyActivity : ComponentActivity() {
         private set
 
     actual var isOnHomeScreen = false
+
+    actual fun holdStatusBarHidden(hold: Boolean) = systemBars.holdStatusBarHidden(hold)
 
     actual var isOverlayFocused: Boolean
         get() = dualScreenManager.isOverlayFocused
@@ -320,6 +327,7 @@ actual class ArgosyActivity : ComponentActivity() {
                 steamRepository = steamRepository,
                 playSessionTracker = playSessionTracker,
                 permissionHelper = permissionHelper,
+                slotRegistry = slotRegistry,
                 repairImageCacheUseCase = repairImageCacheUseCase,
                 downloadFileStatusRepository = downloadFileStatusRepository,
                 gradientExtractionDelegate = gradientExtractionDelegate,
@@ -338,6 +346,8 @@ actual class ArgosyActivity : ComponentActivity() {
                 mediaDownloadDelegate = mediaDownloadDelegate,
                 mediaSeriesDelegate = mediaSeriesDelegate,
                 mediaSiblingsDelegate = mediaSiblingsDelegate,
+                runningGames = runningGames,
+                setupStateRepository = setupStateRepository,
                 imageCacheManager = imageCacheManager,
                 romMRepository = romMRepository,
                 gameDocumentLoader = gameDocumentLoader,
@@ -415,15 +425,19 @@ actual class ArgosyActivity : ComponentActivity() {
                             val preferences = dualScreenManager.preferencesRepository.userPreferences
                             com.nendo.argosy.ui.input.ProvideButtonGlyphs(
                                 preferences,
-                                connectedControllerTracker.activeLayout
+                                connectedControllerTracker.activePad
                             ) {
                                 com.nendo.argosy.ui.components.ProvideStatusBarItems(preferences) {
                                     val ownDisplay = androidx.compose.ui.platform.LocalView.current.display?.displayId
                                     val playerDisplay by dualScreenManager.mediaPlayerDisplay.collectAsState()
-                                    com.nendo.argosy.ui.dualscreen.PresentationSlotContent(
-                                        slot.onDisplay(ownDisplay, gameDisplay.value, playerDisplay),
-                                        showsNotifications = true
-                                    )
+                                    com.nendo.argosy.ui.components.ProvideArtworkScraping(
+                                        dualScreenManager.imageCacheManager.progress
+                                    ) {
+                                        com.nendo.argosy.ui.dualscreen.PresentationSlotContent(
+                                            slot.onDisplay(ownDisplay, gameDisplay.value, playerDisplay),
+                                            showsNotifications = true
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -452,6 +466,7 @@ actual class ArgosyActivity : ComponentActivity() {
     @SuppressLint("NewApi")
     override fun onResume() {
         super.onResume()
+        savedPadSeatsPublisher.onLauncherResumed()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) pointerGuard.onInFrontChanged(true)
         systemBars.apply()
         if (::dualScreenManager.isInitialized) {
@@ -524,6 +539,7 @@ actual class ArgosyActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!dualScreenManager.claimInput(event)) return true
+        if (gamepadInputHandler.releaseIfRemoved(event.deviceId)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             Logger.verbose(TAG) { "dispatchKeyEvent: key=${event.keyCode} isHome=$isOnHomeScreen swapped=${dualScreenManager.isRolesSwapped.value} gameOnSecondary=${dualScreenManager.swappedIsGameActive.value} companion=${dualScreenManager.isCompanionActive.value} overlay=$isOverlayFocused" }
         }
@@ -547,9 +563,7 @@ actual class ArgosyActivity : ComponentActivity() {
                     event.keyCode,
                     event.action,
                     event.repeatCount,
-                    sessionStateStore.getSwapAB(),
-                    sessionStateStore.getSwapXY(),
-                    sessionStateStore.getSwapStartSelect()
+                    event.deviceId
                 )
             }
             return true
@@ -572,15 +586,12 @@ actual class ArgosyActivity : ComponentActivity() {
             Logger.verbose(TAG) { "dispatchKeyEvent: LOCAL handling key=${event.keyCode}" }
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
-            ambientAudioManager.resumeFromSuspend()
+            ambientAudioManager.resumeFromLauncherInput()
         }
         if (gamepadInputHandler.handleKeyEvent(event)) {
             return true
         }
-        if (event.keyCode == KeyEvent.KEYCODE_HOME || event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (event.action == KeyEvent.ACTION_DOWN) gamepadInputHandler.emitHomeEvent()
-            return true
-        }
+        if (HomeKeys.isHome(event)) return gamepadInputHandler.handleHomeKey(event)
         return super.dispatchKeyEvent(event)
     }
 
@@ -590,7 +601,7 @@ actual class ArgosyActivity : ComponentActivity() {
         if (pointerGuard.consumes(event)) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             val dimmed = isMediaDimmed()
-            ambientAudioManager.resumeFromSuspend()
+            ambientAudioManager.resumeFromLauncherInput()
             if (::dualScreenManager.isInitialized) {
                 dualScreenManager.notifyUserActivity("mainTouchDown")
             }
@@ -654,9 +665,7 @@ actual class ArgosyActivity : ComponentActivity() {
                 keyCode,
                 KeyEvent.ACTION_DOWN,
                 if (isRepeat) 1 else 0,
-                sessionStateStore.getSwapAB(),
-                sessionStateStore.getSwapXY(),
-                sessionStateStore.getSwapStartSelect()
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD
             )
             return
         }
@@ -715,7 +724,7 @@ actual class ArgosyActivity : ComponentActivity() {
     }
 
     private fun forwardDeepLinkToDefaultDisplay() {
-        if (intent?.data?.scheme != "argosy") return
+        if (deepLinkOf(intent) == null) return
         val forwarded = Intent(intent).setClass(this, ArgosyActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val options = android.app.ActivityOptions.makeBasic()
@@ -878,14 +887,17 @@ actual class ArgosyActivity : ComponentActivity() {
 
 
     private fun handleDeepLink(intent: Intent): Boolean {
-        val uri = intent.data ?: return false
-        if (uri.scheme == "argosy") {
-            val resolved = mergeLaunchExtras(uri, intent)
-            Log.d(TAG, "Received deep link: $resolved")
-            dualScreenManager.publishDeepLink(resolved)
-            return true
-        }
-        return false
+        val resolved = deepLinkOf(intent) ?: return false
+        Log.d(TAG, "Received deep link: $resolved")
+        dualScreenManager.publishDeepLink(resolved)
+        return true
+    }
+
+    private fun deepLinkOf(intent: Intent?): android.net.Uri? {
+        if (intent == null) return null
+        ArgosyHomeIntent.runningDeepLinkOf(intent)?.let { return it }
+        val uri = intent.data?.takeIf { it.scheme == "argosy" } ?: return null
+        return mergeLaunchExtras(uri, intent)
     }
 
     private fun mergeLaunchExtras(uri: android.net.Uri, intent: Intent): android.net.Uri {

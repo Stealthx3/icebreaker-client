@@ -14,7 +14,6 @@ import com.nendo.argosy.platform.vendorId
 import com.nendo.argosy.data.local.entity.ControllerOrderEntity
 
 expect class ControllerPortResolver {
-    var onPortClaimed: ((controllerId: String, port: Int) -> Unit)?
 
     fun setControllerOrder(orders: List<ControllerOrderEntity>)
 
@@ -22,7 +21,7 @@ expect class ControllerPortResolver {
 
     fun setLaunchPad(controllerId: String?, isDocked: Boolean)
 
-    fun releaseDisconnected(connectedControllerIds: Set<String>)
+    fun releaseDisconnected(connectedControllerIds: Set<String>): Map<String, Int>
 
     fun playerOneControllerId(): String?
 
@@ -31,4 +30,6 @@ expect class ControllerPortResolver {
     fun getPort(controllerId: String, fallbackControllerNumber: Int): Int
 
     fun hasCustomOrder(): Boolean
+
+    fun seatOf(controllerId: String): Int?
 }

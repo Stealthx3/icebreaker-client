@@ -22,7 +22,6 @@ import com.nendo.argosy.data.local.dao.clearCached
 import com.nendo.argosy.data.local.dao.clearCachedPathsChunked
 import com.nendo.argosy.data.local.dao.clearOverride
 import com.nendo.argosy.data.local.dao.resolved
-import com.nendo.argosy.data.local.entity.toResolvedArtByGame
 import com.nendo.argosy.data.model.ArtSlot
 import com.nendo.argosy.data.model.ResolvedGameArt
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,16 +36,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import java.io.File
 import java.io.FileOutputStream
-import java.net.URL
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -130,19 +128,28 @@ actual class ImageCacheManager @Inject constructor(
     private val platformDao: PlatformDao,
     private val achievementDao: AchievementDao,
     private val volumeHealth: StorageVolumeHealth,
-    private val fileAccessLayer: FileAccessLayer
+    private val fileAccessLayer: FileAccessLayer,
+    private val artworkFetcher: ArtworkFetcher
 ) {
     private val artModelScope = SafeCoroutineScope(Dispatchers.IO, "GameArtModel")
 
-    actual val gameArt: StateFlow<GameArtSnapshot> = gameArtDao.observeRowCount()
-        .conflate()
-        .transform {
-            emit(gameArtDao.getAll().toResolvedArtByGame())
+    actual val gameArt: StateFlow<GameArtSnapshot> = flow {
+        var index: GameArtIndex? = null
+        gameArtDao.observeRowCount().conflate().collect {
+            val previous = index
+            val next = if (previous == null) GameArtIndex.of(gameArtDao.getAll()) else advanceArtIndex(previous)
+            if (next.byGame !== previous?.byGame) emit(GameArtSnapshot(next.byGame))
+            index = next
             delay(ART_MODEL_RELOAD_INTERVAL_MS)
         }
-        .distinctUntilChanged()
-        .map(::GameArtSnapshot)
-        .stateIn(artModelScope, SharingStarted.Lazily, GameArtSnapshot.EMPTY)
+    }.stateIn(artModelScope, SharingStarted.Lazily, GameArtSnapshot.EMPTY)
+
+    private suspend fun advanceArtIndex(index: GameArtIndex): GameArtIndex {
+        val changes = gameArtDao.changesSince(index.seq)
+        val merged = index.merge(changes.rows)
+        if (merged.rowCount == changes.totalRows) return merged
+        return merged.retainGames(gameArtDao.getGameIds().toSet())
+    }
 
     actual fun artFor(gameId: Long): ResolvedGameArt? = gameArt.value[gameId]
 
@@ -251,6 +258,8 @@ actual class ImageCacheManager @Inject constructor(
     private val logoQueue = Channel<PlatformLogoCacheRequest>(256)
     private val missingArt = MissingArtRegistry(File(context.filesDir, "missing_art.tsv"))
 
+    actual val heroFocus = HeroFocusStore(File(context.filesDir, "hero_focus.tsv"))
+
     private val coverQueue = Channel<ImageCacheRequest>(256)
 
     private val cacheExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -264,7 +273,10 @@ actual class ImageCacheManager @Inject constructor(
     private val screenshotQueue = Channel<ScreenshotCacheRequest>(256)
     private var isProcessing = false
     private var isProcessingScreenshots = false
+    @Volatile
     private var isProcessingCovers = false
+    @Volatile
+    private var backgroundsBusy = false
 
     private val _progress = kotlinx.coroutines.flow.MutableStateFlow(ImageCacheProgress())
     actual val progress: kotlinx.coroutines.flow.StateFlow<ImageCacheProgress> = _progress
@@ -329,32 +341,47 @@ actual class ImageCacheManager @Inject constructor(
         scope.launch {
             Log.d(TAG, "Starting background image cache processing")
             updateProgressFromDb(isProcessing = true)
+            var countsStale = false
 
             for (request in queue) {
                 while (isHeld) {
                     kotlinx.coroutines.delay(500)
                 }
+                backgroundsBusy = true
                 try {
+                    if (countsStale) {
+                        updateProgressFromDb(isProcessing = true)
+                        countsStale = false
+                    }
                     _progress.update {
                         it.copy(
+                            isProcessing = true,
                             currentGameTitle = request.gameTitle,
                             currentType = if (request.type == ImageType.BACKGROUND) "background" else "cover"
                         )
                     }
                     processRequest(request)
-                    updateProgressFromDb(isProcessing = true)
+                    _progress.update { it.copy(cachedCount = (it.cachedCount + 1).coerceAtMost(it.totalCount)) }
+                    if (queue.isEmpty) updateProgressFromDb(isProcessing = true)
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to process ${request.id}: ${e.message}")
                 }
                 yield()
 
                 if (queue.isEmpty) {
-                    _progress.value = ImageCacheProgress()
+                    countsStale = true
+                    backgroundsBusy = false
+                    publishIdleWhenAllDone()
                 }
             }
             isProcessing = false
-            _progress.value = ImageCacheProgress()
+            backgroundsBusy = false
+            publishIdleWhenAllDone()
         }
+    }
+
+    private fun publishIdleWhenAllDone() {
+        _progress.update { if (backgroundsBusy || isProcessingCovers) it else ImageCacheProgress() }
     }
 
     private suspend fun updateProgressFromDb(isProcessing: Boolean) {
@@ -424,6 +451,7 @@ actual class ImageCacheManager @Inject constructor(
             FileOutputStream(cachedFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 87, out)
             }
+            heroFocus.precompute(cachedFile, bitmap.width, bitmap.height) { longSide -> heroPixelsOf(bitmap, longSide) }
             bitmap.recycle()
 
             if (!isValidImageFile(cachedFile)) {
@@ -472,63 +500,67 @@ actual class ImageCacheManager @Inject constructor(
      */
     private fun downloadAndResize(url: String, maxWidth: Int): Bitmap? {
         return try {
-            val connection = URL(url).openConnection()
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 30_000
-
-            val status = (connection as? java.net.HttpURLConnection)?.responseCode
-            if (status == java.net.HttpURLConnection.HTTP_NOT_FOUND || status == java.net.HttpURLConnection.HTTP_GONE) {
-                missingArt.markMissing(url)
-                Logger.warn(TAG, "Image not on the server ($status), skipping it for a while: $url")
-                return null
-            }
-            val contentType = connection.contentType?.lowercase()
-            if (contentType != null && DOCUMENT_CONTENT_TYPES.any { contentType.contains(it) }) {
-                missingArt.markMissing(url)
-                Logger.warn(TAG, "Served a document, not an image ($contentType), skipping it for a while: $url")
-                return null
-            }
-
-            connection.getInputStream().use { inputStream ->
-                val buffered = java.io.ByteArrayOutputStream(DEFAULT_IMAGE_BUFFER_BYTES)
-                val chunk = ByteArray(DEFAULT_IMAGE_BUFFER_BYTES)
-                while (buffered.size() <= MAX_IN_MEMORY_IMAGE_BYTES) {
-                    val read = inputStream.read(chunk)
-                    if (read == -1) break
-                    buffered.write(chunk, 0, read)
-                }
-
-                if (buffered.size() <= MAX_IN_MEMORY_IMAGE_BYTES) {
-                    val bytes = buffered.toByteArray()
-                    decodeSampled(maxWidth) { options ->
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    } ?: run {
-                        Logger.warn(TAG, "Response did not decode as an image: $url")
-                        null
-                    }
-                } else {
-                    val head = buffered.toByteArray()
-                    val headSize = head.size
-                    val tempFile = File.createTempFile("img_", ".tmp", context.cacheDir)
-                    try {
-                        tempFile.outputStream().use { out ->
-                            out.write(head, 0, headSize)
-                            inputStream.copyTo(out)
-                        }
-                        decodeSampled(maxWidth) { options ->
-                            BitmapFactory.decodeFile(tempFile.absolutePath, options)
-                        }
-                    } finally {
-                        tempFile.delete()
-                    }
-                }
-            }
+            artworkFetcher.open(url).use { response -> decodeArtwork(url, response, maxWidth) }
         } catch (e: java.io.FileNotFoundException) {
             Logger.warn(TAG, "Image not found: $url")
             null
         } catch (e: Throwable) {
             Logger.warn(TAG, "Failed to download image from $url: ${e.javaClass.simpleName}: ${e.message}")
             null
+        }
+    }
+
+    private fun decodeArtwork(url: String, response: ArtworkResponse, maxWidth: Int): Bitmap? {
+        val status = response.status
+        if (response.isGone) {
+            missingArt.markMissing(url)
+            Logger.warn(TAG, "Image not on the server ($status), skipping it for a while: $url")
+            return null
+        }
+        if (!response.isSuccess) {
+            Logger.warn(TAG, "Image request failed ($status): $url")
+            return null
+        }
+        val contentType = response.contentType?.lowercase()
+        if (contentType != null && DOCUMENT_CONTENT_TYPES.any { contentType.contains(it) }) {
+            missingArt.markMissing(url)
+            Logger.warn(TAG, "Served a document, not an image ($contentType), skipping it for a while: $url")
+            return null
+        }
+
+        return response.body().use { inputStream ->
+            val buffered = java.io.ByteArrayOutputStream(DEFAULT_IMAGE_BUFFER_BYTES)
+            val chunk = ByteArray(DEFAULT_IMAGE_BUFFER_BYTES)
+            while (buffered.size() <= MAX_IN_MEMORY_IMAGE_BYTES) {
+                val read = inputStream.read(chunk)
+                if (read == -1) break
+                buffered.write(chunk, 0, read)
+            }
+
+            if (buffered.size() <= MAX_IN_MEMORY_IMAGE_BYTES) {
+                val bytes = buffered.toByteArray()
+                decodeSampled(maxWidth) { options ->
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                } ?: run {
+                    Logger.warn(TAG, "Response did not decode as an image: $url")
+                    null
+                }
+            } else {
+                val head = buffered.toByteArray()
+                val headSize = head.size
+                val tempFile = File.createTempFile("img_", ".tmp", context.cacheDir)
+                try {
+                    tempFile.outputStream().use { out ->
+                        out.write(head, 0, headSize)
+                        inputStream.copyTo(out)
+                    }
+                    decodeSampled(maxWidth) { options ->
+                        BitmapFactory.decodeFile(tempFile.absolutePath, options)
+                    }
+                } finally {
+                    tempFile.delete()
+                }
+            }
         }
     }
 
@@ -619,6 +651,7 @@ actual class ImageCacheManager @Inject constructor(
                 else -> entry.delete()
             }
         }
+        heroFocus.clear()
     }
 
     /**
@@ -1180,11 +1213,12 @@ actual class ImageCacheManager @Inject constructor(
 
     private fun downloadBitmap(url: String): Bitmap? {
         return try {
-            val connection = URL(url).openConnection()
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 30_000
-            connection.getInputStream().use { inputStream ->
-                BitmapFactory.decodeStream(inputStream)
+            artworkFetcher.open(url).use { response ->
+                if (!response.isSuccess) {
+                    Log.e(TAG, "Failed to download bitmap from $url: HTTP ${response.status}")
+                    return null
+                }
+                response.body().use { BitmapFactory.decodeStream(it) }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to download bitmap from $url: ${e.javaClass.simpleName}: ${e.message}", e)
@@ -1321,6 +1355,7 @@ actual class ImageCacheManager @Inject constructor(
                 try {
                     _progress.update {
                         it.copy(
+                            isProcessing = true,
                             currentGameTitle = request.gameTitle,
                             currentType = "cover"
                         )
@@ -1334,6 +1369,7 @@ actual class ImageCacheManager @Inject constructor(
                 if (coverQueue.isEmpty) break
             }
             isProcessingCovers = false
+            publishIdleWhenAllDone()
         }
     }
 
@@ -1505,22 +1541,14 @@ actual class ImageCacheManager @Inject constructor(
     }
 
     private fun serverHead(url: String): ServerHead = try {
-        val connection = URL(url).openConnection() as java.net.HttpURLConnection
-        try {
-            connection.requestMethod = "HEAD"
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 10_000
-            when (val status = connection.responseCode) {
-                in 200..299 -> ServerHead.Modified(connection.lastModified)
-                java.net.HttpURLConnection.HTTP_NOT_FOUND, java.net.HttpURLConnection.HTTP_GONE -> {
-                    missingArt.markMissing(url)
-                    Logger.warn(TAG, "Image not on the server ($status), skipping it for a while: $url")
-                    ServerHead.Gone
-                }
-                else -> ServerHead.Unknown
+        when (val head = artworkFetcher.head(url)) {
+            is ArtworkHead.Present -> ServerHead.Modified(head.lastModifiedMillis)
+            ArtworkHead.Gone -> {
+                missingArt.markMissing(url)
+                Logger.warn(TAG, "Image not on the server, skipping it for a while: $url")
+                ServerHead.Gone
             }
-        } finally {
-            connection.disconnect()
+            ArtworkHead.Unknown -> ServerHead.Unknown
         }
     } catch (e: Exception) {
         Logger.warn(TAG, "Could not check cached art against the server: ${e.message}")
@@ -2058,10 +2086,12 @@ actual class ImageCacheManager @Inject constructor(
         val listed = withContext(Dispatchers.IO) {
             cacheDir.walk()
                 .filter { it.isFile && it.name != ".nomedia" && it.name != VALIDATION_MARKER }
-                .map { ArtCacheFile(it.absolutePath, it.name, it.lastModified()) }
+                .map { ArtCacheFile(it.absolutePath, it.name, it.lastModified(), it.length()) }
                 .toList()
         }
-        val files = listed.filter { it.lastModified >= validatedThrough }.map { File(it.path) }
+        val files = listed
+            .filter { it.lastModified >= validatedThrough && !isFlatBox3dMarker(it.name) }
+            .map { File(it.path) }
         val totalFiles = files.size
         onProgress?.invoke("Checking $totalFiles cached files...", 0, totalFiles)
 

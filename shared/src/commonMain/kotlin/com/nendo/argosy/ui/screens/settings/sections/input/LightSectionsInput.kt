@@ -8,6 +8,7 @@ import com.nendo.argosy.data.preferences.HomeBackgroundMode
 import com.nendo.argosy.data.preferences.NewBadgePlacement
 import com.nendo.argosy.data.preferences.MediaStreamingQuality
 import com.nendo.argosy.data.preferences.MenuWrapMode
+import com.nendo.argosy.data.preferences.NotOnDeviceAction
 import com.nendo.argosy.data.preferences.SelectSwapMode
 import com.nendo.argosy.ui.screens.settings.delegates.ControlsSettingsDelegate
 import com.nendo.argosy.util.LogLevel
@@ -47,7 +48,11 @@ import com.nendo.argosy.ui.screens.settings.sections.aboutItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.aboutSections
 import com.nendo.argosy.ui.screens.settings.sections.biosItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.biosSections
-import com.nendo.argosy.ui.screens.settings.sections.buildRomMItemsFromState
+import com.nendo.argosy.ui.screens.settings.delegates.EmulatorOptionAdjust
+import com.nendo.argosy.ui.screens.settings.sections.EmulatorOptionsRow
+import com.nendo.argosy.ui.screens.settings.sections.emulatorOptionsRowAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.emulatorOptionsSections
+import com.nendo.argosy.ui.screens.settings.sections.RomMLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.JellyfinItem
 import com.nendo.argosy.ui.screens.settings.sections.JellyfinLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.jellyfinItemAtFocusIndex
@@ -61,6 +66,8 @@ import com.nendo.argosy.ui.screens.settings.sections.navigationSections
 import com.nendo.argosy.ui.screens.settings.sections.buttonMappingSections
 import com.nendo.argosy.ui.screens.settings.sections.ButtonMappingItem
 import com.nendo.argosy.ui.screens.settings.sections.buttonMappingItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.RomMItem
+import com.nendo.argosy.ui.screens.settings.sections.rommItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.rommSections
 import com.nendo.argosy.ui.screens.settings.sections.savesItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.savesSections
@@ -76,6 +83,9 @@ import com.nendo.argosy.ui.screens.settings.sections.libraryPlatformTokens
 import com.nendo.argosy.ui.screens.settings.sections.libraryItemAtFocusIndex
 import com.nendo.argosy.ui.screens.settings.sections.LibraryLayoutState
 import com.nendo.argosy.ui.screens.settings.sections.LibraryItem
+import com.nendo.argosy.ui.screens.settings.sections.MetadataProvidersItem
+import com.nendo.argosy.ui.screens.settings.sections.metadataProvidersItemAtFocusIndex
+import com.nendo.argosy.ui.screens.settings.sections.metadataProvidersSections
 
 internal class LightSectionsInput(
     private val viewModel: SettingsViewModel
@@ -129,7 +139,8 @@ internal class LightSectionsInput(
     private fun handleMainGroupJump(direction: Int): InputResult {
         val state = viewModel.uiState.value
         if (state.currentSection != SettingsSection.MAIN) return InputResult.UNHANDLED
-        val sections = mainSettingsSections(state.controls)
+        if (state.settingsSearch.isActive) return InputResult.HANDLED
+        val sections = mainSettingsSections(state)
         if (direction < 0) viewModel.jumpToPrevSection(sections) else viewModel.jumpToNextSection(sections)
         return InputResult.HANDLED
     }
@@ -150,10 +161,24 @@ internal class LightSectionsInput(
             SettingsSection.SYNC_SETTINGS -> handleSyncSettingsLeftRight(direction)
             SettingsSection.STEAM_SETTINGS -> handleSteamLeftRight(direction)
             SettingsSection.JELLYFIN -> handleJellyfinLeftRight(direction)
+            SettingsSection.METADATA_PROVIDERS -> handleMetadataProvidersLeftRight(direction)
             SettingsSection.ABOUT -> handleAboutLeftRight(direction)
             SettingsSection.BUILTIN_EMULATOR -> handleBuiltinEmulatorLeftRight(direction)
             SettingsSection.CORE_MANAGEMENT -> handleCoreManagementLeftRight(direction)
+            SettingsSection.EMULATOR_OPTIONS -> handleEmulatorOptionsLeftRight(direction)
             else -> InputResult.UNHANDLED
+        }
+    }
+
+    private fun handleEmulatorOptionsLeftRight(direction: Int): InputResult {
+        val state = viewModel.uiState.value
+        val row = emulatorOptionsRowAtFocusIndex(state.focusedIndex, state.emulatorOptions)
+            as? EmulatorOptionsRow.Option ?: return InputResult.UNHANDLED
+        return when (viewModel.adjustEmulatorOption(row.option.id, direction)) {
+            EmulatorOptionAdjust.CHANGED -> InputResult.HANDLED
+            EmulatorOptionAdjust.UNCHANGED -> InputResult.handled(SoundType.SILENT)
+            EmulatorOptionAdjust.AT_BOUND -> InputResult.handled(SoundType.BOUNDARY)
+            EmulatorOptionAdjust.IGNORED -> InputResult.UNHANDLED
         }
     }
 
@@ -202,6 +227,16 @@ internal class LightSectionsInput(
                 viewModel.setRommAuthMethod(next)
                 return InputResult.HANDLED
             }
+            return InputResult.UNHANDLED
+        }
+        if (state.server.rommConfiguring) return InputResult.UNHANDLED
+        if (rommItemAtFocusIndex(state.focusedIndex, RomMLayoutState.from(state)) == RomMItem.NotOnDevice) {
+            return stepOption(
+                NotOnDeviceAction.entries,
+                state.server.notOnDeviceAction,
+                direction,
+                viewModel::setNotOnDeviceAction
+            )
         }
         return InputResult.UNHANDLED
     }
@@ -342,6 +377,14 @@ internal class LightSectionsInput(
                 return toggleLeftRight(direction, controls.systemHotkeysEnabled) {
                     viewModel.setSystemHotkeysEnabled(it)
                 }
+            NavigationItem.HomeButtonInGames ->
+                return toggleLeftRight(direction, controls.homeButtonInGames) {
+                    viewModel.setHomeButtonInGames(it)
+                }
+            NavigationItem.QuickPanelInEmulators ->
+                return toggleLeftRight(direction, state.display.quickPanelInEmulators) {
+                    viewModel.setQuickPanelInEmulators(it)
+                }
             NavigationItem.SelectLCombo -> return stepOption(
                 ControlsSettingsDelegate.COMBO_OPTIONS,
                 controls.selectLCombo,
@@ -431,6 +474,18 @@ internal class LightSectionsInput(
         return InputResult.HANDLED
     }
 
+    private fun handleMetadataProvidersLeftRight(direction: Int): InputResult {
+        val providers = viewModel.uiState.value.metadataProviders
+        val state = viewModel.uiState.value
+        return when (metadataProvidersItemAtFocusIndex(state.focusedIndex, state)) {
+            MetadataProvidersItem.Hasheous ->
+                toggleLeftRight(direction, providers.hasheousEnabled) { viewModel.setHasheousEnabled(it) }
+            MetadataProvidersItem.LibretroThumbnails ->
+                toggleLeftRight(direction, providers.libretroThumbnailsEnabled) { viewModel.setLibretroThumbnailsEnabled(it) }
+            else -> InputResult.UNHANDLED
+        }
+    }
+
     private fun handleAboutLeftRight(direction: Int): InputResult {
         val state = viewModel.uiState.value
         val hasLogPath = state.fileLoggingPath != null
@@ -441,6 +496,8 @@ internal class LightSectionsInput(
                 return stepOption(LogLevel.entries, state.fileLogLevel, direction, viewModel::setFileLogLevel)
             AboutItem.BetaUpdates ->
                 return toggleLeftRight(direction, state.betaUpdatesEnabled) { viewModel.setBetaUpdatesEnabled(it) }
+            AboutItem.DebugUpdateChecks ->
+                return toggleLeftRight(direction, state.debugUpdateChecksEnabled) { viewModel.setDebugUpdateChecksEnabled(it) }
             AboutItem.FileLogging -> if (hasLogPath) {
                 return toggleLeftRight(direction, state.fileLoggingEnabled) { viewModel.toggleFileLogging(it) }
             }
@@ -516,7 +573,7 @@ internal class LightSectionsInput(
             SettingsSection.PRESENTATION -> presentationSections(state.display.presentationStyle)
             SettingsSection.LIBRARY_VIEW -> librarySections(LibraryLayoutState.from(state))
             SettingsSection.BIOS -> biosSections(state.bios.platformGroups, state.bios.expandedPlatformIndex)
-            SettingsSection.ROMM -> rommSections(buildRomMItemsFromState(state))
+            SettingsSection.ROMM -> rommSections(RomMLayoutState.from(state))
             SettingsSection.SAVES -> savesSections(SavesLayoutState.from(state))
             SettingsSection.STEAM_SETTINGS -> steamSections(state.steam)
             SettingsSection.JELLYFIN -> if (state.jellyfin.configuring || state.jellyfin.showLoginForm) {
@@ -525,10 +582,12 @@ internal class LightSectionsInput(
                 jellyfinSections(JellyfinLayoutState.from(state))
             }
             SettingsSection.SOCIAL -> socialSections(hasAvatarDoodle = state.social.avatarDoodle != null)
+            SettingsSection.METADATA_PROVIDERS -> metadataProvidersSections(state)
             SettingsSection.NAVIGATION -> navigationSections(state.controls)
             SettingsSection.BUTTON_MAPPING -> buttonMappingSections(state.controls)
             SettingsSection.AUDIO -> audioSections()
             SettingsSection.ABOUT -> aboutSections(state.fileLoggingPath != null, aboutHasChangelog(state.updateCheck))
+            SettingsSection.EMULATOR_OPTIONS -> emulatorOptionsSections(state.emulatorOptions)
             else -> return InputResult.HANDLED
         }
         val jumped = if (direction < 0) viewModel.jumpToPrevSection(sections)

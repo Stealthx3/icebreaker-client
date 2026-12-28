@@ -34,4 +34,10 @@ expect object CustomFontLoader {
     fun loadFamily(path: String): FontFamily?
 
     fun validate(file: File)
+
+    fun loadFamilyCached(path: String): FontFamily?
+
+    fun loadedFamilies(displayPath: String?, bodyPath: String?): CustomFontFamilies?
+
+    fun forget(path: String)
 }

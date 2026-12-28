@@ -1,0 +1,173 @@
+package com.nendo.argosy.ui.components
+
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.platform.PlatformBitmap as Bitmap
+import com.nendo.argosy.platform.config
+import com.nendo.argosy.platform.copy
+import com.nendo.argosy.platform.getPixel
+import com.nendo.argosy.platform.height
+import com.nendo.argosy.platform.recycle
+import com.nendo.argosy.platform.setPixels
+import com.nendo.argosy.platform.width
+import com.nendo.argosy.platform.PlatformBitmaps
+import com.nendo.argosy.platform.PlatformBitmapConfig
+import com.nendo.argosy.platform.PlatformBitmapFactory as BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import com.nendo.argosy.platform.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.nendo.argosy.platform.LocalPlatformContext as LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.nendo.argosy.domain.model.StickerOutline
+import com.nendo.argosy.domain.model.StickerOutlineColor
+import com.nendo.argosy.domain.model.StickerOutlineWidth
+import com.nendo.argosy.ui.common.rememberFileImageModel
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.generated.ColorTokens
+import com.nendo.argosy.ui.theme.generated.ComponentDefaults
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import com.nendo.argosy.platform.image.bitmap
+import com.nendo.argosy.platform.image.intrinsicHeight
+import com.nendo.argosy.platform.image.intrinsicWidth
+
+internal const val STICKER_DECODE_MAX_SIDE = 1024
+internal const val OUTLINE_DIRECTIONS = 24
+internal const val OUTLINE_RINGS = 3
+internal const val OUTLINE_CACHE_DIR = "sticker_outlines"
+
+/**
+ * The name an outline mask is cached under. It changes with the source file's path, size or
+ * modification time and with the outline width; colour is applied when drawing, so it never enters
+ * the key.
+ */
+fun stickerOutlineCacheKey(path: String, lastModified: Long, length: Long, widthRatio: Float): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("$path|$lastModified|$length|$widthRatio".toByteArray())
+    return digest.joinToString("") { "%02x".format(it) }.take(OUTLINE_KEY_LENGTH)
+}
+
+private const val OUTLINE_KEY_LENGTH = 32
+
+val StickerOutlineWidth.ratio: Float
+    get() = when (this) {
+        StickerOutlineWidth.THIN -> ComponentDefaults.CustomGrid.stickerOutlineThinRatio
+        StickerOutlineWidth.MEDIUM -> ComponentDefaults.CustomGrid.stickerOutlineMediumRatio
+        StickerOutlineWidth.THICK -> ComponentDefaults.CustomGrid.stickerOutlineThickRatio
+    }
+
+internal class OutlinedSticker(
+    val sticker: ImageBitmap,
+    val outline: ImageBitmap,
+    val padPx: Int
+)
+
+internal expect object StickerOutlineStore {
+    suspend fun load(context: Context, path: String, widthRatio: Float): OutlinedSticker?
+}
+
+/**
+ * A sticker drawn fitted inside its box with no chrome. With [outline] it draws the traced outline
+ * beneath the picture, traced once off the main thread and cached; until the trace is ready the
+ * picture shows on its own.
+ */
+@Composable
+fun StickerImage(
+    path: String,
+    outline: StickerOutline?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val ratio = outline?.width?.ratio
+    var traced by remember(path, ratio) { mutableStateOf<OutlinedSticker?>(null) }
+    LaunchedEffect(path, ratio) {
+        traced = if (ratio == null) null else StickerOutlineStore.load(context.applicationContext, path, ratio)
+    }
+    val ready = traced
+    if (outline == null || ready == null) {
+        com.nendo.argosy.platform.image.AsyncImage(
+            model = rememberFileImageModel(path),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+        return
+    }
+    val tint = when (outline.color) {
+        StickerOutlineColor.WHITE -> ColorTokens.Domain.StickerOutline.white
+        StickerOutlineColor.BLACK -> ColorTokens.Domain.StickerOutline.black
+        StickerOutlineColor.ACCENT -> LocalArgosyTheme.current.focusAccent
+    }
+    Box(modifier = modifier) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val frameWidth = ready.outline.width.toFloat()
+            val frameHeight = ready.outline.height.toFloat()
+            val scale = minOf(size.width / frameWidth, size.height / frameHeight)
+            val drawnWidth = frameWidth * scale
+            val drawnHeight = frameHeight * scale
+            val left = (size.width - drawnWidth) / 2f
+            val top = (size.height - drawnHeight) / 2f
+            drawImage(
+                image = ready.outline,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(ready.outline.width, ready.outline.height),
+                dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                dstSize = IntSize(drawnWidth.roundToInt(), drawnHeight.roundToInt()),
+                colorFilter = ColorFilter.tint(tint)
+            )
+            val pad = ready.padPx * scale
+            drawImage(
+                image = ready.sticker,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(ready.sticker.width, ready.sticker.height),
+                dstOffset = IntOffset((left + pad).roundToInt(), (top + pad).roundToInt()),
+                dstSize = IntSize(
+                    (ready.sticker.width * scale).roundToInt(),
+                    (ready.sticker.height * scale).roundToInt()
+                )
+            )
+        }
+    }
+}

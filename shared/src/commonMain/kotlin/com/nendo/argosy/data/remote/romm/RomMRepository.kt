@@ -23,11 +23,17 @@ class RomMRepository @Inject constructor(
 ) {
     val syncProgress: StateFlow<SyncProgress> get() = librarySyncService.syncProgress
 
+    val syncedGames: kotlinx.coroutines.flow.SharedFlow<Long> get() = librarySyncService.syncedGames
+
     val connectionState: StateFlow<ConnectionState> get() = connectionManager.connectionState
+
+    val serverState: StateFlow<ServerState> get() = connectionManager.serverState
 
     fun isConnected(): Boolean = connectionManager.isConnected()
 
     suspend fun isReachable(): Boolean = connectionManager.isReachable()
+
+    suspend fun awaitReachable(timeoutMs: Long): Boolean = connectionManager.awaitReachable(timeoutMs)
 
     fun responseMark(): Long = connectionManager.responseMark()
 
@@ -141,6 +147,23 @@ class RomMRepository @Inject constructor(
     }.getOrDefault(false)
 
     suspend fun getRom(romId: Long): RomMResult<RomMRom> = apiClient.getRom(romId)
+
+    fun newDownloadCall(
+        romId: Long,
+        fileName: String,
+        rangeHeader: String? = null,
+        fileIds: String? = null,
+        ifRange: String? = null,
+        isGameFile: Boolean = false
+    ): retrofit2.Call<okhttp3.ResponseBody> =
+        apiClient.newDownloadCall(romId, fileName, rangeHeader, fileIds, ifRange, isGameFile)
+
+    fun downloadRequestKey(
+        romId: Long,
+        fileName: String,
+        fileIds: String? = null,
+        isGameFile: Boolean = false
+    ): String = apiClient.downloadRequestKey(romId, fileName, fileIds, isGameFile)
 
     suspend fun downloadRom(
         romId: Long,

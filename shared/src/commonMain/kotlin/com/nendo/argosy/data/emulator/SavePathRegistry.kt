@@ -18,6 +18,7 @@ data class SavePathConfig(
     val usesInternalStorage: Boolean = false,
     val usesGciFormat: Boolean = false,
     val savesBesideRom: Boolean = false,
+    val retroArchCoreSubpath: String? = null,
     private val supported: Boolean = true,
     val requiresRoot: Boolean = false
 ) {
@@ -85,6 +86,11 @@ object SavePathRegistry {
             saveExtensions = listOf("sra", "eep", "fla", "mpk"),
             usesGameIdSubfolder = true
         ),
+        EmulatorRegistry.JOEY64_ID to SavePathConfig(
+            emulatorId = EmulatorRegistry.JOEY64_ID,
+            defaultPaths = listOf("{anyStorage}/Joey64/saves"),
+            saveExtensions = listOf("srm")
+        ),
         "m64pro_fzx_plus" to SavePathConfig(
             emulatorId = "m64pro_fzx_plus",
             defaultPaths = listOf(
@@ -135,6 +141,30 @@ object SavePathRegistry {
             ),
             saveExtensions = listOf("gci"),
             usesGciFormat = true,
+        ),
+        "retroarch_wii" to SavePathConfig(
+            emulatorId = "retroarch_wii",
+            defaultPaths = listOf(
+                "{extStorage}/RetroArch/saves/dolphin-emu/User/Wii/title/00010000",
+                "{extStorage}/Android/data/com.retroarch/files/saves/dolphin-emu/User/Wii/title/00010000",
+                "{extStorage}/RetroArch/saves/User/Wii/title/00010000",
+                "{extStorage}/Android/data/com.retroarch/files/saves/User/Wii/title/00010000"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true,
+            retroArchCoreSubpath = "User/Wii/title/00010000"
+        ),
+        "retroarch_64_wii" to SavePathConfig(
+            emulatorId = "retroarch_64_wii",
+            defaultPaths = listOf(
+                "{extStorage}/RetroArch/saves/dolphin-emu/User/Wii/title/00010000",
+                "{extStorage}/Android/data/com.retroarch.aarch64/files/saves/dolphin-emu/User/Wii/title/00010000",
+                "{extStorage}/RetroArch/saves/User/Wii/title/00010000",
+                "{extStorage}/Android/data/com.retroarch.aarch64/files/saves/User/Wii/title/00010000"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true,
+            retroArchCoreSubpath = "User/Wii/title/00010000"
         ),
         "retroarch_32_ngc" to SavePathConfig(
             emulatorId = "retroarch_32_ngc",
@@ -259,7 +289,8 @@ object SavePathRegistry {
                 "{anyStorage}/Azahar/sdmc/Nintendo 3DS",
                 "{extStorage}/Android/data/org.azahar_emu.azahar/files/sdmc/Nintendo 3DS",
                 "{extStorage}/Android/data/io.github.lime3ds.android/files/sdmc/Nintendo 3DS",
-                "{extStorage}/Android/data/io.github.azahar_emu.azahar/files/sdmc/Nintendo 3DS"
+                "{extStorage}/Android/data/io.github.azahar_emu.azahar/files/sdmc/Nintendo 3DS",
+                "{extStorage}/Android/data/io.github.rfandango.azahar/files/sdmc/Nintendo 3DS"
             ),
             saveExtensions = listOf("*"),
             usesFolderBasedSaves = true
@@ -319,10 +350,38 @@ object SavePathRegistry {
             usesFolderBasedSaves = true,
             usesPackageTemplate = true
         ),
+        "eden_nx2" to SavePathConfig(
+            emulatorId = "eden_nx2",
+            defaultPaths = listOf(
+                "{extStorage}/Android/data/{package}/files/nand/user/save"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true,
+            usesPackageTemplate = true,
+            supported = false
+        ),
         "eden_duo" to SavePathConfig(
             emulatorId = "eden_duo",
             defaultPaths = listOf(
                 "{extStorage}/Android/data/{package}/files/nand/user/save"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true,
+            usesPackageTemplate = true
+        ),
+        "peanuts" to SavePathConfig(
+            emulatorId = "peanuts",
+            defaultPaths = listOf(
+                "{extStorage}/Android/data/{package}/files/saves"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true,
+            usesPackageTemplate = true
+        ),
+        BananaNative.EMULATOR_ID to SavePathConfig(
+            emulatorId = BananaNative.EMULATOR_ID,
+            defaultPaths = listOf(
+                "{extStorage}/Android/data/{package}/files/saves"
             ),
             saveExtensions = listOf("*"),
             usesFolderBasedSaves = true,
@@ -394,6 +453,14 @@ object SavePathRegistry {
             saveExtensions = listOf("sav", "srm"),
             savesBesideRom = true
         ),
+        "pokedaisy_3ds" to SavePathConfig(
+            emulatorId = "pokedaisy",
+            defaultPaths = listOf(
+                "{extStorage}/Android/data/com.pokedaisy.app/files/n3ds/sdmc/Nintendo 3DS"
+            ),
+            saveExtensions = listOf("*"),
+            usesFolderBasedSaves = true
+        ),
         "melonds" to SavePathConfig(
             emulatorId = "melonds",
             defaultPaths = listOf(
@@ -416,6 +483,13 @@ object SavePathRegistry {
             defaultPaths = listOf(
                 "{extStorage}/PizzaBoyGBA/saves",
                 "{extStorage}/Android/data/it.dbtecno.pizzaboygba/files/saves"
+            ),
+            saveExtensions = listOf("sav")
+        ),
+        "pizza_boy_ds" to SavePathConfig(
+            emulatorId = "pizza_boy_ds",
+            defaultPaths = listOf(
+                "{extStorage}/Android/data/com.pizzaemulators.pbds/files/save"
             ),
             saveExtensions = listOf("sav")
         ),
@@ -456,11 +530,9 @@ object SavePathRegistry {
         "armsx1" to SavePathConfig(
             emulatorId = "armsx1",
             defaultPaths = listOf(
-                "{extStorage}/Android/data/com.nanodata.armsx/files/swanstation/cards",
                 "{extStorage}/Android/data/com.nanodata.armsx/files/psxlab/cards"
             ),
-            saveExtensions = listOf("mcd"),
-            supported = false
+            saveExtensions = listOf("mcd")
         ),
 
         // PS2 - folder memory card mode (per-game directories)
@@ -881,6 +953,8 @@ object SavePathRegistry {
         "org.dolphinemu.handheld" to "dolphin",
         "com.joeyos.dolphinemu" to "dolphin",
         "dev.igawa6.edenduo" to "eden_duo",
+        PeanutsNative.PACKAGE to "peanuts",
+        BananaNative.PACKAGE to BananaNative.EMULATOR_ID,
         "com.retroarch" to "retroarch",
         "com.retroarch.aarch64" to "retroarch_64",
         "com.retroarch.ra32" to "retroarch_32",
@@ -889,12 +963,14 @@ object SavePathRegistry {
         "org.mupen64plusae.v3.fzurita" to "mupen64plus_fz",
         "org.mupen64plusae.v3.fzurita.pro" to "mupen64plus_fz_pro",
         "com.m64.fx.plus.emulate" to "m64pro_fzx_plus",
+        "com.joeysretro.joey64" to EmulatorRegistry.JOEY64_ID,
         "me.magnum.melonds" to "melonds",
         "me.magnum.melondualds" to "melondualds",
         "com.dsemu.drastic" to "drastic",
         "com.seedlessds.app" to "seedlessds",
         "com.pokedaisy.app" to "pokedaisy",
         "it.dbtecno.pizzaboygba" to "pizza_boy_gba",
+        "com.pizzaemulators.pbds" to "pizza_boy_ds",
         "it.dbtecno.pizzaboy" to "pizza_boy_gb",
         "it.dbtecno.pizzaboygbapro" to "pizza_boy_gba_pro",
         "it.dbtecno.pizzaboypro" to "pizza_boy_gb_pro",
@@ -918,7 +994,8 @@ object SavePathRegistry {
         "io.wip.pico8" to "pico8_android",
         "com.sa_moo_rai.picpic" to "picpic",
         "com.pixelrespawn.linkboy" to "linkboy",
-        "com.phobos.emulator" to "phobos"
+        "com.phobos.emulator" to "phobos",
+        "dev.eden.nx2" to "eden_nx2"
     )
 
     private val packagePrefixToConfigId = mapOf(
@@ -947,6 +1024,23 @@ object SavePathRegistry {
         return packageToConfigId[packageName]
             ?: packagePrefixToConfigId.entries.firstOrNull { packageName.startsWith(it.key) }?.value
     }
+
+    /**
+     * [path] as seen by the build [emulatorPackage]: a path inside the `Android/data` folder of a
+     * build sharing [emulatorPackage]'s save layout, such as Eden stable for Eden nightly, moved to
+     * [emulatorPackage]'s folder. Any other path, or a null package, comes back unchanged.
+     */
+    fun pathForPackage(path: String, emulatorPackage: String?): String {
+        val target = emulatorPackage?.takeIf { it.isNotBlank() } ?: return path
+        val packageGroup = ANDROID_DATA_PACKAGE.find(path)?.groups?.get(1) ?: return path
+        val stored = packageGroup.value
+        if (stored == target) return path
+        val configId = resolveConfigIdForPackage(stored) ?: return path
+        if (configId != resolveConfigIdForPackage(target)) return path
+        return path.replaceRange(packageGroup.range, target)
+    }
+
+    private val ANDROID_DATA_PACKAGE = Regex("/Android/data/([^/]+)")
 
     fun getConfigIncludingUnsupported(emulatorId: String): SavePathConfig? =
         configs[emulatorId] ?: familyFallbackConfig(emulatorId)

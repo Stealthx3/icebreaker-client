@@ -3,6 +3,7 @@ package com.nendo.argosy.hardware
 import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -14,15 +15,25 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import com.nendo.argosy.ArgosyActivity
+import com.nendo.argosy.ArgosyHomeIntent
 import com.nendo.argosy.DualScreenManagerHolder
+import com.nendo.argosy.core.input.HomeKeys
+import com.nendo.argosy.core.input.forDevice
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.emulator.PlaySessionTracker
+import com.nendo.argosy.data.emulator.background.BackgroundGames
+import com.nendo.argosy.libretro.slot.ResumedGameRouter
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.libretro.LibretroActivity
 import com.nendo.argosy.ui.quickpanel.QuickPanelOverlay
+import com.nendo.argosy.ui.screens.running.ResumeOverlay
 import com.nendo.argosy.ui.screens.player.PlayerActivity
+import com.nendo.argosy.util.Logger
+import com.nendo.argosy.util.RootShell
+import com.nendo.argosy.util.SecondaryHomeComponent
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,11 +53,32 @@ class FocusAccessibilityService : AccessibilityService() {
     @Inject lateinit var playSessionTracker: PlaySessionTracker
     @Inject lateinit var preferencesRepository: UserPreferencesRepository
     @Inject lateinit var quickPanelOverlay: QuickPanelOverlay
+    @Inject lateinit var resumeOverlay: ResumeOverlay
+    @Inject lateinit var backgroundGames: BackgroundGames
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var quickPanelEnabled = false
-    @Volatile private var systemHotkeys = SystemHotkeyConfig.DISABLED
+    @Volatile private var homeButtonInGames = true
+    @Volatile private var systemHotkeysFor: (Int) -> SystemHotkeyConfig = { SystemHotkeyConfig.DISABLED }
+    private var homeRoutedToGame = false
+    private var homeClosedResume = false
+    private var homeTakenFromGame = false
+    private var homeHoldFired = false
+    private val homeHold = Runnable {
+        homeHoldFired = true
+        openRunningScreen()
+    }
+    private val homeDoubleTap = HomeDoubleTapGate(windowMs = ViewConfiguration.getDoubleTapTimeout().toLong())
+    private var homeTakenFromArgosy = false
+    private var argosyHomeHoldFired = false
+    private val argosyHomeHold = Runnable {
+        argosyHomeHoldFired = true
+        scope.launch {
+            val running = runCatching { backgroundGames.refresh() }.getOrDefault(emptyList())
+            if (running.isEmpty() || !startArgosy(openRunning = true)) performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
     private val foreground by lazy {
         ForegroundAppTracker(
             ownPackage = packageName,
@@ -63,13 +95,16 @@ class FocusAccessibilityService : AccessibilityService() {
             onHold = { quickPanelOverlay.show(gameDisplayId(), resultOwner = null) }
         ),
         hotkeys = SystemHotkeyDetector(
-            config = { systemHotkeys },
-            foreignAppInFront = { foreground.otherAppInFront && !quickPanelOverlay.isOpen.value },
+            config = { deviceId -> systemHotkeysFor(deviceId) },
+            foreignAppInFront = {
+                foreground.otherAppInFront && !quickPanelOverlay.isOpen.value && !resumeOverlay.isOpen.value
+            },
             scheduleHold = { task, delayMs -> handler.postDelayed(task, delayMs) },
             cancelHold = handler::removeCallbacks,
             perform = ::performSystemHotkey,
             quickPanelAvailable = ::filtersBack,
-            openQuickPanel = { quickPanelOverlay.show(gameDisplayId(), resultOwner = null) }
+            openQuickPanel = { quickPanelOverlay.show(gameDisplayId(), resultOwner = null) },
+            openRunning = ::openRunningScreen
         )
     )
 
@@ -77,6 +112,11 @@ class FocusAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val source = event.packageName?.toString() ?: return
         foreground.onWindowStateChanged(source, event.className?.toString())
+        Logger.info(
+            TAG,
+            "window $source/${event.className} foreground=${foreground.foregroundPackage} " +
+                "otherAppInFront=${foreground.otherAppInFront}"
+        )
     }
 
     private fun currentImePackage(): String? =
@@ -96,42 +136,171 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         scope.launch {
             preferencesRepository.userPreferences
+                .map { it.homeButtonInGames }
+                .distinctUntilChanged()
+                .collect { homeButtonInGames = it }
+        }
+        scope.launch {
+            preferencesRepository.userPreferences
                 .map { prefs ->
-                    SystemHotkeyConfig.resolve(
-                        enabled = prefs.systemHotkeysEnabled,
-                        customHome = prefs.systemHomeCombo,
-                        customBack = prefs.systemBackCombo,
-                        swapAB = prefs.swapAB,
-                        swapStartSelect = prefs.swapStartSelect
-                    )
+                    Triple(prefs.systemHotkeysEnabled, prefs.systemHomeCombo to prefs.systemBackCombo, prefs.controllerProfiles)
                 }
                 .distinctUntilChanged()
-                .collect { systemHotkeys = it }
+                .collect { (enabled, combos, profiles) ->
+                    systemHotkeysFor = { deviceId ->
+                        val profile = profiles.forDevice(deviceId)
+                        SystemHotkeyConfig.resolve(
+                            enabled = enabled,
+                            customHome = combos.first,
+                            customBack = combos.second,
+                            swapAB = profile.swapAB,
+                            swapStartSelect = profile.swapStartSelect
+                        )
+                    }
+                }
         }
-        Log.d(TAG, "Accessibility service connected")
+        Logger.info(TAG, "Accessibility service connected in $packageName")
     }
 
     override fun onDestroy() {
         instance = null
+        handler.removeCallbacks(homeHold)
+        handler.removeCallbacks(argosyHomeHold)
+        homeDoubleTap.reset()
         keyFilter.reset()
         scope.cancel()
-        Log.d(TAG, "Accessibility service destroyed")
+        Logger.info(TAG, "Accessibility service destroyed in $packageName")
         super.onDestroy()
     }
 
-    override fun onKeyEvent(event: KeyEvent): Boolean =
-        keyFilter.onKey(event.keyCode, event.action, event.repeatCount)
-
-    private fun performSystemHotkey(action: SystemHotkeyAction) {
-        val globalAction = when (action) {
-            SystemHotkeyAction.HOME -> GLOBAL_ACTION_HOME
-            SystemHotkeyAction.BACK -> GLOBAL_ACTION_BACK
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val systemHome = HomeKeys.isSystemHome(event)
+        return when {
+            systemHome && closesResumeOverlay(event) -> true
+            systemHome && routesHomeToGame(event) -> true
+            systemHome && passesHomeDoubleTap(event) -> false
+            systemHome && takesHomeFromExternalGame(event) -> true
+            systemHome && takesHomeFromArgosy(event) -> true
+            else -> keyFilter.onKey(event.keyCode, event.action, event.repeatCount, event.deviceId)
         }
-        performGlobalAction(globalAction)
     }
 
-    private fun filtersBack(): Boolean {
-        if (!quickPanelEnabled || quickPanelOverlay.isOpen.value) return false
+    private fun takesHomeFromExternalGame(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> {
+            if (event.repeatCount == 0) {
+                homeTakenFromGame = externalGameHoldsHome()
+                homeHoldFired = false
+                handler.removeCallbacks(homeHold)
+                if (homeTakenFromGame) {
+                    handler.postDelayed(homeHold, SystemHotkeyDetector.GUIDE_HOLD_MS)
+                    scope.launch { backgroundGames.withTransitionsOff {} }
+                }
+            }
+            homeTakenFromGame
+        }
+        KeyEvent.ACTION_UP -> (homeTakenFromGame && homeHoldFired).also {
+            if (homeTakenFromGame) homeDoubleTap.onTakenRelease(event.eventTime, held = homeHoldFired)
+            homeTakenFromGame = false
+            handler.removeCallbacks(homeHold)
+            homeHoldFired = false
+        }
+        else -> false
+    }
+
+    private fun passesHomeDoubleTap(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> homeDoubleTap.onDown(isRepeat = event.repeatCount > 0, atMs = event.eventTime)
+        KeyEvent.ACTION_UP -> homeDoubleTap.onUp()
+        else -> false
+    }
+
+    private fun takesHomeFromArgosy(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> {
+            if (event.repeatCount == 0) {
+                homeTakenFromArgosy = argosyHoldsHome()
+                argosyHomeHoldFired = false
+                handler.removeCallbacks(argosyHomeHold)
+                if (homeTakenFromArgosy) handler.postDelayed(argosyHomeHold, SystemHotkeyDetector.GUIDE_HOLD_MS)
+            }
+            homeTakenFromArgosy
+        }
+        KeyEvent.ACTION_UP -> homeTakenFromArgosy.also { taken ->
+            handler.removeCallbacks(argosyHomeHold)
+            if (taken && !argosyHomeHoldFired) performGlobalAction(GLOBAL_ACTION_HOME)
+            homeTakenFromArgosy = false
+            argosyHomeHoldFired = false
+        }
+        else -> false
+    }
+
+    private fun argosyHoldsHome(): Boolean {
+        if (foreground.otherAppInFront) return false
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) return false
+        return SecondaryHomeComponent.isDefaultHome(this)
+    }
+
+    private fun externalGameHoldsHome(): Boolean {
+        if (!homeButtonInGames || !RootShell.isAvailable) return false
+        if (!foreground.otherAppInFront || !externalSessionInFront()) return false
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) return false
+        return SecondaryHomeComponent.isDefaultHome(this)
+    }
+
+    private fun showArgosyWithoutTransition() {
+        scope.launch {
+            val shown = backgroundGames.withTransitionsOff { startArgosy(openRunning = false) }
+            if (!shown) performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
+    private fun startArgosy(openRunning: Boolean): Boolean =
+        runCatching { startActivity(ArgosyHomeIntent.create(this, openRunning)) }
+            .onFailure { Log.w(TAG, "Argosy could not be shown: ${it.message}") }
+            .isSuccess
+
+    private fun closesResumeOverlay(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> {
+            if (event.repeatCount == 0 && resumeOverlay.isOpen.value) {
+                homeClosedResume = true
+                resumeOverlay.hide()
+            }
+            homeClosedResume || (resumeOverlay.isOpen.value && !homeRoutedToGame)
+        }
+        KeyEvent.ACTION_UP -> homeClosedResume.also { homeClosedResume = false }
+        else -> false
+    }
+
+    private fun routesHomeToGame(event: KeyEvent): Boolean = when (event.action) {
+        KeyEvent.ACTION_DOWN -> {
+            if (event.repeatCount == 0) {
+                homeRoutedToGame = ResumedGameRouter.deliverGuideKey(pressed = true)
+            }
+            homeRoutedToGame
+        }
+        KeyEvent.ACTION_UP -> homeRoutedToGame.also { routed ->
+            homeRoutedToGame = false
+            if (routed) ResumedGameRouter.deliverGuideKey(pressed = false)
+        }
+        else -> false
+    }
+
+    private fun performSystemHotkey(action: SystemHotkeyAction) {
+        Logger.info(TAG, "system hotkey $action")
+        when (action) {
+            SystemHotkeyAction.HOME ->
+                if (externalGameHoldsHome()) showArgosyWithoutTransition() else performGlobalAction(GLOBAL_ACTION_HOME)
+            SystemHotkeyAction.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+    }
+
+    private fun openRunningScreen() {
+        if (resumeOverlay.show(gameDisplayId())) return
+        scope.launch { backgroundGames.withTransitionsOff { startArgosy(openRunning = true) } }
+    }
+
+    private fun filtersBack(): Boolean = quickPanelEnabled && externalSessionInFront()
+
+    private fun externalSessionInFront(): Boolean {
+        if (quickPanelOverlay.isOpen.value || resumeOverlay.isOpen.value) return false
         val session = playSessionTracker.activeSession.value ?: return false
         if (session.emulatorPackage == EmulatorRegistry.BUILTIN_PACKAGE) return false
         return foreground.foregroundPackage == session.emulatorPackage

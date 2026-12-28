@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nendo.argosy.ui.icons.InputIcons
+import com.nendo.argosy.ui.input.ButtonGlyphSwaps
+import com.nendo.argosy.ui.input.ControllerPosition
 import com.nendo.argosy.ui.input.LocalABIconsSwapped
 import com.nendo.argosy.ui.input.LocalXYIconsSwapped
 import com.nendo.argosy.ui.input.LocalSwapStartSelect
@@ -45,12 +47,16 @@ import com.nendo.argosy.platform.LocalPlatformConfiguration as LocalConfiguratio
 import com.nendo.argosy.platform.orientation
 import com.nendo.argosy.platform.screenHeightDp
 import com.nendo.argosy.platform.screenWidthDp
+import com.nendo.argosy.ui.input.positionUnder
+import com.nendo.argosy.platform.get
+import com.nendo.argosy.platform.locales
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
@@ -80,7 +86,7 @@ enum class InputButton {
     A, B, X, Y,
     DPAD, DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT, DPAD_HORIZONTAL, DPAD_VERTICAL,
     LB, RB, LB_RB, LT, RT, LT_RT,
-    RIGHT_STICK_VERTICAL,
+    RIGHT_STICK_VERTICAL, LEFT_STICK_CLICK, RIGHT_STICK_CLICK,
     START, SELECT
 }
 
@@ -92,6 +98,7 @@ private fun InputButton.category(): HintCategory = when (this) {
     InputButton.DPAD_HORIZONTAL, InputButton.DPAD_VERTICAL -> HintCategory.DPAD
     InputButton.LB, InputButton.RB, InputButton.LB_RB -> HintCategory.BUMPER
     InputButton.LT, InputButton.RT, InputButton.LT_RT, InputButton.RIGHT_STICK_VERTICAL,
+    InputButton.LEFT_STICK_CLICK, InputButton.RIGHT_STICK_CLICK,
     InputButton.START, InputButton.SELECT -> HintCategory.SHOULDER_MENU
     InputButton.A, InputButton.B, InputButton.X, InputButton.Y -> HintCategory.FACE
 }
@@ -113,6 +120,8 @@ fun InputButton.toPainter(): Painter? {
         InputButton.DPAD_VERTICAL -> InputIcons.DpadVertical
         InputButton.LB_RB, InputButton.LT_RT -> null
         InputButton.RIGHT_STICK_VERTICAL -> InputIcons.RightStickVertical
+        InputButton.LEFT_STICK_CLICK -> InputIcons.LeftStickPress
+        InputButton.RIGHT_STICK_CLICK -> InputIcons.RightStickPress
         else -> standardKeyCode(swapAB, swapXY, swapStartSelect)
             ?.let { glyphForKeyCode(remap.physicalFor(it), remap.nintendo) }
     }
@@ -163,6 +172,16 @@ private fun glyphForKeyCode(keyCode: Int, nintendo: Boolean): Painter? = when (k
     else -> null
 }
 
+@Composable
+private fun ControllerPosition.glyph(): Painter = when (this) {
+    ControllerPosition.TOP -> InputIcons.FaceTop
+    ControllerPosition.LEFT -> InputIcons.FaceLeft
+    ControllerPosition.RIGHT -> InputIcons.FaceRight
+    ControllerPosition.BOTTOM -> InputIcons.FaceBottom
+    ControllerPosition.MENU_LEFT -> InputIcons.Options
+    ControllerPosition.MENU_RIGHT -> InputIcons.Menu
+}
+
 private fun InputButton.isComposite(): Boolean = this == InputButton.LB_RB || this == InputButton.LT_RT
 
 private fun InputButton.isDpadButton(): Boolean = when (this) {
@@ -181,10 +200,11 @@ fun FooterHint(
 ) {
     val footerStyle = LocalFooterStyle.current
     val disabledAlpha = 0.38f
-    val iconColor = if (footerStyle.useAccentColor) {
-        contrastingFrostedContent(MaterialTheme.colorScheme.primary)
-    } else {
-        MaterialTheme.colorScheme.primary
+    val theme = LocalArgosyTheme.current
+    val iconColor = when {
+        footerStyle.useAccentColor -> contrastingFrostedContent(MaterialTheme.colorScheme.primary)
+        theme.isDark -> MaterialTheme.colorScheme.primary
+        else -> theme.accentInk
     }.let { if (enabled) it else it.copy(alpha = disabledAlpha) }
     val textColor = if (footerStyle.useAccentColor) {
         contrastingFrostedContent(MaterialTheme.colorScheme.primary)
@@ -359,7 +379,8 @@ private fun InputButton.faceButtonPriority(): Int = when (this) {
 private fun InputButton.hidePriority(): Int = when (this) {
     InputButton.X, InputButton.Y -> 4
     InputButton.LB, InputButton.RB, InputButton.LB_RB,
-    InputButton.LT, InputButton.RT, InputButton.LT_RT, InputButton.RIGHT_STICK_VERTICAL -> 3
+    InputButton.LT, InputButton.RT, InputButton.LT_RT, InputButton.RIGHT_STICK_VERTICAL,
+    InputButton.LEFT_STICK_CLICK, InputButton.RIGHT_STICK_CLICK -> 3
     InputButton.START, InputButton.SELECT -> 2
     InputButton.A, InputButton.B -> 1
     else -> 0
@@ -407,13 +428,14 @@ fun FooterBar(
     hints: List<Pair<InputButton, String>>,
     modifier: Modifier = Modifier,
     onHintClick: ((InputButton) -> Unit)? = null,
-    trailingContent: @Composable (() -> Unit)? = null
+    trailingContent: @Composable (() -> Unit)? = null,
+    forceVisible: Boolean = false
 ) {
     val backgroundColor = footerSurfaceColor()
     var measuredWidth by remember { mutableIntStateOf(0) }
     var trailingWidth by remember { mutableIntStateOf(0) }
 
-    val quiet = hints.all { isObviousHint(it.first) }
+    val quiet = !forceVisible && hints.all { isObviousHint(it.first) }
     var displayHints by remember { mutableStateOf(hints) }
     if (!quiet) displayHints = hints
     val collapseProgress = footerCollapseProgress(quiet)
@@ -481,6 +503,7 @@ fun FooterBarWithState(
     modifier: Modifier = Modifier,
     onHintClick: ((InputButton) -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
     forceVisible: Boolean = false,
     onMenuClick: (() -> Unit)? = null
 ) {
@@ -489,8 +512,9 @@ fun FooterBarWithState(
     var trailingWidth by remember { mutableIntStateOf(0) }
     var menuWidth by remember { mutableIntStateOf(0) }
     val menuLabel = stringResource(R.string.common_footer_menu)
+    var leadingWidth by remember { mutableIntStateOf(0) }
 
-    val quiet = !forceVisible && onMenuClick == null && hints.all { isObviousHint(it.button) }
+    val quiet = !forceVisible && leadingContent == null && onMenuClick == null && hints.all { isObviousHint(it.button) }
     var displayHints by remember { mutableStateOf(hints) }
     if (!quiet) displayHints = hints
     val collapseProgress = footerCollapseProgress(quiet)
@@ -499,7 +523,8 @@ fun FooterBarWithState(
         displayHints,
         measuredWidth = measuredWidth,
         trailingWidth = (if (trailingContent != null) trailingWidth else 0) +
-            (if (onMenuClick != null) menuWidth else 0),
+            (if (onMenuClick != null) menuWidth else 0) +
+            (if (leadingContent != null) leadingWidth else 0),
         tappable = onHintClick != null,
         buttonOf = { it.button },
         labelOf = { it.action },
@@ -525,7 +550,13 @@ fun FooterBarWithState(
             .padding(horizontal = Dimens.spacingMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingLg)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingLg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (leadingContent != null) {
+                Box(Modifier.onSizeChanged { leadingWidth = it.width }) { leadingContent() }
+            }
             if (onMenuClick != null) {
                 Box(Modifier.onSizeChanged { menuWidth = it.width }) {
                     TappableFooterHint(InputButton.START, menuLabel, { onMenuClick() })
@@ -593,12 +624,13 @@ fun SubtleFooterBar(
     hints: List<Pair<InputButton, String>>,
     modifier: Modifier = Modifier,
     onHintClick: ((InputButton) -> Unit)? = null,
+    forceVisible: Boolean = false,
     onMenuClick: (() -> Unit)? = null
 ) {
     var measuredWidth by remember { mutableIntStateOf(0) }
     var menuWidth by remember { mutableIntStateOf(0) }
     val menuLabel = stringResource(R.string.common_footer_menu)
-    val quiet = onMenuClick == null && hints.all { isObviousHint(it.first) }
+    val quiet = !forceVisible && onMenuClick == null && hints.all { isObviousHint(it.first) }
     var displayHints by remember { mutableStateOf(hints) }
     if (!quiet) displayHints = hints
     val collapseProgress = footerCollapseProgress(quiet)

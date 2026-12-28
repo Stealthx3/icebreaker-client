@@ -2,6 +2,20 @@ package com.nendo.argosy.data.repository
 
 import com.nendo.argosy.core.input.AndroidKeyCodes as KeyEvent
 import com.nendo.argosy.platform.keyCodeToString
+import com.nendo.argosy.platform.name
+import com.nendo.argosy.platform.action
+import com.nendo.argosy.platform.device
+import com.nendo.argosy.platform.deviceId
+import com.nendo.argosy.platform.downTime
+import com.nendo.argosy.platform.eventTime
+import com.nendo.argosy.platform.isFromSource
+import com.nendo.argosy.platform.keyCode
+import com.nendo.argosy.platform.metaState
+import com.nendo.argosy.platform.repeatCount
+import com.nendo.argosy.platform.scanCode
+import com.nendo.argosy.platform.source
+import com.nendo.argosy.core.input.AndroidKeyCodes
+import com.nendo.argosy.core.input.HomeKeys
 import com.nendo.argosy.core.input.DetectedLayout
 import com.nendo.argosy.data.platform.PlatformDefinitions
 
@@ -762,6 +776,8 @@ object MappingPlatforms {
             RetroButton.START, RetroButton.SELECT
         ) + DPAD,
         buttonLabels = mapOf(
+            RetroButton.L to "L",
+            RetroButton.R to "R",
             RetroButton.L2 to "ZL",
             RetroButton.R2 to "ZR",
             RetroButton.R3 to "Home",
@@ -1167,32 +1183,29 @@ object InputPresets {
      * remapped controller does not take the keyboard away from a core that reads it.
      */
     val BINDABLE_KEYCODES: Set<Int> = setOf(
-        KeyEvent.KEYCODE_BUTTON_A,
-        KeyEvent.KEYCODE_BUTTON_B,
-        KeyEvent.KEYCODE_BUTTON_C,
-        KeyEvent.KEYCODE_BUTTON_X,
-        KeyEvent.KEYCODE_BUTTON_Y,
-        KeyEvent.KEYCODE_BUTTON_Z,
-        KeyEvent.KEYCODE_BUTTON_L1,
-        KeyEvent.KEYCODE_BUTTON_R1,
-        KeyEvent.KEYCODE_BUTTON_L2,
-        KeyEvent.KEYCODE_BUTTON_R2,
-        KeyEvent.KEYCODE_BUTTON_START,
-        KeyEvent.KEYCODE_BUTTON_SELECT,
-        KeyEvent.KEYCODE_BUTTON_THUMBL,
-        KeyEvent.KEYCODE_BUTTON_THUMBR,
-        KeyEvent.KEYCODE_BUTTON_MODE,
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT
-    ) + (KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16)
+        AndroidKeyCodes.KEYCODE_BUTTON_A,
+        AndroidKeyCodes.KEYCODE_BUTTON_B,
+        AndroidKeyCodes.KEYCODE_BUTTON_C,
+        AndroidKeyCodes.KEYCODE_BUTTON_X,
+        AndroidKeyCodes.KEYCODE_BUTTON_Y,
+        AndroidKeyCodes.KEYCODE_BUTTON_Z,
+        AndroidKeyCodes.KEYCODE_BUTTON_L1,
+        AndroidKeyCodes.KEYCODE_BUTTON_R1,
+        AndroidKeyCodes.KEYCODE_BUTTON_L2,
+        AndroidKeyCodes.KEYCODE_BUTTON_R2,
+        AndroidKeyCodes.KEYCODE_BUTTON_START,
+        AndroidKeyCodes.KEYCODE_BUTTON_SELECT,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBL,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBR,
+        AndroidKeyCodes.KEYCODE_BUTTON_MODE,
+        AndroidKeyCodes.KEYCODE_DPAD_UP,
+        AndroidKeyCodes.KEYCODE_DPAD_DOWN,
+        AndroidKeyCodes.KEYCODE_DPAD_LEFT,
+        AndroidKeyCodes.KEYCODE_DPAD_RIGHT
+    ) + (AndroidKeyCodes.KEYCODE_BUTTON_1..AndroidKeyCodes.KEYCODE_BUTTON_16)
 
-    private val RESERVED_KEYCODES: Set<Int> = setOf(
-        KeyEvent.KEYCODE_UNKNOWN,
-        KeyEvent.KEYCODE_HOME,
-        KeyEvent.KEYCODE_BACK
-    )
+    private val RESERVED_KEYCODES: Set<Int> =
+        HomeKeys.SYSTEM + setOf(AndroidKeyCodes.KEYCODE_UNKNOWN, AndroidKeyCodes.KEYCODE_BACK)
 
     /**
      * Whether a key may be recorded as a binding or a hotkey. Every key a physical device sends is
@@ -1202,41 +1215,41 @@ object InputPresets {
     fun isBindableKey(keyCode: Int): Boolean = keyCode !in RESERVED_KEYCODES
 
     private val DEFAULT_MAPPING = mapOf(
-        KeyEvent.KEYCODE_BUTTON_A to RetroButton.A,
-        KeyEvent.KEYCODE_BUTTON_B to RetroButton.B,
-        KeyEvent.KEYCODE_BUTTON_X to RetroButton.X,
-        KeyEvent.KEYCODE_BUTTON_Y to RetroButton.Y,
-        KeyEvent.KEYCODE_BUTTON_START to RetroButton.START,
-        KeyEvent.KEYCODE_BUTTON_SELECT to RetroButton.SELECT,
-        KeyEvent.KEYCODE_BUTTON_L1 to RetroButton.L,
-        KeyEvent.KEYCODE_BUTTON_R1 to RetroButton.R,
-        KeyEvent.KEYCODE_BUTTON_L2 to RetroButton.L2,
-        KeyEvent.KEYCODE_BUTTON_R2 to RetroButton.R2,
-        KeyEvent.KEYCODE_BUTTON_THUMBL to RetroButton.L3,
-        KeyEvent.KEYCODE_BUTTON_THUMBR to RetroButton.R3,
-        KeyEvent.KEYCODE_DPAD_UP to RetroButton.UP,
-        KeyEvent.KEYCODE_DPAD_DOWN to RetroButton.DOWN,
-        KeyEvent.KEYCODE_DPAD_LEFT to RetroButton.LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT to RetroButton.RIGHT
+        AndroidKeyCodes.KEYCODE_BUTTON_A to RetroButton.A,
+        AndroidKeyCodes.KEYCODE_BUTTON_B to RetroButton.B,
+        AndroidKeyCodes.KEYCODE_BUTTON_X to RetroButton.X,
+        AndroidKeyCodes.KEYCODE_BUTTON_Y to RetroButton.Y,
+        AndroidKeyCodes.KEYCODE_BUTTON_START to RetroButton.START,
+        AndroidKeyCodes.KEYCODE_BUTTON_SELECT to RetroButton.SELECT,
+        AndroidKeyCodes.KEYCODE_BUTTON_L1 to RetroButton.L,
+        AndroidKeyCodes.KEYCODE_BUTTON_R1 to RetroButton.R,
+        AndroidKeyCodes.KEYCODE_BUTTON_L2 to RetroButton.L2,
+        AndroidKeyCodes.KEYCODE_BUTTON_R2 to RetroButton.R2,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBL to RetroButton.L3,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBR to RetroButton.R3,
+        AndroidKeyCodes.KEYCODE_DPAD_UP to RetroButton.UP,
+        AndroidKeyCodes.KEYCODE_DPAD_DOWN to RetroButton.DOWN,
+        AndroidKeyCodes.KEYCODE_DPAD_LEFT to RetroButton.LEFT,
+        AndroidKeyCodes.KEYCODE_DPAD_RIGHT to RetroButton.RIGHT
     )
 
     private val XBOX_LABEL_MAPPING = mapOf(
-        KeyEvent.KEYCODE_BUTTON_A to RetroButton.A,
-        KeyEvent.KEYCODE_BUTTON_B to RetroButton.B,
-        KeyEvent.KEYCODE_BUTTON_X to RetroButton.X,
-        KeyEvent.KEYCODE_BUTTON_Y to RetroButton.Y,
-        KeyEvent.KEYCODE_BUTTON_START to RetroButton.START,
-        KeyEvent.KEYCODE_BUTTON_SELECT to RetroButton.SELECT,
-        KeyEvent.KEYCODE_BUTTON_L1 to RetroButton.L,
-        KeyEvent.KEYCODE_BUTTON_R1 to RetroButton.R,
-        KeyEvent.KEYCODE_BUTTON_L2 to RetroButton.L2,
-        KeyEvent.KEYCODE_BUTTON_R2 to RetroButton.R2,
-        KeyEvent.KEYCODE_BUTTON_THUMBL to RetroButton.L3,
-        KeyEvent.KEYCODE_BUTTON_THUMBR to RetroButton.R3,
-        KeyEvent.KEYCODE_DPAD_UP to RetroButton.UP,
-        KeyEvent.KEYCODE_DPAD_DOWN to RetroButton.DOWN,
-        KeyEvent.KEYCODE_DPAD_LEFT to RetroButton.LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT to RetroButton.RIGHT
+        AndroidKeyCodes.KEYCODE_BUTTON_A to RetroButton.A,
+        AndroidKeyCodes.KEYCODE_BUTTON_B to RetroButton.B,
+        AndroidKeyCodes.KEYCODE_BUTTON_X to RetroButton.X,
+        AndroidKeyCodes.KEYCODE_BUTTON_Y to RetroButton.Y,
+        AndroidKeyCodes.KEYCODE_BUTTON_START to RetroButton.START,
+        AndroidKeyCodes.KEYCODE_BUTTON_SELECT to RetroButton.SELECT,
+        AndroidKeyCodes.KEYCODE_BUTTON_L1 to RetroButton.L,
+        AndroidKeyCodes.KEYCODE_BUTTON_R1 to RetroButton.R,
+        AndroidKeyCodes.KEYCODE_BUTTON_L2 to RetroButton.L2,
+        AndroidKeyCodes.KEYCODE_BUTTON_R2 to RetroButton.R2,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBL to RetroButton.L3,
+        AndroidKeyCodes.KEYCODE_BUTTON_THUMBR to RetroButton.R3,
+        AndroidKeyCodes.KEYCODE_DPAD_UP to RetroButton.UP,
+        AndroidKeyCodes.KEYCODE_DPAD_DOWN to RetroButton.DOWN,
+        AndroidKeyCodes.KEYCODE_DPAD_LEFT to RetroButton.LEFT,
+        AndroidKeyCodes.KEYCODE_DPAD_RIGHT to RetroButton.RIGHT
     )
 
     val PRESETS = listOf(
@@ -1259,6 +1272,22 @@ object InputPresets {
 
     fun getPresetByName(name: String): InputPreset? =
         PRESETS.find { it.name.equals(name, ignoreCase = true) }
+
+    /**
+     * The retro button a six-button pad's C or Z press stands for on [platformSlug]: the one that
+     * platform labels C or Z, the way its core reads a six-button pad (Genesis Plus GX reads C from
+     * A and Z from R; Beetle Saturn reads C from R and Z from L). Null for other keys and for
+     * platforms with no such button.
+     */
+    fun sixButtonTarget(keyCode: Int, platformSlug: String?): Int? {
+        val label = when (keyCode) {
+            AndroidKeyCodes.KEYCODE_BUTTON_C -> "C"
+            AndroidKeyCodes.KEYCODE_BUTTON_Z -> "Z"
+            else -> return null
+        }
+        val slug = platformSlug ?: return null
+        return MappingPlatforms.profileForSlug(slug).buttonLabels.entries.firstOrNull { it.value == label }?.key
+    }
 
     fun getDefaultMappingForLayout(layout: DetectedLayout): Map<Int, Int> {
         return when (layout) {
@@ -1318,26 +1347,26 @@ object InputPresets {
 
     fun getAndroidButtonName(keyCode: Int): String {
         return when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A -> "A"
-            KeyEvent.KEYCODE_BUTTON_B -> "B"
-            KeyEvent.KEYCODE_BUTTON_X -> "X"
-            KeyEvent.KEYCODE_BUTTON_Y -> "Y"
-            KeyEvent.KEYCODE_BUTTON_START -> "Start"
-            KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
-            KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
-            KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
-            KeyEvent.KEYCODE_BUTTON_L2 -> "L2"
-            KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
-            KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
-            KeyEvent.KEYCODE_DPAD_UP -> "D-Pad Up"
-            KeyEvent.KEYCODE_DPAD_DOWN -> "D-Pad Down"
-            KeyEvent.KEYCODE_DPAD_LEFT -> "D-Pad Left"
-            KeyEvent.KEYCODE_DPAD_RIGHT -> "D-Pad Right"
-            KeyEvent.KEYCODE_BACK -> "Back"
-            KeyEvent.KEYCODE_BUTTON_MODE -> "Mode"
-            in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 ->
-                "B${keyCode - KeyEvent.KEYCODE_BUTTON_1 + 1}"
+            AndroidKeyCodes.KEYCODE_BUTTON_A -> "A"
+            AndroidKeyCodes.KEYCODE_BUTTON_B -> "B"
+            AndroidKeyCodes.KEYCODE_BUTTON_X -> "X"
+            AndroidKeyCodes.KEYCODE_BUTTON_Y -> "Y"
+            AndroidKeyCodes.KEYCODE_BUTTON_START -> "Start"
+            AndroidKeyCodes.KEYCODE_BUTTON_SELECT -> "Select"
+            AndroidKeyCodes.KEYCODE_BUTTON_L1 -> "L1"
+            AndroidKeyCodes.KEYCODE_BUTTON_R1 -> "R1"
+            AndroidKeyCodes.KEYCODE_BUTTON_L2 -> "L2"
+            AndroidKeyCodes.KEYCODE_BUTTON_R2 -> "R2"
+            AndroidKeyCodes.KEYCODE_BUTTON_THUMBL -> "L3"
+            AndroidKeyCodes.KEYCODE_BUTTON_THUMBR -> "R3"
+            AndroidKeyCodes.KEYCODE_DPAD_UP -> "D-Pad Up"
+            AndroidKeyCodes.KEYCODE_DPAD_DOWN -> "D-Pad Down"
+            AndroidKeyCodes.KEYCODE_DPAD_LEFT -> "D-Pad Left"
+            AndroidKeyCodes.KEYCODE_DPAD_RIGHT -> "D-Pad Right"
+            AndroidKeyCodes.KEYCODE_BACK -> "Back"
+            AndroidKeyCodes.KEYCODE_BUTTON_MODE -> "Mode"
+            in AndroidKeyCodes.KEYCODE_BUTTON_1..AndroidKeyCodes.KEYCODE_BUTTON_16 ->
+                "B${keyCode - AndroidKeyCodes.KEYCODE_BUTTON_1 + 1}"
             else -> keyCodeToString(keyCode).removePrefix("KEYCODE_")
         }
     }

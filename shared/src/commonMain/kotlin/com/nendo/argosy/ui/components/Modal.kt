@@ -1,16 +1,16 @@
 package com.nendo.argosy.ui.components
 
-import androidx.compose.foundation.background
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.nendo.argosy.ui.primitives.ActionButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.generated.DimensionTokens
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
 import com.nendo.argosy.ui.theme.LocalUiScale
+import com.nendo.argosy.ui.theme.SurfaceRole
 
 @Composable
 fun Modal(
@@ -51,17 +51,10 @@ fun Modal(
     content: @Composable ColumnScope.() -> Unit
 ) {
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
     val scale = LocalUiScale.current.scale
+    val panelShape = RoundedCornerShape(Dimens.radiusPanel)
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss ?: {}),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = materialScrim(), onDismiss = onDismiss) {
         val modalWidth = modalWidth(baseWidth * scale, maxWidth)
         val modalMaxHeight = maxHeight * 0.85f
 
@@ -72,8 +65,8 @@ fun Modal(
                     if (fillHeight) Modifier.fillMaxHeight()
                     else Modifier.heightIn(max = modalMaxHeight)
                 )
-                .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(panelShape)
+                .surfaceMaterial(SurfaceRole.PANEL, panelShape)
                 .clickableSurfaceNoFocus {}
         ) {
             Column(
@@ -106,11 +99,13 @@ fun Modal(
                 if (inlineFooterHints) {
                     val shown = footerHints.filterNot { isObviousHint(it.first) }
                     if (shown.isNotEmpty()) {
-                        FooterBarWithState(
-                            hints = shown.map { FooterHintItem(it.first, it.second) },
-                            onHintClick = onFooterHintClick,
-                            forceVisible = true
-                        )
+                        CompositionLocalProvider(LocalFrostedBackdrop provides null) {
+                            FooterBarWithState(
+                                hints = shown.map { FooterHintItem(it.first, it.second) },
+                                onHintClick = onFooterHintClick,
+                                forceVisible = true
+                            )
+                        }
                     }
                 } else {
                     FooterHints(hints = footerHints, onHintClick = onFooterHintClick)
@@ -131,26 +126,15 @@ fun CenteredModal(
     content: @Composable ColumnScope.() -> Unit
 ) {
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
     val scale = LocalUiScale.current.scale
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss ?: {}),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = materialScrim(), onDismiss = onDismiss) {
         val modalWidth = modalWidth(baseWidth * scale, maxWidth)
 
         Column(
             modifier = modifier
                 .width(modalWidth)
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(Dimens.radiusPanel)
-                )
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableSurfaceNoFocus {}
                 .padding(Dimens.spacingLg),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -174,6 +158,30 @@ fun CenteredModal(
 internal fun modalWidth(scaledWidth: Dp, available: Dp): Dp {
     val ceiling = available * 0.9f
     return scaledWidth.coerceIn(minOf(DimensionTokens.Layout.modalWidthMin.dp, ceiling), ceiling)
+}
+
+/**
+ * A full-screen [Scrim] of [color] that centers [content] within the screen less
+ * [contentPadding]. A tap inside that padded area and outside the panel calls [onDismiss].
+ */
+@Composable
+fun ModalBackdrop(
+    color: Color,
+    onDismiss: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable BoxWithConstraintsScope.() -> Unit
+) {
+    Scrim(color = color, modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .clickableSurfaceNoFocus(onClick = onDismiss ?: {}),
+            contentAlignment = Alignment.Center,
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -213,26 +221,15 @@ fun NestedModal(
     content: @Composable ColumnScope.() -> Unit
 ) {
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.35f)
     val scale = LocalUiScale.current.scale
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(overlayColor)
-            .clickableSurfaceNoFocus(onClick = onDismiss ?: {}),
-        contentAlignment = Alignment.Center
-    ) {
+    ModalBackdrop(color = materialScrim(nested = true), onDismiss = onDismiss) {
         val modalWidth = modalWidth(baseWidth * scale, maxWidth)
 
         Column(
             modifier = modifier
                 .width(modalWidth)
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(Dimens.radiusPanel)
-                )
+                .surfaceMaterial(SurfaceRole.PANEL, RoundedCornerShape(Dimens.radiusPanel))
                 .clickableSurfaceNoFocus {}
                 .padding(Dimens.spacingLg),
             horizontalAlignment = Alignment.CenterHorizontally

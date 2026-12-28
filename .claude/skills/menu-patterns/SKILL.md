@@ -492,6 +492,12 @@ val hints = buildList {
 | `ModalScaffold` (`ui/primitives/ModalScaffold.kt`) | V2 scrim + GlassPanel shell; pure visuals, captures no input | 0.55 black |
 | `ArgosyConfirmModalHost` (`ui/primitives/ConfirmModal.kt`) | V2 confirm modal host; pushes onto the modal input stack in the composition that opens it | - |
 
+The alphas above are the Solid material. Scrims come from `materialScrim()` / `materialDim()`
+(`ui/components/FrostedSurface.kt`), which lighten them by `surfaceMaterial.translucentScrimRatio`
+when Theme > Surfaces > Material is Translucent or Glass. Panel, row, focus, header and chrome
+fills come from `Modifier.surfaceMaterial(role, shape)` or `materialColor(role)`; never write
+`background(colorScheme.surface)` or `accent.copy(alpha).compositeOver(surface)` for a new surface.
+
 ### Current Input-Routing Infrastructure (settings)
 
 - `ArgosyConfirmModalHost` is the standard way to show a confirm modal WITH input
@@ -551,7 +557,11 @@ private fun interceptMyModal(state: SettingsUiState, method: InputMethod): Input
 
 ### Modal Focus Management
 - Modal focus is independent from main menu focus
-- Reset modal focus to 0 when opening (exception: pickers showing current value may pre-select it)
+- Reset modal focus to 0 when opening, except a chooser with a current choice: it opens on that
+  choice (`initialChoiceIndex` in `ui/components/ChooserCursor.kt`)
+- Focus is the only fill. A current choice shows a trailing check and an accent label, never a
+  fill; a current page or route in a navigation list shows an accent label plus the stripe
+  (`argosyFocusIndicators(selected = ...)` draws only the stripe)
 - Preserve main menu focus while modal is open
 - Modal content must scroll when it can overflow. `Modal` caps its height at 85% of the
   screen and gives its content column `weight(1f, fill = false)`, so put a list in a

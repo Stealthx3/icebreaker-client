@@ -7,23 +7,25 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.nendo.argosy.core.input.SoundType
@@ -50,6 +51,8 @@ import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.Motion
 import com.nendo.argosy.ui.theme.gripReserveBottomInset
+import com.nendo.argosy.ui.theme.motionEnter
+import com.nendo.argosy.ui.theme.motionExit
 import com.nendo.argosy.ui.util.clickableNoFocus
 import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import com.nendo.argosy.ui.util.verticalEdgeFade
@@ -123,18 +126,20 @@ fun EnumPickerModal(
         val duration = Motion.durationDrawer / 2
         AnimatedVisibility(
             visibleState = visibleState,
-            enter = fadeIn(animationSpec = tween(duration, easing = Motion.argosyEase)) +
-                scaleIn(initialScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase)),
-            exit = fadeOut(animationSpec = tween(duration, easing = Motion.argosyEase)) +
-                scaleOut(targetScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase)),
+            enter = motionEnter(
+                fadeIn(animationSpec = tween(duration, easing = Motion.argosyEase)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase))
+            ),
+            exit = motionExit(
+                fadeOut(animationSpec = tween(duration, easing = Motion.argosyEase)) +
+                    scaleOut(targetScale = 0.96f, animationSpec = tween(duration, easing = Motion.argosyEase))
+            ),
         ) {
-            BoxWithConstraints(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(bottom = gripReserveBottomInset())
-                    .clickableSurfaceNoFocus { onDismiss() },
-                contentAlignment = Alignment.Center,
+            ModalBackdrop(
+                color = Color.Black.copy(alpha = 0.55f),
+                onDismiss = onDismiss,
+                modifier = modifier,
+                contentPadding = PaddingValues(bottom = gripReserveBottomInset()),
             ) {
                 val maxPanelHeight = maxHeight * 0.85f
                 Box(
@@ -191,17 +196,30 @@ private fun EnumPickerRow(
             .argosyFocusIndicators(
                 focused = focused,
                 indicators = FocusIndicators.ListRow,
-                selected = selected,
                 shape = shape,
             )
             .clickableNoFocus(onClick = onClick)
             .padding(horizontal = Dimens.spacingMd),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSm),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (focused) lerp(theme.focusAccent, Color.White, 0.45f) else theme.textPrimary,
+            color = when {
+                focused -> theme.focusLabel
+                selected -> theme.accentInk
+                else -> theme.textPrimary
+            },
+            modifier = Modifier.weight(1f),
         )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = theme.accentInk,
+                modifier = Modifier.size(Dimens.iconSm),
+            )
+        }
     }
 }

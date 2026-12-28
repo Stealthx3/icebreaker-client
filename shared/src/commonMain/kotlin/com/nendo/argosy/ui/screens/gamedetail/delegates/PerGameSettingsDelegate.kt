@@ -40,6 +40,7 @@ import com.nendo.argosy.ui.common.GpuDriverPickerEntry
 import com.nendo.argosy.ui.common.gpuDriverBlock
 import com.nendo.argosy.ui.common.optionsUi
 import com.nendo.argosy.ui.common.toOption
+import com.nendo.argosy.ui.components.initialChoiceIndex
 import com.nendo.argosy.data.emulator.EmulatorDetector
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.emulator.EmulatorResolver
@@ -171,7 +172,7 @@ class PerGameSettingsDelegate @Inject constructor(
 
     fun openMemcardPicker() {
         if (!_state.value.showMemcardRow) return
-        _state.update { it.copy(showMemcardPicker = true, memcardPickerFocusIndex = 0) }
+        _state.update { it.copy(showMemcardPicker = true, memcardPickerFocusIndex = it.memcardPickerInitialIndex) }
         soundManager.play(SoundType.OPEN_MODAL)
     }
 
@@ -293,9 +294,7 @@ class PerGameSettingsDelegate @Inject constructor(
         val emulatorName = liveEmulatorName(gameConfig) ?: liveEmulatorName(platformConfig)
             ?: emulatorDetector.getPreferredEmulator(game.platformSlug, prefs.builtinLibretroEnabled)?.def?.displayName
 
-        val configuredPackage = gameConfig?.packageName ?: platformConfig?.packageName
-        val emulatorDef = configuredPackage?.let { emulatorDetector.getByPackage(it) }
-            ?: emulatorDetector.getPreferredEmulator(game.platformSlug, prefs.builtinLibretroEnabled)?.def
+        val emulatorDef = emulatorResolver.resolveEmulatorForGame(gameId, game.platformId, game.platformSlug)
         val isBuiltIn = emulatorDef?.launchConfig is LaunchConfig.BuiltIn
         val isCoreSelectable = emulatorDef?.launchConfig?.isCoreSelectable == true
         val cores = EmulatorRegistry.getSelectableCores(game.platformSlug, isBuiltIn)
@@ -342,8 +341,9 @@ class PerGameSettingsDelegate @Inject constructor(
                     RetroArchPathResolver.DisplayPath.Unknown -> null
                 }
             }
-            userSaveConfig?.isUserOverride == true -> userSaveConfig.savePathPattern
-            else -> emulatorSaveConfigRepository.resolveEvaluatedSavePath(saveConfig.emulatorId)
+            userSaveConfig?.isUserOverride == true ->
+                SavePathRegistry.pathForPackage(userSaveConfig.savePathPattern, effectivePackage)
+            else -> emulatorSaveConfigRepository.resolveEvaluatedSavePath(saveConfig.emulatorId, effectivePackage)
                 ?: SavePathRegistry.resolvePathWithPackage(saveConfig, effectivePackage, context.filesDir.absolutePath).firstOrNull()
         }
 
@@ -351,7 +351,8 @@ class PerGameSettingsDelegate @Inject constructor(
         val saveBasePath = if (!showSaveBasePathRow || saveConfig == null) {
             null
         } else {
-            emulatorSaveConfigRepository.resolveEffectiveSavePath(saveConfig.emulatorId, game.platformSlug)
+            emulatorContext.memcardCardsDir
+                ?: emulatorSaveConfigRepository.resolveEffectiveSavePath(saveConfig.emulatorId, game.platformSlug, effectivePackage)
                 ?: SavePathRegistry.resolvePathWithPackage(saveConfig, effectivePackage, context.filesDir.absolutePath).firstOrNull()
         }
         val saveBasePathIsInherited = saveBasePath != null &&

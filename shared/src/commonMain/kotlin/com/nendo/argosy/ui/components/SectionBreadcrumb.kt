@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.icons.InputIcons
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.theme.generated.TypographyTokens
@@ -270,7 +271,7 @@ fun SectionBreadcrumb(
                             Text(
                                 text = labels[realIndex],
                                 style = if (virtualIndex == virtualPosition) selectedTextStyle else inactiveTextStyle,
-                                color = if (virtualIndex == virtualPosition) MaterialTheme.colorScheme.primary
+                                color = if (virtualIndex == virtualPosition) LocalArgosyTheme.current.accentInk
                                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

@@ -89,6 +89,7 @@ flatpak install --user flathub org.libretro.RetroArch
 ```
 
 - **Steam and Steam Deck:** **Settings → Add to Steam** (also offered once at the end of setup) adds IceBreaker to Steam with its capsule, banner, logo and icon, in the `IceSuite` collection. Quit Steam completely first, including its tray icon. On a Deck, do this in Desktop Mode, then start IceBreaker from Game Mode. Steam from Flathub also needs, once: `flatpak override --user --talk-name=org.freedesktop.Flatpak com.valvesoftware.Steam`.
+- **Leave a game:** hold **Select** and **Start** together for 2 seconds to close the emulator and return to IceBreaker; saves sync as usual.
 - **Updates:** `flatpak update` (the repository is signed; your data stays).
 - **Uninstall:** first use **Settings → Add to Steam → Remove from Steam** if you added it (Flatpak cannot remove the Steam shortcut on uninstall), then `flatpak uninstall --user io.github.stealthx3.icebreaker-client` (add `--delete-data` to remove settings; games in `~/Games/IceBreaker` stay).
 

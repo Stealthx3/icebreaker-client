@@ -76,6 +76,9 @@
          product Argosy syncs from and stays untranslated. "Settings" names Argosy's own
          settings screen. -->
     <string name="library_landing_empty_body">Sync your library from Rom Manager in Settings</string>
+    <!-- Body text under the empty landing grid when no game server is set up. "Game folder" is
+         the folder chosen during setup; "Settings" names Argosy's own settings screen. -->
+    <string name="library_landing_empty_body_local">Add games to your game folder, then scan it in Settings</string>
     <!-- Footer hint on the library landing that picks up the focused platform to change its place in the platform order. Verb. -->
     <string name="library_landing_hint_reorder">Reorder</string>
     <!-- Footer hint beside the d-pad while a platform is picked up on the library landing. Verb. -->
@@ -92,6 +95,9 @@
     <!-- Body text under the empty game list. Same sentence as the empty landing grid,
          deliberately a separate key. -->
     <string name="library_empty_body">Sync your library from Rom Manager in Settings</string>
+    <!-- Body text under the empty game list when no game server is set up. Same sentence as the
+         empty landing grid's local variant, deliberately a separate key. -->
+    <string name="library_empty_body_local">Add games to your game folder, then scan it in Settings</string>
     <!-- Body text under the empty game list when filters emptied it. %1$s names the filters:
          one filter's own value such as "Playable" or a search term in quotes, or a count such
          as "3 filters", assembled elsewhere and not translated here. -->
@@ -108,6 +114,8 @@
     <string name="library_filter_active_summary">Active: %1$s</string>
     <!-- Placeholder inside the filter modal's text field, shown while it is empty. -->
     <string name="library_filter_search_placeholder">Type to search...</string>
+    <!-- Enter key of the on-screen controller keyboard while typing a library filter search. Verb. -->
+    <string name="library_filter_keyboard_submit">Search</string>
     <!-- Heading over the list of the user's previous search terms in the filter modal.
          Adjective plus noun, the searches themselves, not an instruction to search again. -->
     <string name="library_filter_recent_searches">Recent searches</string>
@@ -142,8 +150,6 @@
     <!-- Button hint in the filter modal while the search tab is open. Verb, empties the text
          field. -->
     <string name="library_filter_hint_clear">Clear</string>
-    <!-- Footer hint that opens the on-screen keyboard for the library search field. -->
-    <string name="library_filter_hint_type">Type</string>
     <!-- Button hint in the filter modal while the search tab is open. Verb, dismisses the
          modal. -->
     <string name="library_filter_hint_close_search">Close</string>
@@ -203,6 +209,16 @@
     <!-- Top entry of the quick action menu when the game is already on the device. Verb,
          starts the game. Not the noun "play" and not play time. -->
     <string name="library_quickmenu_play">Play</string>
+    <!-- Top entry of the quick action menu when the game is still running in the background.
+         Verb, brings the running game back to the front. -->
+    <string name="library_quickmenu_resume_game">Resume</string>
+    <!-- Last entry of the quick action menu when the game is still running in the background.
+         Verb phrase, saves and closes the running game. -->
+    <string name="library_quickmenu_close_game">Close game</string>
+    <!-- Quick action menu entry while the game is still running in the background, on a device
+         with more than one screen. %1$d is the number drawn on that screen. Verb: to move the
+         running game. -->
+    <string name="library_quickmenu_move_to_display">Move to Display %1$d</string>
     <!-- Top entry of the quick action menu when the game is not on the device yet. Verb,
          fetches it from the server. -->
     <string name="library_quickmenu_download">Download</string>
@@ -230,12 +246,17 @@
     <string name="library_quickmenu_refresh_data">Refresh Data</string>
     <!-- Quick action menu entry. Verb phrase, syncs the whole platform the game belongs to. -->
     <string name="library_quickmenu_resync_platform">Resync Platform</string>
+    <!-- Second line under that entry while the game server cannot be reached; the entry is
+         disabled. -->
+    <string name="library_quickmenu_resync_platform_offline">Unavailable while the server is offline</string>
     <!-- Quick action menu entry for an installed Android app. Verb, removes the app from the
          device. -->
     <string name="library_quickmenu_uninstall">Uninstall</string>
     <!-- Quick action menu entry for a downloaded game. Verb phrase, deletes the local copy
          and leaves the game on the server. -->
     <string name="library_quickmenu_delete_download">Delete Download</string>
+    <!-- Quick menu row for a game from the local library. Verb phrase: deletes its file and drops the game from the library. -->
+    <string name="library_quickmenu_delete_local_game">Delete Game</string>
     <!-- Quick action menu entry when the game is hidden. Verb, puts it back into the normal
          list. Not the noun "show". -->
     <string name="library_quickmenu_show">Show</string>
@@ -245,6 +266,9 @@
     <!-- Quick action menu entry for a game the RomM server no longer has and no copy of on the
          device. Verb phrase: drops the game from the library. Files and saves stay on disk. -->
     <string name="library_quickmenu_remove_from_library">Remove from Library</string>
+    <!-- Quick action menu entry for a game that plays from its native build: deletes only the
+         original dump file and keeps the game and its build. Verb phrase. -->
+    <string name="library_quickmenu_remove_original">Remove Original File</string>
 
     <!-- Toast confirming a game was added to the curated home grid. -->
     <string name="library_notice_added_to_home_grid">Added to home grid</string>
@@ -256,6 +280,8 @@
     <!-- Toast confirming the local copy of a game was deleted. "Download" is a noun here,
          the downloaded file. -->
     <string name="library_notice_download_deleted">Download deleted</string>
+    <!-- Notice after a local-library game was deleted from the device and the library. -->
+    <string name="library_notice_game_deleted">Game deleted</string>
     <!-- Toast confirming a game was removed from the library. Past tense statement. -->
     <string name="library_notice_removed_from_library">Removed from library</string>
     <!-- Toast shown when removing a game from the library did not happen. -->
@@ -364,6 +390,8 @@
     <!-- Placeholder in the search field when no media account is signed in, so only games can
          be found. -->
     <string name="library_search_placeholder_games">Search games...</string>
+    <!-- Enter key of the on-screen controller keyboard on the search screen. Verb. -->
+    <string name="library_search_keyboard_submit">Search</string>
     <!-- Shown in place of results while the typed query is still too short to search on.
          Counts characters. -->
     <plurals name="library_search_min_query_hint">
@@ -379,9 +407,27 @@
     <!-- Heading over the film and TV half of the search results, shown only when the other
          half also has results. Noun, films and television together. -->
     <string name="library_search_heading_media">Media</string>
-    <!-- Stands in for a game's platform name in a search result when the platform cannot be
-         resolved. Adjective describing the missing platform. -->
-    <string name="library_search_result_platform_unknown">Unknown</string>
+    <!-- Heading over the queries searched before, shown on the search screen before anything
+         is typed. Noun, plural. -->
+    <string name="library_search_heading_recent_searches">Recent searches</string>
+    <!-- Heading over the covers of the games played last, shown on the search screen before
+         anything is typed. Games, past tense of play. -->
+    <string name="library_search_heading_recently_played">Recently played</string>
+    <!-- Second screen while search is open, in place of results while the typed query is
+         still too short to search on. Counts characters. -->
+    <plurals name="library_search_presentation_min_query_hint">
+        <item quantity="one">Type at least %d character to search</item>
+        <item quantity="other">Type at least %d characters to search</item>
+    </plurals>
+    <!-- Second screen while search is open, in place of results when nothing matched. %1$s is
+         what the user typed, and the quotation marks around it are part of the sentence. -->
+    <string name="library_search_presentation_no_results">No results for \"%1$s\"</string>
+    <!-- Second screen while search is open. Heading over the covers of the games played last,
+         shown until a full query is typed. Games, past tense of play. -->
+    <string name="library_search_presentation_heading_recently_played">Recently played</string>
+    <!-- Two-screen search, above the keyboard. Heading over the queries searched before, which
+         narrow to the ones matching what is typed. Noun, plural. -->
+    <string name="library_search_history_heading">Recent searches</string>
     <!-- Stands in for the library name of a search result that is a television programme.
          Noun, a TV series, never a game franchise. -->
     <string name="library_search_result_kind_series">Series</string>

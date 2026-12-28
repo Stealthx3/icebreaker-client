@@ -111,6 +111,17 @@ class SessionStateStore(context: Context) {
 
     fun isArgosyForeground(): Boolean = prefs.getBoolean(KEY_ARGOSY_FOREGROUND, false)
 
+    fun clearForegroundFromEarlierProcess(processStartedAtMillis: Long): Boolean {
+        val stale = foregroundPredatesProcess(
+            hasSession = hasActiveSession(),
+            isForeground = isArgosyForeground(),
+            sessionStartMillis = getSessionStartTimeMillis(),
+            processStartedAtMillis = processStartedAtMillis
+        )
+        if (stale) setArgosyForeground(false)
+        return stale
+    }
+
     fun setForeignAppOnSecondary(active: Boolean) {
         prefs.edit().putBoolean(KEY_FOREIGN_APP_ON_SECONDARY, active).commit()
     }
@@ -133,25 +144,6 @@ class SessionStateStore(context: Context) {
             null
         }
     }
-
-    fun setInputSwapPreferences(
-        swapAB: Boolean,
-        swapXY: Boolean,
-        swapStartSelect: Boolean,
-        controllerLayout: String
-    ) {
-        prefs.edit()
-            .putBoolean(KEY_SWAP_AB, swapAB)
-            .putBoolean(KEY_SWAP_XY, swapXY)
-            .putBoolean(KEY_SWAP_START_SELECT, swapStartSelect)
-            .putString(KEY_CONTROLLER_LAYOUT, controllerLayout)
-            .apply()
-    }
-
-    fun getSwapAB(): Boolean = prefs.getBoolean(KEY_SWAP_AB, false)
-    fun getSwapXY(): Boolean = prefs.getBoolean(KEY_SWAP_XY, false)
-    fun getSwapStartSelect(): Boolean = prefs.getBoolean(KEY_SWAP_START_SELECT, false)
-    fun getControllerLayout(): String = prefs.getString(KEY_CONTROLLER_LAYOUT, "auto") ?: "auto"
 
     fun setDualScreenEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DUAL_SCREEN_ENABLED, enabled).commit()
@@ -184,12 +176,6 @@ class SessionStateStore(context: Context) {
     }
 
     fun isRolesSwapped(): Boolean = prefs.getBoolean(KEY_ROLES_SWAPPED, false)
-
-    fun setFirstRunComplete(complete: Boolean) {
-        prefs.edit().putBoolean(KEY_FIRST_RUN_COMPLETE, complete).apply()
-    }
-
-    fun isFirstRunComplete(): Boolean = prefs.getBoolean(KEY_FIRST_RUN_COMPLETE, false)
 
     /**
      * The launcher's chosen display language as a BCP 47 tag, or the "system" sentinel. Written
@@ -249,6 +235,13 @@ class SessionStateStore(context: Context) {
     )
 
     companion object {
+        fun foregroundPredatesProcess(
+            hasSession: Boolean,
+            isForeground: Boolean,
+            sessionStartMillis: Long,
+            processStartedAtMillis: Long
+        ): Boolean = hasSession && isForeground && sessionStartMillis < processStartedAtMillis
+
         private const val NO_USER_ID = -1L
         private const val PREFS_NAME = "argosy_session_state"
         private const val KEY_HAS_SESSION = "has_session"
@@ -259,16 +252,11 @@ class SessionStateStore(context: Context) {
         private const val KEY_ARGOSY_FOREGROUND = "argosy_foreground"
         private const val KEY_FOREIGN_APP_ON_SECONDARY = "foreign_app_on_secondary"
         private const val KEY_PRIMARY_COLOR = "primary_color"
-        private const val KEY_SWAP_AB = "swap_ab"
-        private const val KEY_SWAP_XY = "swap_xy"
-        private const val KEY_SWAP_START_SELECT = "swap_start_select"
-        private const val KEY_CONTROLLER_LAYOUT = "controller_layout"
         private const val KEY_DISPLAY_ROLE_OVERRIDE = "display_role_override"
         private const val KEY_ROLES_SWAPPED = "roles_swapped"
         private const val KEY_SESSION_START_TIME = "session_start_time"
         private const val KEY_EMULATOR_PACKAGE = "emulator_package"
         private const val KEY_EMULATOR_DISPLAY_ID = "emulator_display_id"
-        private const val KEY_FIRST_RUN_COMPLETE = "first_run_complete"
         private const val KEY_DUAL_SCREEN_ENABLED = "dual_screen_enabled"
         private const val KEY_SECONDARY_DISPLAY_USABLE = "secondary_display_usable"
         private const val KEY_SAVE_SYNC_ENABLED = "save_sync_enabled"

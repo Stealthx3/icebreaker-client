@@ -18,6 +18,8 @@ object SettingsBackupKeys {
         SettingsBackupKey("secondary_color", SettingsBackupType.INT),
         SettingsBackupKey("tertiary_color", SettingsBackupType.INT),
         SettingsBackupKey("surface_tint_bleed", SettingsBackupType.INT),
+        SettingsBackupKey("surface_material", SettingsBackupType.STRING),
+        SettingsBackupKey("surface_material_strength", SettingsBackupType.INT),
         SettingsBackupKey("gradient_preset", SettingsBackupType.STRING),
         SettingsBackupKey("gradient_advanced_mode", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("glow_color_mode", SettingsBackupType.STRING),
@@ -90,6 +92,7 @@ object SettingsBackupKeys {
         SettingsBackupKey("show_status_clock", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("show_status_battery", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("show_status_network", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("compact_status_bar", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("library_default_platform", SettingsBackupType.STRING),
         SettingsBackupKey("library_default_players", SettingsBackupType.STRING),
         SettingsBackupKey("library_layout", SettingsBackupType.STRING),
@@ -99,7 +102,9 @@ object SettingsBackupKeys {
         SettingsBackupKey("library_default_source", SettingsBackupType.STRING),
         SettingsBackupKey("sort_favorites_first", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("sort_installed_first", SettingsBackupType.BOOLEAN),
-        SettingsBackupKey("region_priority", SettingsBackupType.STRING)
+        SettingsBackupKey("region_priority", SettingsBackupType.STRING),
+        SettingsBackupKey("music_group_by", SettingsBackupType.STRING),
+        SettingsBackupKey("music_source_filter", SettingsBackupType.STRING)
     )
 
     /**
@@ -122,7 +127,9 @@ object SettingsBackupKeys {
         SettingsBackupKey("ambient_audio_enabled", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("ambient_audio_volume", SettingsBackupType.INT),
         SettingsBackupKey("ambient_audio_shuffle", SettingsBackupType.BOOLEAN),
-        SettingsBackupKey("ambient_audio_play_in_background", SettingsBackupType.BOOLEAN)
+        SettingsBackupKey("ambient_audio_repeat", SettingsBackupType.STRING),
+        SettingsBackupKey("ambient_audio_play_in_background", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("ambient_audio_game_volume", SettingsBackupType.INT)
     )
 
     private val NAVIGATION = listOf(
@@ -148,6 +155,7 @@ object SettingsBackupKeys {
         SettingsBackupKey("nav_bar_auto_hide", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("ignore_controller_touchpad", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("system_hotkeys_enabled", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("home_button_in_games", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("system_home_combo", SettingsBackupType.STRING),
         SettingsBackupKey("system_back_combo", SettingsBackupType.STRING),
         SettingsBackupKey("grip_reserve_enabled", SettingsBackupType.BOOLEAN),
@@ -160,6 +168,7 @@ object SettingsBackupKeys {
         SettingsBackupKey("builtin_core_selections", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_ingame_menu_two_column", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("builtin_limit_hotkeys_to_player1", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("builtin_confirm_return_home", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("builtin_default_to_hardcore", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("builtin_default_to_hardcore_mode", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_auto_save_state", SettingsBackupType.BOOLEAN),
@@ -174,6 +183,7 @@ object SettingsBackupKeys {
         SettingsBackupKey("builtin_filter", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_shader", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_shader_chain", SettingsBackupType.STRING),
+        SettingsBackupKey("builtin_shader_sources", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_rotation", SettingsBackupType.INT),
         SettingsBackupKey("builtin_portrait_position", SettingsBackupType.STRING),
         SettingsBackupKey("builtin_overscan_crop", SettingsBackupType.INT),
@@ -185,6 +195,7 @@ object SettingsBackupKeys {
 
     private val BUILTIN_AUDIO = listOf(
         SettingsBackupKey("builtin_audio_volume", SettingsBackupType.INT),
+        SettingsBackupKey("builtin_audio_latency_ms", SettingsBackupType.INT),
         SettingsBackupKey("builtin_low_latency_audio", SettingsBackupType.BOOLEAN)
     )
 
@@ -247,6 +258,7 @@ object SettingsBackupKeys {
         SettingsBackupKey("instant_download_threshold_mb", SettingsBackupType.INT),
         SettingsBackupKey("stage_downloads_internally", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("folder_name_from_rom", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("platform_folders_from_server", SettingsBackupType.BOOLEAN),
         SettingsBackupKey("download_category_defaults", SettingsBackupType.STRING),
         SettingsBackupKey("download_category_platform_overrides", SettingsBackupType.STRING),
         SettingsBackupKey("save_cache_limit", SettingsBackupType.INT)
@@ -283,6 +295,11 @@ object SettingsBackupKeys {
         SettingsBackupKey("jellyfin_max_streaming_bitrate", SettingsBackupType.STRING)
     )
 
+    private val METADATA_PROVIDERS = listOf(
+        SettingsBackupKey("metadata_hasheous_enabled", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("metadata_libretro_thumbnails_enabled", SettingsBackupType.BOOLEAN)
+    )
+
     private val UPDATES = listOf(
         SettingsBackupKey("beta_updates_enabled", SettingsBackupType.BOOLEAN)
     )
@@ -293,11 +310,28 @@ object SettingsBackupKeys {
         SettingsBackupKey("monthly_recap_enabled", SettingsBackupType.BOOLEAN)
     )
 
+    private val NOTIFICATIONS = listOf(
+        SettingsBackupKey("notifications_enabled", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("notify_downloads_finished", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("notify_battery", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("notify_charging", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("notify_controllers", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("notice_corner", SettingsBackupType.STRING)
+    )
+
+    private val NOW_PLAYING = listOf(
+        SettingsBackupKey("now_playing_style", SettingsBackupType.STRING),
+        SettingsBackupKey("now_playing_spin", SettingsBackupType.BOOLEAN),
+        SettingsBackupKey("now_playing_layout", SettingsBackupType.STRING)
+    )
+
     val EXPORTED: List<SettingsBackupKey> =
         APPEARANCE + BACKDROP + BOX_ART + BACKGROUND + HOME_AND_LIBRARY + APP_SHELVES +
             FEEDBACK + NAVIGATION + BUILTIN_GENERAL + BUILTIN_VIDEO + BUILTIN_AUDIO +
             BUILTIN_MOTION + BUILTIN_INPUT + BUILTIN_TOUCH + BUILTIN_HUD + BUILTIN_SPEEDRUN +
-            DOWNLOADS_AND_CACHES + SYNC_FILTERS + MEDIA_PLAYBACK + UPDATES + SESSIONS
+            DOWNLOADS_AND_CACHES + SYNC_FILTERS + MEDIA_PLAYBACK + METADATA_PROVIDERS + UPDATES + SESSIONS +
+            NOTIFICATIONS +
+            NOW_PLAYING
 
     val BY_NAME: Map<String, SettingsBackupKey> = EXPORTED.associateBy { it.name }
 }

@@ -69,14 +69,10 @@ expect class SteamSettingsDelegate {
 
     fun updateState(newState: SteamSettingsState)
 
-    fun bindService(service: SteamService, scope: CoroutineScope)
-
     fun loadSteamSettings(context: Context, scope: CoroutineScope)
     fun installSteamLauncher(emulatorId: String, scope: CoroutineScope)
 
     fun connectToSteam(context: Context, scope: CoroutineScope)
-
-    fun unbindService(context: Context)
 
     fun startQrAuth()
 

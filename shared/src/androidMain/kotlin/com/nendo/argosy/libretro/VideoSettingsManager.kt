@@ -11,11 +11,15 @@ import com.nendo.argosy.data.preferences.BuiltinEmulatorSettings
 import com.nendo.argosy.data.preferences.EffectiveLibretroSettingsResolver
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.libretro.frame.FrameRegistry
+import com.nendo.argosy.libretro.shader.CustomShaderLoader
+import com.nendo.argosy.libretro.shader.ShaderChainConfig
 import com.nendo.argosy.libretro.shader.ShaderRegistry
+import com.nendo.argosy.core.emulator.AudioLatencySteps
 import com.nendo.argosy.core.emulator.LibretroSettingDef
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.ShaderConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 actual class VideoSettingsManager(
@@ -33,6 +37,18 @@ actual class VideoSettingsManager(
 ) {
     var currentShader by mutableStateOf("None")
     actual var resolvedCustomShader: ShaderConfig = ShaderConfig.Default
+    private var requestedCustomChain: ShaderChainConfig? = null
+    private val customShaderLoader = CustomShaderLoader(
+        scope = scope,
+        ioDispatcher = Dispatchers.IO,
+        resolve = { chain -> shaderRegistryProvider().resolveCompiledChain(chain) },
+        onReady = { config ->
+            resolvedCustomShader = config
+            if (currentShader == "Custom") {
+                runCatching { getRetroView() }.getOrNull()?.shader = config
+            }
+        }
+    )
     var currentFilter by mutableStateOf("Auto")
     var currentAspectRatio by mutableStateOf("Core Provided")
     var currentPortraitPosition by mutableStateOf("Auto")
@@ -45,6 +61,7 @@ actual class VideoSettingsManager(
     var currentSkipDupFrames by mutableStateOf(false)
     var currentLowLatencyAudio by mutableStateOf(true)
     var currentAudioVolume by mutableStateOf("100%")
+    var currentAudioLatency by mutableStateOf(AudioLatencySteps.AUTO_TOKEN)
     var currentVSync by mutableStateOf(true)
     var currentRewindSpeed by mutableStateOf("1x")
     var currentRewindBufferDuration by mutableStateOf("15s")
@@ -97,6 +114,7 @@ actual class VideoSettingsManager(
         currentSkipDupFrames = settings.skipDuplicateFrames
         currentLowLatencyAudio = settings.lowLatencyAudio
         currentAudioVolume = settings.audioVolumeDisplay
+        currentAudioLatency = settings.audioLatencyDisplay
         currentVSync = !settings.forceSoftwareTiming
         currentRewindSpeed = settings.rewindSpeedDisplay
         currentRewindBufferDuration = settings.rewindBufferDurationDisplay
@@ -113,10 +131,24 @@ actual class VideoSettingsManager(
         }
     }
 
+    /**
+     * Starts the launch chain resolving on I/O: the game opens on the default shader and the chain
+     * swaps in when it is ready, which for a cached chain is a frame or two.
+     */
     actual fun resolveCustomShader(settings: BuiltinEmulatorSettings) {
-        if (settings.shader == "Custom") {
-            resolvedCustomShader = shaderRegistryProvider().resolveChain(settings.shaderChainConfig)
-        }
+        if (settings.shader != "Custom") return
+        resolvedCustomShader = ShaderConfig.Default
+        applyCustomChain(settings.shaderChainConfig)
+    }
+
+    /**
+     * Resolves and compiles [chain] on I/O and swaps it in when ready; the running shader stays
+     * until then. A chain equal to the last one asked for is ignored.
+     */
+    fun applyCustomChain(chain: ShaderChainConfig) {
+        if (chain == requestedCustomChain) return
+        requestedCustomChain = chain
+        customShaderLoader.request { chain }
     }
 
     actual fun setScreenSize(width: Int, height: Int) {
@@ -141,6 +173,7 @@ actual class VideoSettingsManager(
         LibretroSettingDef.SkipDuplicateFrames -> currentSkipDupFrames.toString()
         LibretroSettingDef.LowLatencyAudio -> currentLowLatencyAudio.toString()
         LibretroSettingDef.AudioVolume -> currentAudioVolume
+        LibretroSettingDef.AudioLatency -> currentAudioLatency
         LibretroSettingDef.VSync -> currentVSync.toString()
         LibretroSettingDef.RewindSpeed -> currentRewindSpeed
         LibretroSettingDef.RewindBufferDuration -> currentRewindBufferDuration
@@ -167,6 +200,7 @@ actual class VideoSettingsManager(
         LibretroSettingDef.SkipDuplicateFrames -> globalSettings.skipDuplicateFrames.toString()
         LibretroSettingDef.LowLatencyAudio -> globalSettings.lowLatencyAudio.toString()
         LibretroSettingDef.AudioVolume -> globalSettings.audioVolumeDisplay
+        LibretroSettingDef.AudioLatency -> globalSettings.audioLatencyDisplay
         LibretroSettingDef.VSync -> (!globalSettings.forceSoftwareTiming).toString()
         LibretroSettingDef.RewindSpeed -> globalSettings.rewindSpeedDisplay
         LibretroSettingDef.RewindBufferDuration -> globalSettings.rewindBufferDurationDisplay
@@ -282,6 +316,7 @@ actual class VideoSettingsManager(
             LibretroSettingDef.FastForwardEnabled -> currentFastForwardEnabled = globalValue.toBooleanStrictOrNull() ?: true
             LibretroSettingDef.FastForwardSpeed -> currentFastForwardSpeed = globalValue
             LibretroSettingDef.AudioVolume -> currentAudioVolume = globalValue
+            LibretroSettingDef.AudioLatency -> currentAudioLatency = globalValue
             LibretroSettingDef.Frame -> currentFrame = getGlobalFrameForPlatform()
             else -> {}
         }
@@ -336,6 +371,7 @@ actual class VideoSettingsManager(
                 LibretroSettingDef.SkipDuplicateFrames -> current.copy(skipDuplicateFrames = null)
                 LibretroSettingDef.LowLatencyAudio -> current.copy(lowLatencyAudio = null)
                 LibretroSettingDef.AudioVolume -> current.copy(audioVolume = null)
+                LibretroSettingDef.AudioLatency -> current.copy(audioLatencyMs = null)
                 LibretroSettingDef.VSync -> current.copy(vsync = null)
                 LibretroSettingDef.RewindSpeed -> current.copy(rewindSpeed = null)
                 LibretroSettingDef.RewindBufferDuration -> current.copy(rewindBufferDuration = null)
@@ -355,11 +391,7 @@ actual class VideoSettingsManager(
 
     actual fun cycleVideoSetting(setting: LibretroSettingDef, direction: Int) {
         val type = setting.type as? LibretroSettingDef.SettingType.Cycle ?: return
-        val options = type.options
-        val current = getVideoSettingValue(setting)
-        val currentIndex = options.indexOf(current).coerceAtLeast(0)
-        val nextIndex = (currentIndex + direction + options.size) % options.size
-        val newValue = options[nextIndex]
+        val newValue = type.next(getVideoSettingValue(setting), direction)
 
         when (setting) {
             LibretroSettingDef.Shader -> currentShader = newValue
@@ -371,6 +403,7 @@ actual class VideoSettingsManager(
             LibretroSettingDef.FastForwardEnabled -> currentFastForwardEnabled = newValue.toBooleanStrictOrNull() ?: true
             LibretroSettingDef.FastForwardSpeed -> currentFastForwardSpeed = newValue
             LibretroSettingDef.AudioVolume -> currentAudioVolume = newValue
+            LibretroSettingDef.AudioLatency -> currentAudioLatency = newValue
             LibretroSettingDef.RewindSpeed -> currentRewindSpeed = newValue
             LibretroSettingDef.RewindBufferDuration -> currentRewindBufferDuration = newValue
             else -> {}
@@ -422,10 +455,11 @@ actual class VideoSettingsManager(
                     "CUT3" -> ShaderConfig.CUT3()
                     "Custom" -> {
                         if (resolvedCustomShader is ShaderConfig.Default) {
-                            val settings = kotlinx.coroutines.runBlocking {
-                                effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug)
+                            requestedCustomChain = null
+                            customShaderLoader.request {
+                                effectiveLibretroSettingsResolver.getEffectiveSettings(platformId, platformSlug).shaderChainConfig
                             }
-                            resolvedCustomShader = shaderRegistryProvider().resolveChain(settings.shaderChainConfig)
+                            return
                         }
                         resolvedCustomShader
                     }
@@ -481,6 +515,9 @@ actual class VideoSettingsManager(
             }
             LibretroSettingDef.AudioVolume -> {
                 setAudioVolume((value.removeSuffix("%").toIntOrNull() ?: 100) / 100f)
+            }
+            LibretroSettingDef.AudioLatency -> {
+                AudioLatencySteps.latencyMsFor(value)?.let { retroView.setAudioLatency(it) }
             }
             LibretroSettingDef.SkipDuplicateFrames,
             LibretroSettingDef.LowLatencyAudio,
@@ -572,6 +609,7 @@ actual class VideoSettingsManager(
                 LibretroSettingDef.SkipDuplicateFrames -> current.copy(skipDuplicateFrames = value.toBooleanStrictOrNull())
                 LibretroSettingDef.LowLatencyAudio -> current.copy(lowLatencyAudio = value.toBooleanStrictOrNull())
                 LibretroSettingDef.AudioVolume -> current.copy(audioVolume = value.removeSuffix("%").toIntOrNull())
+                LibretroSettingDef.AudioLatency -> current.copy(audioLatencyMs = AudioLatencySteps.latencyMsFor(value))
                 LibretroSettingDef.VSync -> current.copy(vsync = value.toBooleanStrictOrNull())
                 LibretroSettingDef.RewindSpeed -> current.copy(rewindSpeed = value.removeSuffix("x").toIntOrNull())
                 LibretroSettingDef.RewindBufferDuration -> current.copy(rewindBufferDuration = value.removeSuffix("s").toIntOrNull())

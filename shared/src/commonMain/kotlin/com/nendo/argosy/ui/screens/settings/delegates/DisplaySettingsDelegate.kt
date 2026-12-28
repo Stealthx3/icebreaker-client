@@ -10,11 +10,14 @@ import com.nendo.argosy.data.preferences.BackdropEdgeStyle
 import com.nendo.argosy.data.preferences.BackdropMotion
 import com.nendo.argosy.data.preferences.BackdropPreset
 import com.nendo.argosy.data.preferences.BackdropVertexIcon
+import com.nendo.argosy.data.preferences.SurfaceMaterial
+import com.nendo.argosy.data.preferences.clampSurfaceMaterialStrength
 import com.nendo.argosy.ui.theme.AccentHue
 import com.nendo.argosy.ui.theme.GRIP_RESERVE_MAX_PERCENT
 import com.nendo.argosy.ui.theme.GRIP_RESERVE_MIN_PERCENT
 import com.nendo.argosy.ui.theme.backdrop.BackdropConfig
 import com.nendo.argosy.ui.theme.backdrop.defaultEdgeStyle
+import com.nendo.argosy.ui.theme.backdrop.drawsLattice
 import com.nendo.argosy.ui.theme.backdrop.defaultVertexIcons
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import java.security.SecureRandom
@@ -37,20 +40,17 @@ import com.nendo.argosy.data.preferences.PlatformIndicatorContent
 import com.nendo.argosy.data.preferences.PlatformIndicatorStyle
 import com.nendo.argosy.data.preferences.SystemIconPadding
 import com.nendo.argosy.data.preferences.SystemIconPosition
+import com.nendo.argosy.data.preferences.NoticeCorner
 import com.nendo.argosy.data.preferences.ScreenOrientationMode
 import com.nendo.argosy.data.preferences.ThemeMode
 import com.nendo.argosy.data.preferences.AmbientLedColorMode
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.hardware.LEDController
+import com.nendo.argosy.hardware.LedBrightnessSteps
 import com.nendo.argosy.hardware.ScreenCaptureManager
 import com.nendo.argosy.data.local.entity.GameListItem
-import com.nendo.argosy.data.preferences.SyncPreferencesRepository
-import com.nendo.argosy.data.repository.CustomGridShapeStore
 import com.nendo.argosy.data.repository.GameRepository
-import com.nendo.argosy.data.repository.HomeTileRepository
-import com.nendo.argosy.domain.model.CustomGridConfig
-import com.nendo.argosy.domain.model.CustomGridLayout
-import com.nendo.argosy.domain.model.CustomGridShape
+import com.nendo.argosy.data.repository.HomeLayoutWriter
 import com.nendo.argosy.data.preferences.EmulatorDisplayTarget
 import com.nendo.argosy.ui.screens.settings.DisplayState
 import com.nendo.argosy.ui.screens.settings.LaunchTargetScreens
@@ -66,8 +66,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 class DisplaySettingsDelegate @Inject constructor(
@@ -75,15 +73,11 @@ class DisplaySettingsDelegate @Inject constructor(
     private val gameRepository: GameRepository,
     private val ledController: LEDController,
     private val screenCaptureManager: ScreenCaptureManager,
-    private val customGridShapeStore: CustomGridShapeStore,
-    private val homeTileRepository: HomeTileRepository,
-    private val syncPreferencesRepository: SyncPreferencesRepository,
+    private val homeLayoutWriter: HomeLayoutWriter,
     private val homeAppAvailability: HomeAppAvailability
 ) {
     private val _state = MutableStateFlow(DisplayState())
     val state: StateFlow<DisplayState> = _state.asStateFlow()
-
-    private val scrollReflowLock = Mutex()
 
     private val _openBackgroundPickerEvent = MutableSharedFlow<Unit>()
     val openBackgroundPickerEvent: SharedFlow<Unit> = _openBackgroundPickerEvent.asSharedFlow()
@@ -91,7 +85,7 @@ class DisplaySettingsDelegate @Inject constructor(
     private val _previewGame = MutableStateFlow<SettingsPreviewGame?>(null)
     val previewGame: StateFlow<SettingsPreviewGame?> = _previewGame.asStateFlow()
 
-    private val colorCount = 7
+    private val colorCount = AccentHue.SWATCHES.size
     private var _colorFocusIndex = 0
     val colorFocusIndex: Int get() = _colorFocusIndex
 
@@ -142,6 +136,14 @@ class DisplaySettingsDelegate @Inject constructor(
         _state.update { it.copy(launchTargetScreens = screens, launchTargetSetCount = setCount) }
     }
 
+    fun setNavigationMenu(choices: com.nendo.argosy.ui.screens.settings.NavigationMenuChoices) {
+        _state.update { it.copy(navigationMenu = choices) }
+    }
+
+    fun setDockPin(pin: com.nendo.argosy.domain.model.DockPin) {
+        _state.update { it.copy(dockPin = pin) }
+    }
+
     fun setThemeMode(scope: CoroutineScope, mode: ThemeMode) {
         scope.launch {
             preferencesRepository.setThemeMode(mode)
@@ -162,16 +164,7 @@ class DisplaySettingsDelegate @Inject constructor(
     }
 
     fun selectFocusedColor(scope: CoroutineScope) {
-        val colors = listOf<Int?>(
-            null,
-            0xFF9575CD.toInt(),
-            0xFF4DB6AC.toInt(),
-            0xFFFFB74D.toInt(),
-            0xFF81C784.toInt(),
-            0xFFF06292.toInt(),
-            0xFF64B5F6.toInt()
-        )
-        val color = colors.getOrNull(_colorFocusIndex)
+        val color = AccentHue.SWATCHES.getOrNull(_colorFocusIndex)
         setPrimaryColor(scope, color)
     }
 
@@ -215,6 +208,27 @@ class DisplaySettingsDelegate @Inject constructor(
         setSurfaceTintBleed(scope, next)
     }
 
+    fun setSurfaceMaterial(scope: CoroutineScope, material: SurfaceMaterial) {
+        scope.launch {
+            preferencesRepository.setSurfaceMaterial(material)
+            _state.update { it.copy(surfaceMaterial = material) }
+        }
+    }
+
+    fun setSurfaceMaterialStrength(scope: CoroutineScope, strength: Int) {
+        val clamped = clampSurfaceMaterialStrength(strength)
+        scope.launch {
+            preferencesRepository.setSurfaceMaterialStrength(clamped)
+            _state.update { it.copy(surfaceMaterialStrength = clamped) }
+        }
+    }
+
+    fun adjustSurfaceMaterialStrength(scope: CoroutineScope, delta: Int) {
+        val current = _state.value.surfaceMaterialStrength
+        val newValue = clampSurfaceMaterialStrength(current + delta)
+        if (newValue != current) setSurfaceMaterialStrength(scope, newValue)
+    }
+
     private fun updateBackdrop(scope: CoroutineScope, write: suspend () -> Unit, transform: (BackdropConfig) -> BackdropConfig) {
         scope.launch {
             write()
@@ -226,8 +240,9 @@ class DisplaySettingsDelegate @Inject constructor(
         updateBackdrop(scope, { preferencesRepository.setBackdropEnabled(enabled) }) { it.copy(enabled = enabled) }
 
     fun setBackdropPreset(scope: CoroutineScope, preset: BackdropPreset) {
-        val edge = preset.defaultEdgeStyle
-        val vertex = preset.defaultVertexIcons
+        val current = _state.value.surfaceBackdrop
+        val edge = if (preset.drawsLattice) preset.defaultEdgeStyle else current.edgeStyle
+        val vertex = if (preset.drawsLattice) preset.defaultVertexIcons else current.vertexIcons
         updateBackdrop(scope, { preferencesRepository.setBackdropPreset(preset, edge, vertex) }) {
             it.copy(preset = preset, edgeStyle = edge, vertexIcons = vertex)
         }
@@ -432,6 +447,13 @@ class DisplaySettingsDelegate @Inject constructor(
         }
     }
 
+    fun setReduceAnimations(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setReduceAnimations(enabled)
+            _state.update { it.copy(reduceAnimations = enabled) }
+        }
+    }
+
     fun adjustUiScale(scope: CoroutineScope, delta: Int) {
         val current = _state.value.uiScale
         val newValue = (current + delta).coerceIn(50, 150)
@@ -510,39 +532,11 @@ class DisplaySettingsDelegate @Inject constructor(
         }
     }
 
-    fun customGridShape(): CustomGridShape =
-        customGridShapeStore.shapeFor(_state.value.homeLayout.customGrid)
-
     fun setHomeLayout(scope: CoroutineScope, settings: com.nendo.argosy.domain.model.HomeLayoutSettings) {
         val previous = _state.value.homeLayout.customGrid
-        val next = settings.customGrid
-        if (previous.columns == next.columns && previous.rows == next.rows) {
-            storeHomeLayout(scope, settings)
-            return
-        }
-        val from = arrangedFrom(previous)
-        val to = customGridShapeStore.layoutFor(next)
-        val arrangement = to.scrollArrangement ?: from?.scrollArrangement
-        storeHomeLayout(scope, settings.copy(customGrid = next.copy(scrollArrangement = arrangement)))
-        reflowScrollGrid(scope, from, to)
-    }
-
-    private fun storeHomeLayout(scope: CoroutineScope, settings: com.nendo.argosy.domain.model.HomeLayoutSettings) {
-        _state.update { it.copy(homeLayout = settings) }
-        scope.launch { preferencesRepository.setHomeLayout(settings) }
-    }
-
-    private fun arrangedFrom(previous: CustomGridConfig): CustomGridLayout? =
-        previous.scrollArrangement?.layout
-            ?: customGridShapeStore.layoutFor(previous).takeIf { it.scrollAxis != null }
-
-    private fun reflowScrollGrid(scope: CoroutineScope, from: CustomGridLayout?, to: CustomGridLayout) {
-        if (from == null || !from.needsScrollReflowTo(to)) return
-        scope.launch {
-            scrollReflowLock.withLock {
-                homeTileRepository.reflowScroll(syncPreferencesRepository.getRommUserId(), from, to)
-            }
-        }
+        val settled = homeLayoutWriter.settle(previous, settings)
+        _state.update { it.copy(homeLayout = settled) }
+        scope.launch { homeLayoutWriter.write(previous, settled) }
     }
 
     fun setPresentationStyle(scope: CoroutineScope, style: com.nendo.argosy.domain.model.PresentationStyle) {
@@ -681,6 +675,52 @@ class DisplaySettingsDelegate @Inject constructor(
             preferencesRepository.setMonthlyRecapEnabled(enabled)
             _state.update { it.copy(monthlyRecap = enabled) }
         }
+    }
+
+    fun setNotificationsEnabled(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setNotificationsEnabled(enabled)
+            _state.update { it.copy(notificationsEnabled = enabled) }
+        }
+    }
+
+    fun setNotifyDownloadsFinished(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setNotifyDownloadsFinished(enabled)
+            _state.update { it.copy(notifyDownloadsFinished = enabled) }
+        }
+    }
+
+    fun setNotifyBattery(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setNotifyBattery(enabled)
+            _state.update { it.copy(notifyBattery = enabled) }
+        }
+    }
+
+    fun setNotifyCharging(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setNotifyCharging(enabled)
+            _state.update { it.copy(notifyCharging = enabled) }
+        }
+    }
+
+    fun setNotifyControllers(scope: CoroutineScope, enabled: Boolean) {
+        scope.launch {
+            preferencesRepository.setNotifyControllers(enabled)
+            _state.update { it.copy(notifyControllers = enabled) }
+        }
+    }
+
+    fun setNoticeCorner(scope: CoroutineScope, corner: NoticeCorner) {
+        _state.update { it.copy(noticeCorner = corner) }
+        scope.launch { preferencesRepository.setNoticeCorner(corner) }
+    }
+
+    fun cycleNoticeCorner(scope: CoroutineScope, direction: Int) {
+        val corners = NoticeCorner.entries
+        val next = corners[(corners.indexOf(_state.value.noticeCorner) + direction).mod(corners.size)]
+        setNoticeCorner(scope, next)
     }
 
     fun setHomeAppAvailable(scope: CoroutineScope, available: Boolean) {
@@ -1005,20 +1045,14 @@ class DisplaySettingsDelegate @Inject constructor(
 
     fun setAmbientLedBrightness(scope: CoroutineScope, brightness: Int) {
         scope.launch {
-            val clamped = brightness.coerceIn(0, 100)
+            val clamped = brightness.coerceIn(0, LedBrightnessSteps.MAX)
             preferencesRepository.setAmbientLedBrightness(clamped)
             _state.update { it.copy(ambientLedBrightness = clamped) }
         }
     }
 
-    fun adjustAmbientLedBrightness(scope: CoroutineScope, delta: Int) {
-        setAmbientLedBrightness(scope, _state.value.ambientLedBrightness + delta)
-    }
-
-    fun cycleAmbientLedBrightness(scope: CoroutineScope) {
-        val current = _state.value.ambientLedBrightness
-        val next = (current + 10) % 110
-        setAmbientLedBrightness(scope, next)
+    fun stepAmbientLedBrightness(scope: CoroutineScope, direction: Int) {
+        setAmbientLedBrightness(scope, LedBrightnessSteps.step(_state.value.ambientLedBrightness, direction))
     }
 
     fun setAmbientLedAudioBrightness(scope: CoroutineScope, enabled: Boolean) {
@@ -1146,6 +1180,13 @@ class DisplaySettingsDelegate @Inject constructor(
         scope.launch {
             preferencesRepository.setShowStatusNetwork(show)
             _state.update { it.copy(showStatusNetwork = show) }
+        }
+    }
+
+    fun setCompactStatusBar(scope: CoroutineScope, compact: Boolean) {
+        scope.launch {
+            preferencesRepository.setCompactStatusBar(compact)
+            _state.update { it.copy(compactStatusBar = compact) }
         }
     }
 

@@ -139,8 +139,12 @@
     <string name="settings_shell_header_frame_picker">SELECCIONAR MARCO</string>
     <string name="settings_shell_header_permissions">PERMISOS</string>
     <string name="settings_shell_header_drivers">CONTROLADORES GPU</string>
+    <string name="settings_shell_header_performance_profiles">PERFILES DE RENDIMIENTO</string>
+    <string name="settings_shell_header_performance_profile_fallback">PERFIL</string>
+    <string name="settings_shell_footer_performance_profile_options">Opciones</string>
     <string name="settings_shell_header_about">ACERCA DE</string>
     <string name="settings_shell_header_social">SOCIAL</string>
+    <string name="settings_shell_header_network">RED Y BLUETOOTH</string>
     <string name="settings_shell_header_context_global">Global</string>
 
     <string name="settings_shell_context_previous_desc">Contexto anterior</string>
@@ -152,6 +156,7 @@
     <string name="settings_shell_platform_fallback">Plataforma</string>
     <string name="settings_shell_filebrowser_platform_rom_path_title">Ruta de ROM de %1$s</string>
     <string name="settings_shell_filebrowser_gamenative_sync_folder_title">Carpeta de sincronización de %1$s</string>
+    <string name="settings_shell_filebrowser_peanuts_build_folder_title">Carpeta de compilaciones de Peanuts</string>
     <string name="settings_shell_filebrowser_save_path_title">Ruta de guardado</string>
     <string name="settings_shell_filebrowser_platform_save_path_title">Ruta de guardado de %1$s</string>
     <string name="settings_shell_filebrowser_platform_state_path_title">Ruta de estado de %1$s</string>
@@ -209,13 +214,18 @@
     <string name="settings_shell_modal_migrate_platform_message">¿Mover los juegos descargados a la nueva ubicación? Los archivos se copiarán y luego se eliminarán de la ubicación anterior.</string>
     <string name="settings_shell_modal_migrate_platform_confirm">Migrar</string>
     <string name="settings_shell_modal_migrate_platform_skip">Omitir</string>
+    <string name="settings_shell_modal_folder_names_on_title">¿Usar nombres de carpeta del servidor?</string>
+    <string name="settings_shell_modal_folder_names_off_title">¿Usar nombres de carpeta de Argosy?</string>
+    <string name="settings_shell_modal_folder_names_on_message">Los juegos descargados pasan a carpetas con los nombres que usa tu servidor RomM. Los archivos se renombran en su sitio, no se copia nada.</string>
+    <string name="settings_shell_modal_folder_names_off_message">Los juegos descargados vuelven a las carpetas de plataforma propias de Argosy. Los archivos se renombran en su sitio, no se copia nada.</string>
+    <string name="settings_shell_modal_folder_names_confirm">Mover</string>
 
     <string name="settings_shell_modal_purge_platform_title">¿Purgar %1$s?</string>
     <string name="settings_shell_modal_purge_platform_fallback">Plataforma</string>
-    <string name="settings_shell_modal_purge_platform_message">Esto eliminará los %1$d juegos y sus archivos ROM locales. Esta acción no se puede deshacer.</string>
+    <string name="settings_shell_modal_purge_platform_message">Esto eliminará los %1$d juegos y sus archivos ROM descargados. Los archivos de tu biblioteca local se quedan en este dispositivo. Esta acción no se puede deshacer.</string>
     <string name="settings_shell_modal_purge_platform_confirm">Purgar</string>
     <string name="settings_shell_modal_purge_disabled_title">¿Quitar también %1$s de este dispositivo?</string>
-    <string name="settings_shell_modal_purge_disabled_message">Sus %1$d juegos ahora están ocultos. Purgar también los elimina junto con sus archivos ROM locales. Esta acción no se puede deshacer.</string>
+    <string name="settings_shell_modal_purge_disabled_message">Sus %1$d juegos ahora están ocultos. Purgar también los elimina junto con sus archivos ROM descargados. Los archivos de tu biblioteca local se quedan en este dispositivo. Esta acción no se puede deshacer.</string>
     <string name="settings_shell_modal_purge_disabled_keep">Conservar archivos</string>
 
     <string name="settings_shell_modal_sync_first_title">Sincronizar guardados primero</string>
@@ -226,6 +236,11 @@
     <string name="settings_shell_modal_reset_library_title">¿Restablecer biblioteca?</string>
     <string name="settings_shell_modal_reset_library_message">Borra la base de datos y la caché de imágenes. Los archivos descargados permanecen en el disco. Se perderá permanentemente: el tiempo de juego, las colecciones locales, el historial de descargas, el estado de sincronización de guardados y los ajustes por juego. Tendrás que volver a sincronizar tu biblioteca.</string>
     <string name="settings_shell_modal_reset_library_confirm">Restablecer</string>
+    <plurals name="settings_shell_modal_reset_library_local_history">
+        <item quantity="one">También elimina %1$d guardado o estado en caché de juegos que no están en un servidor. No existe otra copia.</item>
+        <item quantity="many">También elimina %1$d guardados y estados en caché de juegos que no están en un servidor. No existe otra copia.</item>
+        <item quantity="other">También elimina %1$d guardados y estados en caché de juegos que no están en un servidor. No existe otra copia.</item>
+    </plurals>
 
     <plurals name="settings_shell_unsynced_saves_warning">
         <item quantity="one">%d partida guardada sin sincronizar se perderá.</item>
@@ -235,12 +250,14 @@
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">¿Eliminar %1$s?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Elimina todos los archivos descargados para este juego.%1$s Elige si también quieres eliminar su banda sonora.</string>
+    <string name="settings_shell_modal_delete_game_soundtrack_message_local">Elimina el archivo de este juego de tu dispositivo y quita el juego de tu biblioteca.%1$s Elige si también quieres eliminar su banda sonora.</string>
     <string name="settings_shell_modal_delete_game_cancel">Cancelar</string>
     <string name="settings_shell_modal_delete_game_only">Eliminar juego</string>
     <string name="settings_shell_modal_delete_game_with_soundtrack">Eliminar + banda sonora</string>
 
     <string name="settings_shell_modal_delete_game_plain_title">¿Eliminar %1$s?</string>
     <string name="settings_shell_modal_delete_game_plain_message">Elimina todos los archivos descargados para este juego.%1$s Esta acción no se puede deshacer.</string>
+    <string name="settings_shell_modal_delete_game_plain_message_local">Elimina el archivo de este juego de tu dispositivo y quita el juego de tu biblioteca.%1$s Esta acción no se puede deshacer.</string>
     <string name="settings_shell_modal_delete_game_plain_confirm">Eliminar juego</string>
 
     <string name="settings_shell_modal_romm_signout_title">¿Cerrar sesión en RomM?</string>
@@ -259,6 +276,11 @@
     <string name="settings_shell_modal_reset_save_cache_title">¿Restablecer caché de guardados?</string>
     <string name="settings_shell_modal_reset_save_cache_message">Esto eliminará todas las instantáneas de guardado en caché local y las operaciones de sincronización pendientes. Tus archivos de guardado reales y los guardados del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Restablecer</string>
+    <plurals name="settings_shell_modal_reset_save_cache_local_history">
+        <item quantity="one">%1$d guardado o estado en caché pertenece a un juego que no está en un servidor. No existe otra copia y se eliminará.</item>
+        <item quantity="many">%1$d guardados y estados en caché pertenecen a juegos que no están en un servidor. No existe otra copia y se eliminarán.</item>
+        <item quantity="other">%1$d guardados y estados en caché pertenecen a juegos que no están en un servidor. No existe otra copia y se eliminarán.</item>
+    </plurals>
 
     <string name="settings_shell_modal_remove_frame_title">¿Quitar marco?</string>
     <string name="settings_shell_modal_remove_frame_message">Se eliminará este marco importado. Las plataformas que lo usan volverán a su marco predeterminado.</string>
@@ -275,6 +297,11 @@
     <string name="settings_shell_modal_clear_state_cache_title">¿Vaciar caché de estados?</string>
     <string name="settings_shell_modal_clear_state_cache_message">Esto eliminará todas las instantáneas de estado en caché local y sus operaciones de sincronización pendientes. Los archivos de guardado y las copias del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Vaciar</string>
+    <plurals name="settings_shell_modal_clear_state_cache_local_history">
+        <item quantity="one">%1$d estado en caché pertenece a un juego que no está en un servidor. No existe otra copia y se eliminará.</item>
+        <item quantity="many">%1$d estados en caché pertenecen a juegos que no están en un servidor. No existe otra copia y se eliminarán.</item>
+        <item quantity="other">%1$d estados en caché pertenecen a juegos que no están en un servidor. No existe otra copia y se eliminarán.</item>
+    </plurals>
 
     <string name="settings_shell_modal_caches_clear_confirm">Vaciar</string>
 
@@ -355,6 +382,8 @@
     <string name="settings_shell_footer_reset_platformdetail">Restablecer</string>
     <string name="settings_shell_footer_launch_targets_screen">Pantalla</string>
     <string name="settings_shell_footer_launch_targets_reset">Restablecer</string>
+    <string name="settings_shell_footer_network_forget">Mantén para olvidar</string>
+    <string name="settings_shell_footer_network_group">Sección</string>
     <string name="settings_shell_footer_toggle_label">Alternar</string>
     <string name="settings_shell_footer_open_label">Abrir</string>
     <string name="settings_shell_footer_select_label">Seleccionar</string>

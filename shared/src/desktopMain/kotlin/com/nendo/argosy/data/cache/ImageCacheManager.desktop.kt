@@ -182,7 +182,7 @@ actual class ImageCacheManager @Inject constructor(
 
     actual suspend fun applyArtOverrideFromFile(gameId: Long, slot: ArtSlot, path: String): Boolean = false
 
-    actual suspend fun clearArtOverride(gameId: Long, slot: ArtSlot) {
+    actual suspend fun clearArtOverride(gameId: Long, slot: ArtSlot): Unit {
     }
 
     actual fun queueBadgeCache(achievementId: Long, badgeUrl: String, badgeUrlLock: String?) {
@@ -225,6 +225,8 @@ actual class ImageCacheManager @Inject constructor(
     actual companion object {
         private const val TAG = "ImageCacheManager"
     }
+
+    actual val heroFocus: com.nendo.argosy.data.cache.HeroFocusStore = HeroFocusStore(DesktopDirectories.data.resolve("files/hero_focus.tsv"))
 }
 
 private const val ART_MODEL_RELOAD_INTERVAL_MS = 1_000L

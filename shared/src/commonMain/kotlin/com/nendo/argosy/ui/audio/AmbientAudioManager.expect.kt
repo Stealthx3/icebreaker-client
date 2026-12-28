@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.audio
 
+import com.nendo.argosy.data.preferences.MusicRepeatMode
 import com.nendo.argosy.domain.model.MusicQueueTrack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +40,7 @@ expect class AmbientAudioManager {
 
     fun pause()
 
-    fun skipNext()
+    fun skipNext(): Boolean
 
     fun skipPrevious()
 
@@ -68,4 +69,22 @@ expect class AmbientAudioManager {
     fun fadeOut(durationMs: Long = 500, onComplete: () -> Unit = {})
 
     fun release()
+
+    fun appendTracks(token: Int, tracks: List<MusicQueueTrack>)
+
+    fun playTracks(
+        sourceId: String,
+        label: String?,
+        tracks: List<MusicQueueTrack>,
+        startIndex: Int,
+        startPositionMs: Long = 0L
+    ): Int
+
+    fun seekBy(deltaMs: Long)
+
+    fun seekTo(positionMs: Long)
+
+    fun setGameSession(session: GameSessionAudio?)
+
+    fun setRepeat(mode: MusicRepeatMode)
 }

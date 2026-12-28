@@ -46,7 +46,10 @@ import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.preferences.HomeBackgroundMode
 import com.nendo.argosy.domain.model.HomeSectionKind
 import com.nendo.argosy.domain.model.PinnedCollection
+import com.nendo.argosy.domain.model.customCover
+import com.nendo.argosy.domain.model.stackSource
 import com.nendo.argosy.domain.usecase.collection.CategoryType
+import com.nendo.argosy.ui.common.groundGameId
 import com.nendo.argosy.ui.screens.common.DiscPickerState
 import com.nendo.argosy.ui.screens.common.SyncOverlayState
 import com.nendo.argosy.ui.screens.gamedetail.CollectionItemUi
@@ -114,12 +117,25 @@ data class LibraryLinkTileUi(
     val players: com.nendo.argosy.domain.model.PlayerCountBucket? = null
 )
 
+fun Map<Long, List<Long>>.stackGameCounts(): Map<Long, Int> =
+    mapValues { (_, ids) -> ids.size }
+
+/**
+ * A folder tile resolved for drawing: how many members it holds and the games among them, in folder
+ * order, which its mosaic and the presentation screen draw from.
+ */
+data class FolderTileUi(
+    val memberCount: Int = 0,
+    val gameIds: List<Long> = emptyList()
+)
+
 data class HomeGameUi(
     val id: Long,
     val title: String,
     val platformId: Long,
     val platformSlug: String,
     val platformDisplayName: String,
+    val platformShortName: String,
     val coverPath: String?,
     val coverAspectRatio: Float? = null,
     val gradientColors: Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>? = null,
@@ -134,7 +150,10 @@ data class HomeGameUi(
     val genre: String?,
     val isFavorite: Boolean,
     val isDownloaded: Boolean,
+    val playableWithoutFile: Boolean = false,
+    val canRemoveOriginal: Boolean = false,
     val isRommGame: Boolean = false,
+    val isUserLibrary: Boolean = false,
     val canRemoveFromLibrary: Boolean = false,
     val isSteamGame: Boolean = false,
     val rating: Float? = null,
@@ -147,6 +166,7 @@ data class HomeGameUi(
     val packageName: String? = null,
     val needsInstall: Boolean = false,
     val youtubeVideoId: String? = null,
+    val videoNormalizedPath: String? = null,
     val isNew: Boolean = false,
     val isHidden: Boolean = false,
     val sortTitle: String = "",
@@ -164,7 +184,9 @@ data class HomeGameUi(
     val timeToBeatExtraSec: Int? = null,
     val timeToBeatCompletionistSec: Int? = null,
     val players: String? = null
-)
+) {
+    val hasLocalFile: Boolean get() = isDownloaded && !playableWithoutFile
+}
 
 object HomeGameUiSortProps : SortableProps<HomeGameUi> {
     override fun isInstalled(item: HomeGameUi) = item.isDownloaded
@@ -239,6 +261,13 @@ sealed class HomeRowItem {
         val logoPath: String? = null,
         val sourceFilter: String? = null
     ) : HomeRowItem()
+
+    val artworkGradient: Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>?
+        get() = when (this) {
+            is Game -> game.gradientColors
+            is Media -> media.gradientColors
+            is ViewAll -> null
+        }
 }
 
 data class HomePlatformUi(
@@ -348,25 +377,34 @@ data class HomeUiState(
         com.nendo.argosy.data.preferences.NewBadgePlacement.RIGHT,
     val layoutKind: com.nendo.argosy.domain.model.HomeLayoutKind =
         com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL,
-    val customGridConfig: com.nendo.argosy.domain.model.CustomGridConfig =
-        com.nendo.argosy.domain.model.CustomGridConfig(),
+    val columnsConfig: com.nendo.argosy.domain.model.ColumnsConfig =
+        com.nendo.argosy.domain.model.ColumnsConfig(),
     val customGrid: com.nendo.argosy.ui.components.CustomGridState =
         com.nendo.argosy.ui.components.CustomGridState(),
     val tileGames: Map<Long, HomeGameUi> = emptyMap(),
     val tileCollections: Map<Long, com.nendo.argosy.ui.components.TileCollectionUi> = emptyMap(),
     val tileApps: Map<String, String> = emptyMap(),
     val tileLibraryLinks: Map<Long, LibraryLinkTileUi> = emptyMap(),
+    val tileStacks: Map<Long, List<Long>> = emptyMap(),
+    val tileFolders: Map<Long, FolderTileUi> = emptyMap(),
     val tileShowcases: Map<Long, com.nendo.argosy.ui.dualscreen.PresentationSlot.PlatformShowcase> =
         emptyMap(),
     val tileMedia: Map<String, HomeMediaUi> = emptyMap(),
+    val pendingTileIds: Set<Long> = emptySet(),
+    val columns: ColumnsState = ColumnsState(),
     val continueGameId: Long? = null,
-    val raTileSummary: com.nendo.argosy.domain.model.RaTileContent? = null,
+    val runningOrder: Map<Long, Int> = emptyMap(),
+    val raTileSummaries: Map<Long, com.nendo.argosy.domain.model.RaTileContent> = emptyMap(),
     val isLoading: Boolean = true,
-    val isRommConfigured: Boolean = false,
+    val serverState: com.nendo.argosy.data.remote.romm.ServerState =
+        com.nendo.argosy.data.remote.romm.ServerState.NOT_CONFIGURED,
     val showGameMenu: Boolean = false,
     val gameMenuFocusIndex: Int = 0,
     val gameMenuDisplays: List<com.nendo.argosy.ui.components.AppLaunchTarget> = emptyList(),
     val gameMenuHasSiblingGroup: Boolean = false,
+    val gameMenuStream: com.nendo.argosy.ui.screens.stream.StreamOffer? = null,
+    val gameMenuRunning: com.nendo.argosy.ui.common.RunningGameUi? = null,
+    val gameMenuMoveTargets: List<com.nendo.argosy.ui.screens.running.RunningMoveTarget> = emptyList(),
     val showAddToCollectionModal: Boolean = false,
     val collectionGameId: Long? = null,
     val collections: List<CollectionItemUi> = emptyList(),
@@ -385,13 +423,35 @@ data class HomeUiState(
     val memcardPickerState: com.nendo.argosy.ui.screens.common.MemcardPickerState? = null,
     val memcardPickerFocusIndex: Int = 0,
     val changelogEntry: com.nendo.argosy.domain.model.ChangelogEntry? = null,
-    val isVideoPreviewActive: Boolean = false,
-    val videoPreviewId: String? = null,
-    val isVideoPreviewLoading: Boolean = false,
-    val muteVideoPreview: Boolean = false,
+    val videoPreviewPhase: com.nendo.argosy.ui.screens.home.delegates.VideoPreviewPhase =
+        com.nendo.argosy.ui.screens.home.delegates.VideoPreviewPhase.IDLE,
+    val videoPreviewClip: com.nendo.argosy.ui.components.GameVideoClip? = null,
+    val muteVideoPreview: Boolean = com.nendo.argosy.ui.theme.generated.ComponentDefaults.Background.videoWallpaperMuted,
     val videoWallpaperEnabled: Boolean = false,
     val videoWallpaperDelayMs: Long = 3000L
 ) {
+    val isVideoPreviewActive: Boolean get() = videoPreviewPhase.isActive
+
+    val isVideoPreviewLoading: Boolean
+        get() = videoPreviewPhase == com.nendo.argosy.ui.screens.home.delegates.VideoPreviewPhase.LOADING
+
+    val videoPreviewId: String? get() = videoPreviewClip?.key
+
+    /**
+     * Whether the preview hides the header and footer. Columns hides them once expanded, the other
+     * layouts while the clip plays.
+     */
+    val videoChromeHidden: Boolean
+        get() = when (layoutKind) {
+            com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS -> videoPreviewPhase.isExpanded
+            com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL,
+            com.nendo.argosy.domain.model.HomeLayoutKind.AUTO_GRID,
+            com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID -> isVideoPreviewActive
+        }
+
+    val isVideoTakeoverEngaged: Boolean
+        get() = layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS && videoPreviewPhase.isExpanded
+
     /**
      * The rows on offer, in the order [HomeSectionKind] declares them: the fixed opening run, then
      * every repeating run, then the fixed closing run. Walking the three lists rather than hardcoding
@@ -497,6 +557,17 @@ data class HomeUiState(
         get() = currentRow is HomeRow.Platform && platformItemsFor != currentPlatform?.id
 
     /**
+     * The Continue row in its shown order: games left running first, in the Resume list's order,
+     * then the rest by last played.
+     */
+    val continueGames: List<HomeGameUi>
+        get() = if (runningOrder.isEmpty()) {
+            recentGames
+        } else {
+            recentGames.sortedBy { runningOrder[it.id] ?: Int.MAX_VALUE }
+        }
+
+    /**
      * What the row under the cursor holds, in the order it is walked.
      *
      * Favorites is the one row carrying both kinds, and they run one after the other -- games, then
@@ -520,9 +591,9 @@ data class HomeUiState(
             HomeRow.Continue -> when {
                 recentGames.isEmpty() -> emptyList()
                 layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL ->
-                    recentGames.take(CAROUSEL_RECENT_LIMIT).map { HomeRowItem.Game(it) } +
+                    continueGames.take(CAROUSEL_RECENT_LIMIT).map { HomeRowItem.Game(it) } +
                         HomeRowItem.ViewAll(sourceFilter = "PLAYABLE")
-                else -> recentGames.map { HomeRowItem.Game(it) }
+                else -> continueGames.map { HomeRowItem.Game(it) }
             }
             HomeRow.Recommendations -> {
                 if (recommendedGames.isEmpty()) emptyList()
@@ -566,7 +637,11 @@ data class HomeUiState(
      * tiles and suppresses the game info panel, so presentation reads this one accessor.
      */
     val isMediaRow: Boolean
-        get() = currentRow.kind in HomeSectionKind.MEDIA
+        get() = if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS) {
+            columns.focusedColumn?.kind == com.nendo.argosy.domain.model.HomeColumnKind.MEDIA
+        } else {
+            currentRow.kind in HomeSectionKind.MEDIA
+        }
 
     /**
      * A library row browses a library's own top-level items, so its tile is a movie or a series
@@ -596,14 +671,21 @@ data class HomeUiState(
      * downstream can find the focused title by looking at one.
      */
     val focusedMedia: HomeMediaUi?
-        get() = if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID) {
-            focusedTileMedia
-        } else {
-            (focusedItem as? HomeRowItem.Media)?.media
+        get() = when (layoutKind) {
+            com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID -> focusedTileMedia
+            com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS ->
+                (columns.focusedItem as? HomeRowItem.Media)?.media
+            com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL,
+            com.nendo.argosy.domain.model.HomeLayoutKind.AUTO_GRID ->
+                (focusedItem as? HomeRowItem.Media)?.media
         }
 
     val focusedItem: HomeRowItem?
-        get() = currentItems.getOrNull(focusedGameIndex)
+        get() = if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS) {
+            columns.focusedItem
+        } else {
+            currentItems.getOrNull(focusedGameIndex)
+        }
 
     /**
      * The game under the cursor, whichever layout is showing. Everything downstream reads this one
@@ -612,14 +694,17 @@ data class HomeUiState(
      * that this layout never puts on screen.
      */
     val focusedGame: HomeGameUi?
-        get() = if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID) {
-            focusedTileGame
-        } else {
-            (focusedItem as? HomeRowItem.Game)?.game
+        get() = when (layoutKind) {
+            com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID -> focusedTileGame
+            com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS ->
+                (columns.focusedItem as? HomeRowItem.Game)?.game
+            com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL,
+            com.nendo.argosy.domain.model.HomeLayoutKind.AUTO_GRID ->
+                (focusedItem as? HomeRowItem.Game)?.game
         }
 
     val focusedTile: com.nendo.argosy.domain.model.HomeTile?
-        get() = customGrid.focusedTile
+        get() = customGrid.focusedFolderMember ?: customGrid.focusedTile
 
     val focusedTileGame: HomeGameUi?
         get() = when (val target = focusedTile?.target) {
@@ -636,6 +721,58 @@ data class HomeUiState(
             }
             else -> null
         }
+
+    /**
+     * The game whose cover the focused element shows, which the cover glow and a stack's focus ring
+     * take their colours from. On the custom grid this is [coverGameOf] the focused tile.
+     */
+    val focusedCoverGame: HomeGameUi?
+        get() = if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID) {
+            focusedTile?.let(::coverGameOf)
+        } else {
+            focusedGame
+        }
+
+    /**
+     * The game whose cover [tile] shows: an engaged stack's front card, or the game behind the
+     * tile's own cover. Null for a picture no game owns.
+     */
+    fun coverGameOf(tile: com.nendo.argosy.domain.model.HomeTile): HomeGameUi? {
+        val stack = stackGameIdsOf(tile)
+        if (stack != null) {
+            return com.nendo.argosy.ui.components.libraryStackFrontGameId(
+                stack,
+                customGrid.libraryStackPosition(tile.id)
+            )?.let { tileGames[it] }
+        }
+        val custom = tile.target.customCover
+        if (custom is com.nendo.argosy.domain.model.TileImageSource.File) return null
+        val customGameId = (custom as? com.nendo.argosy.domain.model.TileImageSource.GameArt)?.gameId
+        val gameId = customGameId ?: when (val target = tile.target) {
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Game -> target.gameId
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Collection ->
+                target.focusGameId ?: tileCollections[target.collectionId]?.coverGameId
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Feature -> when (target.kind) {
+                com.nendo.argosy.domain.model.FeatureTileKind.RANDOM_GAME -> target.pickedGameId
+                com.nendo.argosy.domain.model.FeatureTileKind.CONTINUE -> continueGameId
+                com.nendo.argosy.domain.model.FeatureTileKind.RA_SUMMARY ->
+                    raTileSummaries[tile.id]?.groundGameId
+                com.nendo.argosy.domain.model.FeatureTileKind.LIBRARY_LINK -> tileLibraryLinks[tile.id]?.coverGameId
+            }
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Folder -> folderCoverGameId(tile)
+            else -> null
+        }
+        return gameId?.let { tileGames[it] }
+    }
+
+    private fun folderCoverGameId(folder: com.nendo.argosy.domain.model.HomeTile): Long? {
+        val appearance = (folder.target as? com.nendo.argosy.domain.model.HomeTileTargetRef.Folder)?.appearance
+            ?: return null
+        if (appearance.cover != com.nendo.argosy.domain.model.FolderCoverStyle.MOSAIC) {
+            return (appearance.coverSource as? com.nendo.argosy.domain.model.TileImageSource.GameArt)?.gameId
+        }
+        return tileFolders[folder.id]?.gameIds?.firstOrNull()
+    }
 
     val focusedTileMedia: HomeMediaUi?
         get() = (focusedTile?.target as? com.nendo.argosy.domain.model.HomeTileTargetRef.Media)
@@ -692,14 +829,10 @@ data class HomeUiState(
 
     val customGridCell: com.nendo.argosy.domain.model.GridCell get() = customGrid.cell
 
-    val showTilePicker: Boolean get() = customGrid.showPicker
-
-    val tilePickerQuery: String get() = customGrid.pickerQuery
-
-    val tilePickerFocusIndex: Int get() = customGrid.pickerFocusIndex
-
-    val tilePickerEntries: List<com.nendo.argosy.ui.components.TilePickerEntry>
-        get() = customGrid.pickerEntries
+    /**
+     * Whether a full-screen picker holds the input over the custom grid.
+     */
+    val showTilePicker: Boolean get() = customGrid.activePicker != null
 
     val mediaTileSetup: com.nendo.argosy.ui.components.MediaTileSetup?
         get() = customGrid.mediaSetup
@@ -709,24 +842,32 @@ data class HomeUiState(
 
     val showMediaTileSetup: Boolean get() = customGrid.isMediaSetupOpen
 
-    val featureTileSetup: com.nendo.argosy.ui.components.FeatureTileSetup?
-        get() = customGrid.featureSetup
-
     val showTileFileBrowser: Boolean get() = customGrid.showFileBrowser
 
     fun tilesOnPage(pageIndex: Int): List<com.nendo.argosy.domain.model.HomeTile> =
         customGrid.tilesOnPage(pageIndex)
 
     /**
-     * What a tile draws. A game whose row survived but whose library entry did not resolves to a
-     * missing marker rather than to nothing, so a page keeps its shape and says what is wrong. A
-     * pinned title the library sync has not stored yet reads the same way, and fills itself in as
-     * soon as the library holding it is read.
-     *
-     * [context] is here for the wording a tile falls back to when its target resolves to nothing.
-     * The state itself holds no display text, so the caller passes the one it is composing under.
+     * What a tile draws: a missing marker when its target does not resolve, blank while the tile is
+     * in [pendingTileIds]. [context] supplies the missing marker's wording.
      */
     fun tileContentFor(
+        tile: com.nendo.argosy.domain.model.HomeTile,
+        context: Context
+    ): com.nendo.argosy.ui.components.CustomGridTileContent? =
+        targetContentFor(tile, context)
+            ?.let { content ->
+                val unresolvedFeature = tile.target is com.nendo.argosy.domain.model.HomeTileTargetRef.Feature &&
+                    content.game == null && content.libraryStack == null
+                if ((content.isMissing || unresolvedFeature) && tile.id in pendingTileIds) {
+                    content.copy(isMissing = false, label = "", subtitle = null, stats = emptyList())
+                } else {
+                    content
+                }
+            }
+            ?.copy(coverGradient = coverGameOf(tile)?.gradientColors)
+
+    private fun targetContentFor(
         tile: com.nendo.argosy.domain.model.HomeTile,
         context: Context
     ): com.nendo.argosy.ui.components.CustomGridTileContent? =
@@ -745,6 +886,7 @@ data class HomeUiState(
             is com.nendo.argosy.domain.model.HomeTileTargetRef.Collection -> {
                 val collection = tileCollections[target.collectionId]
                 val focus = target.focusGameId?.let { tileGames[it] }
+                val picture = target.coverSource?.let(::pictureFor)
                 com.nendo.argosy.ui.components.CustomGridTileContent(
                     game = focus,
                     label = focus?.title ?: collection?.name
@@ -753,7 +895,10 @@ data class HomeUiState(
                     coverPath = if (focus == null) collection?.coverPath else null,
                     subtitle = collection?.name?.takeIf { focus != null }
                         ?: context.getString(R.string.home_grid_tile_collection_subtitle),
+                    customCoverPath = picture,
+                    showName = target.showName || picture == null,
                     isCollectionQueue = focus != null,
+                    libraryStack = stackContentFor(tile, com.nendo.argosy.ui.components.LibraryStackKind.COLLECTION),
                     stats = collection?.let {
                         listOf(
                             com.nendo.argosy.ui.components.TileStat(
@@ -802,11 +947,38 @@ data class HomeUiState(
                     target = target,
                     tileGames = tileGames,
                     continueGameId = continueGameId,
-                    raSummary = raTileSummary,
+                    raSummary = raTileSummaries[tile.id],
                     context = context,
                     strings = HOME_FEATURE_TILE_STRINGS,
-                    libraryLink = tileLibraryLinks[tile.id]
+                    libraryLink = tileLibraryLinks[tile.id],
+                    libraryStack = stackContentFor(tile, com.nendo.argosy.ui.components.LibraryStackKind.LIBRARY_LINK)
+                ).copy(customCoverPath = target.customCover?.let(::pictureFor))
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Folder -> {
+                val folder = tileFolders[tile.id]
+                val count = folder?.memberCount ?: 0
+                val appearance = target.appearance
+                com.nendo.argosy.ui.components.CustomGridTileContent(
+                    game = null,
+                    label = target.name,
+                    subtitle = context.resources.getQuantityString(
+                        R.plurals.home_grid_tile_folder_count,
+                        count,
+                        count
+                    ),
+                    folder = com.nendo.argosy.ui.components.FolderTileContent(
+                        coverPaths = folderMosaicPaths(tile.id),
+                        memberCount = count,
+                        isAuto = target.rule != null,
+                        coverStyle = appearance.cover,
+                        picturePath = folderCoverPicture(appearance),
+                        outline = appearance.coverOutline.takeIf { it.enabled },
+                        showName = appearance.showName
+                    )
                 )
+            }
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Image -> decorContent(target.source, null, isSticker = false, context)
+            is com.nendo.argosy.domain.model.HomeTileTargetRef.Sticker ->
+                decorContent(target.source, target.outline.takeIf { it.enabled }, isSticker = true, context)
             com.nendo.argosy.domain.model.HomeTileTargetRef.Unresolvable ->
                 com.nendo.argosy.ui.components.CustomGridTileContent(
                     game = null,
@@ -814,6 +986,75 @@ data class HomeUiState(
                     isMissing = true
                 )
         }
+
+    private fun stackContentFor(
+        tile: com.nendo.argosy.domain.model.HomeTile,
+        kind: com.nendo.argosy.ui.components.LibraryStackKind
+    ): com.nendo.argosy.ui.components.LibraryStackContent? {
+        val ids = stackGameIdsOf(tile) ?: return null
+        return com.nendo.argosy.ui.components.libraryStackContent(
+            kind = kind,
+            gameIds = ids,
+            games = tileGames,
+            position = customGrid.libraryStackPosition(tile.id),
+            paletteGame = coverGameOf(tile)
+        )
+    }
+
+    private fun stackGameIdsOf(tile: com.nendo.argosy.domain.model.HomeTile): List<Long>? =
+        tileStacks[tile.id]?.takeIf { tile.target.stackSource != null }
+
+    private fun pictureFor(source: com.nendo.argosy.domain.model.TileImageSource): String? = when (source) {
+        is com.nendo.argosy.domain.model.TileImageSource.File -> source.path
+        is com.nendo.argosy.domain.model.TileImageSource.GameArt -> tileGames[source.gameId]?.let { game ->
+            when (source.slot) {
+                com.nendo.argosy.domain.model.TileArtSlot.COVER -> game.coverPath
+                com.nendo.argosy.domain.model.TileArtSlot.LOGO -> game.logoPath
+                com.nendo.argosy.domain.model.TileArtSlot.BACKGROUND -> game.backgroundPath
+            }
+        }
+    }
+
+    private fun folderMosaicPaths(folderId: Long): List<String> =
+        tileFolders[folderId]?.gameIds.orEmpty()
+            .mapNotNull { tileGames[it]?.coverPath }
+            .take(com.nendo.argosy.ui.theme.generated.ComponentDefaults.CustomGrid.folderMosaicCount)
+
+    private fun folderCoverPicture(appearance: com.nendo.argosy.domain.model.FolderAppearance): String? =
+        appearance.coverSource
+            ?.takeIf { appearance.cover != com.nendo.argosy.domain.model.FolderCoverStyle.MOSAIC }
+            ?.let(::pictureFor)
+
+    /**
+     * The picture an open folder draws behind its members, or null for no backdrop.
+     */
+    fun folderBackdropPath(folder: com.nendo.argosy.domain.model.HomeTile): String? {
+        val appearance = (folder.target as? com.nendo.argosy.domain.model.HomeTileTargetRef.Folder)?.appearance
+            ?: return null
+        return when (appearance.backdrop) {
+            com.nendo.argosy.domain.model.FolderBackdropStyle.NONE -> null
+            com.nendo.argosy.domain.model.FolderBackdropStyle.COVER_BLURRED ->
+                folderCoverPicture(appearance) ?: folderMosaicPaths(folder.id).firstOrNull()
+            com.nendo.argosy.domain.model.FolderBackdropStyle.IMAGE -> appearance.backdropSource?.let(::pictureFor)
+        }
+    }
+
+    private fun decorContent(
+        source: com.nendo.argosy.domain.model.TileImageSource,
+        outline: com.nendo.argosy.domain.model.StickerOutline?,
+        isSticker: Boolean,
+        context: Context
+    ): com.nendo.argosy.ui.components.CustomGridTileContent {
+        val path = pictureFor(source)
+        return com.nendo.argosy.ui.components.CustomGridTileContent(
+            game = null,
+            label = context.getString(
+                if (isSticker) R.string.home_grid_tile_sticker_label else R.string.home_grid_tile_image_label
+            ),
+            isMissing = path == null,
+            decor = com.nendo.argosy.ui.components.DecorTileContent(path = path, isSticker = isSticker, outline = outline)
+        )
+    }
 }
 
 /**
@@ -833,16 +1074,17 @@ internal val HOME_FEATURE_TILE_STRINGS = com.nendo.argosy.ui.common.FeatureTileS
     ra = com.nendo.argosy.ui.components.RaTileLabels(
         signedOut = R.string.home_grid_tile_feature_ra_signed_out,
         empty = R.string.home_grid_tile_feature_ra_no_unlocks,
-        latestHeading = R.string.home_grid_tile_ra_latest_heading,
-        nextHeading = R.string.home_grid_tile_ra_next_heading,
+        modeHardcore = R.string.home_grid_tile_ra_mode_hardcore,
+        modeSoftcore = R.string.home_grid_tile_ra_mode_softcore,
         mastered = R.string.home_grid_tile_ra_mastered,
         locked = R.string.home_grid_tile_ra_locked,
         points = R.plurals.home_grid_tile_ra_points,
         unlocks = R.plurals.home_grid_tile_ra_unlocks,
+        tallyPoints = R.string.home_grid_tile_ra_tally_points,
+        tallyUnlocks = R.string.home_grid_tile_ra_tally_unlocks,
+        ofTotal = R.string.home_grid_tile_ra_of_total,
         unlockMeta = R.string.home_grid_tile_ra_unlock_meta,
-        accountTally = R.string.home_grid_tile_ra_account_tally,
-        progress = R.string.home_grid_tile_ra_progress,
-        gameProgress = R.string.home_grid_tile_ra_game_progress
+        lockedMeta = R.string.home_grid_tile_ra_locked_meta
     )
 )
 
@@ -871,6 +1113,12 @@ sealed class HomeEvent {
      * name, matched the way a changelog action's is.
      */
     data class NavigateToSettings(val section: String) : HomeEvent()
+
+    /**
+     * Opens a game's details on its achievement list, focused on [achievementRaId], or on the first
+     * row when it is null.
+     */
+    data class OpenGameAchievements(val gameId: Long, val achievementRaId: Long?) : HomeEvent()
 }
 
 /**
@@ -893,7 +1141,12 @@ fun HomeUiState.withDockApps(apps: List<String>): HomeUiState {
 }
 
 fun HomeUiState.keepingFocusOn(gameId: Long?): HomeUiState {
-    if (layoutKind == com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID) return this
+    when (layoutKind) {
+        com.nendo.argosy.domain.model.HomeLayoutKind.CUSTOM_GRID,
+        com.nendo.argosy.domain.model.HomeLayoutKind.COLUMNS -> return this
+        com.nendo.argosy.domain.model.HomeLayoutKind.CAROUSEL,
+        com.nendo.argosy.domain.model.HomeLayoutKind.AUTO_GRID -> Unit
+    }
     val items = currentItems
     if (items.isEmpty()) return this
     val index = gameId?.let { id -> items.indexOfFirst { (it as? HomeRowItem.Game)?.game?.id == id } }

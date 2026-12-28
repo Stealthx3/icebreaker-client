@@ -44,6 +44,7 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.ui.theme.ALauncherColors
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.util.formatTimeToBeat
 
 @Composable
@@ -59,7 +60,7 @@ internal fun gameStatBadges(
     rating, userRating, userDifficulty, achievementCount, earnedAchievementCount,
     timeToBeat = formatTimeToBeat(LocalContext.current, timeToBeatMainSec),
     textColor = textColor,
-    ratingColor = MaterialTheme.colorScheme.primary
+    ratingColor = LocalArgosyTheme.current.accentInk
 )
 
 internal fun gameStatBadges(

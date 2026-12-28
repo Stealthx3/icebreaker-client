@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import com.nendo.argosy.core.input.HomeKeys
 import com.nendo.argosy.ui.util.launcherContent
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.focus.focusRequester
@@ -42,7 +43,6 @@ import com.nendo.argosy.ui.dualscreen.CompanionDetailScreen
 import com.nendo.argosy.ui.input.GamepadEvent
 import com.nendo.argosy.ui.input.InputResult
 import com.nendo.argosy.ui.input.SelectModifier
-import com.nendo.argosy.ui.input.mapKeycodeToGamepadEvent
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.PermissionHelper
 import com.nendo.argosy.util.LauncherSystemBars
@@ -67,6 +67,9 @@ class SecondaryHomeActivity :
 
     @javax.inject.Inject
     lateinit var connectedControllerTracker: com.nendo.argosy.core.input.ConnectedControllerTracker
+
+    @javax.inject.Inject
+    lateinit var processUptime: com.nendo.argosy.util.ProcessUptime
 
     private var languageTag: String = com.nendo.argosy.core.locale.LocaleHelper.SYSTEM_LANGUAGE_TAG
 
@@ -103,10 +106,6 @@ class SecondaryHomeActivity :
 
     private val isShowcaseRole: Boolean
         get() = ::dsm.isInitialized && dsm.isRolesSwapped.value
-
-    var swapAB = false; private set
-    var swapXY = false; private set
-    var swapStartSelect = false; private set
 
     private val selectModifier = SelectModifier()
 
@@ -146,7 +145,7 @@ class SecondaryHomeActivity :
             CompanionGuardService.stop(this)
             finish()
             return
-        } else if (sessionHoldsRecoveryDisplays()) {
+        } else if (respawnAtCreate() == RespawnAction.WAIT) {
             android.util.Log.i(
                 "SecondaryHome",
                 "Respawned during a running session, waiting for it to end"
@@ -177,22 +176,16 @@ class SecondaryHomeActivity :
             }
             SecondaryHomeTheme(themeState = themeState.value, fonts = customFonts.value) {
                 if (!isInitialized) return@SecondaryHomeTheme
-                val scrapingArtwork by dsm.imageCacheManager.progress
-                    .collectAsState()
-                    .let { state ->
-                        androidx.compose.runtime.remember {
-                            androidx.compose.runtime.derivedStateOf { state.value.isProcessing }
-                        }
-                    }
-                androidx.compose.runtime.CompositionLocalProvider(
-                    com.nendo.argosy.ui.components.LocalArtworkScraping provides scrapingArtwork,
-                    com.nendo.argosy.ui.components.LocalStatusBarItems provides statusBarItems.value
-                ) {
-                    com.nendo.argosy.ui.input.ProvideButtonGlyphs(
-                        dsm.preferencesRepository.userPreferences,
-                        connectedControllerTracker.activeLayout
+                com.nendo.argosy.ui.components.ProvideArtworkScraping(dsm.imageCacheManager.progress) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.nendo.argosy.ui.components.LocalStatusBarItems provides statusBarItems.value
                     ) {
-                        CompanionRoleContent()
+                        com.nendo.argosy.ui.input.ProvideButtonGlyphs(
+                            dsm.preferencesRepository.userPreferences,
+                            connectedControllerTracker.activePad
+                        ) {
+                            CompanionRoleContent()
+                        }
                     }
                 }
             }
@@ -209,8 +202,7 @@ class SecondaryHomeActivity :
         val launcherShown = !rolesSwapped && !showsDashboard
         val handoffMs = com.nendo.argosy.ui.dualscreen.companionHandoffMs(
             showsDashboard = showsDashboard,
-            reduced = com.nendo.argosy.ui.theme.LocalMotionTier.current ==
-                com.nendo.argosy.ui.theme.MotionTier.Reduced,
+            reduced = com.nendo.argosy.ui.theme.reducedMotion(),
             veilMs = com.nendo.argosy.ui.theme.generated.ComponentDefaults.LaunchOverlay.veilMs
         )
         androidx.compose.foundation.layout.Box(
@@ -262,8 +254,7 @@ class SecondaryHomeActivity :
             )
             val arrivalMs = com.nendo.argosy.ui.dualscreen.dashboardArrivalMs(
                 showsDashboard = showsDashboard,
-                reduced = com.nendo.argosy.ui.theme.LocalMotionTier.current ==
-                    com.nendo.argosy.ui.theme.MotionTier.Reduced,
+                reduced = com.nendo.argosy.ui.theme.reducedMotion(),
                 arrivalMs =
                     com.nendo.argosy.ui.theme.generated.ComponentDefaults.LaunchOverlay.arrivalMs
             )
@@ -285,6 +276,14 @@ class SecondaryHomeActivity :
                     com.nendo.argosy.ui.dualscreen.PresentationSlotContent(rendered)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_SECONDARY_HOME) || intent.hasCategory(Intent.CATEGORY_HOME)) {
+            gamepadInputHandler.emitHomeEvent()
         }
     }
 
@@ -369,7 +368,7 @@ class SecondaryHomeActivity :
             val dimmed = isMediaDimmed()
             if (::dsm.isInitialized) {
                 dsm.notifyUserActivity("companionTouchDown")
-                dsm.ambientAudioManager.resumeFromSuspend()
+                dsm.ambientAudioManager.resumeFromLauncherInput()
             }
             if (dimmed) {
                 mediaDimSwallowsTouch = true
@@ -439,16 +438,9 @@ class SecondaryHomeActivity :
         }
         if (::dsm.isInitialized && !dsm.claimInput(event)) return true
         if (::dsm.isInitialized && event.action == android.view.KeyEvent.ACTION_DOWN) {
-            dsm.ambientAudioManager.resumeFromSuspend()
+            dsm.ambientAudioManager.resumeFromLauncherInput()
         }
-        if (event.keyCode == android.view.KeyEvent.KEYCODE_HOME ||
-            event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_MODE
-        ) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                gamepadInputHandler.emitHomeEvent()
-            }
-            return true
-        }
+        if (HomeKeys.isHome(event)) return gamepadInputHandler.handleHomeKey(event)
         if (gamepadInputHandler.handleKeyEvent(event)) return true
         return super.dispatchKeyEvent(event)
     }
@@ -590,22 +582,23 @@ class SecondaryHomeActivity :
         keyCode: Int,
         action: Int,
         repeatCount: Int,
-        swapAB: Boolean,
-        swapXY: Boolean,
-        swapStartSelect: Boolean
+        deviceId: Int
     ) {
         if (yieldsKeysToMediaPlayer()) {
             val forward = dsm.mediaPlayerKeyDispatcher
             if (forward != null) {
-                val time = android.os.SystemClock.uptimeMillis()
-                forward(android.view.KeyEvent(time, time, action, keyCode, repeatCount))
+                forward(forwardedKeyEvent(keyCode, action, repeatCount, deviceId))
                 return
             }
         }
-        val time = android.os.SystemClock.uptimeMillis()
-        val forwarded = android.view.KeyEvent(time, time, action, keyCode, repeatCount)
+        val forwarded = forwardedKeyEvent(keyCode, action, repeatCount, deviceId)
         if (gamepadInputHandler.handleKeyEvent(forwarded)) return
         super.dispatchKeyEvent(forwarded)
+    }
+
+    private fun forwardedKeyEvent(keyCode: Int, action: Int, repeatCount: Int, deviceId: Int): android.view.KeyEvent {
+        val time = android.os.SystemClock.uptimeMillis()
+        return android.view.KeyEvent(time, time, action, keyCode, repeatCount, 0, deviceId, 0)
     }
 
     /**
@@ -827,26 +820,60 @@ class SecondaryHomeActivity :
         isInitialized = true
     }
 
-    private fun sessionHoldsRecoveryDisplays(): Boolean {
-        val store = SessionStateStore(applicationContext)
-        if (!store.hasActiveSession()) return false
-        val emulatorPackage = store.getEmulatorPackage() ?: return false
-        val emulatorDisplay = store.getEmulatorDisplayId()
+    private fun gameOnUncoveredDisplay(store: SessionStateStore): Boolean {
+        val emulatorDisplay = store.getEmulatorDisplayId() ?: return false
         val ownDisplay = try {
             window.decorView.display?.displayId ?: windowManager.defaultDisplay.displayId
         } catch (_: Exception) { null }
-        val coveredDisplays = setOfNotNull(ownDisplay, android.view.Display.DEFAULT_DISPLAY)
-        if (emulatorDisplay != null && emulatorDisplay !in coveredDisplays) return false
-        return PermissionHelper().isPackageOnScreenOrRecent(this, emulatorPackage)
+        return emulatorDisplay !in setOfNotNull(ownDisplay, android.view.Display.DEFAULT_DISPLAY)
+    }
+
+    private fun respawnAtCreate(): RespawnAction {
+        val store = SessionStateStore(applicationContext)
+        return CompanionRespawn.atCreate(store.hasActiveSession(), gameOnUncoveredDisplay(store))
+    }
+
+    private suspend fun respawnAfterPoll(): RespawnAction {
+        val store = SessionStateStore(applicationContext)
+        val emulatorPackage = store.getEmulatorPackage()
+        val msSinceStart = processUptime.sinceStartMs()
+        return CompanionRespawn.afterPoll(
+            managerExists = DualScreenManagerHolder.instance != null,
+            hasSession = store.hasActiveSession(),
+            gameOnUncoveredDisplay = gameOnUncoveredDisplay(store),
+            msSinceProcessStart = msSinceStart
+        ) {
+            emulatorPackage?.let { pkg ->
+                withContext(Dispatchers.IO) { PermissionHelper().isPackageOnScreenOrRecent(applicationContext, pkg) }
+            }
+        }
     }
 
     private fun awaitSessionEnd() {
         lifecycleScope.launch {
-            while (sessionHoldsRecoveryDisplays()) {
+            while (true) {
                 kotlinx.coroutines.delay(SESSION_END_POLL_MS)
+                when (respawnAfterPoll()) {
+                    RespawnAction.WAIT -> Unit
+                    RespawnAction.RECOVER -> {
+                        recoverThroughArgosyActivity()
+                        return@launch
+                    }
+                    RespawnAction.ATTACH -> DualScreenManagerHolder.instance?.let { manager ->
+                        android.util.Log.i("SecondaryHome", "Dual-screen manager appeared while waiting, attaching")
+                        attachTo(manager)
+                        return@launch
+                    }
+                }
             }
-            recoverThroughArgosyActivity()
         }
+    }
+
+    private fun attachTo(manager: DualScreenManager) {
+        dsm = manager
+        initializeCompanion()
+        syncFromSessionStore()
+        dsm.onCompanionResumed()
     }
 
     /**
@@ -876,10 +903,7 @@ class SecondaryHomeActivity :
                 finish()
                 return@launch
             }
-            dsm = holder
-            initializeCompanion()
-            syncFromSessionStore()
-            dsm.onCompanionResumed()
+            attachTo(holder)
         }
     }
 

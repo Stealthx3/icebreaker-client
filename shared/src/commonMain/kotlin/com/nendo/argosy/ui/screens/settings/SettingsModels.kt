@@ -2,12 +2,18 @@ package com.nendo.argosy.ui.screens.settings
 
 import androidx.annotation.StringRes
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.launcher.DroidDeckLauncher
+import com.nendo.argosy.data.launcher.GameNativeLauncher
 import com.nendo.argosy.data.model.PrivilegedReach
 import com.nendo.argosy.data.model.PrivilegedRoute
 import com.nendo.argosy.ui.common.BuiltinCoreSummary
 import com.nendo.argosy.ui.common.DisplayText
 import com.nendo.argosy.ui.components.TextEntryFocus
+import com.nendo.argosy.ui.screens.settings.search.SettingsSearchState
 import com.nendo.argosy.ui.components.TextEntryRow
+import com.nendo.argosy.hardware.ClockLimits
+import com.nendo.argosy.ui.components.tuning.ClockLimitRow
+import com.nendo.argosy.ui.components.tuning.toClockLimits
 import com.nendo.argosy.core.emulator.EmulatorDownloadState
 import com.nendo.argosy.data.cache.GradientExtractionConfig
 import com.nendo.argosy.ui.common.GradientExtractionResult
@@ -16,10 +22,10 @@ import com.nendo.argosy.data.emulator.EmulatorDef
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.emulator.ExtensionOption
-import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.data.emulator.InstalledEmulator
 import com.nendo.argosy.data.emulator.RetroArchCore
 import com.nendo.argosy.data.local.entity.GameListItem
+import com.nendo.argosy.data.local.entity.MissingLocalGame
 import com.nendo.argosy.data.local.entity.PlatformEntity
 import com.nendo.argosy.data.local.entity.PlatformLibretroSettingsEntity
 import com.nendo.argosy.data.preferences.AppLanguage
@@ -56,6 +62,9 @@ import com.nendo.argosy.data.preferences.ThemeMode
 import com.nendo.argosy.data.preferences.AmbientLedColorMode
 import com.nendo.argosy.data.preferences.DisplayRoleOverride
 import com.nendo.argosy.domain.model.ScreenRole
+import com.nendo.argosy.domain.model.ArgosyPermission
+import com.nendo.argosy.domain.model.PermissionAvailability
+import com.nendo.argosy.domain.model.PermissionSnapshot
 import com.nendo.argosy.data.preferences.EmulatorDisplayTarget
 import com.nendo.argosy.core.input.SoundConfig
 import com.nendo.argosy.ui.input.SoundPreset
@@ -66,6 +75,7 @@ import com.nendo.argosy.util.LogLevel
 import com.nendo.argosy.util.PlatformFilterLogic
 import com.nendo.argosy.config.AppBuildConfig as BuildConfig
 import com.nendo.argosy.data.social.discord.DiscordPresenceState
+import com.nendo.argosy.ui.screens.common.ClientCertState
 
 enum class BuiltinPathType { SAVE, STATE }
 
@@ -96,7 +106,11 @@ enum class SettingsSection {
     SYNC_SETTINGS,
     STEAM_SETTINGS,
     JELLYFIN,
+    NAVIDROME,
+    NETWORK_BLUETOOTH,
     RETRO_ACHIEVEMENTS,
+    METADATA_PROVIDERS,
+    MISSING_ROMS,
     STORAGE,
     STORAGE_GAMES,
     STORAGE_MEDIA,
@@ -135,10 +149,13 @@ enum class SettingsSection {
     CORE_MANAGEMENT,
     CORE_OPTIONS,
     PLATFORM_DETAIL,
+    EMULATOR_OPTIONS,
     SOCIAL,
     PERMISSIONS,
     STEAM_SHORTCUT,
     DRIVERS,
+    PERFORMANCE_PROFILES,
+    PERFORMANCE_PROFILE_EDITOR,
     MANAGED_INSTALLERS,
     EMULATOR_MANAGER,
     EMULATOR_MANAGER_DETAIL,
@@ -150,6 +167,12 @@ enum class ConnectionStatus {
     ONLINE,
     OFFLINE,
     NOT_CONFIGURED
+}
+
+fun com.nendo.argosy.data.remote.romm.ServerState.toConnectionStatus(): ConnectionStatus = when (this) {
+    com.nendo.argosy.data.remote.romm.ServerState.ONLINE -> ConnectionStatus.ONLINE
+    com.nendo.argosy.data.remote.romm.ServerState.CONFIGURED_OFFLINE -> ConnectionStatus.OFFLINE
+    com.nendo.argosy.data.remote.romm.ServerState.NOT_CONFIGURED -> ConnectionStatus.NOT_CONFIGURED
 }
 
 enum class RomMAuthMethod {
@@ -259,6 +282,9 @@ data class DisplayState(
     val primaryColor: Int? = null,
     val secondaryColor: Int? = null,
     val surfaceTintBleed: Int = 0,
+    val surfaceMaterial: com.nendo.argosy.data.preferences.SurfaceMaterial =
+        com.nendo.argosy.data.preferences.SurfaceMaterial.AUTO,
+    val surfaceMaterialStrength: Int = com.nendo.argosy.ui.theme.generated.ComponentDefaults.SurfaceMaterial.strengthDefault,
     val surfaceBackdrop: BackdropConfig = BackdropConfig(),
     val displayFontName: String? = null,
     val bodyFontName: String? = null,
@@ -300,6 +326,13 @@ data class DisplayState(
     val isDefaultHome: Boolean = false,
     val preLaunchRecaps: Boolean = true,
     val monthlyRecap: Boolean = true,
+    val notificationsEnabled: Boolean = true,
+    val notifyDownloadsFinished: Boolean = true,
+    val notifyBattery: Boolean = true,
+    val notifyCharging: Boolean = true,
+    val notifyControllers: Boolean = true,
+    val noticeCorner: com.nendo.argosy.data.preferences.NoticeCorner =
+        com.nendo.argosy.data.preferences.NoticeCorner.DEFAULT,
     val iconPack: String? = null,
     val iconPacks: List<com.nendo.argosy.data.model.IconPack> = emptyList(),
     val boxArtShape: BoxArtShape = BoxArtShape.STANDARD,
@@ -330,8 +363,9 @@ data class DisplayState(
     val libraryRegionOptions: List<String> = emptyList(),
     val videoWallpaperEnabled: Boolean = false,
     val videoWallpaperDelaySeconds: Int = 3,
-    val videoWallpaperMuted: Boolean = false,
+    val videoWallpaperMuted: Boolean = com.nendo.argosy.ui.theme.generated.ComponentDefaults.Background.videoWallpaperMuted,
     val uiScale: Int = 100,
+    val reduceAnimations: Boolean = false,
     val gripReserveMode: GripReserveMode = GripReserveMode.OFF,
     val gripReservePercent: Int = GRIP_RESERVE_DEFAULT_PERCENT,
     val gripAutoControllers: com.nendo.argosy.domain.model.GripAutoControllers =
@@ -362,6 +396,8 @@ data class DisplayState(
     val appsLaunchTarget: EmulatorDisplayTarget = EmulatorDisplayTarget.DEFAULT,
     val launchTargetScreens: LaunchTargetScreens = LaunchTargetScreens(),
     val launchTargetSetCount: Int = 0,
+    val navigationMenu: NavigationMenuChoices = NavigationMenuChoices(),
+    val dockPin: com.nendo.argosy.domain.model.DockPin = com.nendo.argosy.domain.model.DockPin.CONTROL,
     val screens: List<ScreenAssignment> = emptyList(),
     val screenRoleModalOpen: Boolean = false,
     val screenRoleModalFocus: Int = 0,
@@ -370,7 +406,8 @@ data class DisplayState(
     val newBadgePlacement: NewBadgePlacement = NewBadgePlacement.RIGHT,
     val showStatusClock: Boolean = true,
     val showStatusBattery: Boolean = true,
-    val showStatusNetwork: Boolean = false
+    val showStatusNetwork: Boolean = false,
+    val compactStatusBar: Boolean = false
 ) {
     val secondaryDisplayUnsupported: Boolean
         get() = dualScreenEnabled && hasPhysicalSecondaryDisplay && !hasSecondaryDisplay
@@ -380,6 +417,29 @@ data class DisplayState(
 
     val selectedIconPackIndex: Int
         get() = iconPackOptions.indexOf(iconPack).coerceAtLeast(0)
+}
+
+data class NavigationMenuScreen(val key: String, val number: Int)
+
+/**
+ * The attached set's navigation menu pin beside the screens it can name, numbered as the screen
+ * badges number them.
+ */
+data class NavigationMenuChoices(
+    val pin: com.nendo.argosy.domain.model.NavigationMenuPin =
+        com.nendo.argosy.domain.model.NavigationMenuPin.Control,
+    val screens: List<NavigationMenuScreen> = emptyList()
+) {
+    val options: List<com.nendo.argosy.domain.model.NavigationMenuPin>
+        get() = listOf(
+            com.nendo.argosy.domain.model.NavigationMenuPin.Control,
+            com.nendo.argosy.domain.model.NavigationMenuPin.Presentation
+        ) + screens.map { com.nendo.argosy.domain.model.NavigationMenuPin.Panel(it.key) }
+
+    fun numberOf(pin: com.nendo.argosy.domain.model.NavigationMenuPin): Int? {
+        val panel = pin as? com.nendo.argosy.domain.model.NavigationMenuPin.Panel ?: return null
+        return screens.firstOrNull { it.key == panel.screenKey }?.number
+    }
 }
 
 /**
@@ -434,6 +494,7 @@ data class ControlsState(
     val swapAB: Boolean = false,
     val swapXY: Boolean = false,
     val swapStartSelect: Boolean = false,
+    val controllerProfileSaved: Boolean = false,
     val selectLCombo: String = "quick_menu",
     val selectRCombo: String = "quick_settings",
     val hasUsageStatsPermission: Boolean = false,
@@ -455,15 +516,24 @@ data class ControlsState(
     val navBarAutoHide: Boolean = true,
     val ignoreControllerTouchpad: Boolean = true,
     val systemHotkeysEnabled: Boolean = true,
+    val homeButtonInGames: Boolean = true,
     val systemHomeCombo: List<Int>? = null,
     val systemBackCombo: List<Int>? = null,
     val systemComboCaptureTarget: com.nendo.argosy.hardware.SystemHotkeyAction? = null,
     val showNavRingModal: Boolean = false,
     val navRingFocusIndex: Int = 0,
-    val navRingReorder: com.nendo.argosy.ui.components.ListReorder<String>? = null
+    val navRingReorder: com.nendo.argosy.ui.components.ListReorder<String>? = null,
+    val showButtonCheck: Boolean = false,
+    val navRingHidden: Set<String> = emptySet()
 ) {
+    val navRingVisible: List<String>
+        get() = com.nendo.argosy.ui.navigation.NavRing.visible(navRingRoutes, navRingHidden)
+
+    val navRingRows: List<String>
+        get() = com.nendo.argosy.ui.navigation.NavRing.rows(navRingRoutes, navRingHidden)
+
     val navRingHeld: String?
-        get() = navRingReorder?.let { navRingRoutes.getOrNull(it.heldIndex) }
+        get() = navRingReorder?.let { navRingVisible.getOrNull(it.heldIndex) }
 
     fun systemCombo(action: com.nendo.argosy.hardware.SystemHotkeyAction): List<Int> = when (action) {
         com.nendo.argosy.hardware.SystemHotkeyAction.HOME ->
@@ -504,6 +574,7 @@ data class ManagedInstallerRow(
     val updateAvailable: Boolean,
     val tagAtInstall: String?,
     val latestSeenTag: String?,
+    val includePrereleases: Boolean = false,
     val imeEnabled: Boolean = false,
     val imeActive: Boolean = false
 )
@@ -526,6 +597,58 @@ data class ManagedInstallersState(
     val confirmRemoveId: Long? = null,
     val confirmRemoveName: String = ""
 )
+
+data class PerformanceProfileRow(
+    val id: String,
+    val name: String,
+    val deviceModel: String,
+    val cpuMaxKhz: List<Int>,
+    val gpuMaxHz: Int,
+    val usable: Boolean
+)
+
+data class PerformanceProfileEditorState(
+    val profileId: String,
+    val name: String,
+    val limits: List<ClockLimitRow>,
+    val savedIndices: List<Int>,
+    val saving: Boolean = false,
+    val showDiscardPrompt: Boolean = false
+) {
+    val dirty: Boolean get() = limits.map { it.index } != savedIndices
+    val clockLimits: ClockLimits get() = limits.toClockLimits()
+}
+
+enum class PerformanceProfileAction(@StringRes val labelRes: Int) {
+    RENAME(R.string.settings_perf_profiles_action_rename),
+    DUPLICATE(R.string.settings_perf_profiles_action_duplicate),
+    DELETE(R.string.settings_perf_profiles_action_delete)
+}
+
+data class PerformanceProfilesState(
+    val available: Boolean = false,
+    val tuningEnabled: Boolean = false,
+    val profiles: List<PerformanceProfileRow> = emptyList(),
+    val defaultProfileId: String? = null,
+    val optionsFor: String? = null,
+    val optionsFocusIndex: Int = 0,
+    val renameFor: String? = null,
+    val renameText: String = "",
+    val renameFocus: TextEntryFocus = TextEntryFocus(),
+    val deleteFor: String? = null,
+    val editor: PerformanceProfileEditorState? = null
+) {
+    val usableProfiles: List<PerformanceProfileRow> get() = profiles.filter { it.usable }
+
+    /**
+     * Picker choices for the Default tier in display order: null for none, the built-in Stock id,
+     * then every profile usable on this device.
+     */
+    val defaultChoices: List<String?>
+        get() = listOf(null, com.nendo.argosy.data.model.PerformanceProfile.STOCK_ID) + usableProfiles.map { it.id }
+
+    fun profile(id: String?): PerformanceProfileRow? = profiles.firstOrNull { it.id == id }
+}
 
 data class SoundValueLabel(
     val primary: DisplayText,
@@ -591,6 +714,7 @@ data class SoundState(
 data class AmbientAudioState(
     val enabled: Boolean = false,
     val volume: Int = 50,
+    val gameVolume: Int = ControlsPreferences.DEFAULT_AMBIENT_AUDIO_GAME_VOLUME,
     val shuffle: Boolean = false,
     val gameDetailThemeEnabled: Boolean = false,
     val currentTrackName: String? = null,
@@ -610,7 +734,6 @@ data class EmulatorState(
     val showEmulatorPicker: Boolean = false,
     val emulatorPickerInfo: EmulatorPickerInfo? = null,
     val emulatorPickerFocusIndex: Int = 0,
-    val emulatorPickerSelectedIndex: Int? = null,
     val showSavePathModal: Boolean = false,
     val savePathModalInfo: SavePathModalInfo? = null,
     val savePathModalFocusIndex: Int = 0,
@@ -703,6 +826,16 @@ data class LaunchArgsModalState(
 )
 
 sealed interface RootScriptDialogState {
+    data class ConfirmBackup(
+        val script: com.nendo.argosy.data.model.RootScript,
+        val backupPath: String,
+        val focusIndex: Int = CANCEL_FOCUS
+    ) : RootScriptDialogState {
+        companion object {
+            const val CANCEL_FOCUS = 0
+            const val CONTINUE_FOCUS = 1
+        }
+    }
     data class Running(val script: com.nendo.argosy.data.model.RootScript) : RootScriptDialogState
     data class Finished(
         val result: com.nendo.argosy.data.model.RootScriptResult,
@@ -736,6 +869,7 @@ data class PlatformDetailState(
     val combineRestoreCount: Int = 0,
     val totalGames: Int = 0,
     val downloadedGames: Int = 0,
+    val removableFiles: Int = 0,
     val favorites: Int = 0,
     val totalPlayTimeMs: Long = 0,
     val packagePathAccess: com.nendo.argosy.data.emulator.PackageDataAccess? = null,
@@ -782,6 +916,7 @@ data class BuiltinVideoState(
     val framesEnabled: Boolean = false,
     val lowLatencyAudio: Boolean = true,
     val audioVolume: String = "100%",
+    val audioLatency: String = com.nendo.argosy.core.emulator.AudioLatencySteps.AUTO_TOKEN,
     val vsync: Boolean = true,
     val rewindEnabled: Boolean = true,
     val rewindSpeed: String = "1x",
@@ -816,7 +951,18 @@ data class ShaderStackState(
     val showShaderPicker: Boolean = false,
     val shaderPickerFocusIndex: Int = 0,
     val shaderPickerCategory: String? = null,
+    val shaderPickerCategoryFocusIndex: Int = 0,
     val downloadingShaderId: String? = null,
+    val failedShaderId: String? = null,
+    val remotePresets: List<com.nendo.argosy.libretro.shader.ShaderRegistry.ShaderEntry> = emptyList(),
+    val shaderSources: List<com.nendo.argosy.libretro.shader.ShaderSource> = emptyList(),
+    val sourceStatuses: Map<String, ShaderRemoteStatus> = emptyMap(),
+    val sourceEntry: ShaderSourceEntryState? = null,
+    val sourceRemoval: ShaderSourceRemovalState? = null,
+    val showImportBrowser: Boolean = false,
+    val importing: Boolean = false,
+    val importError: ShaderImportError? = null,
+    val pickerRevision: Int = 0,
     val preInstallsSynced: Boolean = false,
     val reorder: com.nendo.argosy.ui.components.ListReorder<ShaderStackEntry>? = null
 ) {
@@ -825,6 +971,8 @@ data class ShaderStackState(
     val selectedEntry: ShaderStackEntry? get() = entries.getOrNull(selectedIndex)
     val maxParamFocusIndex: Int get() = (selectedShaderParams.size - 1).coerceAtLeast(0)
 }
+
+enum class ShaderRemoteStatus { IDLE, LOADING, READY, FAILED }
 
 data class ShaderParamDef(
     val name: String,
@@ -857,6 +1005,7 @@ data class BuiltinControlsState(
     val gyroAimInvertY: Boolean = false,
     val gyroAimSensitivity: Int = com.nendo.argosy.data.preferences.GyroAimSensitivity.DEFAULT,
     val limitHotkeysToPlayer1: Boolean = true,
+    val confirmReturnHome: Boolean = true,
     val speedrunStartOnReset: Boolean = true,
     val speedrunPanelSide: String = "Right",
     val speedrunPanelWidthPercent: Int = 30,
@@ -1036,6 +1185,7 @@ data class PlatformStorageConfig(
     val downloadedCount: Int = 0,
     val syncEnabled: Boolean,
     val combineContent: Boolean = false,
+    val decompressNsw: Boolean = true,
     val skipFullSync: Boolean = false,
     val customRomPath: String?,
     val effectivePath: String,
@@ -1071,6 +1221,8 @@ data class StorageState(
     val instantDownloadThresholdMb: Int = 50,
     val stageDownloadsInternally: Boolean = true,
     val folderNameFromRom: Boolean = false,
+    val platformFoldersFromServer: Boolean = false,
+    val showFolderNameSwitchConfirm: FolderNameSwitchInfo? = null,
     val availableSpace: Long = 0,
     val hasAllFilesAccess: Boolean = false,
     val platformConfigs: List<PlatformStorageConfig> = emptyList(),
@@ -1089,14 +1241,17 @@ data class StorageState(
     val isValidatingDownloads: Boolean = false,
     val showPurgeAllConfirm: Boolean = false,
     val purgeAllPendingUploads: Int = 0,
+    val purgeAllLocalHistory: Int = 0,
     val isPurgingAll: Boolean = false,
     val showHardResetModal: Boolean = false,
     val hardResetPendingUploads: Int = 0,
+    val hardResetLocalHistory: Int = 0,
     val hardResetPreview: HardResetPreview = HardResetPreview(),
     val isHardResetting: Boolean = false,
     val weeklyIntegrityCheckEnabled: Boolean = true,
     val busyPlatformIds: Set<Long> = emptySet(),
-    val isLibrarySyncing: Boolean = false
+    val isLibrarySyncing: Boolean = false,
+    val peanutsBuildPath: String? = null
 )
 
 enum class StorageGamesSortMode { PLATFORM, SIZE }
@@ -1126,6 +1281,7 @@ data class StoragePlatformGamesState(
     val coverPaths: Map<Long, String?> = emptyMap(),
     val highlightedCategoryIndex: Int = 0,
     val deleteConfirm: com.nendo.argosy.ui.common.GameConfirm.DeleteDownload? = null,
+    val removeOriginalConfirm: com.nendo.argosy.ui.common.GameConfirm.RemoveOriginal? = null,
     val categoryDeleteConfirm: GameStorageCategoryDeleteConfirm? = null,
     val locationFilter: StorageLocationFilter = StorageLocationFilter.ALL,
     val sort: StorageGameSort = StorageGameSort.SIZE
@@ -1206,11 +1362,13 @@ enum class PlayTimeListKind { PLATFORMS, DEVICES, GAMES }
 
 /**
  * One row of a Play Time list. [name] is blank when a pulled session's rom could not be
- * named, and the row shows its placeholder label instead.
+ * named, and the row shows its placeholder label instead. A device row that names no real
+ * device carries [nameRes], which the row shows in place of [name].
  */
 data class PlayTimeEntryUi(
     val key: String,
     val name: String,
+    @StringRes val nameRes: Int? = null,
     val platformName: String = "",
     val platformSlug: String = "",
     val coverPath: String? = null,
@@ -1242,6 +1400,7 @@ data class PlayTimeSummaryUi(
     val weekday: java.time.DayOfWeek,
     val hour: Int,
     val deviceName: String,
+    @StringRes val deviceNameRes: Int? = null,
     val isThisDevice: Boolean
 )
 
@@ -1280,6 +1439,11 @@ data class PlayTimeState(
 data class PlayTimeDeleteConfirm(
     val gameId: Long,
     val gameTitle: String
+)
+
+data class FolderNameSwitchInfo(
+    val useServerNames: Boolean,
+    val gameCount: Int
 )
 
 data class PlatformMigrationInfo(
@@ -1394,8 +1558,6 @@ data class ServerState(
     val rommAddressVerifyPrompt: RomMAddressVerifyPrompt? = null,
     val rommAddressVerifyFocusIndex: Int = 0,
     val rommConfigPairingCode: String = "",
-    val rommShowScanner: Boolean = false,
-    val rommHasCamera: Boolean = false,
     val rommConnecting: Boolean = false,
     val rommConfigError: String? = null,
     val rommFocusField: Int? = null,
@@ -1415,7 +1577,10 @@ data class ServerState(
     val boxArtCacheEnabled: Boolean = true,
     val screenshotUploadSupported: Boolean = false,
     val musicApiSupported: Boolean = false,
-    val deviceInstallSupported: Boolean = false
+    val deviceInstallSupported: Boolean = false,
+    val streamingAvailable: Boolean = false,
+    val notOnDeviceAction: com.nendo.argosy.data.preferences.NotOnDeviceAction =
+        com.nendo.argosy.data.preferences.NotOnDeviceAction.DOWNLOAD
 )
 
 /**
@@ -1532,15 +1697,16 @@ data class SyncSettingsState(
     val saveCacheLimit: Int = 10,
     val pendingUploadsCount: Int = 0,
     val hasStoragePermission: Boolean = false,
-    val hasNotificationPermission: Boolean = false,
     val isSyncing: Boolean = false,
     val imageCachePath: String? = null,
     val defaultImageCachePath: String? = null,
     val imageCacheActionIndex: Int = 0,
     val isImageCacheMigrating: Boolean = false,
     val showResetSaveCacheConfirm: Boolean = false,
+    val resetSaveCacheLocalHistory: Int = 0,
     val isResettingSaveCache: Boolean = false,
     val showClearStateCacheConfirm: Boolean = false,
+    val clearStateCacheLocalHistory: Int = 0,
     val isClearingStateCache: Boolean = false,
     val stateCacheEnabled: Boolean = true,
     val showClearPathCacheConfirm: Boolean = false,
@@ -1569,7 +1735,6 @@ data class NotInstalledSteamLauncher(
 )
 
 data class SteamSettingsState(
-    val gnInstalled: Boolean = false,
     val gnStoragePath: String? = null,
 
     val gameNativeSyncDirs: Map<com.nendo.argosy.data.launcher.GameNativeSyncFolder, String> = emptyMap(),
@@ -1611,7 +1776,10 @@ data class SteamSettingsState(
     val selectedLauncherPackage: String? = null,
     val variantPickerInfo: VariantPickerInfo? = null,
     val variantPickerFocusIndex: Int = 0
-)
+) {
+    val gnInstalled: Boolean get() = installedLaunchers.any { it.packageName == GameNativeLauncher.packageName }
+    val droidDeckInstalled: Boolean get() = installedLaunchers.any { it.packageName == DroidDeckLauncher.packageName }
+}
 
 /**
  * Everything the Jellyfin section renders. [quickConnectRequested] is set once the connection
@@ -1666,19 +1834,48 @@ data class JellyfinState(
     val hasQuickConnectCode: Boolean get() = quickConnectRequested && quickConnectCode.isNotBlank()
 }
 
+enum class NavidromeConnectionStatus { UNKNOWN, CHECKING, CONNECTED, FAILED }
+
+data class NavidromeState(
+    val serverUrl: String = "",
+    val configuring: Boolean = false,
+    val configUrl: String = "",
+    val configFocusField: Int? = null,
+    val configError: String? = null,
+    val isSignedIn: Boolean = false,
+    val userName: String = "",
+    val serverVersion: String? = null,
+    val showLoginForm: Boolean = false,
+    val loginUsername: String = "",
+    val loginPassword: String = "",
+    val loginFocusField: Int? = null,
+    val isSigningIn: Boolean = false,
+    val signInError: String? = null,
+    val showSignOutConfirm: Boolean = false,
+    val connectionStatus: NavidromeConnectionStatus = NavidromeConnectionStatus.UNKNOWN,
+    val connectionError: String? = null
+) {
+    val hasServer: Boolean get() = serverUrl.isNotBlank()
+
+    override fun toString(): String =
+        "NavidromeState(serverUrl=$serverUrl, isSignedIn=$isSignedIn, userName=$userName, " +
+            "connectionStatus=$connectionStatus)"
+}
+
 data class UpdateCheckState(
     val isChecking: Boolean = false,
     val hasChecked: Boolean = false,
-    val updateAvailable: Boolean = false,
-    val latestVersion: String? = null,
-    val latestName: String? = null,
-    val latestBody: String? = null,
-    val downloadUrl: String? = null,
+    val latest: com.nendo.argosy.data.model.AppUpdateRelease? = null,
+    val isSkipped: Boolean = false,
+    val isStored: Boolean = false,
     val error: String? = null,
     val isDownloading: Boolean = false,
-    val downloadProgress: Int = 0,
-    val readyToInstall: Boolean = false
-)
+    val downloadProgress: Int = 0
+) {
+    val updateAvailable: Boolean get() = latest != null
+}
+
+enum class AboutUpdateAction { PRIMARY, REDOWNLOAD, CHANGELOG }
 
 data class ChangelogRelease(
     val tag: String,
@@ -1697,17 +1894,7 @@ data class ChangelogState(
 )
 
 data class PermissionsState(
-    val hasStorageAccess: Boolean = false,
-    val hasUsageStats: Boolean = false,
-    val hasNotificationPermission: Boolean = false,
-    val hasWriteSettings: Boolean = false,
-    val isWriteSettingsRelevant: Boolean = false,
-    val hasScreenCapture: Boolean = false,
-    val isScreenCaptureRelevant: Boolean = false,
-    val hasDisplayOverlay: Boolean = false,
-    val hasAccessibilityService: Boolean = false,
-    val hasLiveWallpaper: Boolean = false,
-    val isLiveWallpaperRelevant: Boolean = false,
+    val snapshot: PermissionSnapshot = PermissionSnapshot(),
     val sandboxSupported: Boolean = false,
     val sandbox: com.nendo.argosy.data.model.SandboxPermissionReport = com.nendo.argosy.data.model.SandboxPermissionReport(),
     val sandboxGrant: com.nendo.argosy.data.model.SandboxPermission? = null,
@@ -1715,44 +1902,109 @@ data class PermissionsState(
     val sandboxRestartNeeded: Boolean = false,
     val sandboxGrantFailed: Boolean = false,
     val privilegedRoute: PrivilegedRoute? = null,
-    val privilegedReach: PrivilegedReach = PrivilegedReach.NONE
+    val privilegedReach: PrivilegedReach = PrivilegedReach.NONE,
+    val saveSyncWarning: ArgosyPermission? = null
 ) {
     val canGrantSandbox: Boolean
         get() = sandbox.sandboxed && sandbox.granted[com.nendo.argosy.data.model.SandboxPermission.HOST_ACCESS] == true
 
-    private val relevantGrants: List<Boolean>
-        get() = if (sandboxSupported) sandbox.granted.values.toList() else listOfNotNull(
-            hasStorageAccess,
-            hasUsageStats,
-            hasNotificationPermission,
-            hasWriteSettings.takeIf { isWriteSettingsRelevant },
-            hasScreenCapture.takeIf { isScreenCaptureRelevant },
-            hasDisplayOverlay,
-            hasLiveWallpaper.takeIf { isLiveWallpaperRelevant }
-        )
-    val allGranted: Boolean get() = relevantGrants.all { it }
-    val grantedCount: Int get() = relevantGrants.count { it }
-    val totalCount: Int get() = relevantGrants.size
+    private val counted: List<ArgosyPermission>
+        get() = ArgosyPermission.entries.filter {
+            it in snapshot.relevant && snapshot.of(it) != PermissionAvailability.UNAVAILABLE
+        }
+    val grantedCount: Int
+        get() = if (sandboxSupported) sandbox.granted.values.count { it } else counted.count { snapshot.isGranted(it) }
+    val totalCount: Int
+        get() = if (sandboxSupported) sandbox.granted.size else counted.size
+    val allGranted: Boolean get() = grantedCount == totalCount
 }
-
-const val RA_PROXY_TOGGLE_INDEX = 1
-const val RA_PROXY_FIELD_INDEX = 2
-
-const val RA_LOGGED_IN_LOGOUT_INDEX = 0
-const val RA_LOGGED_IN_WEB_API_KEY_INDEX = 1
-const val RA_LOGGED_IN_PLAY_MODE_INDEX = 2
-const val RA_LOGGED_IN_PROXY_TOGGLE_INDEX = 3
-const val RA_LOGGED_IN_PROXY_FIELD_INDEX = 4
-
-fun raLoggedInPushIndex(proxyEnabled: Boolean): Int =
-    if (proxyEnabled) RA_LOGGED_IN_PROXY_FIELD_INDEX + 1 else RA_LOGGED_IN_PROXY_TOGGLE_INDEX + 1
-
-fun raLoggedInMaxFocusIndex(proxyEnabled: Boolean, canPushToRetroArch: Boolean): Int =
-    if (canPushToRetroArch) raLoggedInPushIndex(proxyEnabled) else raLoggedInPushIndex(proxyEnabled) - 1
 
 enum class RAWebApiKeyAction { PASTE, CLEAR, CANCEL, SAVE }
 
 enum class RAWebApiKeyStatus { IDLE, VALIDATING, REJECTED, UNREACHABLE, CLIPBOARD_EMPTY }
+
+enum class IgdbCredentialField { CLIENT_ID, SECRET }
+
+enum class IgdbEditorAction { PASTE, CLEAR, CANCEL, SAVE }
+
+enum class IgdbConnectionStatus { NOT_SET_UP, CHECKING, CONNECTED, INVALID, UNREACHABLE }
+
+/**
+ * The open IGDB credential editor for one [field]. [buttonIndex] points into [actions] while [row]
+ * is the button row.
+ */
+data class IgdbCredentialEditor(
+    val field: IgdbCredentialField,
+    val actions: List<IgdbEditorAction>,
+    val draft: String = "",
+    val row: TextEntryRow = TextEntryRow.FIELD,
+    val buttonIndex: Int = actions.indexOf(IgdbEditorAction.SAVE).coerceAtLeast(0),
+    val clipboardEmpty: Boolean = false,
+    val keyboardRequest: Int = 0
+) {
+    val focusedAction: IgdbEditorAction?
+        get() = if (row == TextEntryRow.BUTTONS) actions.getOrNull(buttonIndex) else null
+
+    companion object {
+        fun actionsFor(hasStoredValue: Boolean): List<IgdbEditorAction> = buildList {
+            add(IgdbEditorAction.PASTE)
+            if (hasStoredValue) add(IgdbEditorAction.CLEAR)
+            add(IgdbEditorAction.CANCEL)
+            add(IgdbEditorAction.SAVE)
+        }
+    }
+}
+
+enum class RescanNotice { NONE, NO_FOLDER, FOLDER_UNREACHABLE, ALL_MISSING }
+
+data class MetadataProvidersState(
+    val igdbClientId: String = "",
+    val hasIgdbSecret: Boolean = false,
+    val igdbSecretSuffix: String? = null,
+    val igdbStatus: IgdbConnectionStatus = IgdbConnectionStatus.NOT_SET_UP,
+    val hasheousEnabled: Boolean = true,
+    val libretroThumbnailsEnabled: Boolean = true,
+    val refreshRunning: Boolean = false,
+    val refreshEvaluated: Int = 0,
+    val refreshTotal: Int = 0,
+    val rescanRunning: Boolean = false,
+    val romFolderSet: Boolean = false,
+    val rescanNotice: RescanNotice = RescanNotice.NONE,
+    val showScanChooser: Boolean = false,
+    val scanChooserFocus: Int = 0,
+    val igdbEditor: IgdbCredentialEditor? = null
+) {
+    val igdbConfigured: Boolean get() = igdbClientId.isNotBlank() && hasIgdbSecret
+    val jobRunning: Boolean get() = refreshRunning || rescanRunning
+}
+
+/**
+ * The missing games page. [searchingGameId] names the one game being searched for, or is null
+ * while [searching] covers every game. [choices] queues the games whose file matched several
+ * places; the first is on screen.
+ */
+data class MissingRomsState(
+    val games: List<MissingLocalGame> = emptyList(),
+    val searching: Boolean = false,
+    val searchingGameId: Long? = null,
+    val scannedFiles: Int = 0,
+    val notFoundIds: Set<Long> = emptySet(),
+    val lastFound: Int? = null,
+    val lastSearched: Int = 0,
+    val actionsFor: Long? = null,
+    val actionsFocus: Int = 0,
+    val confirmDeleteId: Long? = null,
+    val confirmDeleteAll: Boolean = false,
+    val choices: List<MissingRomChoice> = emptyList(),
+    val choiceFocus: Int = 0
+) {
+    val actionsGame: MissingLocalGame? get() = actionsFor?.let { id -> games.firstOrNull { it.id == id } }
+    val confirmDeleteGame: MissingLocalGame? get() = confirmDeleteId?.let { id -> games.firstOrNull { it.id == id } }
+}
+
+data class MissingRomChoice(val gameId: Long, val title: String, val paths: List<String>)
+
+enum class MissingRomAction { FIND, DELETE }
 
 /**
  * The open web API key editor. [buttonIndex] points into [actions] while [row] is the button row.
@@ -1762,7 +2014,8 @@ data class RAWebApiKeyEditor(
     val actions: List<RAWebApiKeyAction>,
     val row: TextEntryRow = TextEntryRow.FIELD,
     val buttonIndex: Int = actions.indexOf(RAWebApiKeyAction.SAVE).coerceAtLeast(0),
-    val status: RAWebApiKeyStatus = RAWebApiKeyStatus.IDLE
+    val status: RAWebApiKeyStatus = RAWebApiKeyStatus.IDLE,
+    val keyboardRequest: Int = 0
 ) {
     val focusedAction: RAWebApiKeyAction?
         get() = if (row == TextEntryRow.BUTTONS) actions.getOrNull(buttonIndex) else null
@@ -1805,7 +2058,9 @@ data class BiosFirmwareItem(
     val fileName: String,
     val fileSizeBytes: Long,
     val isDownloaded: Boolean,
-    val localPath: String? = null
+    val localPath: String? = null,
+    val isSkipped: Boolean = false,
+    val isFromDevice: Boolean = false
 )
 
 data class BiosPlatformGroup(
@@ -1830,7 +2085,8 @@ data class PlatformDistributeResult(
     val platformSlug: String,
     val platformName: String,
     val filesCopied: Int,
-    @StringRes val failureRes: Int? = null
+    @StringRes val failureRes: Int? = null,
+    val isNextStep: Boolean = false
 )
 
 data class BiosDownloadFailureItem(
@@ -1861,6 +2117,7 @@ data class BiosState(
     val showDownloadFailureModal: Boolean = false,
     val downloadFailures: List<BiosDownloadFailureItem> = emptyList(),
     val customBiosPath: String? = null,
+    val pruneConfirm: BiosFirmwareItem? = null,
     val isBiosMigrating: Boolean = false,
     val expandedPlatformIndex: Int = -1,
     val platformSubFocusIndex: Int = 0,
@@ -1870,7 +2127,8 @@ data class BiosState(
     val gpuDriverInfo: GpuDriverInfo? = null,
     val gpuDriverPromptFocusIndex: Int = 0,
     val hasGpuDriverInstalled: Boolean = false,
-    val deviceGpuName: String? = null
+    val deviceGpuName: String? = null,
+    val isFindingLocal: Boolean = false
 ) {
     val missingFiles: Int get() = totalFiles - downloadedFiles
     val isComplete: Boolean get() = totalFiles > 0 && downloadedFiles == totalFiles
@@ -2031,10 +2289,12 @@ data class SettingsUiState(
     val controls: ControlsState = ControlsState(),
     val managedInstallers: ManagedInstallersState = ManagedInstallersState(),
     val emulatorManager: EmulatorManagerState = EmulatorManagerState(),
+    val performanceProfiles: PerformanceProfilesState = PerformanceProfilesState(),
     val sounds: SoundState = SoundState(),
     val ambientAudio: AmbientAudioState = AmbientAudioState(),
     val emulators: EmulatorState = EmulatorState(),
     val platformDetail: PlatformDetailState = PlatformDetailState(),
+    val emulatorOptions: EmulatorOptionsState = EmulatorOptionsState(),
     val builtinVideo: BuiltinVideoState = BuiltinVideoState(),
     val builtinControls: BuiltinControlsState = BuiltinControlsState(),
     val coreManagement: CoreManagementState = CoreManagementState(),
@@ -2049,13 +2309,18 @@ data class SettingsUiState(
     val syncSettings: SyncSettingsState = SyncSettingsState(),
     val steam: SteamSettingsState = SteamSettingsState(),
     val jellyfin: JellyfinState = JellyfinState(),
+    val navidrome: NavidromeState = NavidromeState(),
     val retroAchievements: RASettingsState = RASettingsState(),
+    val metadataProviders: MetadataProvidersState = MetadataProvidersState(),
+    val missingRoms: MissingRomsState = MissingRomsState(),
+    val clientCert: ClientCertState = ClientCertState(),
     val accounts: AccountsState = AccountsState(),
     val bios: BiosState = BiosState(),
     val drivers: DriversState = DriversState(),
     val social: SocialState = SocialState(),
     val permissions: PermissionsState = PermissionsState(),
     val steamShortcut: com.nendo.argosy.ui.screens.settings.delegates.SteamShortcutState = com.nendo.argosy.ui.screens.settings.delegates.SteamShortcutState(),
+    val settingsSearch: SettingsSearchState = SettingsSearchState(),
     val launchFolderPicker: Boolean = false,
     val showImportSettingsConfirm: Boolean = false,
     val showMigrationDialog: Boolean = false,
@@ -2068,6 +2333,7 @@ data class SettingsUiState(
     val changelog: ChangelogState = ChangelogState(),
     val aboutUpdateActionIndex: Int = 0,
     val betaUpdatesEnabled: Boolean = false,
+    val debugUpdateChecksEnabled: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val fileLoggingEnabled: Boolean = false,
     val fileLoggingPath: String? = null,

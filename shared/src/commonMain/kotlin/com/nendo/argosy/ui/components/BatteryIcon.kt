@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.components
 
+import com.nendo.argosy.domain.model.BatteryThresholds
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +27,7 @@ internal fun BatteryIcon(
 ) {
     val fillColor = when {
         isCharging -> ColorTokens.Domain.Battery.charging
-        level <= BATTERY_LOW_PERCENT -> ColorTokens.Domain.Battery.low
+        level <= BatteryThresholds.LOW_PERCENT -> ColorTokens.Domain.Battery.low
         else -> color
     }
 

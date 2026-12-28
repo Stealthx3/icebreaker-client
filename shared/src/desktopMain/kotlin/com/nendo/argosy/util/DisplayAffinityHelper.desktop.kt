@@ -82,5 +82,5 @@ actual class DisplayAffinityHelper @Inject constructor() {
 
     actual fun launchDisplayId(forEmulator: Boolean, rolesSwapped: Boolean, overrideDisplayId: Int?): Int? = null
 
-    actual fun bothScreensDisplayId(host: com.nendo.argosy.data.emulator.BothScreensHost): Int? = null
+    actual fun bothScreensDisplayId(): Int? = null
 }

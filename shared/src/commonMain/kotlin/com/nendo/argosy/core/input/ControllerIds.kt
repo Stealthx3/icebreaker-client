@@ -14,3 +14,10 @@ import com.nendo.argosy.platform.vendorId
 
 fun controllerIdOf(device: InputDevice): String =
     "${device.vendorId}:${device.productId}:${device.descriptor}"
+
+/**
+ * The profile for the input device [deviceId], or [ControllerProfiles.defaults] when the device is
+ * gone or has none. Reads only the in-process device cache and the in-memory profiles.
+ */
+fun ControllerProfiles.forDevice(deviceId: Int): ControllerProfile =
+    forController(com.nendo.argosy.platform.PlatformInputDevices.getDevice(deviceId)?.let(::controllerIdOf))

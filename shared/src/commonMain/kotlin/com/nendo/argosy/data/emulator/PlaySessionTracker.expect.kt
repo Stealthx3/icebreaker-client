@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.emulator
 
+import com.nendo.argosy.data.streaming.StreamClaim
 import com.nendo.argosy.data.repository.SaveCacheManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -49,7 +50,15 @@ expect class PlaySessionTracker {
 
     fun forceStopService()
 
-    fun canResumeSession(gameId: Long, variantFileId: Long? = null): Boolean
+    suspend fun canResumeSession(gameId: Long, variantFileId: Long? = null): Boolean
 
     val sessionEnding: kotlinx.coroutines.flow.StateFlow<Boolean>
+
+    fun endStreamSession(claim: StreamClaim)
+
+    fun onBuiltInGamePaused()
+
+    fun onBuiltInGameResumed()
+
+    fun startStreamSession(gameId: Long, claim: StreamClaim): Boolean
 }

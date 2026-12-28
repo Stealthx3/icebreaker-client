@@ -10,14 +10,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tv
@@ -81,6 +86,11 @@ private fun MoreOptionAction.toMenuEntry(
     context: Context,
     launchDisplayNumber: Int?
 ): MoreMenuEntry.Option = when (this) {
+    MoreOptionAction.Download -> MoreMenuEntry.Option(
+        Icons.Default.Download,
+        context.getString(R.string.stream_gamedetail_options_download),
+        action = this
+    )
     MoreOptionAction.LaunchOnDisplay -> MoreMenuEntry.Option(
         Icons.Default.Tv,
         context.getString(R.string.gamedetail_more_options_launch_on_display),
@@ -94,9 +104,19 @@ private fun MoreOptionAction.toMenuEntry(
         context.getString(R.string.gamedetail_more_options_manage_saves),
         action = this
     )
+    MoreOptionAction.SteamBackups -> MoreMenuEntry.Option(
+        Icons.Default.Cloud,
+        context.getString(R.string.gamedetail_more_options_steam_backups),
+        action = this
+    )
     MoreOptionAction.RatingsStatus -> MoreMenuEntry.Option(
         Icons.Default.Star,
         context.getString(R.string.gamedetail_more_options_ratings_status),
+        action = this
+    )
+    MoreOptionAction.PlayMusic -> MoreMenuEntry.Option(
+        Icons.Default.LibraryMusic,
+        context.getString(R.string.music_stats_game_action),
         action = this
     )
     MoreOptionAction.ChangeSteamLauncher -> MoreMenuEntry.Option(
@@ -143,6 +163,11 @@ private fun MoreOptionAction.toMenuEntry(
         context.getString(R.string.gamedetail_more_options_refresh_data),
         action = this
     )
+    MoreOptionAction.MatchGame -> MoreMenuEntry.Option(
+        Icons.Default.Search,
+        context.getString(R.string.gamedetail_more_options_match_game),
+        action = this
+    )
     MoreOptionAction.AddToCollection -> MoreMenuEntry.Option(
         Icons.Default.FolderSpecial,
         context.getString(R.string.gamedetail_more_options_add_to_collection),
@@ -163,9 +188,16 @@ private fun MoreOptionAction.toMenuEntry(
                     R.string.gamedetail_more_options_unlink_launcher_fallback
                 )
             )
+            game.isLocalOnly -> context.getString(R.string.gamedetail_more_options_delete_local_game)
             else -> context.getString(R.string.gamedetail_more_options_delete_download)
         },
         isDangerous = !game.isExternallyManaged,
+        action = this
+    )
+    MoreOptionAction.RemoveOriginal -> MoreMenuEntry.Option(
+        icon = Icons.Default.DeleteSweep,
+        label = context.getString(R.string.gamedetail_more_options_remove_original),
+        isDangerous = true,
         action = this
     )
     MoreOptionAction.RemoveFromLibrary -> MoreMenuEntry.Option(
@@ -192,31 +224,42 @@ fun MoreOptionsModal(
     game: GameDetailUi,
     focusIndex: Int,
     isDownloaded: Boolean,
+    playableWithoutFile: Boolean = false,
     hasVariants: Boolean = false,
     hasSiblingGroup: Boolean = false,
     updateCount: Int = 0,
     hasManageableFiles: Boolean = false,
     launchDisplayNumbers: List<Int> = emptyList(),
     launchDisplayIndex: Int = 0,
+    offersDownload: Boolean = false,
+    hasMusic: Boolean = false,
+    canRemoveOriginal: Boolean = false,
+    hasSteamBackups: Boolean = false,
     onAction: (MoreOptionAction) -> Unit,
     onDismiss: () -> Unit
 ) {
     val actions = buildMoreOptions(
         MoreOptionsContext(
             isDownloaded = isDownloaded,
+            playableWithoutFile = playableWithoutFile,
             isRommGame = game.isRommGame,
+            isLocalOnly = game.isLocalOnly,
             isAndroidApp = game.isAndroidApp,
             isSteamGame = game.isSteamGame,
             canRemoveFromLibrary = game.canRemoveFromLibrary,
             canManageSaves = game.canManageSaves,
             canManageStates = game.canManageStates,
+            hasSteamBackups = hasSteamBackups,
             isMultiDisc = game.isMultiDisc,
             hasVariants = hasVariants,
             hasSiblingGroup = hasSiblingGroup,
             hasUpdates = updateCount > 0,
             hasManageableFiles = hasManageableFiles,
             platformSlug = game.platformSlug,
-            launchDisplayCount = launchDisplayNumbers.size
+            launchDisplayCount = launchDisplayNumbers.size,
+            offersDownload = offersDownload,
+            hasMusic = hasMusic,
+            canRemoveOriginal = canRemoveOriginal
         )
     )
 
@@ -225,6 +268,7 @@ fun MoreOptionsModal(
         var dividerAdded = false
         actions.forEach { action ->
             val isTailAction = action is MoreOptionAction.Delete ||
+                action is MoreOptionAction.RemoveOriginal ||
                 action is MoreOptionAction.RemoveFromLibrary ||
                 action is MoreOptionAction.ToggleHide
             if (isTailAction && !dividerAdded) {

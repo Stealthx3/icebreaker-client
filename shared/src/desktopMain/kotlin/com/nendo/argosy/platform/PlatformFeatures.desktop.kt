@@ -11,5 +11,9 @@ actual object PlatformFeatures {
     actual val systemApp: Boolean = false
     actual val desktopWindow: Boolean = true
     actual val steamShortcut: Boolean by lazy { SteamShortcuts().isSupported }
+    actual val music: Boolean = false
+    actual val streaming: Boolean = false
+    actual val gridEditing: Boolean = false
+    actual val emulatorConfigEditing: Boolean = false
     actual val darkThemeByDefault: Boolean = true
 }

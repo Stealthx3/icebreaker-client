@@ -53,6 +53,7 @@ class ImageRequest internal constructor(
         fun data(data: Any?): Builder = apply { calls += BuilderCall.Data(data) }
         fun size(size: Int): Builder = apply { calls += BuilderCall.Size(size, size) }
         fun size(width: Int, height: Int): Builder = apply { calls += BuilderCall.Size(width, height) }
+        fun diskCacheKey(key: String?): Builder = apply { calls += BuilderCall.DiskCacheKey(key) }
         fun memoryCacheKey(key: String?): Builder = apply { calls += BuilderCall.MemoryCacheKey(key) }
         fun diskCachePolicy(policy: CachePolicy): Builder = apply { calls += BuilderCall.DiskCachePolicy(policy) }
         fun memoryCachePolicy(policy: CachePolicy): Builder = apply { calls += BuilderCall.MemoryCachePolicy(policy) }
@@ -75,6 +76,7 @@ internal sealed interface BuilderCall {
     data class Data(val data: Any?) : BuilderCall
     data class Size(val width: Int, val height: Int) : BuilderCall
     data class MemoryCacheKey(val key: String?) : BuilderCall
+    data class DiskCacheKey(val key: String?) : BuilderCall
     data class DiskCachePolicy(val policy: CachePolicy) : BuilderCall
     data class MemoryCachePolicy(val policy: CachePolicy) : BuilderCall
     data class TransitionFactory(val factory: Any) : BuilderCall

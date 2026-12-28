@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.screens.library
 
+import com.nendo.argosy.data.local.entity.getDisplayName
+import com.nendo.argosy.data.model.PlatformSystem
 import com.nendo.argosy.data.preferences.LibraryListStyle
 
 import androidx.annotation.StringRes
@@ -82,10 +84,13 @@ data class ActiveFilterEntry(
 )
 
 /**
- * A platform a filter is limited to. [id] is what a game is matched against; [label] is carried
- * alongside only so a chip can name it without a lookup, and is never compared.
+ * A platform a filter is limited to. A game matches when its platform is one of [memberIds], the
+ * rows of [id]'s system; [label] is carried alongside only so a chip can name it without a lookup,
+ * and is never compared.
  */
-data class PlatformRef(val id: Long, val label: String)
+data class PlatformRef(val id: Long, val label: String, val memberIds: Set<Long> = setOf(id))
+
+internal fun PlatformSystem.toPlatformRef() = PlatformRef(platform.id, platform.getDisplayName(), memberIds.toSet())
 
 data class ActiveFilters(
     val searchQuery: String = "",
@@ -183,6 +188,8 @@ data class LibraryGameUi(
     val source: GameSource,
     val isFavorite: Boolean,
     val isDownloaded: Boolean,
+    val playableWithoutFile: Boolean = false,
+    val canRemoveOriginal: Boolean = false,
     val isRommGame: Boolean,
     val canRemoveFromLibrary: Boolean = false,
     val isAndroidApp: Boolean,
@@ -191,6 +198,8 @@ data class LibraryGameUi(
     val isHidden: Boolean = false,
     val listDetails: com.nendo.argosy.ui.common.GameListDetails
 ) {
+    val hasLocalFile: Boolean get() = isDownloaded && !playableWithoutFile
+
     val sourceIcon: ImageVector?
         get() = when (source) {
             GameSource.LOCAL_ONLY -> Icons.Default.Folder
@@ -198,7 +207,7 @@ data class LibraryGameUi(
             GameSource.ROMM_REMOTE -> null
             GameSource.STEAM -> Icons.Default.Cloud
             GameSource.ANDROID_APP -> null
-            GameSource.GAMENATIVE -> Icons.Default.Cloud
+            GameSource.GAMENATIVE, GameSource.DROIDDECK -> Icons.Default.Cloud
         }
 }
 
@@ -218,6 +227,9 @@ data class LibraryUiState(
     val showQuickMenu: Boolean = false,
     val quickMenuFocusIndex: Int = 0,
     val quickMenuHasSiblingGroup: Boolean = false,
+    val quickMenuRunning: com.nendo.argosy.ui.common.RunningGameUi? = null,
+    val quickMenuMoveTargets: List<com.nendo.argosy.ui.screens.running.RunningMoveTarget> = emptyList(),
+    val quickMenuStream: com.nendo.argosy.ui.screens.stream.StreamOffer? = null,
     val isCustomGridHome: Boolean = false,
     val gridDensity: GridDensity = GridDensity.NORMAL,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
@@ -313,79 +325,18 @@ data class LibraryUiState(
     val focusedGame: LibraryGameUi?
         get() = games.getOrNull(focusedIndex)
 
-    val currentFilterCategory: FilterCategory
-        get() = FilterCategory.entries.getOrElse(filterCategoryIndex) { FilterCategory.SOURCE }
-
-    fun currentCategoryOptions(context: Context): List<String> =
-        when (currentFilterCategory) {
-            FilterCategory.SORT -> SortOption.entries.map { option ->
-                val directionIndicator = if (option == activeFilters.sort.option) {
-                    if (activeFilters.sort.descending) " v" else " ^"
-                } else ""
-                context.getString(option.labelRes) + directionIndicator
-            }
-            FilterCategory.SEARCH -> recentSearches
-            FilterCategory.SOURCE -> SourceFilter.entries.map { filter ->
-                val label = context.getString(filter.labelRes)
-                if (filter == SourceFilter.HIDDEN && hiddenGameCount > 0)
-                    "$label ($hiddenGameCount)"
-                else label
-            }
-            FilterCategory.PLATFORM -> filterOptions.platforms.map { it.label }
-            FilterCategory.GENRE -> filterOptions.genres
-            FilterCategory.REGION -> filterOptions.regions
-            FilterCategory.PLAYERS -> PlayerCountBucket.entries.map { context.getString(it.labelRes) }
-            FilterCategory.SERIES -> filterOptions.series
-        }
-
-    val isCurrentCategoryMultiSelect: Boolean
-        get() = currentFilterCategory !in listOf(
-            FilterCategory.SORT,
-            FilterCategory.SOURCE,
-            FilterCategory.SEARCH,
-            FilterCategory.PLAYERS
+    val filterPanel: FilterPanelState
+        get() = FilterPanelState(
+            activeFilters = activeFilters,
+            filterOptions = filterOptions,
+            categoryIndex = filterCategoryIndex,
+            optionIndex = filterOptionIndex,
+            recentSearches = recentSearches,
+            hiddenGameCount = hiddenGameCount
         )
 
-    val selectedSourceIndex: Int
-        get() = activeFilters.source.ordinal
-
-    val selectedSortIndex: Int
-        get() = activeFilters.sort.option.ordinal
-
-    val selectedPlayersIndex: Int
-        get() = activeFilters.players?.ordinal ?: -1
-
-    val selectedIndicesInCurrentCategory: Set<Int>
-        get() = when (currentFilterCategory) {
-            FilterCategory.PLATFORM -> {
-                val ids = activeFilters.platforms.map { it.id }.toSet()
-                filterOptions.platforms.indices.filter { filterOptions.platforms[it].id in ids }.toSet()
-            }
-            FilterCategory.GENRE -> indicesOf(filterOptions.genres, activeFilters.genres)
-            FilterCategory.REGION -> indicesOf(filterOptions.regions, activeFilters.regions)
-            FilterCategory.SERIES -> indicesOf(filterOptions.series, activeFilters.series)
-            FilterCategory.SORT,
-            FilterCategory.SEARCH,
-            FilterCategory.SOURCE,
-            FilterCategory.PLAYERS -> emptySet()
-        }
-
-    private fun indicesOf(options: List<String>, selected: Set<String>): Set<Int> =
-        options.indices.filter { options[it] in selected }.toSet()
-
-    val availableCategories: List<FilterCategory>
-        get() = FilterCategory.entries.filter { category ->
-            when (category) {
-                FilterCategory.SORT -> true
-                FilterCategory.SEARCH -> true
-                FilterCategory.SOURCE -> true
-                FilterCategory.PLATFORM -> filterOptions.platforms.isNotEmpty()
-                FilterCategory.GENRE -> filterOptions.genres.isNotEmpty()
-                FilterCategory.REGION -> filterOptions.regions.isNotEmpty()
-                FilterCategory.PLAYERS -> true
-                FilterCategory.SERIES -> filterOptions.series.isNotEmpty()
-            }
-        }
+    val currentFilterCategory: FilterCategory
+        get() = filterPanel.currentFilterCategory
 }
 
 internal const val MIN_SECTION_RAIL_LABELS = 3

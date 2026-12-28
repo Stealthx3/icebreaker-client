@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.screens.settings.sections
 
+import com.nendo.argosy.ui.screens.settings.ShaderStackState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,25 +34,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nendo.argosy.res.ArgosyR as R
+import androidx.compose.ui.text.input.KeyboardType
+import com.nendo.argosy.shared.R
 import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.libretro.shader.ShaderChainManager
+import com.nendo.argosy.libretro.shader.ShaderSource
+import com.nendo.argosy.ui.components.TextEntryModal
+import com.nendo.argosy.ui.filebrowser.FileBrowserMode
+import com.nendo.argosy.ui.filebrowser.FileBrowserScreen
+import com.nendo.argosy.ui.filebrowser.FileFilter
+import com.nendo.argosy.ui.primitives.ArgosyConfirmModal
+import com.nendo.argosy.ui.screens.settings.ShaderRemoteStatus
 import com.nendo.argosy.ui.screens.settings.ShaderParamDef
 import com.nendo.argosy.ui.screens.settings.ShaderStackEntry
 import com.nendo.argosy.ui.screens.settings.components.LocalSettingsTouchFocus
 import com.nendo.argosy.ui.screens.settings.components.ShaderPickerModal
 import com.nendo.argosy.ui.primitives.StepperControl
+import com.nendo.argosy.ui.primitives.currentTabUnderline
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.modalScrim
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.util.clickableNoFocus
 
 @Composable
@@ -69,21 +81,11 @@ actual fun ShaderStackSection(
         isTouchMode = LocalSettingsTouchFocus.current.isTouchMode
     )
 
-    val pickerBlur = if (shaderStack.showShaderPicker) Motion.blurRadiusModal else 0.dp
+    val pickerBlur = if (shaderStack.showShaderPicker && !reducedMotion()) Motion.blurRadiusModal else 0.dp
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(pickerBlur)
-                .padding(Dimens.spacingMd),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingLg)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(0.4f)
-                    .fillMaxHeight()
-            ) {
+    val sideBySide = LocalUiScale.current.aspectRatioClass.isWide
+    val paramsPane: @Composable (Modifier) -> Unit = { paneModifier ->
+            Column(modifier = paneModifier) {
                 if (entries.isEmpty()) {
                     ShaderStackEmptyState()
                 } else {
@@ -140,13 +142,24 @@ actual fun ShaderStackSection(
                     }
                 }
             }
+    }
 
-            ShaderPreviewPanel(
-                previewBitmap = previewBitmap,
-                modifier = Modifier
-                    .weight(0.6f)
-                    .fillMaxHeight()
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        val chromeModifier = Modifier
+            .fillMaxSize()
+            .blur(pickerBlur)
+            .modalScrim(shaderStack.showShaderPicker)
+            .padding(Dimens.spacingMd)
+        if (sideBySide) {
+            Row(modifier = chromeModifier, horizontalArrangement = Arrangement.spacedBy(Dimens.spacingLg)) {
+                paramsPane(Modifier.weight(0.4f).fillMaxHeight())
+                ShaderPreviewPanel(previewBitmap = previewBitmap, modifier = Modifier.weight(0.6f).fillMaxHeight())
+            }
+        } else {
+            Column(modifier = chromeModifier, verticalArrangement = Arrangement.spacedBy(Dimens.spacingLg)) {
+                ShaderPreviewPanel(previewBitmap = previewBitmap, modifier = Modifier.weight(0.4f).fillMaxWidth())
+                paramsPane(Modifier.weight(0.6f).fillMaxWidth())
+            }
         }
 
         AnimatedVisibility(
@@ -154,23 +167,83 @@ actual fun ShaderStackSection(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            val registry = manager.getShaderRegistry()
-            val allShaders = remember { registry.getShadersForPicker() }
-            val installedIds = remember(shaderStack.downloadingShaderId) {
-                registry.getInstalledIds()
+            val rows = remember(
+                shaderStack.pickerRevision,
+                shaderStack.remotePresets,
+                shaderStack.shaderPickerCategory,
+                shaderStack.shaderSources,
+                shaderStack.sourceStatuses
+            ) {
+                manager.pickerRows()
+            }
+            val installedIds = remember(shaderStack.pickerRevision, shaderStack.downloadingShaderId) {
+                manager.pickerInstalledIds()
             }
             ShaderPickerModal(
-                shaders = allShaders,
+                rows = rows,
+                openCategory = shaderStack.shaderPickerCategory,
                 focusIndex = shaderStack.shaderPickerFocusIndex,
                 installedIds = installedIds,
                 downloadingShaderId = shaderStack.downloadingShaderId,
-                onSelect = { entry ->
-                    manager.addShaderToStack(entry.id, entry.displayName)
-                },
+                failedShaderId = shaderStack.failedShaderId,
+                libraryStatus = shaderStack.sourceStatuses[ShaderSource.LIBRETRO.key] ?: ShaderRemoteStatus.IDLE,
+                importing = shaderStack.importing,
+                importError = shaderStack.importError,
+                onConfirm = { manager.confirmShaderPickerSelection() },
+                onBack = { manager.navigateBackInShaderPicker() },
                 onDismiss = { manager.dismissShaderPicker() },
-                onItemTap = { index -> manager.setShaderPickerFocusIndex(index) }
+                onRemoveSource = { manager.requestRemoveFocusedSource() },
+                onItemTap = { index -> manager.tapShaderPickerItem(index) }
             )
         }
+
+        ShaderSourceOverlays(manager = manager, shaderStack = shaderStack)
+    }
+}
+
+@Composable
+private fun ShaderSourceOverlays(
+    manager: ShaderChainManager,
+    shaderStack: ShaderStackState
+) {
+    shaderStack.sourceEntry?.let { entry ->
+        TextEntryModal(
+            title = stringResource(R.string.settings_shader_source_entry_title),
+            label = stringResource(R.string.settings_shader_source_entry_field),
+            confirmLabel = stringResource(R.string.settings_shader_source_entry_add),
+            cancelLabel = stringResource(R.string.settings_shader_source_entry_cancel),
+            text = entry.draft,
+            onTextChange = { manager.updateSourceDraft(it) },
+            onDismiss = { manager.closeSourceEntry() },
+            onSubmit = { manager.submitSourceEntry() },
+            focus = entry.focus,
+            placeholder = stringResource(R.string.settings_shader_source_entry_placeholder),
+            message = stringResource(R.string.settings_shader_source_entry_message),
+            errorMessage = entry.errorRes?.let { stringResource(it) },
+            keyboardType = KeyboardType.Uri
+        )
+    }
+
+    shaderStack.sourceRemoval?.let { removal ->
+        ArgosyConfirmModal(
+            title = stringResource(R.string.settings_shader_source_remove_title, removal.label),
+            message = stringResource(R.string.settings_shader_source_remove_message),
+            confirmLabel = stringResource(R.string.settings_shader_source_remove_confirm),
+            onConfirm = { manager.removeSource(removal.sourceKey) },
+            onDismiss = { manager.cancelSourceRemoval() },
+            focusedIndex = removal.focusIndex,
+            destructive = true
+        )
+    }
+
+    if (shaderStack.showImportBrowser) {
+        FileBrowserScreen(
+            mode = FileBrowserMode.FILE_SELECTION,
+            title = stringResource(R.string.settings_shader_import_browser_title),
+            fileFilter = FileFilter.SHADER_IMPORT,
+            onPathSelected = { path -> manager.importShaderFile(path) },
+            onDismiss = { manager.dismissImportBrowser() }
+        )
     }
 }
 
@@ -209,21 +282,23 @@ private fun ShaderTabBar(
             val isSelected = index == selectedIndex
             val isHeld = index == heldIndex
             val focusAccent = LocalArgosyTheme.current.focusAccent
-            val bgColor = when {
-                isHeld -> focusAccent.copy(alpha = 0.3f)
-                isSelected -> focusAccent.copy(alpha = 0.15f)
-                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            }
-            val textColor = if (isSelected) {
-                lerp(focusAccent, Color.White, 0.45f)
+            val bgColor = if (isHeld) {
+                focusAccent.copy(alpha = 0.3f)
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             }
+            val textColor = if (isSelected) LocalArgosyTheme.current.accentInk else MaterialTheme.colorScheme.onSurfaceVariant
 
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(bgColor)
+                    .currentTabUnderline(
+                        visible = isSelected && !isHeld,
+                        color = focusAccent,
+                        thickness = Dimens.borderThick,
+                        inset = Dimens.spacingMd
+                    )
                     .then(
                         if (isHeld) {
                             Modifier.border(
@@ -272,7 +347,7 @@ private fun ShaderParamItem(
         MaterialTheme.colorScheme.surface
     }
     val textColor = if (isFocused) {
-        lerp(LocalArgosyTheme.current.focusAccent, Color.White, 0.45f)
+        LocalArgosyTheme.current.focusLabel
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -295,7 +370,7 @@ private fun ShaderParamItem(
             text = displayName,
             style = if (isSectionLabel) MaterialTheme.typography.labelMedium
                     else MaterialTheme.typography.titleMedium,
-            color = if (isSectionLabel) MaterialTheme.colorScheme.primary else textColor,
+            color = if (isSectionLabel) LocalArgosyTheme.current.accentInk else textColor,
             modifier = Modifier.weight(1f)
         )
         if (!isSectionLabel) {

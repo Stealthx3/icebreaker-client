@@ -1,26 +1,80 @@
 package com.nendo.argosy.core.notification
 
 import com.nendo.argosy.util.PlatformLog as Log
+import com.nendo.argosy.platform.PlatformContext as Context
+import com.nendo.argosy.platform.startActivity
+import com.nendo.argosy.platform.getApplicationInfo
+import com.nendo.argosy.platform.getApplicationLabel
+import com.nendo.argosy.platform.applicationContext
+import com.nendo.argosy.platform.packageName
+import com.nendo.argosy.platform.getSystemService
+import com.nendo.argosy.platform.getExternalFilesDir
+import com.nendo.argosy.platform.externalCacheDir
+import com.nendo.argosy.platform.dataDir
+import com.nendo.argosy.platform.packageManager
+import com.nendo.argosy.platform.getPackageInfo
+import com.nendo.argosy.platform.getLaunchIntentForPackage
+import com.nendo.argosy.platform.addFlags
+import com.nendo.argosy.platform.versionName
+import com.nendo.argosy.platform.assets
+import com.nendo.argosy.platform.contentResolver
+import com.nendo.argosy.platform.getSharedPreferences
+import com.nendo.argosy.platform.list
+import com.nendo.argosy.platform.open
+import com.nendo.argosy.platform.cacheDir
+import com.nendo.argosy.platform.filesDir
+import com.nendo.argosy.platform.getQuantityString
+import com.nendo.argosy.platform.getString
+import com.nendo.argosy.platform.resources
+import com.nendo.argosy.core.locale.LocaleHelper
+import com.nendo.argosy.data.preferences.AppPreferencesRepository
+import com.nendo.argosy.data.preferences.SessionStateStore
+import com.nendo.argosy.libretro.slot.ResumedGameRouter
 import com.nendo.argosy.util.SafeCoroutineScope
+import com.nendo.argosy.di.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "NotificationManager"
 private const val DEBOUNCE_DELAY_MS = 500L
+private const val OVER_APP_BUFFER = 16
 
+/**
+ * Every launcher notice passes [routeNotice] once, when it is posted, and every notice not dropped
+ * there is recorded in [ActivityHistory]. In-app and held notices wait
+ * in [notifications] until a started surface draws them; notices for a resumed built-in game go to
+ * that game's own host; the rest are emitted on [overAppNotices] for the window drawn above other
+ * apps.
+ */
 @Singleton
-class NotificationManager @Inject constructor() {
+class NotificationManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    appPreferencesRepository: AppPreferencesRepository,
+    private val activityHistory: ActivityHistory
+) {
 
     private val scope = SafeCoroutineScope(Dispatchers.Main, "NotificationManager")
     private val pendingByKey = mutableMapOf<String, Job>()
+
+    val preferences: StateFlow<NoticePreferences> = appPreferencesRepository.preferences
+        .map { NoticePreferences.from(it) }
+        .stateIn(scope, SharingStarted.Eagerly, NoticePreferences())
+
+    private val startedSurfaces = MutableStateFlow(0)
 
     private val _notifications = MutableStateFlow<List<Notification>>(emptyList())
     val notifications: StateFlow<List<Notification>> = _notifications.asStateFlow()
@@ -28,31 +82,47 @@ class NotificationManager @Inject constructor() {
     private val _persistentNotifications = MutableStateFlow<List<Notification>>(emptyList())
     val persistentNotifications: StateFlow<List<Notification>> = _persistentNotifications.asStateFlow()
 
+    private val _overAppNotices = MutableSharedFlow<ResolvedNotice>(
+        extraBufferCapacity = OVER_APP_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val overAppNotices: SharedFlow<ResolvedNotice> = _overAppNotices.asSharedFlow()
+
+    fun onSurfaceStarted() {
+        startedSurfaces.update { it + 1 }
+    }
+
+    fun onSurfaceStopped() {
+        startedSurfaces.update { (it - 1).coerceAtLeast(0) }
+    }
+
     fun show(
         title: NotificationText,
         subtitle: NotificationText? = null,
         type: NotificationType = NotificationType.INFO,
-        imagePath: String? = null,
+        images: List<NoticeImage> = emptyList(),
         platformSlug: String? = null,
         duration: NotificationDuration = NotificationDuration.SHORT,
         key: String? = null,
         immediate: Boolean = false,
-        accentColor: Int? = null
+        accentColor: Int? = null,
+        category: NotificationCategory = NotificationCategory.GENERAL
     ): String {
         val notification = Notification(
             key = key,
             type = type,
             title = title,
             subtitle = subtitle,
-            imagePath = imagePath,
+            images = images,
             platformSlug = platformSlug,
             duration = duration,
             immediate = immediate,
-            accentColor = accentColor
+            accentColor = accentColor,
+            category = category
         )
 
         if (key == null) {
-            addNotification(notification)
+            post(notification)
             return notification.id
         }
 
@@ -60,13 +130,13 @@ class NotificationManager @Inject constructor() {
             pendingByKey.remove(key)?.cancel()
             if (immediate) {
                 removeByKey(key)
-                addNotification(notification)
+                post(notification)
             } else {
                 pendingByKey[key] = scope.launch {
                     delay(DEBOUNCE_DELAY_MS)
                     pendingByKey.remove(key)
                     removeByKey(key)
-                    addNotification(notification)
+                    post(notification)
                 }
             }
         }
@@ -74,11 +144,26 @@ class NotificationManager @Inject constructor() {
         return notification.id
     }
 
-    private fun addNotification(notification: Notification) {
-        _notifications.update { current ->
-            current + notification
+    private fun post(notification: Notification) {
+        val stage = NoticeStage(
+            argosyVisible = startedSurfaces.value > 0,
+            builtInGameInFront = ResumedGameRouter.hasGameInFront
+        )
+        val route = routeNotice(notification.type, notification.category, preferences.value, stage)
+        if (route != NoticeRoute.DROP) activityHistory.record(notification)
+        when (route) {
+            NoticeRoute.DROP -> Unit
+            NoticeRoute.IN_APP, NoticeRoute.HOLD -> _notifications.update { current -> current + notification }
+            NoticeRoute.BUILT_IN_GAME -> scope.launch {
+                val resolved = resolve(notification)
+                if (!ResumedGameRouter.deliverNotice(resolved)) _overAppNotices.tryEmit(resolved)
+            }
+            NoticeRoute.OVER_APP -> scope.launch { _overAppNotices.tryEmit(resolve(notification)) }
         }
     }
+
+    private fun resolve(notification: Notification): ResolvedNotice =
+        notification.toResolvedNotice(LocaleHelper.wrap(context, SessionStateStore(context).getAppLanguage()))
 
     private fun removeByKey(key: String) {
         _notifications.update { current ->
@@ -155,7 +240,8 @@ class NotificationManager @Inject constructor() {
         title: NotificationText,
         subtitle: NotificationText? = null,
         type: NotificationType,
-        platformSlug: String? = null
+        platformSlug: String? = null,
+        duration: NotificationDuration = NotificationDuration.SHORT
     ) {
         removePersistent(key)
         show(
@@ -163,7 +249,7 @@ class NotificationManager @Inject constructor() {
             subtitle = subtitle,
             type = type,
             platformSlug = platformSlug,
-            duration = NotificationDuration.SHORT,
+            duration = duration,
             immediate = true
         )
     }
@@ -174,3 +260,14 @@ class NotificationManager @Inject constructor() {
         }
     }
 }
+
+internal fun Notification.toResolvedNotice(localized: Context): ResolvedNotice = ResolvedNotice(
+    title = title.resolve(localized),
+    body = subtitle?.resolve(localized),
+    type = type,
+    category = category,
+    duration = duration,
+    key = key,
+    images = images,
+    accentColor = accentColor
+)

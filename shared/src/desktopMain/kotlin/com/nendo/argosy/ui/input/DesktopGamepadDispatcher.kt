@@ -61,6 +61,12 @@ class DesktopGamepadDispatcher @Inject constructor(
     private val connectedIds = LinkedHashSet<Int>()
     private val scope = SafeCoroutineScope(Dispatchers.Default, TAG)
     private val gameGate = GameInputGate()
+    @Volatile
+    private var gameRunning = false
+    private val quitCombo = QuitCombo(
+        schedule = { delayMs, check -> COMBO_TIMER.schedule(check, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS) },
+        onQuit = ::quitRunningGame,
+    )
 
     @Volatile
     private var source: SdlGamepadSource? = null
@@ -123,6 +129,8 @@ class DesktopGamepadDispatcher @Inject constructor(
     }
 
     private fun gameRunningChanged(running: Boolean) {
+        gameRunning = running
+        quitCombo.reset()
         if (running) {
             gameGate.gameStarted()
             stopRepeat()
@@ -133,6 +141,7 @@ class DesktopGamepadDispatcher @Inject constructor(
     }
 
     internal fun handle(event: SdlPadEvent) {
+        if (gameRunning && event is SdlPadEvent.Button) quitCombo.onButton(event.instanceId, event.button, event.down)
         if (!gameGate.accept(event, System.currentTimeMillis())) return
         val deviceId = SdlGamepadMapping.deviceId(event.instanceId)
         if (event is SdlPadEvent.Button || event is SdlPadEvent.Axis) _padActivity.value = System.currentTimeMillis()
@@ -142,6 +151,12 @@ class DesktopGamepadDispatcher @Inject constructor(
             is SdlPadEvent.Button -> button(deviceId, event)
             is SdlPadEvent.Axis -> axis(deviceId, event)
         }
+    }
+
+    private fun quitRunningGame() {
+        val running = HostGameProcess.running.value ?: return
+        Logger.info(TAG, "Select+Start held for ${QuitCombo.HOLD_MS} ms: closing ${running.packageName ?: "the game"}")
+        running.packageName?.let(HostGameProcess::stop) ?: HostGameProcess.stopAll()
     }
 
     private fun connected(deviceId: Int, event: SdlPadEvent.Added) {
@@ -267,6 +282,10 @@ class DesktopGamepadDispatcher @Inject constructor(
         const val REPEAT_TIMEOUT_MS = 400
         const val REPEAT_INTERVAL_MS = 50
         const val STOP_TIMEOUT_MS = 2_000L
+        val COMBO_TIMER: java.util.concurrent.ScheduledExecutorService =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "quit-combo").apply { isDaemon = true }
+            }
         val DPAD_KEYCODES = setOf(
             AndroidKeyCodes.KEYCODE_DPAD_UP,
             AndroidKeyCodes.KEYCODE_DPAD_DOWN,

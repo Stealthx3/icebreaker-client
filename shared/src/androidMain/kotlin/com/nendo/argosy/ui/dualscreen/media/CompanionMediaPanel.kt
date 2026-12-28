@@ -81,6 +81,7 @@ import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.backdrop.BackdropRole
 import com.nendo.argosy.ui.theme.backdrop.surfaceBackdrop
+import com.nendo.argosy.ui.theme.reducedMotion
 import kotlinx.coroutines.launch
 
 /**
@@ -131,8 +132,9 @@ private fun ShowBody(
 ) {
     val listState = rememberLazyListState()
     val nowPlayingIndex = state.episodes.indexOfFirst { it.itemId == state.nowPlayingEpisodeId }
+    val reduced = reducedMotion()
     LaunchedEffect(state.episodes, state.nowPlayingEpisodeId) {
-        if (nowPlayingIndex >= 0) listState.animateScrollToItemCentered(nowPlayingIndex)
+        if (nowPlayingIndex >= 0) listState.animateScrollToItemCentered(nowPlayingIndex, reduced)
     }
     Column(modifier = Modifier.fillMaxSize()) {
         if (state.seasons.isNotEmpty()) {
@@ -289,7 +291,7 @@ private fun NowPlayingHero(
                                 R.string.dual_media_transport_paused_description
                             }
                         ),
-                        tint = if (isPlaying) theme.focusAccent else theme.textMute,
+                        tint = if (isPlaying) theme.accentInk else theme.textMute,
                         modifier = Modifier.size(Dimens.iconSm)
                     )
                 }

@@ -23,7 +23,11 @@
     <string name="dual_dashboard_rail_cheats">Cheats</string>
     <string name="dual_dashboard_rail_settings">Optionen</string>
     <string name="dual_dashboard_rail_quit">Beenden</string>
-    <string name="dual_dashboard_rail_quit_confirm">Nochmal tippen</string>
+    <string name="dual_dashboard_exit_return">Zurück zu Argosy</string>
+    <string name="dual_dashboard_exit_title">Spiel verlassen?</string>
+    <string name="dual_dashboard_exit_message">Zurück zu Argosy lässt das Spiel im Hintergrund weiterlaufen. Spiel schließen beendet es, und alles, was im Spiel nicht gespeichert ist, geht verloren.</string>
+    <string name="dual_dashboard_exit_message_return_only">Das Spiel läuft im Hintergrund weiter, während du in Argosy bist.</string>
+    <string name="dual_dashboard_exit_close">Spiel schließen</string>
     <string name="dual_dashboard_rail_page">S. %1$d</string>
     <string name="dual_dashboard_rail_percent">%1$d%%</string>
     <string name="dual_dashboard_achievements_progress">%1$d / %2$d</string>
@@ -35,6 +39,7 @@
     <string name="dual_dashboard_state_just_now">Gerade eben</string>
     <string name="dual_dashboard_state_latest">Neuester</string>
     <string name="dual_dashboard_total_play">%1$s gesamt</string>
+    <string name="dual_dashboard_session_play">%1$s in dieser Sitzung</string>
     <string name="dual_dashboard_manual_resume">Weiter auf Seite %1$d</string>
     <string name="dual_dashboard_guide_progress">%1$d%% gelesen</string>
     <string name="dual_dashboard_document_open">Öffnen</string>
@@ -282,7 +287,6 @@
     <string name="dual_library_grid_header">%1$s (%2$d)</string>
     <string name="dual_library_grid_active_filters_label">Filter:</string>
     <string name="dual_library_grid_empty_title">Noch keine Spiele</string>
-    <string name="dual_library_grid_empty_body">Synchronisieren Sie Ihre Bibliothek über Rom Manager in den Einstellungen</string>
     <string name="dual_library_grid_empty_filtered_body">Gefiltert nach %1$s</string>
     <string name="dual_library_grid_empty_filtered_hint">Filter ändern</string>
     <plurals name="dual_library_grid_filter_count">
@@ -485,6 +489,10 @@
     <string name="dual_detail_option_write_review">Rezension schreiben</string>
     <string name="dual_showcase_progress_main">%1$s von %2$s Hauptstory</string>
     <string name="dual_showcase_played">%1$s gespielt</string>
+    <string name="dual_showcase_running">Läuft</string>
+    <string name="dual_showcase_running_in">Läuft in %1$s</string>
+    <string name="dual_showcase_saving">Speichert</string>
+    <string name="dual_showcase_running_with_time">Läuft seit %1$s</string>
     <string name="dual_showcase_journey_header">Dein Fortschritt</string>
     <string name="dual_showcase_journey_main">Hauptstory %1$s</string>
     <string name="dual_showcase_completionist">Komplettierung %1$s</string>

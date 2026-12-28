@@ -1,11 +1,17 @@
 package com.nendo.argosy.domain.model
 
+/**
+ * The launch in progress. [heldByGame] marks a Launching step whose launch content carries on
+ * past the launcher: drawn by the built-in game screen until its first frame, or by the cover
+ * window over an external emulator.
+ */
 data class LaunchProgress(
     val gameTitle: String?,
     val step: LaunchStep,
     val gameId: Long? = null,
     val stepStartedAtMs: Long = 0L,
-    val failure: LaunchFailure? = null
+    val failure: LaunchFailure? = null,
+    val heldByGame: Boolean = false
 )
 
 sealed interface LaunchStep {
@@ -24,10 +30,23 @@ sealed interface LaunchStep {
         val runningGameTitle: String?,
         override val options: List<LaunchPromptOption>
     ) : Question
+    /**
+     * The built-in games' slots are full: the player picks one of [candidates] to close so the
+     * game being launched, [launchingTitle], has room. [stage] moves past CHOOSE on the same step
+     * while [chosenTaskId] saves and closes.
+     */
+    data class MakeRoom(
+        val launchingTitle: String?,
+        val candidates: List<MakeRoomCandidate>,
+        val initialFocus: Int,
+        val stage: MakeRoomStage,
+        val chosenTaskId: Int?
+    ) : LaunchStep
     data class DownloadingCore(val fraction: Float?, val totalBytes: Long? = null) : LaunchStep
     data object Starting : LaunchStep
     data object PreparingSystemFiles : LaunchStep
     data object PreparingUi : LaunchStep
+    data object FinishingEmulatorSettings : LaunchStep
     data object Launching : LaunchStep
 }
 
@@ -35,7 +54,7 @@ sealed interface LaunchStep {
  * The stretch of a launch a step belongs to. One clock runs for a phase across its steps;
  * QUESTION steps wait for an answer and LAUNCHING ends the launch.
  */
-enum class LaunchPhase { PREVIOUS, RECAP_LOADING, SAVE, CORE, PREPARE, LAUNCHING, QUESTION }
+enum class LaunchPhase { PREVIOUS, RECAP_LOADING, SAVE, CORE, PREPARE, EMULATOR_SETTINGS, LAUNCHING, QUESTION }
 
 /**
  * A fault the launch survives: the game still opens, with the save already on the device.
@@ -48,11 +67,13 @@ val LaunchStep.phase: LaunchPhase
         LaunchStep.RecapLoading -> LaunchPhase.RECAP_LOADING
         is LaunchStep.Recap -> LaunchPhase.QUESTION
         is LaunchStep.Question -> LaunchPhase.QUESTION
+        is LaunchStep.MakeRoom -> LaunchPhase.QUESTION
         is LaunchStep.Save -> LaunchPhase.SAVE
         is LaunchStep.DownloadingCore -> LaunchPhase.CORE
         LaunchStep.Starting -> LaunchPhase.PREPARE
         LaunchStep.PreparingSystemFiles -> LaunchPhase.PREPARE
         LaunchStep.PreparingUi -> LaunchPhase.PREPARE
+        LaunchStep.FinishingEmulatorSettings -> LaunchPhase.EMULATOR_SETTINGS
         LaunchStep.Launching -> LaunchPhase.LAUNCHING
     }
 
@@ -76,10 +97,25 @@ private val SyncProgress.launchFailure: LaunchFailure?
 
 /**
  * Why a launch stops on a game an emulator is keeping in the background. EMULATOR_BUSY: the
- * emulator the launch needs is running another game. GAME_OPEN: another game is still open in the
- * built-in emulator.
+ * emulator the launch needs is running another game.
  */
-enum class RunningGameQuestion { EMULATOR_BUSY, GAME_OPEN }
+enum class RunningGameQuestion { EMULATOR_BUSY }
+
+/**
+ * An open built-in game the player can close to make room. [snapshotPath] is the game's last
+ * frame, null where none could be read; [snapshotTakenAtMillis] is 0 then.
+ */
+data class MakeRoomCandidate(
+    val taskId: Int,
+    val slotIndex: Int,
+    val gameId: Long,
+    val title: String?,
+    val snapshotPath: String?,
+    val snapshotTakenAtMillis: Long,
+    val lastSavedAtMillis: Long?
+)
+
+enum class MakeRoomStage { CHOOSE, SAVING, CLOSED }
 
 enum class LaunchPromptOption {
     KEEP_HARDCORE,

@@ -15,6 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
+import com.nendo.argosy.domain.model.BatteryThresholds
+import com.nendo.argosy.ui.common.OverlayPlacement
+import com.nendo.argosy.ui.common.edgeClearance
+import com.nendo.argosy.ui.common.overlayAlignment
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.generated.ColorTokens
 
@@ -49,19 +53,12 @@ data class InGameStatusHudState(
 @Composable
 fun InGameStatusHud(
     state: InGameStatusHudState,
-    corner: HudCorner,
+    placement: OverlayPlacement,
     modifier: Modifier = Modifier
 ) {
     if (!state.hasAnything) return
 
-    val alignment = when (corner) {
-        HudCorner.TOP_LEFT -> Alignment.TopStart
-        HudCorner.TOP_RIGHT -> Alignment.TopEnd
-        HudCorner.BOTTOM_LEFT -> Alignment.BottomStart
-        HudCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
-    }
-
-    Box(modifier = modifier, contentAlignment = alignment) {
+    Box(modifier = modifier.padding(placement.edgeClearance()), contentAlignment = placement.corner.overlayAlignment) {
         Row(
             modifier = Modifier
                 .padding(Dimens.spacingSm)
@@ -88,7 +85,7 @@ fun InGameStatusHud(
 private fun BatteryReadout(level: Int, isCharging: Boolean) {
     val color = when {
         isCharging -> ColorTokens.Domain.Battery.charging
-        level <= BATTERY_LOW_PERCENT -> ColorTokens.Domain.Battery.low
+        level <= BatteryThresholds.LOW_PERCENT -> ColorTokens.Domain.Battery.low
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_TEXT_ALPHA)
     }
     Row(

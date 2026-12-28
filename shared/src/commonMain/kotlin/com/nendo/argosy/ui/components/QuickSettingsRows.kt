@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nendo.argosy.res.stringResource
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nendo.argosy.res.ArgosyR as R
@@ -48,6 +50,7 @@ import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.LocalUiScale
 import com.nendo.argosy.ui.theme.Motion
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
+import com.nendo.argosy.ui.primitives.InputGlyph
 import com.nendo.argosy.ui.util.clickableNoFocus
 import kotlin.math.roundToInt
 
@@ -150,7 +153,7 @@ private fun QuickRowIcon(icon: ImageVector, isFocused: Boolean) {
 }
 
 @Composable
-private fun QuickValueText(text: String, isFocused: Boolean) {
+internal fun QuickValueText(text: String, isFocused: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
@@ -207,6 +210,56 @@ internal fun QuickToggleRow(
 }
 
 @Composable
+internal fun QuickProfileRow(
+    icon: ImageVector,
+    label: String,
+    valueText: String,
+    detail: String,
+    detailAccent: Boolean,
+    isFocused: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    saveLabel: String?,
+    onSave: () -> Unit
+) {
+    val theme = LocalArgosyTheme.current
+    QuickRowFrame(isFocused = isFocused, onClick = onClick, enabled = enabled, twoLine = true) {
+        QuickLabelLine(
+            label = label,
+            leading = { QuickRowIcon(icon, isFocused) }
+        ) {
+            Spacer(modifier = Modifier.width(Dimens.spacingSm))
+            if (saveLabel != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickableNoFocus(enabled = enabled, onClick = onSave)
+                ) {
+                    InputGlyph(button = InputButton.Y)
+                    Spacer(modifier = Modifier.width(Dimens.spacingXs))
+                    Text(
+                        text = saveLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = theme.focusAccent,
+                        maxLines = 1
+                    )
+                }
+            } else {
+                QuickValueText(valueText, isFocused)
+            }
+        }
+        SecondLine {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (detailAccent) theme.focusAccent else theme.textDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 internal fun QuickStatusRow(
     icon: ImageVector,
     label: String,
@@ -222,18 +275,80 @@ internal fun QuickDetailRow(
     isFocused: Boolean,
     onClick: (() -> Unit)?,
     valueText: String? = null,
+    labelWraps: Boolean = false,
+    leading: (@Composable (icon: @Composable () -> Unit) -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
+    val rowIcon: @Composable () -> Unit = { QuickRowIcon(icon, isFocused) }
     QuickRowFrame(isFocused = isFocused, onClick = onClick) {
-        QuickLabelLine(
-            label = label,
-            leading = { QuickRowIcon(icon, isFocused) }
-        ) {
-            if (valueText != null) {
-                Spacer(modifier = Modifier.width(Dimens.spacingSm))
-                QuickValueText(valueText, isFocused)
+        if (labelWraps) {
+            QuickWrappingLabelLine(
+                label = label,
+                leading = { if (leading == null) rowIcon() else leading(rowIcon) }
+            ) {
+                if (valueText != null) QuickValueText(valueText, isFocused)
+                trailing()
             }
-            trailing()
+        } else {
+            QuickLabelLine(
+                label = label,
+                leading = { if (leading == null) rowIcon() else leading(rowIcon) }
+            ) {
+                if (valueText != null) {
+                    Spacer(modifier = Modifier.width(Dimens.spacingSm))
+                    QuickValueText(valueText, isFocused)
+                }
+                trailing()
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickWrappingLabelLine(
+    label: String,
+    leading: @Composable () -> Unit,
+    trailing: @Composable RowScope.() -> Unit
+) {
+    val gap = Dimens.spacingSm
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.width(leadingSlotWidth()), contentAlignment = Alignment.Center) {
+            leading()
+        }
+        Spacer(modifier = Modifier.width(gap))
+        Layout(
+            content = {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LocalArgosyTheme.current.textPrimary
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+            },
+            modifier = Modifier.weight(1f)
+        ) { measurables, constraints ->
+            val width = constraints.maxWidth
+            val gapPx = gap.roundToPx()
+            val trailingPlaceable = measurables[1].measure(Constraints(maxWidth = width))
+            val trailingWidth = trailingPlaceable.width
+            val labelSingleLine = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
+            val sideBySide = trailingWidth == 0 || labelSingleLine + gapPx + trailingWidth <= width
+            if (sideBySide) {
+                val labelWidth = (width - if (trailingWidth == 0) 0 else gapPx + trailingWidth).coerceAtLeast(0)
+                val labelPlaceable = measurables[0].measure(Constraints(maxWidth = labelWidth))
+                val height = maxOf(labelPlaceable.height, trailingPlaceable.height, constraints.minHeight)
+                layout(width, height) {
+                    labelPlaceable.place(0, (height - labelPlaceable.height) / 2)
+                    trailingPlaceable.place(width - trailingWidth, (height - trailingPlaceable.height) / 2)
+                }
+            } else {
+                val labelPlaceable = measurables[0].measure(Constraints(maxWidth = width))
+                val height = maxOf(labelPlaceable.height + trailingPlaceable.height, constraints.minHeight)
+                layout(width, height) {
+                    labelPlaceable.place(0, 0)
+                    trailingPlaceable.place(0, labelPlaceable.height)
+                }
+            }
         }
     }
 }
@@ -247,7 +362,8 @@ internal fun QuickSliderRow(
     isFocused: Boolean,
     onFocus: () -> Unit,
     onFractionChange: (Float) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    locked: Boolean = false
 ) {
     QuickRowFrame(isFocused = isFocused, onClick = onFocus, enabled = enabled, twoLine = true) {
         QuickLabelLine(
@@ -263,7 +379,8 @@ internal fun QuickSliderRow(
                     onFocus()
                     onFractionChange(value)
                 },
-                focused = isFocused
+                focused = isFocused,
+                locked = locked
             )
         }
     }
@@ -331,7 +448,8 @@ internal fun QuickSegmentedRow(
     onFocus: () -> Unit,
     onSelect: (Int) -> Unit,
     inline: Boolean,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    valueText: String? = null
 ) {
     val select: (Int) -> Unit = { index ->
         onFocus()
@@ -342,6 +460,7 @@ internal fun QuickSegmentedRow(
             label = label,
             leading = { QuickRowIcon(icon, isFocused) }
         ) {
+            if (!inline && valueText != null) QuickValueText(valueText, isFocused)
             if (inline) {
                 SegmentedControl(
                     options = options,

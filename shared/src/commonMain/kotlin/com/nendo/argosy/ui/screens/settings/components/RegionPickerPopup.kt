@@ -6,7 +6,6 @@ import com.nendo.argosy.ui.util.clickableSurfaceNoFocus
 import com.nendo.argosy.ui.util.verticalEdgeFade
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.nendo.argosy.res.stringResource
@@ -42,14 +38,19 @@ import com.nendo.argosy.ui.components.FocusedScroll
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.components.dragReorderContainer
 import com.nendo.argosy.ui.components.dragReorderItem
 import com.nendo.argosy.ui.components.liftedReorderHints
 import com.nendo.argosy.ui.components.rememberDragReorderState
 import com.nendo.argosy.ui.input.ModalPresenceEffect
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.components.materialColor
+import com.nendo.argosy.ui.components.Scrim
+import com.nendo.argosy.ui.components.materialScrim
+import com.nendo.argosy.ui.components.surfaceMaterial
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
-import com.nendo.argosy.ui.theme.LocalLauncherTheme
+import com.nendo.argosy.ui.theme.SurfaceRole
 
 @Composable
 fun RegionPickerPopup(
@@ -133,8 +134,9 @@ fun RegionPriorityPopup(
         onDrop = onDrop
     )
 
+    val reduced = reducedMotion()
     LaunchedEffect(focusIndex) {
-        if (dragState.draggingKey == null) listState.animateScrollToItemCentered(focusIndex)
+        if (dragState.draggingKey == null) listState.animateScrollToItemCentered(focusIndex, reduced)
     }
 
     RegionPopupFrame(
@@ -204,21 +206,21 @@ internal fun RegionPopupFrame(
     content: @Composable () -> Unit
 ) {
     ModalPresenceEffect()
-    val isDarkTheme = LocalLauncherTheme.current.isDarkTheme
-    val overlayColor = if (isDarkTheme) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f)
+    val overlayColor = materialScrim()
+    val panelShape = RoundedCornerShape(Dimens.radiusPanel)
 
-    Box(
+    Scrim(
+        color = overlayColor,
         modifier = Modifier
             .fillMaxSize()
-            .background(overlayColor)
             .clickableSurfaceNoFocus(onClick = onDismiss),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .width(Dimens.modalWidthLg)
-                .clip(RoundedCornerShape(Dimens.radiusPanel))
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(panelShape)
+                .surfaceMaterial(SurfaceRole.PANEL, panelShape)
                 .clickableNoFocus(enabled = false) {}
                 .padding(Dimens.spacingLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
@@ -226,7 +228,7 @@ internal fun RegionPopupFrame(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
             Text(
                 text = subtitle,
@@ -256,21 +258,14 @@ internal fun RegionPickerItem(
 ) {
     val theme = LocalArgosyTheme.current
     val emphasized = isFocused || isHeld
-    val emphasisColor = lerp(theme.focusAccent, Color.White, 0.45f)
+    val emphasisColor = theme.focusLabel
+    val focusFill = materialColor(SurfaceRole.FOCUS)
+    val restingFill = materialColor(SurfaceRole.PANEL, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(
-                when {
-                    isHeld -> theme.focusAccent.copy(alpha = 0.3f)
-                        .compositeOver(MaterialTheme.colorScheme.surface)
-                    isFocused -> theme.focusAccent.copy(alpha = 0.15f)
-                        .compositeOver(MaterialTheme.colorScheme.surface)
-                    isSelected -> MaterialTheme.colorScheme.surfaceVariant
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                }
-            )
+            .background(if (emphasized) focusFill else restingFill)
             .then(
                 if (isHeld) {
                     Modifier.border(
@@ -301,12 +296,12 @@ internal fun RegionPickerItem(
             rank != null -> Text(
                 text = "${rank + 1}",
                 style = MaterialTheme.typography.labelLarge,
-                color = if (emphasized) emphasisColor else MaterialTheme.colorScheme.primary
+                color = if (emphasized) emphasisColor else theme.accentInk
             )
             isSelected -> Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = if (isFocused) emphasisColor else MaterialTheme.colorScheme.primary,
+                tint = if (isFocused) emphasisColor else LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
         }

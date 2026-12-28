@@ -15,5 +15,9 @@ expect object PlatformFeatures {
     val systemApp: Boolean
     val desktopWindow: Boolean
     val steamShortcut: Boolean
+    val music: Boolean
+    val streaming: Boolean
+    val gridEditing: Boolean
+    val emulatorConfigEditing: Boolean
     val darkThemeByDefault: Boolean
 }

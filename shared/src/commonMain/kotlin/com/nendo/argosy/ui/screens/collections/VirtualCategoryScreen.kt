@@ -1,40 +1,28 @@
 package com.nendo.argosy.ui.screens.collections
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,12 +43,22 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.components.AlphabetSidebar
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.LetterJumpOverlay
 import com.nendo.argosy.ui.input.LocalInputDispatcher
 import com.nendo.argosy.ui.navigation.Screen
 import com.nendo.argosy.ui.primitives.ArgosyConfirmModalHost
 import com.nendo.argosy.ui.primitives.ArgosyProgressBar
-import com.nendo.argosy.ui.components.gamelist.GameListRow
+import com.nendo.argosy.ui.screens.collections.dialogs.CollectionOptionsModal
+import com.nendo.argosy.ui.screens.running.RunningGameCloseHost
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
+
+private val CATEGORY_LABELS = GameSetLabels(
+    loading = R.string.collections_category_loading,
+    filteredEmptyTitle = R.string.collections_category_empty_filtered_title,
+    filteredEmptyBody = R.string.collections_category_empty_filtered_body,
+    filteredEmptyHint = R.string.collections_category_empty_filtered_hint
+)
 
 @Composable
 fun VirtualCategoryScreen(
@@ -95,150 +93,81 @@ fun VirtualCategoryScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val downloadAllConfirmVisible by viewModel.downloadAllConfirmVisible.collectAsState()
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(uiState.focusedIndex) {
-        if (uiState.games.isNotEmpty() && uiState.focusedIndex in uiState.games.indices) {
-            val visibleItems = listState.layoutInfo.visibleItemsInfo
-            val viewportHeight = listState.layoutInfo.viewportEndOffset
-            val avgItemHeight = if (visibleItems.isNotEmpty()) {
-                visibleItems.sumOf { it.size } / visibleItems.size
-            } else 120
-            val targetOffset = (viewportHeight / 2) - (avgItemHeight / 2)
-            listState.animateScrollToItem(uiState.focusedIndex, -targetOffset)
-        }
-    }
+    val downloadIndicators by viewModel.downloadIndicators.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             VirtualCategoryHeader(
                 categoryName = uiState.categoryName,
                 gameCount = uiState.games.size,
-                isSearchActive = uiState.isSearchActive,
-                searchQuery = uiState.searchQuery,
-                onBack = { if (uiState.isSearchActive) viewModel.closeSearch() else onBack() },
-                onSearchOpen = { viewModel.openSearch() },
-                onSearchChange = { viewModel.setSearchQuery(it) },
-                onSearchClose = { viewModel.closeSearch() }
+                onBack = onBack,
+                onSearchOpen = { viewModel.browser.openSearchPanel() }
             )
-
-            when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.collections_category_loading),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                uiState.games.isEmpty() -> {
-                    EmptyVirtualCategory()
-                }
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = Dimens.spacingLg,
-                                end = if (uiState.showSectionSidebar) Dimens.spacingLg + 44.dp else Dimens.spacingLg,
-                                top = Dimens.spacingSm,
-                                bottom = 80.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMd)
-                        ) {
-                            itemsIndexed(uiState.games, key = { _, g -> g.id }) { index, game ->
-                                GameListRow(
-                                    title = game.title,
-                                    platformSlug = game.platformSlug,
-                                    platformDisplayName = game.platformDisplayName,
-                                    coverPath = com.nendo.argosy.ui.common.rememberResolvedCoverPath(game.id, null),
-                                    details = game.details,
-                                    isDownloaded = game.isDownloaded,
-                                    isFocused = uiState.focusedIndex == index,
-                                    onClick = { onGameClick(game.id) },
-                                    onLongClick = { inputHandler.onLongConfirm() }
-                                )
-                            }
-                        }
-
-                        if (uiState.showSectionSidebar) {
-                            AlphabetSidebar(
-                                availableLetters = uiState.sectionLabels,
-                                currentLetter = uiState.currentSectionLabel,
-                                onLetterClick = { viewModel.jumpToSection(it) },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .fillMaxHeight(),
-                                topPadding = Dimens.spacingSm,
-                                bottomPadding = 80.dp
-                            )
-                        }
-                    }
-                }
-            }
+            GameSetFilterChips(
+                filter = uiState.filter,
+                label = stringResource(R.string.collections_category_active_filters_label),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.spacingLg, vertical = Dimens.spacingXs)
+            )
+            GameSetGames(
+                listing = uiState.listing,
+                layout = uiState.layout,
+                filter = uiState.filter,
+                focusedIndex = uiState.focusedIndex,
+                isFocusShown = true,
+                scrollTrigger = uiState.scrollTrigger,
+                labels = CATEGORY_LABELS,
+                downloadIndicators = downloadIndicators,
+                onScreenWidth = viewModel.browser::updateScreenWidth,
+                onItemClick = { viewModel.handleItemTap(it, onGameClick) },
+                onItemLongClick = { viewModel.handleGameLongPress(it) },
+                onSectionClick = { viewModel.jumpToSection(it) },
+                emptyContent = { EmptyVirtualCategory() }
+            )
         }
 
         val selectSwapMode = com.nendo.argosy.ui.dualscreen.selectSwapModeState()
         val selectSwapsRoles = selectSwapMode == com.nendo.argosy.data.preferences.SelectSwapMode.TAP
+        val focusedRunning = uiState.focusedGame?.let {
+            com.nendo.argosy.ui.common.LocalRunningGames.current.markFor(it.id)
+        }
+        val hasOptions = uiState.optionRowsFor(focusedRunning).isNotEmpty()
         val selectHintSwaps = selectSwapsRoles ||
-            (selectSwapMode == com.nendo.argosy.data.preferences.SelectSwapMode.HOLD && !uiState.canDownloadAll)
+            (selectSwapMode == com.nendo.argosy.data.preferences.SelectSwapMode.HOLD && !hasOptions)
         FooterHints(
-            hints = if (uiState.isSearchActive) {
-                listOf(
-                    InputButton.A to stringResource(R.string.collections_category_hint_search_open),
-                    InputButton.B to stringResource(R.string.collections_category_hint_search_close)
-                )
-            } else {
-                buildList {
-                    add(InputButton.DPAD to stringResource(R.string.collections_category_hint_navigate))
-                    add(
-                        InputButton.A to if (selectSwapsRoles && uiState.canDownloadAll) {
-                            stringResource(
-                                R.string.collections_category_hint_open_hold_download_all,
-                                uiState.downloadableGamesCount
-                            )
+            hints = buildList {
+                add(InputButton.DPAD to stringResource(R.string.collections_category_hint_navigate))
+                add(
+                    InputButton.A to stringResource(
+                        if (selectSwapsRoles && hasOptions) {
+                            R.string.collections_category_hint_open_hold_options
                         } else {
-                            stringResource(R.string.collections_category_hint_open)
+                            R.string.collections_category_hint_open
                         }
                     )
-                    add(InputButton.B to stringResource(R.string.collections_category_hint_back))
-                    add(InputButton.X to stringResource(R.string.collections_category_hint_search))
-                    add(
-                        InputButton.Y to stringResource(
-                            if (uiState.isPinned) R.string.collections_category_hint_unpin else R.string.collections_category_hint_pin
-                        )
+                )
+                add(InputButton.B to stringResource(R.string.collections_category_hint_back))
+                add(InputButton.X to stringResource(R.string.collections_category_hint_filter))
+                add(
+                    InputButton.Y to stringResource(
+                        if (uiState.isPinned) R.string.collections_category_hint_unpin else R.string.collections_category_hint_pin
                     )
-                    if (uiState.sectionLabels.size > 1) {
-                        add(InputButton.LT_RT to stringResource(R.string.collections_category_hint_jump))
-                    }
-                    add(
-                        InputButton.START to stringResource(
-                            if (uiState.isRefreshing) R.string.collections_category_hint_refreshing else R.string.collections_category_hint_refresh
-                        )
+                )
+                if (uiState.sectionLabels.size > 1) {
+                    add(InputButton.LT_RT to stringResource(R.string.collections_category_hint_jump))
+                }
+                when {
+                    selectSwapsRoles ->
+                        add(InputButton.SELECT to stringResource(R.string.collections_category_hint_swap_screens))
+                    selectHintSwaps ->
+                        add(InputButton.SELECT to stringResource(R.string.collections_category_hint_hold_swap_screens))
+                    selectSwapMode != null && hasOptions -> add(
+                        InputButton.SELECT to stringResource(R.string.collections_category_hint_options_hold_swap_screens)
                     )
-                    when {
-                        selectSwapsRoles ->
-                            add(InputButton.SELECT to stringResource(R.string.collections_category_hint_swap_screens))
-                        selectHintSwaps ->
-                            add(InputButton.SELECT to stringResource(R.string.collections_category_hint_hold_swap_screens))
-                        selectSwapMode != null && uiState.canDownloadAll -> add(
-                            InputButton.SELECT to stringResource(
-                                R.string.collections_category_hint_download_all_hold_swap_screens,
-                                uiState.downloadableGamesCount
-                            )
-                        )
-                        uiState.canDownloadAll -> add(
-                            InputButton.SELECT to stringResource(
-                                R.string.collections_category_hint_download_all,
-                                uiState.downloadableGamesCount
-                            )
-                        )
-                    }
+                    hasOptions -> add(
+                        InputButton.SELECT to stringResource(R.string.collections_category_hint_options)
+                    )
                 }
             },
             onHintClick = { button ->
@@ -247,38 +176,30 @@ fun VirtualCategoryScreen(
                     InputButton.B -> { inputHandler.onBack() }
                     InputButton.X -> { inputHandler.onContextMenu() }
                     InputButton.Y -> { inputHandler.onSecondaryAction() }
+                    InputButton.LT_RT -> { inputHandler.onNextTrigger() }
                     InputButton.SELECT -> if (selectHintSwaps) {
                         com.nendo.argosy.DualScreenManagerHolder.instance?.swapRoles()
                     } else {
                         inputHandler.onSelect()
                     }
-                    InputButton.START -> { inputHandler.onMenu() }
                     else -> Unit
                 }
             }
         )
 
-        uiState.overlayLetter?.let { letter ->
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = letter,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
+        LetterJumpOverlay(letter = uiState.overlayLetter, visible = uiState.showLetterOverlay)
+
+        GameSetFilterHost(
+            filter = uiState.filter,
+            keyboardLabel = stringResource(R.string.collections_category_search_placeholder, uiState.categoryName),
+            keyboardSubmitLabel = stringResource(R.string.collections_category_keyboard_submit),
+            onDismiss = { viewModel.browser.toggleFilterMenu() },
+            onCategorySelect = { viewModel.browser.setFilterCategory(it) },
+            onOptionSelect = { viewModel.browser.selectFilterOption(it) },
+            onSearchQueryChange = { viewModel.browser.updateSearchQuery(it) },
+            onSearchFieldTap = { viewModel.browser.openSearchKeyboard() },
+            onCloseKeyboard = { viewModel.browser.closeSearchKeyboard() }
+        )
 
         ArgosyConfirmModalHost(
             visible = downloadAllConfirmVisible,
@@ -300,6 +221,21 @@ fun VirtualCategoryScreen(
             )
         }
     }
+
+    if (uiState.showOptionsModal) {
+        CollectionOptionsModal(
+            collectionName = uiState.categoryName,
+            focusIndex = uiState.optionsModalFocusIndex,
+            onOptionSelect = { option -> viewModel.selectOption(option) },
+            onDismiss = { viewModel.hideOptionsModal() },
+            rows = uiState.optionRows,
+            downloadableCount = uiState.downloadableGamesCount,
+            gameTitle = uiState.focusedGame?.title,
+            onMoveToDisplay = { target -> viewModel.moveRunningGame(target) }
+        )
+    }
+
+    RunningGameCloseHost(viewModel.runningGameMenu)
 }
 
 @Composable
@@ -330,7 +266,7 @@ private fun DownloadAllModal(
                     imageVector = Icons.Default.Download,
                     contentDescription = null,
                     modifier = Modifier.size(Dimens.iconXl),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = LocalArgosyTheme.current.accentInk
                 )
 
                 Spacer(modifier = Modifier.height(Dimens.spacingMd))
@@ -366,12 +302,8 @@ private fun DownloadAllModal(
 private fun VirtualCategoryHeader(
     categoryName: String,
     gameCount: Int,
-    isSearchActive: Boolean,
-    searchQuery: String,
     onBack: () -> Unit,
-    onSearchOpen: () -> Unit,
-    onSearchChange: (String) -> Unit,
-    onSearchClose: () -> Unit
+    onSearchOpen: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -389,50 +321,23 @@ private fun VirtualCategoryHeader(
 
         Spacer(modifier = Modifier.width(Dimens.spacingSm))
 
-        if (isSearchActive) {
-            val focusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            TextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.collections_category_search_placeholder, categoryName)) },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = categoryName,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            IconButton(onClick = onSearchClose) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.collections_category_close_search_description),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        } else {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = categoryName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = pluralStringResource(R.plurals.collections_category_header_game_count, gameCount, gameCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onSearchOpen) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = stringResource(R.string.collections_category_search_description),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            Text(
+                text = pluralStringResource(R.plurals.collections_category_header_game_count, gameCount, gameCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        CollectionSearchButton(
+            isFocused = false,
+            contentDescription = stringResource(R.string.collections_category_search_description),
+            onClick = onSearchOpen
+        )
     }
 }
 

@@ -483,6 +483,7 @@ void LibretroDroid::create(
     const ShaderManager::Config& shaderConfig,
     float refreshRate,
     bool lowLatencyAudio,
+    int32_t audioLatencyMs,
     bool forceSoftwareTiming,
     bool enableMicrophone,
     bool duplicateFrames,
@@ -524,6 +525,7 @@ void LibretroDroid::create(
     core->retro_init();
 
     preferLowLatencyAudio = lowLatencyAudio;
+    this->audioLatencyMs = audioLatencyMs;
     this->forceSoftwareTiming = forceSoftwareTiming;
 
     // HW accelerated cores are only supported on opengles 3.
@@ -738,6 +740,10 @@ void LibretroDroid::pause() {
 }
 
 void LibretroDroid::step() {
+    if (video) {
+        video->setFrameDirection(rewinding && rewindBuffer ? -1 : 1);
+    }
+
     if (rewinding && rewindBuffer) {
         bool hadAudio = audioEnabled;
         audioEnabled = false;
@@ -1090,6 +1096,13 @@ void LibretroDroid::setAudioVolume(float volume) {
     }
 }
 
+void LibretroDroid::setAudioLatency(int32_t latencyMs) {
+    audioLatencyMs = latencyMs;
+    if (audio) {
+        audio->setRequestedLatency(latencyMs);
+    }
+}
+
 void LibretroDroid::setSensorReadings(
     const std::array<float, 3>& gyroscope,
     const std::array<float, 3>& accelerometer,
@@ -1300,7 +1313,8 @@ void LibretroDroid::afterGameLoad() {
     audio = std::make_unique<Audio>(
         (int32_t) std::lround(inputSampleRate),
         system_av_info.timing.fps,
-        preferLowLatencyAudio
+        preferLowLatencyAudio,
+        audioLatencyMs
     );
     audio->setPitchPreservation(pitchPreservationEnabled);
     audio->setOutputVolume(audioVolume);

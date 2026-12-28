@@ -66,6 +66,10 @@ object ColorTokens {
             val dark = Color(0xFF0E1116)
             val light = Color(0xFFF6F8FB)
         }
+        object ArtScrim {
+            val dark = Color(0xBF050507)
+            val light = Color(0xBFFBFBFD)
+        }
         val ratingStar = Color(0xFFFFD700)
         val difficulty = Color(0xFFE53935)
         object ControllerGlyph {
@@ -83,10 +87,22 @@ object ColorTokens {
         }
         val trophyAmber = Color(0xFFFFB300)
         val favoriteStar = Color(0xFFFFC107)
+        object StickerOutline {
+            val white = Color(0xFFFFFFFF)
+            val black = Color(0xFF000000)
+        }
         object AchievementTier {
             val hardcore = Color(0xFFFFD700)
             val softcore = Color(0xFFCD7F32)
             val hardcoreHighlight = Color(0xFFFFF8DC)
+            object HardcoreInk {
+                val dark = Color(0xFFFFD700)
+                val light = Color(0xFF866600)
+            }
+            object SoftcoreInk {
+                val dark = Color(0xFFCD7F32)
+                val light = Color(0xFF8B5420)
+            }
         }
         object Completion {
             object Playing {
@@ -145,6 +161,11 @@ object ColorTokens {
                 val light = Color(0xFF0E7490)
             }
         }
+        object ScreenIndicator {
+            val border = Color(0xFF40C6D6)
+            val fill = Color(0xFF1B343C)
+            val text = Color(0xFFE6E8EC)
+        }
         object Battery {
             val low = Color(0xFFE53935)
             val charging = Color(0xFF4CAF50)
@@ -189,6 +210,40 @@ object ColorTokens {
         object ArtChecker {
             val lightTile = Color(0xFFB4B6BE)
             val darkTile = Color(0xFF7A7C85)
+        }
+        object FolderAccent {
+            object Rose {
+                val dark = Color(0xFFF27BA0)
+                val light = Color(0xFFC2185B)
+            }
+            object Amber {
+                val dark = Color(0xFFFFC15E)
+                val light = Color(0xFFB26A00)
+            }
+            object Lime {
+                val dark = Color(0xFFA8D86A)
+                val light = Color(0xFF4D7C0F)
+            }
+            object Sky {
+                val dark = Color(0xFF6CB8F5)
+                val light = Color(0xFF1565C0)
+            }
+            object Violet {
+                val dark = Color(0xFFB39DF5)
+                val light = Color(0xFF5E35B1)
+            }
+        }
+        object NowPlaying {
+            val vinyl = Color(0xFF0C0C0F)
+            val vinylEdge = Color(0xFF24242C)
+            val rim = Color(0x38FFFFFF)
+            val groove = Color(0x12FFFFFF)
+            val hubRing = Color(0x8CFFFFFF)
+            val rainbowRed = Color(0xFFFF5A6E)
+            val rainbowYellow = Color(0xFFFFE15A)
+            val rainbowGreen = Color(0xFF5AFFA0)
+            val rainbowCyan = Color(0xFF5AD8FF)
+            val rainbowViolet = Color(0xFFA05AFF)
         }
     }
 

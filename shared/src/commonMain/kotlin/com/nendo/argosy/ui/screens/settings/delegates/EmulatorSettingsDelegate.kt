@@ -38,6 +38,11 @@ import com.nendo.argosy.ui.screens.settings.EmulatorState
 import com.nendo.argosy.ui.screens.settings.EmulatorUpdateInfo
 import com.nendo.argosy.ui.screens.settings.MemcardPickerInfo
 import com.nendo.argosy.ui.screens.settings.PlatformEmulatorConfig
+import com.nendo.argosy.ui.screens.settings.pickerDownloadBaseIndex
+import com.nendo.argosy.ui.screens.settings.pickerEmulatorIdAt
+import com.nendo.argosy.ui.screens.settings.pickerIndexOf
+import com.nendo.argosy.ui.screens.settings.pickerInitialFocus
+import com.nendo.argosy.ui.screens.settings.pickerItemCount
 import com.nendo.argosy.ui.screens.settings.SavePathModalInfo
 import com.nendo.argosy.ui.screens.settings.VariantOption
 import com.nendo.argosy.ui.screens.settings.VariantPickerInfo
@@ -76,7 +81,8 @@ class EmulatorSettingsDelegate @Inject constructor(
     private val saveHandlerRegistry: PlatformSaveHandlerRegistry,
     private val savePathAuthority: com.nendo.argosy.data.emulator.savepath.SavePathAuthority,
     private val builtinCoreSummaryLoader: BuiltinCoreSummaryLoader,
-    val emulatorSuggestions: com.nendo.argosy.data.emulator.EmulatorSuggestions
+    val emulatorSuggestions: com.nendo.argosy.data.emulator.EmulatorSuggestions,
+    private val retroArchSideloadCores: com.nendo.argosy.data.emulator.RetroArchSideloadCores
 ) {
     companion object {
         private const val TAG = "EmulatorSettingsDelegate"
@@ -187,21 +193,21 @@ class EmulatorSettingsDelegate @Inject constructor(
                 null
             }
 
+            val info = EmulatorPickerInfo(
+                platformId = config.platform.id,
+                platformSlug = config.platform.slug,
+                platformName = config.platform.name,
+                installedEmulators = config.availableEmulators,
+                downloadableEmulators = config.downloadableEmulators,
+                selectedEmulatorName = config.selectedEmulator,
+                updates = updateMap,
+                builtinCore = builtinCore
+            )
             _state.update {
                 it.copy(
                     showEmulatorPicker = true,
-                    emulatorPickerInfo = EmulatorPickerInfo(
-                        platformId = config.platform.id,
-                        platformSlug = config.platform.slug,
-                        platformName = config.platform.name,
-                        installedEmulators = config.availableEmulators,
-                        downloadableEmulators = config.downloadableEmulators,
-                        selectedEmulatorName = config.selectedEmulator,
-                        updates = updateMap,
-                        builtinCore = builtinCore
-                    ),
-                    emulatorPickerFocusIndex = 0,
-                    emulatorPickerSelectedIndex = null
+                    emulatorPickerInfo = info,
+                    emulatorPickerFocusIndex = pickerInitialFocus(info)
                 )
             }
         }
@@ -213,8 +219,7 @@ class EmulatorSettingsDelegate @Inject constructor(
             it.copy(
                 showEmulatorPicker = false,
                 emulatorPickerInfo = null,
-                emulatorPickerFocusIndex = 0,
-                emulatorPickerSelectedIndex = null
+                emulatorPickerFocusIndex = 0
             )
         }
         soundManager.play(SoundType.CLOSE_MODAL)
@@ -234,12 +239,31 @@ class EmulatorSettingsDelegate @Inject constructor(
         _state.update { it.copy(platformSubFocusIndex = 0) }
     }
 
+    /**
+     * Puts back the picker [previous] had open, its lists rebuilt from the platform's entry in
+     * [configs] and focus kept on the emulator it was on, which moves to the installed list once
+     * that emulator is installed.
+     */
+    fun reopenPickerAfterReload(previous: EmulatorState, configs: List<PlatformEmulatorConfig>) {
+        val info = previous.emulatorPickerInfo?.takeIf { previous.showEmulatorPicker } ?: return
+        val config = configs.firstOrNull { it.platform.id == info.platformId } ?: return
+        val focusedId = pickerEmulatorIdAt(info, previous.emulatorPickerFocusIndex)
+        val refreshed = info.copy(
+            installedEmulators = config.availableEmulators,
+            downloadableEmulators = config.downloadableEmulators,
+            selectedEmulatorName = config.selectedEmulator
+        )
+        val focus = focusedId?.let { pickerIndexOf(refreshed, it) }
+            ?: previous.emulatorPickerFocusIndex.coerceAtMost(pickerItemCount(refreshed) - 1)
+        _state.update {
+            it.copy(showEmulatorPicker = true, emulatorPickerInfo = refreshed, emulatorPickerFocusIndex = focus)
+        }
+    }
+
     fun moveEmulatorPickerFocus(delta: Int) {
         _state.update { state ->
             val info = state.emulatorPickerInfo ?: return@update state
-            val hasInstalled = info.installedEmulators.isNotEmpty()
-            val totalItems = (if (hasInstalled) 1 else 0) + info.installedEmulators.size + info.downloadableEmulators.size + 1
-            val maxIndex = (totalItems - 1).coerceAtLeast(0)
+            val maxIndex = (pickerItemCount(info) - 1).coerceAtLeast(0)
             val newIndex = (state.emulatorPickerFocusIndex + delta).coerceIn(0, maxIndex)
             state.copy(emulatorPickerFocusIndex = newIndex)
         }
@@ -252,19 +276,8 @@ class EmulatorSettingsDelegate @Inject constructor(
         onLoadSettings: suspend () -> Unit,
         onOpenAppPicker: (Long) -> Unit
     ) {
-        val state = _state.value
-        if (state.emulatorPickerSelectedIndex == index) {
-            _state.update { it.copy(emulatorPickerFocusIndex = index) }
-            confirmEmulatorPickerSelection(scope, onSetEmulator, onLoadSettings, onOpenAppPicker)
-        } else {
-            _state.update {
-                it.copy(
-                    emulatorPickerSelectedIndex = index,
-                    emulatorPickerFocusIndex = index
-                )
-            }
-            soundManager.play(SoundType.NAVIGATE)
-        }
+        _state.update { it.copy(emulatorPickerFocusIndex = index) }
+        confirmEmulatorPickerSelection(scope, onSetEmulator, onLoadSettings, onOpenAppPicker)
     }
 
     fun confirmEmulatorPickerSelection(
@@ -279,7 +292,7 @@ class EmulatorSettingsDelegate @Inject constructor(
             val focusIndex = state.emulatorPickerFocusIndex
             val installedCount = info.installedEmulators.size
             val hasInstalled = installedCount > 0
-            val downloadBaseIndex = if (hasInstalled) 1 + installedCount else 0
+            val downloadBaseIndex = pickerDownloadBaseIndex(info)
             val otherAppIndex = downloadBaseIndex + info.downloadableEmulators.size
 
             if (info.downloadState !is EmulatorDownloadState.Idle) return@launch
@@ -347,6 +360,10 @@ class EmulatorSettingsDelegate @Inject constructor(
             val nextCore = config.availableCores[nextIndex]
             configureEmulatorUseCase.setCoreForPlatform(config.platform.id, nextCore.id)
             onLoadSettings()
+            val retroArchPackage = config.effectiveEmulatorPackage
+            if (config.effectiveEmulatorIsRetroArch && retroArchPackage != null) {
+                retroArchSideloadCores.stageIfSideloaded(retroArchPackage, nextCore.id)
+            }
         }
     }
 
@@ -1141,6 +1158,11 @@ class EmulatorSettingsDelegate @Inject constructor(
         }
     }
 
+    fun selectVariantAt(index: Int) {
+        _state.update { it.copy(variantPickerFocusIndex = index) }
+        selectVariant()
+    }
+
     fun selectVariant() {
         val state = _state.value
         val info = state.variantPickerInfo ?: return
@@ -1166,11 +1188,9 @@ class EmulatorSettingsDelegate @Inject constructor(
     ): List<com.nendo.argosy.data.sync.platform.MemcardInfo> {
         val canonicalId = com.nendo.argosy.data.emulator.SavePathRegistry
             .canonicalConfigId(emulatorId, emulatorPackage)
-        val basePathOverride = emulatorSaveConfigRepository.resolveEffectiveSavePath(canonicalId, null)
         return saveHandlerRegistry.listPs2FolderMemcardsForEmulator(
             emulatorId = canonicalId,
-            emulatorPackage = emulatorPackage,
-            basePathOverride = basePathOverride
+            emulatorPackage = emulatorPackage
         )
     }
 

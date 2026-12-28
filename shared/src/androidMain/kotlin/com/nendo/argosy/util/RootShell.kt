@@ -8,7 +8,7 @@ import java.io.File
  * Reaches other apps' Android/data folders without root: runs scripts there and opens files for
  * Argosy to read or write through the returned descriptor.
  */
-interface AppDataShell {
+actual interface AppDataShell {
     fun runScript(script: String): RootShell.Result?
     fun open(path: String, mode: Int): ParcelFileDescriptor?
 }
@@ -35,11 +35,11 @@ actual object RootShell {
     private val lock = Any()
 
     @Volatile
-    var enabledRoot: RootCommandRunner? = null
+    actual var enabledRoot: RootCommandRunner? = null
         private set
 
     @Volatile
-    var appDataShell: AppDataShell? = null
+    actual var appDataShell: AppDataShell? = null
         private set
 
     val hasVendorRoute: Boolean

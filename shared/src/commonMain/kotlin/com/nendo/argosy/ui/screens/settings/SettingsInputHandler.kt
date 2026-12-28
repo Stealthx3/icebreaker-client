@@ -9,6 +9,7 @@ import com.nendo.argosy.ui.screens.settings.sections.input.BuiltinSavesSectionIn
 import com.nendo.argosy.ui.screens.settings.sections.input.BuiltinVideoSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.EmulatorsSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.FrameSectionInput
+import com.nendo.argosy.ui.screens.settings.sections.input.PerformanceProfilesSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.PlatformDetailSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.AmbientLedSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.CoreOptionsSectionInput
@@ -18,6 +19,7 @@ import com.nendo.argosy.ui.screens.settings.sections.input.DriversSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.InterfaceSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.LaunchTargetsSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.LightSectionsInput
+import com.nendo.argosy.ui.screens.settings.sections.input.NetworkSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.PlayTimeListSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.PlayTimeSectionInput
 import com.nendo.argosy.ui.screens.settings.sections.input.ShaderStackSectionInput
@@ -76,7 +78,14 @@ class SettingsInputHandler(
         put(SettingsSection.PLAY_TIME_DEVICES, playTimeListInput)
         put(SettingsSection.PLAY_TIME_GAMES, playTimeListInput)
         put(SettingsSection.DRIVERS, DriversSectionInput(viewModel))
+        put(
+            SettingsSection.NETWORK_BLUETOOTH,
+            NetworkSectionInput(viewModel.networkConnectionsInput, viewModel.networkConnections)
+        )
         put(SettingsSection.FRAME_PICKER, FrameSectionInput(viewModel))
+        val performanceInput = PerformanceProfilesSectionInput(viewModel)
+        put(SettingsSection.PERFORMANCE_PROFILES, performanceInput)
+        put(SettingsSection.PERFORMANCE_PROFILE_EDITOR, performanceInput)
         for (s in listOf(
             SettingsSection.MAIN,
             SettingsSection.ACCOUNTS,
@@ -85,8 +94,10 @@ class SettingsInputHandler(
             SettingsSection.HOME_SCREEN, SettingsSection.PRESENTATION, SettingsSection.LIBRARY_VIEW,
             SettingsSection.NAVIGATION, SettingsSection.BUTTON_MAPPING, SettingsSection.AUDIO, SettingsSection.SYNC_SETTINGS,
             SettingsSection.ABOUT, SettingsSection.STEAM_SETTINGS, SettingsSection.JELLYFIN,
+            SettingsSection.NAVIDROME, SettingsSection.METADATA_PROVIDERS,
             SettingsSection.CORE_MANAGEMENT,
-            SettingsSection.SOCIAL, SettingsSection.BUILTIN_EMULATOR
+            SettingsSection.SOCIAL, SettingsSection.BUILTIN_EMULATOR,
+            SettingsSection.EMULATOR_OPTIONS
         )) {
             put(s, lightHandler)
         }

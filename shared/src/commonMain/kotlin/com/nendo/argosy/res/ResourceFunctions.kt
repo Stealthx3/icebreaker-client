@@ -2,6 +2,7 @@ package com.nendo.argosy.res
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 expect fun stringResource(id: Int): String
@@ -17,3 +18,6 @@ expect fun pluralStringResource(id: Int, count: Int, vararg formatArgs: Any): St
 
 @Composable
 expect fun painterResource(id: Int): Painter
+
+@Composable
+expect fun ImageVector.Companion.vectorResource(id: Int): ImageVector

@@ -33,16 +33,22 @@ import com.nendo.argosy.hardware.AmbientLedContext
 import com.nendo.argosy.hardware.AmbientLedManager
 import com.nendo.argosy.ui.common.GridDirection
 import com.nendo.argosy.ui.common.GridFocusNavigator
+import com.nendo.argosy.ui.common.badgeTarget
 import com.nendo.argosy.ui.common.groundGameId
-import com.nendo.argosy.ui.common.toGridStatus
 import com.nendo.argosy.domain.model.FeatureTileContent
 import com.nendo.argosy.domain.model.FeatureTileKind
 import com.nendo.argosy.domain.model.HomeLayoutKind
 import com.nendo.argosy.domain.model.HomeTileTargetRef
+import com.nendo.argosy.domain.model.customCover
+import com.nendo.argosy.domain.model.stackSource
 import com.nendo.argosy.domain.model.MediaTilePlayback
 import com.nendo.argosy.ui.components.AutoGridMove
 import com.nendo.argosy.ui.components.autoGridMove
+import com.nendo.argosy.ui.components.offersTileAudio
+import com.nendo.argosy.ui.components.sharedBackdropActions
+import com.nendo.argosy.ui.home.grid.runGridEditorCommand
 import com.nendo.argosy.ui.screens.home.delegates.GameMenuAction
+import com.nendo.argosy.ui.screens.home.delegates.GameMenuRunningRows
 import com.nendo.argosy.ui.screens.home.delegates.HomeDockDelegate
 import com.nendo.argosy.ui.screens.home.delegates.HomeDownloadDelegate
 import com.nendo.argosy.ui.screens.home.delegates.HomeGameMenuDelegate
@@ -68,6 +74,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.nendo.argosy.ui.common.toRunningGamesUi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.launchIn
@@ -77,6 +84,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
+import com.nendo.argosy.ui.startup.HomeBootLog
 import javax.inject.Inject
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -156,10 +168,13 @@ class HomeViewModel @Inject constructor(
     val mediaDelegate: HomeMediaDelegate,
     val tilePickerDelegate: HomeTilePickerDelegate,
     private val dockDelegate: HomeDockDelegate,
+    private val columnsDelegate: com.nendo.argosy.ui.screens.home.delegates.HomeColumnsDelegate,
     private val steamLauncherLinkController: com.nendo.argosy.data.steam.SteamLauncherLinkController,
     private val appsRepository: com.nendo.argosy.data.repository.AppsRepository,
     private val homeTileRepository: com.nendo.argosy.data.repository.HomeTileRepository,
     private val customGridShapeStore: CustomGridShapeStore,
+    private val homeLayoutWriter: com.nendo.argosy.data.repository.HomeLayoutWriter,
+    private val homeEditorRequest: com.nendo.argosy.ui.home.grid.HomeEditorRequest,
     private val homeGridPageRepository: com.nendo.argosy.data.repository.HomeGridPageRepository,
     private val raTileContentRepository: com.nendo.argosy.data.repository.RaTileContentRepository,
     private val pageChooserEntrySource: com.nendo.argosy.ui.home.grid.PageChooserEntrySource,
@@ -177,12 +192,21 @@ class HomeViewModel @Inject constructor(
     private val quickNavigationSource: com.nendo.argosy.data.preferences.QuickNavigationSource,
     private val firstFrameCache: HomeFirstFrameCache,
     private val monthlyRecap: com.nendo.argosy.ui.components.recap.MonthlyRecapController,
-    gameActions: com.nendo.argosy.ui.screens.common.GameActionsDelegate
+    private val gameActions: com.nendo.argosy.ui.screens.common.GameActionsDelegate,
+    runningGames: com.nendo.argosy.data.emulator.background.RunningGames,
+    val runningGameMenu: com.nendo.argosy.ui.screens.running.RunningGameMenu,
+    streamLaunch: com.nendo.argosy.ui.screens.stream.StreamLaunchController.Factory
 ) : ViewModel(), HomeInputActions {
 
     val gameConfirm = com.nendo.argosy.ui.common.GameConfirmController(
-        gameActions::deleteDownloadConfirm, gameActions::hideConfirm, viewModelScope
+        gameActions::deleteDownloadConfirm, gameActions::hideConfirm, viewModelScope,
+        gameActions::removeOriginalConfirm
     )
+
+    val streamLauncher = streamLaunch.create(viewModelScope)
+
+    private var launchingGameId: Long? = null
+    private var returningGameId: Long? = null
 
     private val selectDoubleTap = com.nendo.argosy.ui.screens.home.delegates.SelectDoubleTap(
         scope = viewModelScope,
@@ -200,6 +224,8 @@ class HomeViewModel @Inject constructor(
         selectDoubleTap.cancel()
         monthlyRecap.onHomeHidden()
     }
+
+    private val homeStarted = MutableStateFlow(false)
 
     val quickNavigationEnabled: StateFlow<Boolean> get() = quickNavigationSource.enabled
 
@@ -271,18 +297,54 @@ class HomeViewModel @Inject constructor(
             com.nendo.argosy.ui.components.FeatureFilterOptions(
                 platforms = libraryDelegate.platformOptionsForTiles(),
                 genres = gameRepository.getDistinctGenres(oneEntryPerGroup = false),
-                series = collectionRepository.getNamesWithGamesByType(CollectionType.SERIES)
+                series = collectionRepository.getNamesWithGamesByType(CollectionType.SERIES),
+                developers = gameRepository.getDistinctDevelopers()
             )
         },
         raGamePickerEntries = { query -> libraryDelegate.searchRaCompatibleForTiles(query) },
         onOpenOnScreen = { target, screen -> openTileOnScreen(target, screen) },
+        autoFolderGames = { rule -> resolveAutoFolderGames(rule) },
+        onGridConfig = { config -> viewModelScope.launch { homeLayoutWriter.writeCustomGrid(config) } },
+        onNotice = { message ->
+            notificationManager.show(
+                title = NotificationText.Res(message),
+                type = com.nendo.argosy.core.notification.NotificationType.INFO,
+                duration = com.nendo.argosy.core.notification.NotificationDuration.SHORT
+            )
+        },
         read = { _uiState.value.customGrid },
         write = { transform -> _uiState.update { it.copy(customGrid = transform(it.customGrid)) } }
     )
 
-    private var storedTiles: List<com.nendo.argosy.domain.model.HomeTile> = emptyList()
-    private var storedTilesLoaded = false
-    private var tileMediaShown: Boolean = false
+    private val sectionMusic = com.nendo.argosy.ui.home.grid.SectionMusicFollower(
+        scope = viewModelScope,
+        clock = com.nendo.argosy.platform.PlatformSystemClock::uptimeMillis,
+        intervalMs = com.nendo.argosy.ui.theme.generated.ComponentDefaults.CustomGrid.sectionMusicPickupMs.toLong(),
+        read = { _uiState.value.customGrid },
+        setHeard = customGrid::setHeardSection,
+        onHeardChanged = { applyPageAudio() }
+    )
+
+    private val gridEditorChrome = com.nendo.argosy.ui.home.grid.GridEditorChromePublisher(
+        scope = viewModelScope,
+        owner = com.nendo.argosy.ui.dualscreen.SlotOwner.of("home.gridEditor", this),
+        grid = _uiState.map { state ->
+            state.customGrid.takeIf { state.layoutKind == HomeLayoutKind.CUSTOM_GRID }
+        },
+        focusedContent = _uiState.map { state ->
+            state.customGrid.focusedTile
+                ?.takeIf { state.customGrid.editor?.level == com.nendo.argosy.ui.components.EditorLevel.TILE }
+                ?.let { tile -> state.tileContentFor(tile, context) }
+        },
+        channels = DualScreenManagerHolder.instanceFlow.map { it?.gridEditorChannel },
+        onCommand = { command -> customGrid.runGridEditorCommand(command) }
+    )
+
+    private var resolvedTileTargets: Map<Long, HomeTileTargetRef> = _uiState.value.let { state ->
+        state.customGrid.tiles
+            .filterNot { it.id in state.pendingTileIds }
+            .associate { it.id to it.target }
+    }
 
     private var achievementPrefetchJob: Job? = null
     private val achievementPrefetchDebounceMs = 300L
@@ -299,6 +361,20 @@ class HomeViewModel @Inject constructor(
             gameMenuDelegate.resetMenu()
             siblingChoice.reset()
         }.launchIn(viewModelScope)
+
+        runningGames.state
+            .map { snapshot ->
+                snapshot.toRunningGamesUi().games.associate { it.gameId to it.order }
+            }
+            .distinctUntilChanged()
+            .onEach { order ->
+                _uiState.update { state ->
+                    val anchor = if (state.currentRow == HomeRow.Continue) state.focusedGame?.id else null
+                    val next = state.copy(runningOrder = order)
+                    if (anchor != null) next.keepingFocusOn(anchor) else next
+                }
+            }
+            .launchIn(viewModelScope)
 
         _uiState
             .map { HomeFocusSnapshot(it.currentRow, it.focusedGameIndex, it.customGrid.page, it.customGrid.cell) }
@@ -341,7 +417,10 @@ class HomeViewModel @Inject constructor(
         observeCollectionModal()
         observeDelegateStates()
         observeHomeTiles()
+        observeGridMusic()
+        observeEditorRequests()
         observeTilePrompts()
+        columnsDelegate.observe(viewModelScope, _uiState) { transform -> _uiState.update(transform) }
         customGrid.setLocalVideoSupported(true)
         mediaDelegate.observe(viewModelScope)
         gradientExtractionDelegate.startBackgroundProcessing(viewModelScope)
@@ -375,20 +454,22 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             syncDelegate.state.collect { sync ->
                 _uiState.update {
-                    it.copy(
-                        isRommConfigured = sync.isRommConfigured,
-                        changelogEntry = sync.changelogEntry
-                    )
+                    it.copy(changelogEntry = sync.changelogEntry)
                 }
             }
         }
         viewModelScope.launch {
+            romMRepository.serverState.collect { serverState ->
+                _uiState.update { it.copy(serverState = serverState) }
+            }
+        }
+        viewModelScope.launch {
             videoPreviewDelegate.state.collect { vp ->
+                publishHomeVideo(vp)
                 _uiState.update {
                     it.copy(
-                        isVideoPreviewActive = vp.isVideoPreviewActive,
-                        videoPreviewId = vp.videoPreviewId,
-                        isVideoPreviewLoading = vp.isVideoPreviewLoading,
+                        videoPreviewPhase = vp.phase,
+                        videoPreviewClip = vp.clip,
                         muteVideoPreview = vp.muteVideoPreview,
                         videoWallpaperEnabled = vp.videoWallpaperEnabled,
                         videoWallpaperDelayMs = vp.videoWallpaperDelayMs
@@ -441,24 +522,8 @@ class HomeViewModel @Inject constructor(
                 }
                 syncSelectedMediaLibrary()
                 customGrid.setMediaAvailable(media.isSignedIn)
-                applyTileMediaVisibility(media.isSignedIn)
             }
         }
-    }
-
-    /**
-     * Keeps the curated grid's tiles in step with whether media exists here at all.
-     *
-     * Signing out takes the media tiles off the page rather than leaving them as dead squares: with
-     * no account there is nothing behind one, and a permanent unavailable tile is exactly the orphan
-     * a reader who does not use media should never meet. Nothing is deleted -- the rows stay stored
-     * and the tiles come back on the next sign-in, taking whatever cells are still free.
-     */
-    private fun applyTileMediaVisibility(signedIn: Boolean) {
-        if (signedIn == tileMediaShown) return
-        tileMediaShown = signedIn
-        if (!storedTilesLoaded) return
-        viewModelScope.launch { publishHomeTiles(storedTiles) }
     }
 
     /**
@@ -485,21 +550,34 @@ class HomeViewModel @Inject constructor(
             focusedGameIndex = gameIndex,
             isLoading = !preloaded
         )
-        val prefs = preferencesRepository.latest ?: return base
+        val prefs = preferencesRepository.latest
+        if (prefs == null) {
+            HomeBootLog.mark("restoreInitialState: no preferences yet")
+            return base
+        }
         val grid = prefs.homeLayout.customGrid
         val seeded = base.withLayoutFrom(prefs).copy(
             customGrid = base.customGrid.copy(
+                gridConfig = grid,
                 autoFit = grid.autoFit,
                 storedPages = grid.pageCount,
                 scrollAxis = grid.scrollAxis,
-                pageSettings = firstFrameCache.pageSettings ?: base.customGrid.pageSettings
+                pageSettings = firstFrameCache.pageSettings ?: base.customGrid.pageSettings,
+                sectionSettings = firstFrameCache.sectionSettings ?: base.customGrid.sectionSettings,
+                defaultBackdrop = firstFrameCache.defaultBackdrop
             )
         )
-        val tiles = firstFrameCache.tiles?.takeIf { it.gridKind == grid.gridKind } ?: return seeded
+        val tiles = firstFrameCache.tiles?.takeIf { it.gridKind == grid.gridKind }
+        HomeBootLog.mark(
+            "restoreInitialState layout=${prefs.homeLayout.selected} tile cache " +
+                if (tiles == null) "miss" else "hit (${tiles.tiles.size} tiles, ${tiles.pendingTileIds.size} pending)"
+        )
+        if (tiles == null) return seeded
         return seeded.copy(
             customGrid = seeded.customGrid.copy(
                 tiles = tiles.tiles,
-                raTile = tiles.raTile,
+                raTiles = tiles.raTiles,
+                libraryStackSizes = tiles.tileStacks.stackGameCounts(),
                 page = carriedFocus?.gridPage ?: seeded.customGrid.page,
                 cell = carriedFocus?.gridCell ?: seeded.customGrid.cell
             ),
@@ -507,9 +585,12 @@ class HomeViewModel @Inject constructor(
             tileCollections = tiles.tileCollections,
             tileApps = tiles.tileApps,
             tileLibraryLinks = tiles.tileLibraryLinks,
+            tileStacks = tiles.tileStacks,
+            tileFolders = tiles.tileFolders,
             tileShowcases = tiles.tileShowcases,
             continueGameId = tiles.continueGameId,
-            raTileSummary = tiles.raTileSummary
+            raTileSummaries = tiles.raTileSummaries,
+            pendingTileIds = tiles.pendingTileIds
         )
     }
 
@@ -525,7 +606,7 @@ class HomeViewModel @Inject constructor(
         boxArt3d = prefs.homeLayout.boxArt3d,
         installedOnlyHome = prefs.installedOnlyHome,
         newBadgePlacement = prefs.newBadgePlacement,
-        customGridConfig = prefs.homeLayout.customGrid,
+        columnsConfig = prefs.homeLayout.columns,
         layoutKind = prefs.homeLayout.selected
     )
 
@@ -651,9 +732,11 @@ class HomeViewModel @Inject constructor(
         )
         is HomeTileTargetRef.Feature -> when (target.kind) {
             FeatureTileKind.RANDOM_GAME, FeatureTileKind.CONTINUE -> null
-            FeatureTileKind.RA_SUMMARY -> raTileDetail(state)
+            FeatureTileKind.RA_SUMMARY -> raTileDetail(state.raTileSummaries[tile.id])
             FeatureTileKind.LIBRARY_LINK -> state.tileShowcases[tile.id]
         }
+        is HomeTileTargetRef.Folder -> state.tileShowcases[tile.id]
+        is HomeTileTargetRef.Image, is HomeTileTargetRef.Sticker -> null
         HomeTileTargetRef.Unresolvable -> null
     }
 
@@ -675,8 +758,10 @@ class HomeViewModel @Inject constructor(
         )
     )
 
-    private fun raTileDetail(state: HomeUiState): com.nendo.argosy.ui.dualscreen.PresentationSlot? {
-        val summary = state.raTileSummary ?: return detail(
+    private fun raTileDetail(
+        summary: com.nendo.argosy.domain.model.RaTileContent?
+    ): com.nendo.argosy.ui.dualscreen.PresentationSlot? {
+        if (summary == null) return detail(
             title = context.getString(R.string.home_grid_tile_feature_ra_label),
             subtitle = context.getString(R.string.home_grid_tile_feature_ra_signed_out)
         )
@@ -699,11 +784,16 @@ class HomeViewModel @Inject constructor(
     private var logoPrefetch: kotlinx.coroutines.Job? = null
 
     private fun backfillLogo(focused: HomeGameUi) {
-        val layout = DualScreenManagerHolder.instance?.presentationStyle?.value?.layout
-        if (layout != com.nendo.argosy.domain.model.PresentationLayout.LOGO) return
         val state = _uiState.value
-        val onScreen = listOf(focused) + state.tileGames.values +
-            state.currentItems.filterIsInstance<HomeRowItem.Game>().map { it.game }
+        val layout = DualScreenManagerHolder.instance?.presentationStyle?.value?.layout
+        val isColumns = state.layoutKind == HomeLayoutKind.COLUMNS
+        if (!isColumns && layout != com.nendo.argosy.domain.model.PresentationLayout.LOGO) return
+        val rowGames = if (isColumns) {
+            state.columns.focusedColumn?.items.orEmpty()
+        } else {
+            state.currentItems
+        }.filterIsInstance<HomeRowItem.Game>().map { it.game }
+        val onScreen = listOf(focused) + state.tileGames.values + rowGames
         val pending = onScreen.filter { it.logoPath == null && it.id !in logoAttempts }
             .distinctBy { it.id }
         if (pending.isEmpty() || logoPrefetch?.isActive == true) return
@@ -738,11 +828,13 @@ class HomeViewModel @Inject constructor(
         isDescribing = true
         publishCompanionDetail(_uiState.value.focusedGame)
         publishTileShowcase(_uiState.value)
+        gridEditorChrome.show()
     }
 
     fun clearCompanionDetail() {
         isDescribing = false
         previousTileSlot = null
+        gridEditorChrome.hide()
         DualScreenManagerHolder.instance?.let {
             it.setCompanionDetail(companionOwner, null)
             it.releaseSlot(tileShowcaseOwner)
@@ -817,11 +909,7 @@ class HomeViewModel @Inject constructor(
                 _uiState.update { it.withLayoutFrom(prefs) }
                 val scrollAxis = prefs.homeLayout.customGrid.scrollAxis
                 val axisChanged = _uiState.value.customGrid.scrollAxis != scrollAxis
-                customGrid.applyConfig(
-                    autoFit = prefs.homeLayout.customGrid.autoFit,
-                    storedPages = prefs.homeLayout.customGrid.pageCount,
-                    scrollAxis = scrollAxis
-                )
+                customGrid.applyConfig(prefs.homeLayout.customGrid)
                 if (axisChanged) applyPageAudio()
 
                 val showsEveryGame = prefs.homeLayout.showsEveryGame
@@ -939,6 +1027,7 @@ class HomeViewModel @Inject constructor(
      * because the game half of the answer came back empty.
      */
     private suspend fun refreshCurrentRowInternal(anchorGameId: Long? = null) {
+        columnsDelegate.refresh()
         val state = _uiState.value
         if (state.isMediaRow) {
             flushLibraryState()
@@ -961,7 +1050,12 @@ class HomeViewModel @Inject constructor(
     private fun appBarSlotCount(): Int =
         _uiState.value.homeApps.size + 1
 
-    override fun appBarIsDrawn(): Boolean =
+    override fun appBarIsDrawn(): Boolean {
+        val manager = DualScreenManagerHolder.instance ?: return false
+        return manager.presentationShowsHints.value && !manager.dockOnPresentation.value
+    }
+
+    override fun rowsFollowTriggers(): Boolean =
         DualScreenManagerHolder.instance?.presentationShowsHints?.value == true
 
     override fun focusAppBar(): Boolean {
@@ -1161,8 +1255,15 @@ class HomeViewModel @Inject constructor(
      */
     private suspend fun pageChooserEntriesFor(
         chooser: com.nendo.argosy.ui.components.PageChooserState
-    ): List<com.nendo.argosy.ui.components.PageChooserEntry> =
-        pageChooserEntrySource.entriesFor(chooser, _uiState.value.customGrid.focusedCollection)
+    ): List<com.nendo.argosy.ui.components.PageChooserEntry> {
+        val grid = _uiState.value.customGrid
+        return pageChooserEntrySource.entriesFor(
+            chooser = chooser,
+            focusedCollection = grid.focusedCollection,
+            offersTileAudio = grid.offersTileAudio(chooser),
+            sharedBackdropActions = grid.sharedBackdropActions(chooser)
+        )
+    }
 
     private suspend fun firstGameInCollection(collectionId: Long): Long? =
         collectionRepository.getGamesInCollection(collectionId).firstOrNull()?.id
@@ -1189,94 +1290,201 @@ class HomeViewModel @Inject constructor(
     private fun observeHomeTiles() {
         viewModelScope.launch {
             val owner = syncPreferencesRepository.getRommUserId()
-            preferencesRepository.preferences
+            val stored = preferencesRepository.preferences
                 .map { it.homeLayout.customGrid.gridKind }
                 .distinctUntilChanged()
                 .flatMapLatest { kind -> homeTileRepository.observeTiles(owner, kind) }
-                .collect { tiles ->
-                    storedTiles = tiles
-                    storedTilesLoaded = true
-                    publishHomeTiles(tiles)
+                .onEach { tiles ->
+                    if (HomeBootLog.claim("tiles.first")) {
+                        HomeBootLog.mark("first tiles emission (${tiles.size} stored)")
+                    }
                 }
+            val mediaSignedIn = preferencesRepository.preferences
+                .map { it.isJellyfinSignedIn }
+                .distinctUntilChanged()
+            combine(stored, mediaSignedIn) { tiles, signedIn -> shownHomeTiles(tiles, signedIn) }
+                .collectLatest { shown -> publishHomeTiles(shown) }
         }
         customGrid.observePageSettings {
-            firstFrameCache.pageSettings = _uiState.value.customGrid.pageSettings
+            val grid = _uiState.value.customGrid
+            firstFrameCache.pageSettings = grid.pageSettings
+            firstFrameCache.sectionSettings = grid.sectionSettings
+            firstFrameCache.defaultBackdrop = grid.defaultBackdrop
             applyPageAudio()
         }
     }
 
+    private fun observeGridMusic() {
+        _uiState
+            .map { Triple(it.customGrid.isScrolling, it.customGrid.page, it.customGrid.currentSectionStart) }
+            .distinctUntilChanged()
+            .onEach {
+                applyPageAudio()
+                sectionMusic.follow()
+            }
+            .launchIn(viewModelScope)
+    }
+
+    private fun observeEditorRequests() {
+        homeEditorRequest.claims(
+            showing = homeStarted,
+            customGrid = _uiState.map { it.layoutKind == HomeLayoutKind.CUSTOM_GRID }
+        )
+            .onEach(::enterEditMode)
+            .launchIn(viewModelScope)
+    }
+
     /**
-     * Hands the grid the tiles it can actually draw, and resolves what each one points at.
-     *
-     * The stored list is kept whole here and filtered on the way out, so hiding media while signed
-     * out never writes anything: the page the database holds is still the page the user arranged.
+     * Whether this Home is composed in a started activity, the one condition under which it takes a
+     * pending edit-mode request.
      */
-    private suspend fun publishHomeTiles(tiles: List<com.nendo.argosy.domain.model.HomeTile>) {
-        val shown = shownTiles(tiles)
-        val feature = featureTileContent(shown)
-        val libraryLinks = resolveLibraryLinks(shown)
-        val games = libraryDelegate.resolveTileGames(
-            (
-                shown.mapNotNull {
-                    when (val target = it.target) {
-                        is HomeTileTargetRef.Game -> target.gameId
-                        is HomeTileTargetRef.Collection -> target.focusGameId
-                        is HomeTileTargetRef.Feature -> target.pickedGameId
-                        else -> null
-                    }
-                } + listOfNotNull(feature.continueGameId, feature.raSummary?.groundGameId) +
-                    libraryLinks.values.mapNotNull { it.coverGameId }
-            ).distinct()
-        )
-        val collections = libraryDelegate.resolveTileCollections(
-            shown.mapNotNull { (it.target as? HomeTileTargetRef.Collection)?.collectionId }.distinct()
-        )
-        val apps = libraryDelegate.resolveTileApps(
-            shown.mapNotNull { (it.target as? HomeTileTargetRef.App)?.packageName }.distinct()
-        )
-        val showcases = resolveTileShowcases(shown, libraryLinks, collections)
+    fun setHomeStarted(started: Boolean) {
+        homeStarted.value = started
+    }
+
+    private suspend fun publishHomeTiles(shown: List<com.nendo.argosy.domain.model.HomeTile>) {
+        val boot = HomeBootLog.claim("publish.first")
+        val pending = pendingHomeTileIds(resolvedTileTargets, shown)
+        _uiState.update { it.copy(pendingTileIds = pending) }
+        customGrid.setTiles(shown)
         mediaDelegate.selectTileItems(
             shown.mapNotNull { (it.target as? HomeTileTargetRef.Media)?.itemId }.distinct()
         )
-        customGrid.setTiles(shown)
-        customGrid.setRaTile(feature.raSummary.toGridStatus())
+        if (boot) {
+            HomeBootLog.mark("phase 1 written (${shown.size} tiles, ${pending.size} pending)")
+        }
+        val resolved = withContext(Dispatchers.Default) { resolveTileContent(shown, boot) }
+        customGrid.setRaTiles(raTileStatuses(resolved.feature.raSummaries))
+        customGrid.setLibraryStacks(resolved.stacks.stackGameCounts())
         val gradients = gradientExtractionDelegate.gradients.value
         _uiState.update {
             it.copy(
-                tileGames = games.mapValues { (_, game) -> game.applyGradient(gradients) },
-                tileCollections = collections,
-                tileApps = apps,
-                tileLibraryLinks = libraryLinks,
-                tileShowcases = showcases,
-                continueGameId = feature.continueGameId,
-                raTileSummary = feature.raSummary
+                tileGames = resolved.games.mapValues { (_, game) -> game.applyGradient(gradients) },
+                tileCollections = resolved.collections,
+                tileApps = resolved.apps,
+                tileLibraryLinks = resolved.libraryLinks,
+                tileStacks = resolved.stacks,
+                tileFolders = resolved.folders,
+                tileShowcases = resolved.showcases,
+                continueGameId = resolved.feature.continueGameId,
+                raTileSummaries = resolved.feature.raSummaries,
+                pendingTileIds = emptySet()
             )
         }
+        resolvedTileTargets = shown.associate { it.id to it.target }
+        if (boot) HomeBootLog.mark("phase 2 written")
         rememberPublishedTiles()
         resolveTilePlayback(shown)
-        ensureRandomPicks(shown, games)
+        ensureRandomPicks(shown, resolved.games)
+        if (resolved.feature.raSummaries.isNotEmpty()) refreshTileGamesAndFeatures()
     }
+
+    private suspend fun resolveTileContent(
+        shown: List<com.nendo.argosy.domain.model.HomeTile>,
+        boot: Boolean
+    ): ResolvedTileContent = coroutineScope {
+        val links = libraryLinkResolutions(boot)
+        val feature = async { HomeBootLog.timed("resolve features", boot) { featureTileContent(shown, refreshRa = false) } }
+        val libraryLinks = async {
+            HomeBootLog.timed("resolve library links", boot) { resolveLibraryLinks(shown, links) }
+        }
+        val stacks = async { HomeBootLog.timed("resolve stacks", boot) { resolveTileStacks(shown, links) } }
+        val folders = async { HomeBootLog.timed("resolve folders", boot) { resolveFolders(shown, links) } }
+        val collections = async {
+            HomeBootLog.timed("resolve collections", boot) {
+                libraryDelegate.resolveTileCollections(
+                    shown.mapNotNull { (it.target as? HomeTileTargetRef.Collection)?.collectionId }.distinct()
+                )
+            }
+        }
+        val apps = async {
+            HomeBootLog.timed("resolve apps", boot) {
+                libraryDelegate.resolveTileApps(
+                    shown.mapNotNull { (it.target as? HomeTileTargetRef.App)?.packageName }.distinct()
+                )
+            }
+        }
+        val directGameIds = (shown.mapNotNull { tileGameId(it.target) } + shown.flatMap { pictureGameIds(it.target) })
+            .distinct()
+        val directGames = async {
+            HomeBootLog.timed("resolve placed games", boot) { libraryDelegate.resolveTileGames(directGameIds) }
+        }
+        val showcases = async {
+            val linkUis = libraryLinks.await()
+            val collectionUis = collections.await()
+            val folderUis = folders.await()
+            HomeBootLog.timed("resolve showcases", boot) {
+                resolveTileShowcases(shown, linkUis, collectionUis, folderUis)
+            }
+        }
+        val stackPositions = _uiState.value.customGrid.libraryStackPositions
+        val features = feature.await()
+        val derivedGameIds = (
+            listOfNotNull(features.continueGameId) +
+                features.raSummaries.values.mapNotNull { it.groundGameId } +
+                libraryLinks.await().values.mapNotNull { it.coverGameId } +
+                collections.await().values.mapNotNull { it.coverGameId } +
+                stacks.await().flatMap { (tileId, ids) ->
+                    com.nendo.argosy.ui.components.libraryStackWindow(ids, stackPositions[tileId] ?: 0)
+                } +
+                folders.await().values.flatMap {
+                    it.gameIds.take(com.nendo.argosy.ui.theme.generated.ComponentDefaults.CustomGrid.folderMosaicCount)
+                }
+            ).distinct() - directGameIds.toSet()
+        val derivedGames = HomeBootLog.timed("resolve derived games", boot) {
+            libraryDelegate.resolveTileGames(derivedGameIds)
+        }
+        ResolvedTileContent(
+            feature = features,
+            libraryLinks = libraryLinks.await(),
+            stacks = stacks.await(),
+            folders = folders.await(),
+            collections = collections.await(),
+            apps = apps.await(),
+            games = directGames.await() + derivedGames,
+            showcases = showcases.await()
+        )
+    }
+
+    private fun libraryLinkResolutions(boot: Boolean = false) = LibraryLinkResolutions(
+        loadSeriesGameIds = { names ->
+            collectionRepository.observeGameIdsByTypeAndNames(CollectionType.SERIES, names.toList())
+                .first()
+                .toSet()
+        },
+        loadMatches = { filters, seriesGameIds ->
+            HomeBootLog.timed("library link match scan", boot) {
+                gameRepository.libraryLinkMatches(filters, seriesGameIds)
+            }
+        },
+        summarize = { matches, collapseSiblings ->
+            HomeBootLog.timed("library link summary (collapse=$collapseSiblings)", boot) {
+                gameRepository.summarizeLibraryLink(matches, collapseSiblings)
+            }
+        },
+        orderStack = { matches ->
+            HomeBootLog.timed("library link stack order", boot) { gameRepository.libraryLinkStack(matches) }
+        }
+    )
 
     private fun rememberPublishedTiles() {
         val state = _uiState.value
         firstFrameCache.tiles = HomeTilesSnapshot(
-            gridKind = state.customGridConfig.gridKind,
+            gridKind = state.customGrid.gridConfig.gridKind,
             tiles = state.customGrid.tiles,
-            raTile = state.customGrid.raTile,
+            raTiles = state.customGrid.raTiles,
             tileGames = state.tileGames,
             tileCollections = state.tileCollections,
             tileApps = state.tileApps,
             tileLibraryLinks = state.tileLibraryLinks,
+            tileStacks = state.tileStacks,
+            tileFolders = state.tileFolders,
             tileShowcases = state.tileShowcases,
             continueGameId = state.continueGameId,
-            raTileSummary = state.raTileSummary
+            raTileSummaries = state.raTileSummaries,
+            pendingTileIds = state.pendingTileIds
         )
     }
-
-    private fun shownTiles(
-        tiles: List<com.nendo.argosy.domain.model.HomeTile>
-    ): List<com.nendo.argosy.domain.model.HomeTile> =
-        if (tileMediaShown) tiles else tiles.filterNot { it.target is HomeTileTargetRef.Media }
 
     /**
      * What the continue and RetroAchievements tiles show, read fresh each time. Both move while
@@ -1284,37 +1492,38 @@ class HomeViewModel @Inject constructor(
      * add unlocks, and neither touches the stored tile list.
      */
     private suspend fun featureTileContent(
-        shown: List<com.nendo.argosy.domain.model.HomeTile>
+        shown: List<com.nendo.argosy.domain.model.HomeTile>,
+        refreshRa: Boolean
     ): FeatureTileContent {
         val features = shown.mapNotNull { it.target as? HomeTileTargetRef.Feature }
-        val raTile = features.firstOrNull { it.kind == FeatureTileKind.RA_SUMMARY }
         return FeatureTileContent(
             continueGameId = if (features.any { it.kind == FeatureTileKind.CONTINUE }) {
                 gameRepository.getRecentlyPlayed(1).firstOrNull()?.id
             } else {
                 null
             },
-            raSummary = raTile?.let { raTileContentRepository.load(it.pickedGameId) }
+            raSummaries = resolveRaTileSummaries(shown) { picks -> raTileContentRepository.loadAll(picks, refreshRa) }
         )
     }
 
     private fun refreshTileGamesAndFeatures() {
         viewModelScope.launch {
-            val feature = featureTileContent(shownTiles(storedTiles))
+            val feature = featureTileContent(_uiState.value.customGrid.tiles, refreshRa = true)
             val resolved = libraryDelegate.resolveTileGames(
                 (
                     _uiState.value.tileGames.keys +
-                        listOfNotNull(feature.continueGameId, feature.raSummary?.groundGameId)
+                        listOfNotNull(feature.continueGameId) +
+                        feature.raSummaries.values.mapNotNull { it.groundGameId }
                 ).distinct()
             )
             val gradients = gradientExtractionDelegate.gradients.value
-            customGrid.setRaTile(feature.raSummary.toGridStatus())
+            customGrid.setRaTiles(raTileStatuses(feature.raSummaries))
             _uiState.update {
                 it.copy(
                     tileGames = it.tileGames +
                         resolved.mapValues { (_, game) -> game.applyGradient(gradients) },
                     continueGameId = feature.continueGameId,
-                    raTileSummary = feature.raSummary
+                    raTileSummaries = feature.raSummaries
                 )
             }
         }
@@ -1340,7 +1549,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun resolveLibraryLinks(
-        tiles: List<com.nendo.argosy.domain.model.HomeTile>
+        tiles: List<com.nendo.argosy.domain.model.HomeTile>,
+        resolutions: LibraryLinkResolutions
     ): Map<Long, LibraryLinkTileUi> {
         val links = tiles.mapNotNull { tile ->
             val target = tile.target as? HomeTileTargetRef.Feature ?: return@mapNotNull null
@@ -1348,20 +1558,14 @@ class HomeViewModel @Inject constructor(
             tile.id to (target.libraryLink ?: com.nendo.argosy.domain.model.LibraryLinkFilters())
         }
         if (links.isEmpty()) return emptyMap()
-        val platformNames = libraryDelegate.platformOptionsForTiles()
-            .associate { it.id to it.shortLabel }
+        val platformNames = libraryDelegate.platformShortNamesByMember()
         return links.associate { (tileId, filters) ->
-            val seriesGameIds = filters.series.takeIf { it.isNotEmpty() }?.let { names ->
-                collectionRepository.observeGameIdsByTypeAndNames(CollectionType.SERIES, names.toList())
-                    .first()
-                    .toSet()
-            }
-            val summary = gameRepository.summarizeLibraryLink(filters, seriesGameIds)
+            val summary = resolutions.summary(filters)
             tileId to LibraryLinkTileUi(
                 gameCount = summary.gameCount,
                 coverGameId = summary.coverGameId,
                 gameIds = summary.gameIds,
-                platformNames = filters.platformIds.mapNotNull { platformNames[it] }.sorted(),
+                platformNames = filters.platformIds.mapNotNull { platformNames[it] }.distinct().sorted(),
                 genres = filters.genres.sorted(),
                 series = filters.series.sorted(),
                 source = filters.source,
@@ -1370,13 +1574,97 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private suspend fun resolveTileStacks(
+        tiles: List<com.nendo.argosy.domain.model.HomeTile>,
+        resolutions: LibraryLinkResolutions
+    ): Map<Long, List<Long>> = tiles.filterNot { it.isInFolder }.mapNotNull { tile ->
+        val ids = when (val source = tile.target.stackSource) {
+            is com.nendo.argosy.domain.model.TileStackSource.LibraryLink ->
+                resolutions.stack(source.filters)
+            is com.nendo.argosy.domain.model.TileStackSource.Collection ->
+                collectionRepository.getOrderedGameIdsInCollection(source.collectionId)
+            null -> return@mapNotNull null
+        }
+        tile.id to ids
+    }.toMap()
+
+    private suspend fun autoFolderGameIds(
+        rule: com.nendo.argosy.domain.model.LibraryLinkFilters,
+        resolutions: LibraryLinkResolutions
+    ): List<Long> = resolutions.summary(rule, collapseSiblings = true).gameIds
+
+    private suspend fun resolveAutoFolderGames(rule: com.nendo.argosy.domain.model.LibraryLinkFilters): List<Long> {
+        val ids = autoFolderGameIds(rule, libraryLinkResolutions())
+        resolveMissingTileGames(ids)
+        return ids
+    }
+
+    private suspend fun resolveMissingTileGames(ids: List<Long>) {
+        val known = _uiState.value.tileGames.keys
+        val missing = ids.filterNot { it in known }
+        if (missing.isEmpty()) return
+        val resolved = libraryDelegate.resolveTileGames(missing)
+        val gradients = gradientExtractionDelegate.gradients.value
+        _uiState.update { state ->
+            state.copy(tileGames = state.tileGames + resolved.mapValues { (_, game) -> game.applyGradient(gradients) })
+        }
+    }
+
+    private fun preloadEngagedStackCovers() {
+        val state = _uiState.value
+        val tileId = state.customGrid.engagedTileId ?: return
+        val ids = state.tileStacks[tileId] ?: return
+        val window = com.nendo.argosy.ui.components.libraryStackWindow(
+            ids,
+            state.customGrid.libraryStackPosition(tileId)
+        )
+        if (window.all { it in state.tileGames }) return
+        viewModelScope.launch { resolveMissingTileGames(window) }
+    }
+
+    private suspend fun resolveFolders(
+        tiles: List<com.nendo.argosy.domain.model.HomeTile>,
+        resolutions: LibraryLinkResolutions
+    ): Map<Long, FolderTileUi> = tiles.mapNotNull { tile ->
+        val folder = tile.target as? HomeTileTargetRef.Folder ?: return@mapNotNull null
+        if (tile.isInFolder) return@mapNotNull null
+        val rule = folder.rule
+        val ui = if (rule == null) {
+            val members = com.nendo.argosy.domain.model.folderMembers(tiles, tile.id)
+            FolderTileUi(memberCount = members.size, gameIds = members.mapNotNull { tileGameId(it.target) })
+        } else {
+            val ids = autoFolderGameIds(rule, resolutions)
+            FolderTileUi(memberCount = ids.size, gameIds = ids)
+        }
+        tile.id to ui
+    }.toMap()
+
+    private fun pictureGameIds(target: HomeTileTargetRef): List<Long> {
+        val sources = when (target) {
+            is HomeTileTargetRef.Image -> listOf(target.source)
+            is HomeTileTargetRef.Sticker -> listOf(target.source)
+            is HomeTileTargetRef.Folder -> target.appearance.pictureSources
+            else -> listOfNotNull(target.customCover)
+        }
+        return sources.mapNotNull { (it as? com.nendo.argosy.domain.model.TileImageSource.GameArt)?.gameId }
+    }
+
+    private fun tileGameId(target: HomeTileTargetRef): Long? = when (target) {
+        is HomeTileTargetRef.Game -> target.gameId
+        is HomeTileTargetRef.Collection -> target.focusGameId
+        is HomeTileTargetRef.Feature -> target.pickedGameId
+        else -> null
+    }
+
     private suspend fun resolveTileShowcases(
         tiles: List<com.nendo.argosy.domain.model.HomeTile>,
         links: Map<Long, LibraryLinkTileUi>,
-        collections: Map<Long, com.nendo.argosy.ui.components.TileCollectionUi>
+        collections: Map<Long, com.nendo.argosy.ui.components.TileCollectionUi>,
+        folders: Map<Long, FolderTileUi>
     ): Map<Long, com.nendo.argosy.ui.dualscreen.PresentationSlot.PlatformShowcase> =
         tiles.mapNotNull { tile ->
             val named = when (val target = tile.target) {
+                is HomeTileTargetRef.Folder -> folders[tile.id]?.let { target.name to it.gameIds }
                 is HomeTileTargetRef.Collection -> if (target.focusGameId != null) {
                     null
                 } else {
@@ -1461,7 +1749,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun persistLegacyLaneOrientation(portrait: Boolean) {
-        if (!_uiState.value.customGridConfig.lanesOnShortEdge) return
+        if (!_uiState.value.customGrid.gridConfig.lanesOnShortEdge) return
         viewModelScope.launch {
             val settings = preferencesRepository.userPreferences.first().homeLayout
             if (!settings.customGrid.lanesOnShortEdge) return@launch
@@ -1490,7 +1778,7 @@ class HomeViewModel @Inject constructor(
     private fun applyPageAudio() {
         val grid = _uiState.value.customGrid
         val pageOwns = _uiState.value.layoutKind == HomeLayoutKind.CUSTOM_GRID &&
-            grid.currentPageSettings.silencesGlobalAudio
+            grid.heardPageSettings.silencesGlobalAudio
         videoPreviewDelegate.setPageOwnsAudio(pageOwns)
     }
 
@@ -1512,11 +1800,76 @@ class HomeViewModel @Inject constructor(
     fun tileMenuActions(): List<com.nendo.argosy.ui.components.CustomTileMenuAction> =
         _uiState.value.customGrid.menuActions
 
-    override fun openTileMenu() = customGrid.openMenu(tileLaunchScreens())
+    override fun holdGridCell() {
+        if (_uiState.value.customGrid.isEditMode) return
+        disengageTile()
+        val screens = tileLaunchScreens()
+        if (screens.isEmpty()) {
+            enterEditMode(com.nendo.argosy.ui.components.EditorLevel.TILE)
+        } else {
+            customGrid.openMenu(screens)
+        }
+    }
+
+    override fun enterEditMode(level: com.nendo.argosy.ui.components.EditorLevel) {
+        if (!com.nendo.argosy.platform.PlatformFeatures.gridEditing) return
+        disengageTile()
+        releaseAppBar()
+        customGrid.editor.enter(level)
+    }
+
+    override fun exitEditMode() = customGrid.editor.exit()
+
+    override fun editorMove(direction: com.nendo.argosy.domain.model.GridDirection2D) =
+        customGrid.editor.move(direction)
+
+    override fun editorConfirm() = customGrid.editor.confirm()
+
+    override fun editorLongConfirm() = customGrid.editor.longConfirm()
+
+    override fun editorBack() = customGrid.editor.back()
+
+    override fun editorToggleStrip() = customGrid.editor.toggleStrip()
+
+    override fun editorStepLevel(delta: Int) = customGrid.editor.stepLevel(delta)
+
+    override fun editorStepWidth(delta: Int) = customGrid.editor.stepWidth(delta)
+
+    override fun editorStepHeight(delta: Int) = customGrid.editor.stepHeight(delta)
+
+    override fun editorCycleLook() = customGrid.editor.cycleLook()
+
+    fun setEditorLevel(level: com.nendo.argosy.ui.components.EditorLevel) = customGrid.editor.setLevel(level)
+
+    fun focusEditorCard(index: Int) = customGrid.editor.focusCard(index)
+
+    fun stepEditorCard(index: Int, delta: Int) {
+        customGrid.editor.stepCard(index, delta)
+    }
+
+    fun activateEditorCard(index: Int) {
+        customGrid.editor.activateCard(index)
+    }
+
+    fun slideEditorCard(value: Int) = customGrid.editor.slideTo(value)
+
+    fun focusEditorThumb(index: Int) = customGrid.editor.focusThumb(index)
+
+    fun activateEditorThumb(index: Int) {
+        customGrid.editor.activateThumb(index)
+    }
+
+    fun confirmEditorDestructive(id: com.nendo.argosy.ui.components.EditorCardId) =
+        customGrid.editor.confirmDestructive(id)
+
+    fun editorHoldStarted(id: com.nendo.argosy.ui.components.EditorCardId, atMs: Long) =
+        gridEditorChrome.holdStarted(id, atMs)
+
+    fun editorHoldEnded() = gridEditorChrome.holdEnded()
 
     private fun tileLaunchScreens(): List<com.nendo.argosy.ui.components.AppMenuRow.OpenOnScreen> {
         val state = _uiState.value
-        if (state.customGrid.isEditing) return emptyList()
+        if (state.customGrid.isEditMode) return emptyList()
         val launchable = when (val target = state.customGrid.focusedTile?.target) {
             is HomeTileTargetRef.App -> true
             is HomeTileTargetRef.Game -> state.tileGames[target.gameId]?.isDownloaded == true
@@ -1550,14 +1903,12 @@ class HomeViewModel @Inject constructor(
 
     override fun confirmAddPage() = customGrid.confirmAddPage()
 
-    fun deleteCustomGridPage() = customGrid.deleteCurrentPage()
-
     /**
      * Remembers a page that holds nothing, when the layout is set to keep blank pages. Pages are
      * otherwise implied by the tiles on them, so an empty one has nowhere to live but the config.
      */
     private fun persistCustomGridPageCount(count: Int) {
-        val config = _uiState.value.customGridConfig
+        val config = _uiState.value.customGrid.gridConfig
         if (!config.persistBlankPages || count <= config.pageCount) return
         viewModelScope.launch {
             val settings = preferencesRepository.userPreferences.first().homeLayout
@@ -1572,7 +1923,7 @@ class HomeViewModel @Inject constructor(
      * just removed, and the next preferences emission puts it straight back.
      */
     private fun persistCustomGridPageRemoval(count: Int) {
-        val config = _uiState.value.customGridConfig
+        val config = _uiState.value.customGrid.gridConfig
         if (config.pageCount <= count) return
         viewModelScope.launch {
             val settings = preferencesRepository.userPreferences.first().homeLayout
@@ -1588,27 +1939,23 @@ class HomeViewModel @Inject constructor(
      */
     override fun openTilePicker() = customGrid.openPicker()
 
-    override fun closeTilePicker() = customGrid.closePicker()
+    val gridPickers: com.nendo.argosy.ui.home.grid.GridPickerController
+        get() = customGrid.pickers
 
-    override fun backOutOfPickerLibrary(): Boolean = customGrid.backOutOfPickerLibrary()
+    override fun openFolder(tile: com.nendo.argosy.domain.model.HomeTile) = customGrid.openFolder(tile)
 
-    fun setTilePickerQuery(query: String) = customGrid.setPickerQuery(query)
+    override fun closeFolder(): Boolean = customGrid.closeFolder()
 
-    override fun toggleTilePickerSearch() = customGrid.togglePickerSearch()
+    override fun moveFolderFocus(direction: com.nendo.argosy.domain.model.GridDirection2D): Boolean =
+        customGrid.moveFolderFocus(direction)
 
-    override fun moveTilePickerFocus(delta: Int) = customGrid.movePickerFocus(delta)
+    override fun removeFocusedFolderMember(): Boolean = customGrid.removeFocusedFolderMember()
 
-    override fun confirmTilePickerSelection() = customGrid.confirmPickerSelection()
+    fun focusFolderMember(index: Int) = customGrid.focusFolderMember(index)
 
-    fun selectTilePickerEntry(entry: com.nendo.argosy.ui.components.TilePickerEntry) =
-        customGrid.selectPickerEntry(entry)
+    fun submitFolderName(name: String) = customGrid.submitFolderName(name)
 
-    override fun cycleTilePickerCategory(delta: Int) = customGrid.cyclePickerCategory(delta)
-
-    override fun jumpTilePickerLetter(forward: Boolean) = customGrid.jumpPickerLetter(forward)
-
-    fun setTilePickerCategory(category: com.nendo.argosy.ui.components.TilePickerCategory) =
-        customGrid.setPickerCategory(category)
+    fun cancelFolderNaming() = customGrid.cancelFolderNaming()
 
     override fun moveMediaTileSetupFocus(delta: Int) = customGrid.moveMediaSetupFocus(delta)
 
@@ -1627,16 +1974,6 @@ class HomeViewModel @Inject constructor(
         customGrid.backFromMediaSetup()
     }
 
-    override fun moveFeatureTileSetupFocus(delta: Int) = customGrid.moveFeatureSetupFocus(delta)
-
-    override fun confirmFeatureTileSetup() = customGrid.confirmFeatureSetup()
-
-    fun confirmFeatureTileSetupAt(index: Int) = customGrid.confirmFeatureSetup(index)
-
-    override fun backFromFeatureTileSetup() {
-        customGrid.backFromFeatureSetup()
-    }
-
     override fun confirmMediaTileNotice() = customGrid.confirmMediaTileNotice()
 
     override fun dismissMediaTileNotice() = customGrid.dismissMediaTileNotice()
@@ -1645,7 +1982,38 @@ class HomeViewModel @Inject constructor(
 
     fun closeTileFileBrowser() = customGrid.closeFileBrowser()
 
-    fun placeLocalVideoTile(path: String) = customGrid.placeLocalVideo(path)
+    fun placeLocalVideoTile(path: String) {
+        if (path.isBlank()) {
+            customGrid.placeLocalVideo(path)
+            return
+        }
+        viewModelScope.launch {
+            val check = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                com.nendo.argosy.core.media.MediaFileProbe.check(path)
+            }
+            when (check) {
+                com.nendo.argosy.core.media.MediaFileCheck.UNREADABLE ->
+                    notificationManager.showError(NotificationText.Res(R.string.home_tile_file_unreadable))
+                com.nendo.argosy.core.media.MediaFileCheck.UNSUPPORTED_VIDEO ->
+                    notificationManager.showError(NotificationText.Res(R.string.home_tile_file_unsupported_video))
+                com.nendo.argosy.core.media.MediaFileCheck.USABLE -> {
+                    customGrid.placeLocalVideo(path)
+                    noteStillVideo(path)
+                }
+            }
+        }
+    }
+
+    private suspend fun noteStillVideo(path: String) {
+        if (!com.nendo.argosy.core.media.VideoFileTypes.isVideoContainer(path)) return
+        val reduceAnimations = preferencesRepository.preferences.first().reduceAnimations
+        val animatorsEnabled = com.nendo.argosy.platform.PlatformValueAnimator.areAnimatorsEnabled()
+        if (!com.nendo.argosy.domain.model.isReducedMotion(reduceAnimations, animatorsEnabled)) return
+        notificationManager.show(
+            title = NotificationText.Res(R.string.home_tile_file_video_still),
+            duration = com.nendo.argosy.core.notification.NotificationDuration.LONG
+        )
+    }
 
     /**
      * Activates a tile that is not a game. An app launches through the same intent path the apps
@@ -1818,26 +2186,65 @@ class HomeViewModel @Inject constructor(
 
     override fun engageFocusedTile(): Boolean {
         val engaged = customGrid.engageFocusedTile()
-        if (engaged) videoPreviewDelegate.holdForTileAudio()
-        return engaged
+        if (!engaged) return false
+        if (_uiState.value.customGrid.engagedLibraryStack) {
+            preloadEngagedStackCovers()
+        } else {
+            videoPreviewDelegate.holdForTileAudio()
+        }
+        return true
     }
 
     override fun disengageTile(): Boolean {
+        val wasStack = _uiState.value.customGrid.engagedLibraryStack
         flushPlaybackPositions()
         val released = customGrid.disengageTile()
-        if (released) videoPreviewDelegate.releaseTileAudio()
+        if (released && !wasStack) videoPreviewDelegate.releaseTileAudio()
         return released
+    }
+
+    override fun stepLibraryStack(delta: Int): Boolean {
+        val moved = customGrid.stepLibraryStack(delta)
+        if (moved) preloadEngagedStackCovers()
+        return moved
+    }
+
+    override fun jumpLibraryStack(delta: Int): Boolean {
+        val moved = customGrid.jumpLibraryStack(delta)
+        if (moved) preloadEngagedStackCovers()
+        return moved
+    }
+
+    /**
+     * Brings a tapped card of the engaged stack to the top. False when nothing moved, which is a
+     * tap on the card already there.
+     */
+    fun moveLibraryStackTo(index: Int): Boolean {
+        val moved = customGrid.moveLibraryStackTo(index)
+        if (moved) preloadEngagedStackCovers()
+        return moved
     }
 
     override fun toggleEngagedPlayback() = customGrid.toggleEngagedPlayback()
 
     override fun seekEngagedTile(forward: Boolean) = customGrid.seekEngagedTile(forward)
 
-    override fun stepEngagedTile(delta: Int): Boolean = customGrid.stepEngaged(delta)
+    override fun openGameAchievements(target: com.nendo.argosy.ui.common.RaAchievementTarget) {
+        viewModelScope.launch {
+            _events.emit(HomeEvent.OpenGameAchievements(target.gameId, target.achievementRaId))
+        }
+    }
 
-    override fun browseFocusedRaTile(): Boolean = customGrid.browseFocusedRaTile()
-
-    override fun engageRaTileAt(index: Int): Boolean = customGrid.engageRaTileAt(index)
+    /**
+     * A tap on the [index]th badge of the RetroAchievements tile [tileId]: opens that badge's game on
+     * its achievement list, focused on that badge. Does nothing in edit mode.
+     */
+    fun openRaTileBadge(tileId: Long, index: Int) {
+        val state = _uiState.value
+        if (state.customGrid.isEditMode) return
+        val target = state.raTileSummaries[tileId]?.badgeTarget(index) ?: return
+        openGameAchievements(target)
+    }
 
     override fun openRaSignIn() {
         viewModelScope.launch {
@@ -1892,37 +2299,11 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    override fun enterTileMoveMode() = customGrid.enterMoveMode()
+    fun commitTileEdit() = customGrid.commitEdit()
 
-    override fun exitTileMoveMode() = customGrid.commitEdit()
-
-    override fun commitTileEdit() = customGrid.commitEdit()
-
-    override fun cancelTileEdit() = customGrid.cancelEdit()
-
-    override fun toggleTileEditMode() = customGrid.toggleEditMode()
+    fun toggleTileEditMode() = customGrid.toggleEditMode()
 
     override fun advanceFocusGame() = customGrid.advanceFocusGame()
-
-    override fun movePageChooserFocus(delta: Int) = customGrid.movePageChooserFocus(delta)
-
-    override fun confirmPageChooser() = customGrid.confirmPageChooser()
-
-    override fun backOutOfPageChooser() {
-        customGrid.backOutOfPageChooser()
-    }
-
-    fun setPageChooserQuery(query: String) = customGrid.setPageChooserQuery(query)
-
-    fun closePageChooser() = customGrid.closePageChooser()
-
-    override fun moveFocusedTile(
-        direction: com.nendo.argosy.domain.model.GridDirection2D
-    ): Boolean = customGrid.moveFocusedTile(direction)
-
-    override fun resizeFocusedTile(
-        direction: com.nendo.argosy.domain.model.GridDirection2D
-    ): Boolean = customGrid.resizeFocusedTile(direction)
 
     override fun moveGridFocus(direction: GridDirection): AutoGridMove {
         val state = _uiState.value
@@ -2010,15 +2391,43 @@ class HomeViewModel @Inject constructor(
     override fun activateExactGame(game: HomeGameUi) = activate(game, exactRow = true)
 
     fun activateFocusedGame(game: HomeGameUi) =
-        activate(game, exactRow = _uiState.value.layoutKind == HomeLayoutKind.CUSTOM_GRID)
+        activate(game, exactRow = activatesExactGame(_uiState.value.layoutKind))
 
-    private fun activate(game: HomeGameUi, exactRow: Boolean) {
+    fun downloadFocusedGame(game: HomeGameUi) =
+        activate(game, exactRow = activatesExactGame(_uiState.value.layoutKind), allowStream = false)
+
+    private fun activatesExactGame(kind: HomeLayoutKind): Boolean = when (kind) {
+        HomeLayoutKind.CUSTOM_GRID -> true
+        HomeLayoutKind.CAROUSEL, HomeLayoutKind.AUTO_GRID, HomeLayoutKind.COLUMNS -> false
+    }
+
+    override fun moveColumn(delta: Int): Boolean = columnsDelegate.move(delta).also { moved ->
+        if (moved) prefetchAchievementsDebounced()
+    }
+
+    override fun stepColumnGame(delta: Int): Boolean = columnsDelegate.step(delta).also { moved ->
+        if (moved) prefetchAchievementsDebounced()
+    }
+
+    override fun jumpColumnRun(direction: Int): Boolean = columnsDelegate.jumpRun(direction).also { moved ->
+        if (moved) prefetchAchievementsDebounced()
+    }
+
+    override fun resetColumnsFocus(): Boolean = columnsDelegate.reset()
+
+    fun setColumnSlotCount(slots: Int) = columnsDelegate.setSlotCount(slots)
+
+    private fun activate(game: HomeGameUi, exactRow: Boolean, allowStream: Boolean = true) {
         val indicator = downloadIndicators.value[game.id] ?: GameDownloadIndicator.NONE
-        when (homeGameActivation(game, indicator, exactRow)) {
+        val leads = allowStream &&
+            streamLauncher.leadsWithStream(game.platformSlug, game.isRommGame, game.isOnDevice(indicator))
+        when (homeGameActivation(game, indicator, exactRow, leads)) {
             HomeGameActivation.INSTALL -> installApk(game.id)
             HomeGameActivation.LAUNCH -> launchGame(game.id)
             HomeGameActivation.RESUME_DOWNLOAD -> resumeDownload(game.id)
+            HomeGameActivation.IN_PROGRESS -> Unit
             HomeGameActivation.STEAM_LINK_LAUNCHER -> linkSteamLauncher(game.id)
+            HomeGameActivation.STREAM -> streamLauncher.open(game.id)
             HomeGameActivation.DOWNLOAD_EXACT -> downloadDelegate.queueDownload(viewModelScope, game.id)
             HomeGameActivation.DOWNLOAD_WITH_CHOICE -> queueDownload(game.id)
         }
@@ -2027,6 +2436,7 @@ class HomeViewModel @Inject constructor(
     override fun launchGame(gameId: Long, channelName: String?) {
         videoPreviewDelegate.deactivateVideoPreview()
         saveCurrentState()
+        launchingGameId = gameId
         gameLaunchDelegate.launchGame(
             scope = viewModelScope,
             gameId = gameId,
@@ -2040,6 +2450,7 @@ class HomeViewModel @Inject constructor(
         videoPreviewDelegate.deactivateVideoPreview()
         saveCurrentState()
         rememberGameScreen(gameId, displayId)
+        launchingGameId = gameId
         gameLaunchDelegate.launchGame(
             scope = viewModelScope,
             gameId = gameId,
@@ -2049,7 +2460,18 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun showLaunchFailed() {
+        launchingGameId = null
         notificationManager.showError(NotificationText.Res(R.string.notif_gamelaunch_launch_failed))
+    }
+
+    /**
+     * Called when Home's activity stops. True when a game launched from Home is what covered it,
+     * which arms the return moment for the next resume.
+     */
+    fun onHomeStopped(): Boolean {
+        returningGameId = launchingGameId
+        launchingGameId = null
+        return returningGameId != null
     }
 
     private fun rememberGameScreen(gameId: Long, displayId: Int) {
@@ -2102,6 +2524,17 @@ class HomeViewModel @Inject constructor(
         gameMenuDelegate.refreshAndroidGameData(viewModelScope, gameId) { refreshCurrentRowInternal() }
     }
 
+    fun removeOriginal(gameId: Long) {
+        gameConfirm.requestRemoveOriginal(gameId) {
+            viewModelScope.launch {
+                if (gameActions.removeOriginal(gameId)) {
+                    libraryDelegate.invalidateRecentGamesCache()
+                    refreshCurrentRowInternal()
+                }
+            }
+        }
+    }
+
     fun deleteLocalFile(gameId: Long) {
         gameConfirm.requestDelete(gameId) { withSoundtrack ->
             downloadDelegate.deleteLocalFile(viewModelScope, gameId, withSoundtrack) {
@@ -2130,14 +2563,30 @@ class HomeViewModel @Inject constructor(
     override fun toggleGameMenu() {
         if (gameMenuDelegate.state.value.showGameMenu) {
             gameMenuOpenJob?.cancel()
-            _uiState.update { it.copy(gameMenuDisplays = emptyList()) }
+            _uiState.update {
+                it.copy(
+                    gameMenuDisplays = emptyList(),
+                    gameMenuRunning = null,
+                    gameMenuMoveTargets = emptyList(),
+                    gameMenuStream = null
+                )
+            }
             gameMenuDelegate.toggleGameMenu()
             return
         }
         if (gameMenuOpenJob?.isActive == true) return
-        val gameId = _uiState.value.focusedGame?.id
+        val focused = _uiState.value.focusedGame
+        val gameId = focused?.id
+        val stream = focused
+            ?.takeIf { it.isRommGame && !it.isDownloaded && !it.needsInstall }
+            ?.let { game ->
+                val indicator = downloadIndicators.value[game.id] ?: GameDownloadIndicator.NONE
+                streamLauncher.offerFor(game.id, game.platformSlug, game.isOnDevice(indicator))
+            }
         gameMenuOpenJob = viewModelScope.launch {
             val hasChoice = gameId != null && siblingChoice.hasChoice(gameId)
+            val running = gameId?.let { runningGameMenu.markFor(it) }
+            val moveTargets = runningGameMenu.moveTargets(running)
             if (_uiState.value.focusedGame?.id != gameId) return@launch
             val displays = DualScreenManagerHolder.instance
                 ?.focusableDisplays()
@@ -2145,7 +2594,15 @@ class HomeViewModel @Inject constructor(
                     com.nendo.argosy.ui.components.AppLaunchTarget(screen.displayId, screen.number)
                 }
                 .orEmpty()
-            _uiState.update { it.copy(gameMenuDisplays = displays, gameMenuHasSiblingGroup = hasChoice) }
+            _uiState.update {
+                it.copy(
+                    gameMenuDisplays = displays,
+                    gameMenuHasSiblingGroup = hasChoice,
+                    gameMenuStream = stream,
+                    gameMenuRunning = running,
+                    gameMenuMoveTargets = moveTargets
+                )
+            }
             gameMenuDelegate.toggleGameMenu()
         }
     }
@@ -2153,18 +2610,33 @@ class HomeViewModel @Inject constructor(
     override fun moveGameMenuFocus(delta: Int) {
         val state = _uiState.value
         val isPlatformRow = state.currentRow is HomeRow.Platform
-        val extraRows = if (state.gameMenuDisplays.size > 1 && state.focusedGame?.isDownloaded == true) {
-            state.gameMenuDisplays.size
-        } else {
-            0
-        }
         gameMenuDelegate.moveGameMenuFocus(
             delta,
             state.focusedGame,
             isPlatformRow,
-            extraRows,
-            state.gameMenuHasSiblingGroup
+            state.gameMenuRunningRows(),
+            state.gameMenuHasSiblingGroup,
+            state.gameMenuStream != null,
+            serverConfigured = state.serverState.isConfigured
         )
+    }
+
+    private fun HomeUiState.gameMenuRunningRows(): GameMenuRunningRows = GameMenuRunningRows(
+        playDisplays = gameMenuDisplays.map { it.displayId },
+        moveTargets = gameMenuMoveTargets.takeIf { gameMenuRunning != null }.orEmpty(),
+        closesGame = gameMenuRunning != null
+    )
+
+    fun requestCloseRunningGame() {
+        val state = _uiState.value
+        runningGameMenu.requestClose(state.gameMenuRunning, state.focusedGame?.title)
+    }
+
+    fun moveRunningGame(target: com.nendo.argosy.ui.screens.running.RunningMoveTarget) {
+        val state = _uiState.value
+        val running = state.gameMenuRunning ?: return
+        val title = state.focusedGame?.title ?: return
+        runningGameMenu.moveTo(viewModelScope, running, target, title)
     }
 
     fun openActiveVariant(gameId: Long) {
@@ -2189,10 +2661,29 @@ class HomeViewModel @Inject constructor(
             state.gameMenuFocusIndex,
             game,
             isPlatformRow,
-            state.gameMenuDisplays.map { it.displayId },
-            state.gameMenuHasSiblingGroup
+            state.gameMenuRunningRows(),
+            state.gameMenuHasSiblingGroup,
+            state.gameMenuStream != null,
+            state.gameMenuStream?.leads == true,
+            serverConfigured = state.serverState.isConfigured
         )
         when (action) {
+            is GameMenuAction.Stream -> {
+                toggleGameMenu()
+                streamLauncher.open(action.gameId)
+            }
+            is GameMenuAction.Download -> {
+                toggleGameMenu()
+                downloadFocusedGame(game)
+            }
+            is GameMenuAction.MoveToDisplay -> {
+                moveRunningGame(action.target)
+                toggleGameMenu()
+            }
+            is GameMenuAction.CloseGame -> {
+                requestCloseRunningGame()
+                toggleGameMenu()
+            }
             is GameMenuAction.Play -> {
                 toggleGameMenu()
                 activateFocusedGame(game)
@@ -2219,12 +2710,17 @@ class HomeViewModel @Inject constructor(
                 else refreshGameData(action.gameId)
             }
             is GameMenuAction.ResyncPlatform -> {
+                if (state.serverState != com.nendo.argosy.data.remote.romm.ServerState.ONLINE) return
                 toggleGameMenu()
                 syncPlatform(action.platformId, action.platformName)
             }
             is GameMenuAction.Delete -> {
                 toggleGameMenu()
                 deleteLocalFile(action.gameId)
+            }
+            is GameMenuAction.RemoveOriginal -> {
+                toggleGameMenu()
+                removeOriginal(action.gameId)
             }
             is GameMenuAction.RemoveFromHome -> {
                 toggleGameMenu()
@@ -2317,13 +2813,19 @@ class HomeViewModel @Inject constructor(
     // --- Public API: Disc Picker ---
 
     fun selectDisc(discPath: String) = gameLaunchDelegate.selectDisc(viewModelScope, discPath)
-    fun dismissDiscPicker() = gameLaunchDelegate.dismissDiscPicker()
+    fun dismissDiscPicker() {
+        launchingGameId = null
+        gameLaunchDelegate.dismissDiscPicker()
+    }
     val menuWrapMode get() = preferencesRepository.menuWrapMode
 
     fun setDiscPickerFocusIndex(index: Int) { _uiState.update { it.copy(discPickerFocusIndex = index) } }
 
     fun selectMemcard(cardPath: String) = gameLaunchDelegate.selectMemcard(viewModelScope, cardPath)
-    fun dismissMemcardPicker() = gameLaunchDelegate.dismissMemcardPicker()
+    fun dismissMemcardPicker() {
+        launchingGameId = null
+        gameLaunchDelegate.dismissMemcardPicker()
+    }
     fun setMemcardPickerFocusIndex(index: Int) { _uiState.update { it.copy(memcardPickerFocusIndex = index) } }
 
     // --- Public API: Sync & Changelog ---
@@ -2334,11 +2836,26 @@ class HomeViewModel @Inject constructor(
 
     // --- Public API: Video Preview ---
 
-    fun startVideoPreviewLoading(videoId: String) = videoPreviewDelegate.startVideoPreviewLoading(videoId)
+    fun videoClipFor(game: HomeGameUi): com.nendo.argosy.ui.components.GameVideoClip? =
+        com.nendo.argosy.ui.components.gameVideoClip(
+            romMRepository.buildResourceUrlPublic(game.videoNormalizedPath),
+            game.youtubeVideoId
+        )
+    fun startVideoPreviewLoading(gameId: Long, clip: com.nendo.argosy.ui.components.GameVideoClip) =
+        videoPreviewDelegate.startVideoPreviewLoading(gameId, clip)
     fun activateVideoPreview(videoId: String, blocked: Boolean, isResumed: Boolean) =
         videoPreviewDelegate.activateVideoPreview(videoId, blocked, isResumed)
+    fun beginVideoTakeover(videoId: String) = videoPreviewDelegate.beginTakeover(videoId)
+    fun showVideoTakeoverInfo(videoId: String) = videoPreviewDelegate.showTakeoverInfo(videoId)
+    fun finishVideoTakeoverRestore() = videoPreviewDelegate.finishTakeoverRestore()
+    override fun restoreVideoTakeover(): Boolean = videoPreviewDelegate.restoreTakeover()
     fun cancelVideoPreviewLoading() = videoPreviewDelegate.cancelVideoPreviewLoading()
     fun deactivateVideoPreview() = videoPreviewDelegate.deactivateVideoPreview()
+
+    private fun publishHomeVideo(preview: com.nendo.argosy.ui.screens.home.delegates.VideoPreviewState) {
+        val gameId = preview.gameId?.takeIf { _uiState.value.layoutKind == HomeLayoutKind.COLUMNS }
+        DualScreenManagerHolder.instance?.setHomeVideoGameId(gameId)
+    }
 
     // --- Public API: Library ---
 
@@ -2361,10 +2878,12 @@ class HomeViewModel @Inject constructor(
     // --- Public API: Lifecycle ---
 
     fun onResume() {
+        val returnedGameId = returningGameId
+        returningGameId = null
         libraryDelegate.invalidateRecentGamesCache()
         refreshTileGamesAndFeatures()
         mediaDelegate.refresh(viewModelScope)
-        viewModelScope.launch { refreshCurrentRowInternal() }
+        viewModelScope.launch { refreshCurrentRowInternal(anchorGameId = returnedGameId) }
         syncDelegate.refreshFavoritesIfConnected(viewModelScope) {
             libraryDelegate.loadFavorites()
         }
@@ -2384,7 +2903,7 @@ class HomeViewModel @Inject constructor(
         onDrawerToggle: () -> Unit,
         onScrollOverflow: ((Int) -> Boolean)? = null,
         dockIsRtl: Boolean = false
-    ): InputHandler = HomeInputHandler(
+    ): HomeInputHandler = HomeInputHandler(
         actions = this,
         isDefaultView = isDefaultView,
         onGameSelect = onGameSelect,
@@ -2447,6 +2966,17 @@ class HomeViewModel @Inject constructor(
         }
     }
 }
+
+private data class ResolvedTileContent(
+    val feature: FeatureTileContent,
+    val libraryLinks: Map<Long, LibraryLinkTileUi>,
+    val stacks: Map<Long, List<Long>>,
+    val folders: Map<Long, FolderTileUi>,
+    val collections: Map<Long, com.nendo.argosy.ui.components.TileCollectionUi>,
+    val apps: Map<String, String>,
+    val games: Map<Long, HomeGameUi>,
+    val showcases: Map<Long, com.nendo.argosy.ui.dualscreen.PresentationSlot.PlatformShowcase>
+)
 
 private fun HomeUiState.clampedToCompletePlatformRow(complete: Boolean): HomeUiState {
     if (!complete || currentRow !is HomeRow.Platform || isPlatformRowLoading) return this

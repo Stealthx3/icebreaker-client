@@ -31,6 +31,7 @@ import com.nendo.argosy.ui.components.recap.LaunchRecapCursor
 interface LaunchProgressEntryPoint {
     fun launchProgressTracker(): LaunchProgressTracker
     fun launchRecapCursor(): LaunchRecapCursor
+    fun launchHeroOrigins(): com.nendo.argosy.ui.components.launch.LaunchHeroOrigins
 }
 
 expect fun launchProgressEntryPoint(context: PlatformContext): LaunchProgressEntryPoint

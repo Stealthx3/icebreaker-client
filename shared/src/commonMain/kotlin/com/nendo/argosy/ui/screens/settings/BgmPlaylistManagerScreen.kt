@@ -37,9 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.nendo.argosy.res.pluralStringResource
@@ -49,6 +47,8 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.InputButton
+import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.components.dragReorderContainer
 import com.nendo.argosy.ui.components.dragReorderItem
 import com.nendo.argosy.ui.components.liftedReorderHints
@@ -164,6 +164,7 @@ fun BgmPlaylistManagerScreen(
         onDrop = { viewModel.drop() }
     )
 
+    val reduced = reducedMotion()
     LaunchedEffect(uiState.focusedIndex, uiState.folderSources.size, uiState.entries.size) {
         if (dragState.draggingKey != null) return@LaunchedEffect
         if (uiState.isEmpty || uiState.focusedIndex !in 0 until uiState.focusCount) return@LaunchedEffect
@@ -173,13 +174,7 @@ fun BgmPlaylistManagerScreen(
             uiState.focusedIndex < sourceCount -> 1 + uiState.focusedIndex
             else -> 2 + sourceCount + (uiState.focusedIndex - sourceCount)
         }
-        val viewportHeight = listState.layoutInfo.viewportEndOffset
-        val visibleItems = listState.layoutInfo.visibleItemsInfo
-        val avgItemHeight = if (visibleItems.isNotEmpty()) {
-            visibleItems.sumOf { it.size } / visibleItems.size
-        } else 64
-        val targetOffset = (viewportHeight / 2) - (avgItemHeight / 2)
-        listState.animateScrollToItem(lazyIndex, -targetOffset)
+        listState.animateScrollToItemCentered(lazyIndex, reduced)
     }
 
     Box(
@@ -337,14 +332,14 @@ private fun BgmPlaylistHeader(
             Icon(
                 Icons.Default.Add,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = LocalArgosyTheme.current.accentInk,
                 modifier = Modifier.size(Dimens.iconSm)
             )
             Spacer(modifier = Modifier.width(Dimens.spacingXs))
             Text(
                 text = stringResource(R.string.settings_shell_bgm_add_label),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalArgosyTheme.current.accentInk
             )
         }
     }
@@ -355,7 +350,7 @@ private fun BgmPlaylistGroupHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalArgosyTheme.current.accentInk,
         modifier = Modifier.padding(horizontal = Dimens.spacingSm, vertical = Dimens.spacingXs)
     )
 }
@@ -368,7 +363,7 @@ private fun BgmFolderSourceRow(
     onRemove: () -> Unit
 ) {
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val focusedContentColor = lerp(focusAccent, Color.White, 0.45f)
+    val focusedContentColor = LocalArgosyTheme.current.focusLabel
     val warningColor = LocalLauncherTheme.current.semanticColors.warning
 
     Row(
@@ -448,7 +443,7 @@ private fun BgmPlaylistEntryRow(
     onSetEnabled: (Boolean) -> Unit
 ) {
     val focusAccent = LocalArgosyTheme.current.focusAccent
-    val focusedContentColor = lerp(focusAccent, Color.White, 0.45f)
+    val focusedContentColor = LocalArgosyTheme.current.focusLabel
     val warningColor = LocalLauncherTheme.current.semanticColors.warning
     val disabledAlpha = 0.38f
     val contentAlpha = if (row.enabled) 1f else disabledAlpha
@@ -486,7 +481,7 @@ private fun BgmPlaylistEntryRow(
                     Icon(
                         Icons.Default.DragHandle,
                         contentDescription = stringResource(R.string.settings_shell_bgm_moving_desc),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = LocalArgosyTheme.current.accentInk,
                         modifier = Modifier.size(Dimens.iconMd)
                     )
                 }

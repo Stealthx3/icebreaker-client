@@ -1,6 +1,6 @@
 package com.nendo.argosy.data.netplay.external
 
-import com.nendo.argosy.platform.PlatformApplication as Application
+import android.app.Application
 import com.nendo.argosy.platform.applicationContext
 import com.nendo.argosy.platform.cacheDir
 import com.nendo.argosy.platform.contentResolver
@@ -51,7 +51,7 @@ class ExternalNetplayDetector @Inject constructor(
     val current: StateFlow<ExternalNetplay?> = _current.asStateFlow()
 
     init {
-        observeSessions()
+        if (!com.nendo.argosy.libretro.slot.GameSlots.isSlotProcess) observeSessions()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

@@ -23,6 +23,7 @@ import com.nendo.argosy.ui.screens.settings.components.SettingsRowTapArea
 import com.nendo.argosy.ui.screens.settings.components.settingsRowItems
 import com.nendo.argosy.ui.screens.settings.menu.SettingsLayout
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 
 /**
  * Which libretro settings a screen renders. [VIDEO] is every group except saving; [SAVES] is
@@ -38,13 +39,15 @@ data class LibretroVisibilityState(
     val scope: LibretroSettingsScope = LibretroSettingsScope.VIDEO
 )
 
+internal fun isLibretroSettingShown(item: LibretroSettingDef, state: LibretroVisibilityState): Boolean {
+    val inScope = (item.section == SAVING_SECTION) == (state.scope == LibretroSettingsScope.SAVES)
+    return inScope && PlatformWeightRegistry.isSettingVisible(item, state.platformSlug, state.canEnableBFI)
+}
+
 private val libretroSettingsLayout = SettingsLayout<LibretroSettingDef, LibretroVisibilityState>(
     allItems = LibretroSettingDef.ALL,
     isFocusable = { true },
-    visibleWhen = { item, state ->
-        val inScope = (item.section == SAVING_SECTION) == (state.scope == LibretroSettingsScope.SAVES)
-        inScope && PlatformWeightRegistry.isSettingVisible(item, state.platformSlug, state.canEnableBFI)
-    },
+    visibleWhen = { item, state -> isLibretroSettingShown(item, state) },
     sectionOf = { it.section }
 )
 
@@ -221,7 +224,7 @@ private fun LibretroSectionHeader(text: String, isFirst: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalArgosyTheme.current.accentInk,
         modifier = Modifier.padding(
             start = Dimens.spacingSm,
             top = Dimens.spacingXs,

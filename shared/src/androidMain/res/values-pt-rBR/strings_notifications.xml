@@ -55,6 +55,10 @@
     <!-- Title when a single platform's migration stopped on an error. %1$s is the platform
          display name; the reason follows as the subtitle. -->
     <string name="notif_storage_migrate_platform_failed_title">Falha na migração de %1$s</string>
+    <string name="notif_storage_folder_names_busy">Conclua ou cancele os downloads antes de renomear as pastas de plataforma</string>
+    <string name="notif_storage_folder_names_done">Pastas de plataforma renomeadas</string>
+    <string name="notif_storage_folder_names_failed_title">Pastas de plataforma inalteradas</string>
+    <string name="notif_storage_folder_names_failed_subtitle">Não foi possível mover %1$s</string>
 
     <!-- Persistent notification title while a platform's downloaded files and library
          entries are being deleted. %1$s is the platform display name. Present participle,
@@ -106,11 +110,28 @@
 
     <!-- Friend presence notifications (SocialRepository). -->
 
-    <!-- Subtitle when a friend starts playing a game. %1$s is the game's title
-          (untranslated, user content). -->
-    <string name="notif_social_friend_started_playing">Começou a jogar %1$s</string>
-    <!-- Subtitle when a friend comes online. Statement of fact, not a command. -->
-    <string name="notif_social_friend_online">Está online agora</string>
+    <string name="notif_social_presence_playing">%1$s está jogando</string>
+    <plurals name="notif_social_presence_playing_same_game">
+        <item quantity="one">%1$s e mais %2$d jogando</item>
+        <item quantity="many">%1$s e mais %2$d jogando</item>
+        <item quantity="other">%1$s e mais %2$d jogando</item>
+    </plurals>
+    <plurals name="notif_social_presence_playing_friends">
+        <item quantity="one">%1$d amigo jogando</item>
+        <item quantity="many">%1$d amigos jogando</item>
+        <item quantity="other">%1$d amigos jogando</item>
+    </plurals>
+    <string name="notif_social_presence_game_with_platform">%1$s [%2$s]</string>
+    <string name="notif_social_presence_games_two">%1$s, %2$s</string>
+    <string name="notif_social_presence_games_more">%1$s, %2$s +%3$d</string>
+    <string name="notif_social_presence_is_online">%1$s está online</string>
+    <plurals name="notif_social_presence_friends_online">
+        <item quantity="one">%1$d amigo online</item>
+        <item quantity="many">%1$d amigos online</item>
+        <item quantity="other">%1$d amigos online</item>
+    </plurals>
+    <string name="notif_social_presence_friends_two">%1$s, %2$s</string>
+    <string name="notif_social_presence_friends_more">%1$s, %2$s +%3$d</string>
 
     <!-- Settings: image cache and download validation (SettingsGeneralRouter). -->
 
@@ -316,7 +337,9 @@
     <string name="notif_gamelaunch_no_emulator">Nenhum emulador instalado para esta plataforma</string>
     <string name="notif_gamelaunch_busy_syncing">A sincronização ainda está em andamento. Tente novamente em instantes.</string>
     <string name="notif_gamelaunch_busy_launching">Outro jogo ainda está iniciando</string>
+    <string name="notif_gamelaunch_running_copy_not_closed">Este jogo ainda está aberto e não pôde ser fechado</string>
     <string name="notif_gamelaunch_no_rom_file">Arquivo ROM não encontrado</string>
+    <string name="notif_gamelaunch_needs_original">Só a compilação nativa deste jogo está aqui. Este emulador precisa do arquivo original.</string>
     <string name="notif_gamelaunch_no_steam_launcher">Launcher do Steam não instalado</string>
     <string name="notif_gamelaunch_no_steam_launcher_installed">Nenhum launcher do Steam instalado. Instale um em Configurações &gt; Steam.</string>
     <string name="notif_gamelaunch_steam_launcher_unavailable">Launcher do Steam indisponível. Escolha um launcher em detalhes do jogo &gt; Trocar launcher.</string>
@@ -331,11 +354,12 @@
     <!-- %1$s is the platform slug (untranslated, upstream identifier). -->
     <string name="notif_gamelaunch_missing_bios_files">%1$s não inicia sem a BIOS: %2$s. O Argosy não encontrou nenhum desses arquivos na pasta de BIOS. Baixe o firmware de %1$s do seu servidor RomM em Configurações > Arquivos de BIOS e inicie de novo.</string>
     <string name="notif_gamelaunch_missing_bios_folder">%1$s não inicia sem um dump de BIOS. O Argosy não encontrou nenhum arquivo na pasta de BIOS %2$s. Baixe o firmware de %1$s do seu servidor RomM em Configurações > Arquivos de BIOS e inicie de novo.</string>
+    <string name="notif_gamelaunch_missing_bios_files_local">%1$s não inicia sem a BIOS: %2$s. Coloque o arquivo em uma pasta chamada bios dentro da sua pasta de jogos e depois selecione Configurações > Arquivos de BIOS > Procurar arquivos de BIOS neste dispositivo.</string>
+    <string name="notif_gamelaunch_missing_bios_folder_local">%1$s não inicia sem um dump de BIOS. O Argosy não encontrou nenhum arquivo na pasta de BIOS %2$s. Coloque o dump em uma pasta chamada bios dentro da pasta da plataforma na sua pasta de jogos e depois selecione Configurações > Arquivos de BIOS > Procurar arquivos de BIOS neste dispositivo.</string>
     <!-- %1$s is the game's name (untranslated, user content). -->
     <string name="notif_gamelaunch_no_scummvm_id">Arquivo .scummvm ausente para %1$s</string>
     <!-- %1$s is the Android package name (untranslated, upstream identifier). -->
-    <string name="notif_gamelaunch_no_android_app">App do Android não instalado: %1$s</string>
-    <string name="notif_gamelaunch_disc_launch_failed">Falha ao iniciar o disco</string>
+    <string name="notif_gamelaunch_no_android_app">App do Android não instalado: %1$s</string>    <string name="notif_gamelaunch_disc_launch_failed">Falha ao iniciar o disco</string>
     <string name="notif_gamelaunch_launch_failed">Falha ao iniciar</string>
 
     <!-- Social feed (SocialScreen). -->
@@ -433,4 +457,26 @@
     <!-- Follows a controller button icon, so it reads as "[X] Set up displays". Keep it short
           enough to sit on one line beside the icon. -->
     <string name="notif_new_display_action">Configurar displays</string>
+    <string name="notif_battery_low_title">Bateria %1$d%%</string>
+    <string name="notif_battery_critical_title">Bateria %1$d%%</string>
+    <string name="notif_battery_critical_saved">Jogo salvo</string>
+    <string name="notif_battery_charging_title">Carregando, %1$d%%</string>
+    <string name="notif_battery_charging_full_in_hours_minutes">Cheia em %1$dh %2$dm</string>
+    <string name="notif_battery_charging_full_in_minutes">Cheia em %1$dm</string>
+    <string name="notif_battery_unplugged_title">Na bateria, %1$d%%</string>
+    <string name="notif_battery_unplugged_left_hours_minutes">Restam %1$dh %2$dm</string>
+    <string name="notif_battery_unplugged_left_minutes">Restam %1$dm</string>
+    <string name="notif_controller_connected_title">Conectado</string>
+    <string name="notif_controller_disconnected_title">Desconectado</string>
+    <plurals name="notif_controller_burst_connected_title">
+        <item quantity="one">%1$d conectado</item>
+        <item quantity="many">%1$d conectados</item>
+        <item quantity="other">%1$d conectados</item>
+    </plurals>
+    <plurals name="notif_controller_burst_disconnected_title">
+        <item quantity="one">%1$d desconectado</item>
+        <item quantity="many">%1$d desconectados</item>
+        <item quantity="other">%1$d desconectados</item>
+    </plurals>
+    <string name="notif_controller_battery_low_title">Bateria baixa</string>
 </resources>

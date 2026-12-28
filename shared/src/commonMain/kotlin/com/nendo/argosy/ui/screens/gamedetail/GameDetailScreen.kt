@@ -2,7 +2,6 @@ package com.nendo.argosy.ui.screens.gamedetail
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,6 +127,7 @@ import com.nendo.argosy.ui.components.DiscPickerModal
 import com.nendo.argosy.ui.components.MemcardPickerModal
 import com.nendo.argosy.ui.screens.gamedetail.modals.CorePickerModal
 import com.nendo.argosy.ui.screens.gamedetail.modals.EmulatorPickerModal
+import com.nendo.argosy.ui.screens.settings.components.AppPickerModal
 import com.nendo.argosy.ui.screens.gamedetail.modals.ExtractionFailedModal
 import com.nendo.argosy.ui.screens.gamedetail.modals.MissingDiscModal
 import com.nendo.argosy.ui.screens.gamedetail.modals.StatusPickerModal
@@ -146,7 +148,9 @@ import com.nendo.argosy.ui.screens.collections.dialogs.CreateCollectionDialog
 import com.nendo.argosy.ui.ArgosyViewModel
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalLauncherTheme
-import com.nendo.argosy.ui.theme.Motion
+import com.nendo.argosy.ui.theme.animateModalBlur
+import com.nendo.argosy.ui.theme.modalScrim
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.util.clickableNoFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
@@ -157,6 +161,10 @@ import kotlinx.coroutines.launch
 
 private const val CONTENT_SCROLL_FRACTION = 0.2f
 
+private suspend fun ScrollState.moveTo(target: Int, reduced: Boolean) {
+    if (reduced) scrollTo(target) else animateScrollTo(target)
+}
+
 @Composable
 fun GameDetailScreen(
     gameId: Long,
@@ -165,13 +173,25 @@ fun GameDetailScreen(
     onNavigateToPlatformSettings: (platformId: Long) -> Unit = {},
     onNavigateToGame: (gameId: Long) -> Unit = {},
     onOpenSaveTimeline: (gameId: Long) -> Unit = {},
+    onOpenRAWebApiKeySettings: () -> Unit = {},
+    initialAchievementRaId: Long? = null,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    com.nendo.argosy.ui.common.ReportCoverGlowFocus(
+        gameId = uiState.game?.id,
+        coverPath = uiState.game?.coverPath
+    )
+
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        if (viewModel.achievementComments.state.value?.needsKey == true) viewModel.achievementComments.retry()
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(gameId) {
         viewModel.loadGame(gameId)
+        initialAchievementRaId?.let(viewModel::openAchievementsOnEntry)
     }
 
     val pendingLaunch by argosyViewModel.pendingLaunch.collectAsState()
@@ -236,6 +256,11 @@ fun GameDetailScreen(
     }
 
     val descriptionEndSlack = with(LocalDensity.current) { Dimens.spacingXl.roundToPx() }
+    val reducedNow by rememberUpdatedState(reducedMotion())
+    suspend fun scrollPageTo(target: Int) = scrollState.moveTo(target, reducedNow)
+    suspend fun scrollRowTo(state: LazyListState, index: Int) {
+        if (reducedNow) state.scrollToItem(index) else state.animateScrollToItem(index)
+    }
     val inputHandler = remember(onBack) {
         viewModel.createInputHandler(
             onBack = onBack,
@@ -251,7 +276,7 @@ fun GameDetailScreen(
                     direction = -1
                 )
                 if (onDescription && target != null) {
-                    coroutineScope.launch { scrollState.animateScrollTo(target) }
+                    coroutineScope.launch { scrollPageTo(target) }
                 } else {
                     viewModel.moveMenuFocus(-1)
                 }
@@ -268,7 +293,7 @@ fun GameDetailScreen(
                     direction = 1
                 )
                 if (onDescription && target != null) {
-                    coroutineScope.launch { scrollState.animateScrollTo(target) }
+                    coroutineScope.launch { scrollPageTo(target) }
                 } else {
                     viewModel.moveMenuFocus(1)
                 }
@@ -277,10 +302,14 @@ fun GameDetailScreen(
             onScrollContent = { direction ->
                 val step = scrollState.viewportSize * CONTENT_SCROLL_FRACTION * direction
                 coroutineScope.launch {
-                    scrollState.animateScrollBy(
-                        step,
-                        tween(RightStickStepper.STEP_INTERVAL_MS.toInt(), easing = LinearEasing)
-                    )
+                    if (reducedNow) {
+                        scrollState.scrollBy(step)
+                    } else {
+                        scrollState.animateScrollBy(
+                            step,
+                            tween(RightStickStepper.STEP_INTERVAL_MS.toInt(), easing = LinearEasing)
+                        )
+                    }
                 }
                 true
             },
@@ -290,12 +319,12 @@ fun GameDetailScreen(
                     MenuItem.Screenshots -> if (screenshotCount > 0) {
                         val currentIndex = screenshotListState.firstVisibleItemIndex
                         val newIndex = (currentIndex - 1).coerceAtLeast(0)
-                        coroutineScope.launch { screenshotListState.animateScrollToItem(newIndex) }
+                        coroutineScope.launch { scrollRowTo(screenshotListState, newIndex) }
                     }
                     MenuItem.Achievements -> if (achievementColumnCount > 0) {
                         val currentIndex = achievementListState.firstVisibleItemIndex
                         val newIndex = (currentIndex - 1).coerceAtLeast(0)
-                        coroutineScope.launch { achievementListState.animateScrollToItem(newIndex) }
+                        coroutineScope.launch { scrollRowTo(achievementListState, newIndex) }
                     }
                     MenuItem.RelatedGames -> viewModel.moveRelatedFocus(-1)
                     MenuItem.Documents -> viewModel.moveDocumentFocus(-1)
@@ -308,12 +337,12 @@ fun GameDetailScreen(
                     MenuItem.Screenshots -> if (screenshotCount > 0) {
                         val currentIndex = screenshotListState.firstVisibleItemIndex
                         val newIndex = (currentIndex + 1).coerceAtMost(screenshotCount - 1)
-                        coroutineScope.launch { screenshotListState.animateScrollToItem(newIndex) }
+                        coroutineScope.launch { scrollRowTo(screenshotListState, newIndex) }
                     }
                     MenuItem.Achievements -> if (achievementColumnCount > 0) {
                         val currentIndex = achievementListState.firstVisibleItemIndex
                         val newIndex = (currentIndex + 1).coerceAtMost(achievementColumnCount - 1)
-                        coroutineScope.launch { achievementListState.animateScrollToItem(newIndex) }
+                        coroutineScope.launch { scrollRowTo(achievementListState, newIndex) }
                     }
                     MenuItem.RelatedGames -> viewModel.moveRelatedFocus(1)
                     MenuItem.Documents -> viewModel.moveDocumentFocus(1)
@@ -417,7 +446,8 @@ fun GameDetailScreen(
                 onRelatedPositioned = { relatedTopY = it },
                 onBack = onBack,
                 onNavigateToPlatformSettings = onNavigateToPlatformSettings,
-                onNavigateToGame = onNavigateToGame
+                onNavigateToGame = onNavigateToGame,
+                onOpenRAWebApiKeySettings = onOpenRAWebApiKeySettings
             )
         }
         documentReader?.let { reader ->
@@ -452,7 +482,8 @@ private fun GameDetailContent(
     onRelatedPositioned: (Int) -> Unit,
     onBack: () -> Unit,
     onNavigateToPlatformSettings: (Long) -> Unit,
-    onNavigateToGame: (Long) -> Unit
+    onNavigateToGame: (Long) -> Unit,
+    onOpenRAWebApiKeySettings: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     val pickerState by viewModel.pickerModalDelegate.state.collectAsState()
@@ -464,15 +495,10 @@ private fun GameDetailContent(
         uiState.showSaveCacheDialog || uiState.showRenameDialog || uiState.showScreenshotViewer ||
         uiState.showExtractionFailedPrompt || uiState.showAchievementList ||
         uiState.showReviewList || uiState.reviewEditor != null || uiState.perGameSettings.visible ||
+        viewModel.steamBackupsDelegate.state.collectAsState().value.visible ||
         viewModel.documentReader.collectAsState().value != null ||
         viewModel.siblingChoiceState.collectAsState().value != null
-    val modalBlur by animateDpAsState(
-        targetValue = if (showAnyOverlay) Motion.blurRadiusModal else 0.dp,
-        animationSpec = Motion.focusSpringDp,
-        label = "modalBlur"
-    )
-
-    val combinedBlur = modalBlur
+    val modalBlur by animateModalBlur(showAnyOverlay)
 
     var descriptionTopY by remember { mutableIntStateOf(0) }
     var screenshotTopY by remember { mutableIntStateOf(0) }
@@ -491,30 +517,35 @@ private fun GameDetailContent(
     val menuDisplayState = GameDetailMenuState(
         focusedIndex = uiState.menuFocusIndex,
         downloadStatus = uiState.downloadStatus,
-        isAwaitingServer = uiState.isAwaitingServer,
+        downloadWaitStatus = uiState.downloadWaitStatus,
         isFavorite = game.isFavorite,
         saveStatus = uiState.saveStatusInfo,
         isSyncingSaves = uiState.isSyncingSaves,
         downloadSizeBytes = uiState.downloadSizeBytes,
-        isPrivate = uiState.isPrivate
+        isPrivate = uiState.isPrivate,
+        running = uiState.running,
+        moveTargets = uiState.runningMoveTargets
     )
 
     val focusedItem = menuLayout.itemAtFocusIndex(uiState.menuFocusIndex, menuLayoutState)
 
     var programmaticScrollInFlight by remember { mutableStateOf(false) }
 
+    val reduced = reducedMotion()
+    suspend fun scrollContentTo(target: Int) = scrollState.moveTo(target, reduced)
     LaunchedEffect(uiState.menuFocusIndex) {
         try {
             programmaticScrollInFlight = true
-            when (focusedItem) {
-                MenuItem.Details -> scrollState.animateScrollTo(0)
-                MenuItem.Description -> scrollState.animateScrollTo(descriptionTopY.coerceAtLeast(0))
-                MenuItem.Screenshots -> scrollState.animateScrollTo(screenshotTopY.coerceAtLeast(0))
-                MenuItem.Documents -> scrollState.animateScrollTo(documentsTopY.coerceAtLeast(0))
-                MenuItem.Achievements -> scrollState.animateScrollTo(achievementTopY.coerceAtLeast(0))
-                MenuItem.RelatedGames -> scrollState.animateScrollTo(relatedTopY.coerceAtLeast(0))
-                else -> {}
+            val target = when (focusedItem) {
+                MenuItem.Details -> 0
+                MenuItem.Description -> descriptionTopY.coerceAtLeast(0)
+                MenuItem.Screenshots -> screenshotTopY.coerceAtLeast(0)
+                MenuItem.Documents -> documentsTopY.coerceAtLeast(0)
+                MenuItem.Achievements -> achievementTopY.coerceAtLeast(0)
+                MenuItem.RelatedGames -> relatedTopY.coerceAtLeast(0)
+                else -> null
             }
+            if (target != null) scrollContentTo(target)
         } finally {
             programmaticScrollInFlight = false
         }
@@ -550,26 +581,33 @@ private fun GameDetailContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().blur(combinedBlur)) {
+        Box(modifier = Modifier.fillMaxSize().blur(modalBlur).modalScrim(showAnyOverlay)) {
             val liveBackgroundPath = com.nendo.argosy.ui.common.rememberResolvedBackgroundPath(game.id, game.backgroundPath)
             val effectiveBackgroundPath = uiState.repairedBackgroundPath ?: liveBackgroundPath
-            if (effectiveBackgroundPath != null) {
+            val runningFrame = com.nendo.argosy.ui.common.rememberTaskSnapshotRequest(
+                uiState.running?.snapshotPath,
+                uiState.running?.snapshotTakenAtMillis ?: 0L
+            )
+            if (runningFrame != null || effectiveBackgroundPath != null) {
                 val backgroundModel = rememberFileImageModel(effectiveBackgroundPath)
                 val backgroundContext = LocalContext.current
+                val artRequest = remember(backgroundModel) {
+                    ImageRequest.Builder(backgroundContext)
+                        .data(backgroundModel)
+                        .stackedScreenshotBackdrop()
+                        .build()
+                }
                 AsyncImage(
-                    model = remember(backgroundModel) {
-                        ImageRequest.Builder(backgroundContext)
-                            .data(backgroundModel)
-                            .stackedScreenshotBackdrop()
-                            .build()
-                    },
+                    model = runningFrame ?: artRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
                         .blur(24.dp),
                     onError = {
-                        if (uiState.repairedBackgroundPath == null && liveBackgroundPath?.startsWith("/") == true) {
+                        if (runningFrame == null && uiState.repairedBackgroundPath == null &&
+                            liveBackgroundPath?.startsWith("/") == true
+                        ) {
                             viewModel.repairBackgroundImage(game.id, liveBackgroundPath)
                         }
                     }
@@ -593,7 +631,7 @@ private fun GameDetailContent(
             )
         }
 
-        Column(modifier = Modifier.fillMaxSize().blur(combinedBlur)) {
+        Column(modifier = Modifier.fillMaxSize().blur(modalBlur).modalScrim(showAnyOverlay)) {
             val isDark = LocalLauncherTheme.current.isDarkTheme
             val fadeColor = if (isDark) Color.Black else Color.White
 
@@ -636,28 +674,31 @@ private fun GameDetailContent(
                                 onItemClick = { item ->
                                     when (item) {
                                         MenuItem.Play -> viewModel.primaryAction()
+                                        MenuItem.Stream -> viewModel.openStream()
+                                        is MenuItem.MoveToDisplay -> viewModel.moveRunningGame(item.slot)
                                         MenuItem.Saves -> viewModel.syncSavesNow()
                                         MenuItem.Favorite -> viewModel.toggleFavorite()
                                         MenuItem.Privacy -> viewModel.togglePrivacy()
                                         MenuItem.PerGameSettings -> viewModel.showPerGameSettings()
                                         MenuItem.Options -> viewModel.toggleMoreOptions()
                                         MenuItem.Details -> coroutineScope.launch {
-                                            scrollState.animateScrollTo(0)
+                                            scrollContentTo(0)
                                         }
                                         MenuItem.Description -> coroutineScope.launch {
-                                            scrollState.animateScrollTo(descriptionTopY.coerceAtLeast(0))
+                                            scrollContentTo(descriptionTopY.coerceAtLeast(0))
                                         }
                                         MenuItem.Documents -> coroutineScope.launch {
-                                            scrollState.animateScrollTo(documentsTopY.coerceAtLeast(0))
+                                            scrollContentTo(documentsTopY.coerceAtLeast(0))
                                         }
                                         MenuItem.Screenshots -> viewModel.openScreenshotViewer()
                                         MenuItem.Reviews -> viewModel.showReviewList()
                                         MenuItem.Achievements -> coroutineScope.launch {
-                                            scrollState.animateScrollTo(achievementTopY.coerceAtLeast(0))
+                                            scrollContentTo(achievementTopY.coerceAtLeast(0))
                                         }
                                         MenuItem.RelatedGames -> coroutineScope.launch {
-                                            scrollState.animateScrollTo(relatedTopY.coerceAtLeast(0))
+                                            scrollContentTo(relatedTopY.coerceAtLeast(0))
                                         }
+                                        MenuItem.CloseGame -> viewModel.requestCloseRunningGame()
                                     }
                                 },
                                 onFocusChange = viewModel::setMenuFocusIndex,
@@ -681,6 +722,15 @@ private fun GameDetailContent(
                             ) {
                                 if (!heroOnOtherScreen) {
                                     ExpandedHeader(game = game, friends = uiState.friendsActivity)
+                                    uiState.running?.let { running ->
+                                        com.nendo.argosy.ui.screens.gamedetail.components.RunningFramePanel(
+                                            running = running,
+                                            savedAt = uiState.saveStatusInfo?.displayTime(LocalContext.current),
+                                            raEarned = game.achievements.count { it.isUnlocked },
+                                            raTotal = game.achievements.size,
+                                            modifier = Modifier.padding(top = Dimens.spacingMd)
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.height(Dimens.spacingXl))
                                 }
 
@@ -814,11 +864,15 @@ private fun GameDetailContent(
                 val playDownloadingHint = stringResource(R.string.gamedetail_footer_play_downloading)
                 val playExtractingHint = stringResource(R.string.gamedetail_footer_play_extracting)
                 val playResumeHint = stringResource(R.string.gamedetail_footer_play_resume)
+                val playResumeGameHint = stringResource(R.string.gamedetail_footer_play_resume_game)
+                val playClosingHint = stringResource(R.string.gamedetail_footer_play_closing_game)
+                val closeGameHint = stringResource(R.string.gamedetail_footer_close_game)
                 val playRetryFailedHint =
                     stringResource(R.string.gamedetail_footer_play_retry_failed)
                 val playFallbackHint = stringResource(R.string.gamedetail_footer_play_fallback)
                 val savesSyncingHint = stringResource(R.string.gamedetail_footer_saves_syncing)
                 val savesSyncHint = stringResource(R.string.gamedetail_footer_saves_sync)
+                val savesManageHint = stringResource(R.string.gamedetail_footer_saves_manage)
                 val menuUnfavoriteHint = stringResource(R.string.gamedetail_footer_menu_unfavorite)
                 val menuFavoriteHint = stringResource(R.string.gamedetail_footer_menu_favorite)
                 val menuMakePublicHint = stringResource(R.string.gamedetail_footer_menu_make_public)
@@ -850,7 +904,10 @@ private fun GameDetailContent(
                             add(InputButton.DPAD_HORIZONTAL to sectionScrollHint)
                         }
                         when (focusedItem) {
-                            MenuItem.Play -> add(InputButton.A to when {
+                            MenuItem.Play -> if (uiState.stream?.leads != true) add(InputButton.A to when {
+                                uiState.running?.isClosing == true -> playClosingHint
+                                uiState.running != null &&
+                                    uiState.downloadStatus == GameDownloadStatus.DOWNLOADED -> playResumeGameHint
                                 isAnySyncing -> playSyncingHint
                                 uiState.downloadStatus == GameDownloadStatus.DOWNLOADED -> playDownloadedHint
                                 uiState.downloadStatus == GameDownloadStatus.NEEDS_INSTALL -> playInstallHint
@@ -863,16 +920,23 @@ private fun GameDetailContent(
                                 uiState.downloadStatus == GameDownloadStatus.FAILED -> playRetryFailedHint
                                 else -> playFallbackHint
                             })
-                            MenuItem.Saves -> add(InputButton.A to if (uiState.isSyncingSaves) savesSyncingHint else savesSyncHint)
+                            MenuItem.Saves -> add(
+                                InputButton.A to when {
+                                    !game.isServerBacked -> savesManageHint
+                                    uiState.isSyncingSaves -> savesSyncingHint
+                                    else -> savesSyncHint
+                                }
+                            )
                             MenuItem.Favorite -> add(InputButton.A to if (game.isFavorite) menuUnfavoriteHint else menuFavoriteHint)
                             MenuItem.Privacy -> add(InputButton.A to if (uiState.isPrivate) menuMakePublicHint else menuMakePrivateHint)
                             MenuItem.PerGameSettings -> add(InputButton.A to configureHint)
                             MenuItem.Options -> add(InputButton.A to optionsHint)
                             MenuItem.Screenshots -> add(InputButton.A to viewScreenshotHint)
-                            MenuItem.Documents -> Unit
+                            MenuItem.Documents, MenuItem.Stream, is MenuItem.MoveToDisplay -> Unit
                             MenuItem.Reviews -> add(InputButton.A to viewReviewsHint)
                             MenuItem.Achievements -> add(InputButton.A to viewAllAchievementsHint)
                             MenuItem.RelatedGames -> add(InputButton.A to openRelatedHint)
+                            MenuItem.CloseGame -> add(InputButton.A to closeGameHint)
                             MenuItem.Details, MenuItem.Description, null -> {}
                         }
                         add(InputButton.B to backHint)
@@ -927,9 +991,32 @@ private fun GameDetailContent(
             visible = uiState.showAchievementList,
             gameTitle = game.title,
             achievements = game.achievements,
+            comments = viewModel.achievementComments,
+            onRowTapped = viewModel::openAchievementComments,
+            onOpenKeySettings = onOpenRAWebApiKeySettings,
             focusIndex = uiState.achievementListFocusIndex
         )
     }
+}
+
+private data class FilePickerTally(
+    val adds: List<com.nendo.argosy.data.model.FilePickerRow>,
+    val removes: List<com.nendo.argosy.data.model.FilePickerRow>,
+    val selected: List<com.nendo.argosy.data.model.FilePickerRow>,
+    val fileCount: Int
+)
+
+private fun filePickerTally(
+    fileRows: List<com.nendo.argosy.data.model.FilePickerRow>,
+    selectedIds: Set<Long>
+): FilePickerTally {
+    val isSelected = { row: com.nendo.argosy.data.model.FilePickerRow -> row.rommFileId in selectedIds }
+    return FilePickerTally(
+        adds = fileRows.filter { !it.isFolder && !it.isLocked && !it.isDownloaded && isSelected(it) },
+        removes = fileRows.filter { !it.isFolder && !it.isLocked && it.isDownloaded && !isSelected(it) },
+        selected = fileRows.filter { !it.isFolder && isSelected(it) },
+        fileCount = fileRows.count { !it.isFolder }
+    )
 }
 
 @Composable
@@ -942,6 +1029,7 @@ private fun GameDetailModals(
     onBack: () -> Unit
 ) {
     val pickerState by viewModel.pickerModalDelegate.state.collectAsState()
+    val steamBackupsState by viewModel.steamBackupsDelegate.state.collectAsState()
 
     AnimatedVisibility(
         visible = uiState.showMoreOptions,
@@ -952,14 +1040,27 @@ private fun GameDetailModals(
             game = game,
             focusIndex = uiState.moreOptionsFocusIndex,
             isDownloaded = uiState.downloadStatus == GameDownloadStatus.DOWNLOADED,
+            playableWithoutFile = uiState.playableWithoutFile,
             hasVariants = uiState.hasVariants,
             hasSiblingGroup = uiState.hasSiblingGroup,
             updateCount = uiState.updateFiles.size + uiState.dlcFiles.size,
             hasManageableFiles = uiState.hasManageableFiles,
             launchDisplayNumbers = uiState.launchDisplayNumbers,
             launchDisplayIndex = uiState.launchDisplayIndex,
+            offersDownload = uiState.stream?.leads == true,
+            hasMusic = uiState.hasGameMusic,
+            canRemoveOriginal = uiState.canRemoveOriginal,
+            hasSteamBackups = steamBackupsState.isAvailable,
             onAction = { action -> viewModel.handleMoreOptionAction(action, onBack, onNavigateToPlatformSettings) },
             onDismiss = viewModel::toggleMoreOptions
+        )
+    }
+
+    if (steamBackupsState.visible) {
+        com.nendo.argosy.ui.screens.gamedetail.modals.SteamBackupsModal(
+            gameTitle = game.title,
+            state = steamBackupsState,
+            delegate = viewModel.steamBackupsDelegate
         )
     }
 
@@ -994,6 +1095,7 @@ private fun GameDetailModals(
         com.nendo.argosy.ui.filebrowser.FileBrowserScreen(
             mode = com.nendo.argosy.ui.filebrowser.FileBrowserMode.FOLDER_SELECTION,
             title = stringResource(R.string.gamedetail_per_game_save_path_browser_title),
+            initialPath = uiState.perGameSettings.savePath,
             onPathSelected = viewModel::setPerGameSavePath,
             onDismiss = viewModel::dismissPerGameSavePathBrowser
         )
@@ -1015,6 +1117,15 @@ private fun GameDetailModals(
             gameTitle = game.title,
             state = speedrunSplitsState,
             delegate = viewModel.speedrunSplitsDelegate
+        )
+    }
+
+    val metadataMatchState by viewModel.metadataMatchDelegate.state.collectAsState()
+    if (metadataMatchState.visible) {
+        com.nendo.argosy.ui.screens.gamedetail.modals.MetadataMatchModal(
+            gameTitle = game.title,
+            state = metadataMatchState,
+            delegate = viewModel.metadataMatchDelegate
         )
     }
 
@@ -1056,12 +1167,11 @@ private fun GameDetailModals(
         exit = fadeOut()
     ) {
         val fileRows = pickerState.filePickerRows
-        val isSelected = { row: com.nendo.argosy.data.model.FilePickerRow ->
-            row.rommFileId in pickerState.filePickerSelected
-        }
-        val adds = fileRows.filter { !it.isHeader && !it.isLocked && !it.isDownloaded && isSelected(it) }
-        val removes = fileRows.filter { !it.isHeader && !it.isLocked && it.isDownloaded && !isSelected(it) }
-        val selected = fileRows.filter { !it.isHeader && isSelected(it) }
+        val selectedIds = pickerState.filePickerSelected
+        val tally = remember(fileRows, selectedIds) { filePickerTally(fileRows, selectedIds) }
+        val adds = tally.adds
+        val removes = tally.removes
+        val selected = tally.selected
         val noChangesSummary = stringResource(R.string.gamedetail_file_picker_summary_no_changes)
         val addedSummary = stringResource(
             R.string.gamedetail_file_picker_summary_added,
@@ -1076,7 +1186,7 @@ private fun GameDetailModals(
         val selectionSummary = stringResource(
             R.string.gamedetail_file_picker_summary_selection,
             selected.size,
-            fileRows.count { !it.isHeader },
+            tally.fileCount,
             com.nendo.argosy.util.formatBytes(selected.sumOf { it.sizeBytes })
         )
         val summary = if (pickerState.filePickerManageMode) {
@@ -1106,8 +1216,8 @@ private fun GameDetailModals(
             onConfirm = viewModel::confirmFilePicker,
             onDismiss = viewModel::dismissFilePicker,
             allRows = fileRows,
-            collapsedGroups = pickerState.filePickerCollapsed,
-            onToggleCollapse = viewModel.pickerModalDelegate::toggleFilePickerGroupCollapse,
+            collapsedFolders = pickerState.filePickerCollapsed,
+            onToggleCollapse = viewModel.pickerModalDelegate::toggleFilePickerFolderCollapse,
             manageMode = pickerState.filePickerManageMode
         )
     }
@@ -1123,7 +1233,24 @@ private fun GameDetailModals(
             currentEmulatorName = game.emulatorName,
             focusIndex = pickerState.emulatorPickerFocusIndex,
             onSelectEmulator = viewModel.pickerModalDelegate::selectEmulator,
+            onSelectOtherApp = viewModel::showOtherAppPicker,
             onDismiss = viewModel.pickerModalDelegate::dismissEmulatorPicker
+        )
+    }
+
+    AnimatedVisibility(
+        visible = pickerState.showAppPicker,
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
+        AppPickerModal(
+            title = stringResource(R.string.gamedetail_app_picker_title, game.title),
+            intro = stringResource(R.string.gamedetail_app_picker_intro),
+            apps = pickerState.appPickerApps,
+            focusIndex = pickerState.appPickerFocusIndex,
+            onItemTap = viewModel.pickerModalDelegate::focusAppPickerRow,
+            onConfirm = viewModel.pickerModalDelegate::confirmAppPickerSelection,
+            onDismiss = viewModel.pickerModalDelegate::dismissAppPicker
         )
     }
 
@@ -1152,6 +1279,7 @@ private fun GameDetailModals(
             availableCores = pickerState.availableCores,
             selectedCoreId = uiState.selectedCoreId,
             focusIndex = pickerState.corePickerFocusIndex,
+            isBuiltIn = uiState.game?.isBuiltInEmulator == true,
             onSelectCore = viewModel.pickerModalDelegate::selectCore,
             onDismiss = viewModel.pickerModalDelegate::dismissCorePicker
         )
@@ -1219,7 +1347,11 @@ private fun GameDetailModals(
             errorMessage = pickerState.artPickerError,
             canSearch = pickerState.artPickerCanSearch,
             query = pickerState.artPickerQuery,
+            searchFocused = pickerState.artPickerSearchFocused,
+            keyboardOpen = pickerState.artPickerKeyboardOpen,
             onQueryChange = viewModel::setArtPickerQuery,
+            onOpenKeyboard = viewModel::openArtPickerKeyboard,
+            onCloseKeyboard = viewModel::closeArtPickerKeyboard,
             onSearch = { viewModel.searchArtwork() },
             onChooseFile = viewModel::openArtFileBrowser,
             onSelect = viewModel::selectArtCandidate,
@@ -1234,6 +1366,16 @@ private fun GameDetailModals(
             fileFilter = com.nendo.argosy.ui.filebrowser.FileFilter(
                 extensions = setOf("png", "jpg", "jpeg", "webp")
             ),
+            initialPath = uiState.game?.let { shown ->
+                when (pickerState.artPickerSlot) {
+                    com.nendo.argosy.data.model.ArtSlot.COVER -> shown.coverPath
+                    com.nendo.argosy.data.model.ArtSlot.BACKGROUND -> shown.backgroundPath
+                    com.nendo.argosy.data.model.ArtSlot.BOX_SPINE -> shown.boxSpinePath
+                    com.nendo.argosy.data.model.ArtSlot.BOX_BACK -> shown.boxBackPath
+                    com.nendo.argosy.data.model.ArtSlot.LOGO,
+                    com.nendo.argosy.data.model.ArtSlot.BOX_3D -> null
+                }
+            },
             onPathSelected = viewModel::selectArtFile,
             onDismiss = viewModel::closeArtFileBrowser
         )
@@ -1354,7 +1496,9 @@ private fun GameDetailModals(
             currentIndex = uiState.viewerScreenshotIndex,
             onNavigate = viewModel::moveViewerIndex,
             onDismiss = viewModel::closeScreenshotViewer,
-            onSetBackground = viewModel::setCurrentScreenshotAsBackground
+            onSetBackground = viewModel::setCurrentScreenshotAsBackground,
+            videoPaused = uiState.viewerVideoPaused,
+            onToggleVideo = viewModel::toggleViewerVideoPlayback
         )
     }
 
@@ -1376,6 +1520,10 @@ private fun GameDetailModals(
     }
 
     com.nendo.argosy.ui.common.GameConfirmHost(viewModel.gameConfirm)
+
+    com.nendo.argosy.ui.screens.running.RunningGameCloseHost(viewModel.runningGameMenu)
+
+    com.nendo.argosy.ui.screens.stream.StreamLaunchHost(viewModel.streamLauncher)
 
     if (uiState.showCreateCollectionDialog) {
         CreateCollectionDialog(

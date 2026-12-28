@@ -26,17 +26,34 @@ data class FlycastStandaloneConfig(val perGameVmu: Boolean, val vmuDir: String?)
 
         fun read(dataDir: String, fal: FileAccessLayer): FlycastStandaloneConfig {
             val dir = dataDir.trimEnd('/')
-            val configPath = "${File(dir).parent}/$CONFIG_NAME"
-            val text = fal.getInputStream(configPath)?.use { it.bufferedReader().readText() }.orEmpty()
+            val text = configPaths(dir).firstNotNullOfOrNull { path ->
+                fal.getInputStream(path)?.use { it.bufferedReader().readText() }
+            }.orEmpty()
             return parse(text, dir)
         }
+
+        /**
+         * Where `emu.cfg` can sit for the data folder [dataDir]: beside it, as on Android, or in
+         * the matching XDG config folder that Flycast uses on Linux.
+         */
+        fun configPaths(dataDir: String): List<String> = buildList {
+            add("${File(dataDir).parent}/$CONFIG_NAME")
+            LINUX_DATA_TO_CONFIG.forEach { (data, config) ->
+                if (dataDir.endsWith(data)) add("${dataDir.removeSuffix(data)}$config/$CONFIG_NAME")
+            }
+        }
+
+        private val LINUX_DATA_TO_CONFIG = listOf(
+            "/.local/share/flycast" to "/.config/flycast",
+            "/data/flycast" to "/config/flycast",
+        )
 
         /**
          * The settings in [text], an `emu.cfg`, read the way Flycast's IniFile reads them: an
          * absent `PerGameVmu` is on, and an empty `Dreamcast.VMUPath` leaves the VMUs in [dataDir].
          */
         fun parse(text: String, dataDir: String): FlycastStandaloneConfig {
-            val entries = sectionEntries(text, SECTION)
+            val entries = IniSections.entries(text, SECTION)
             val perGame = entries[PER_GAME_VMU]?.let { it.lowercase() in TRUE_VALUES } ?: true
             val vmuPath = entries[VMU_PATH].orEmpty()
             val vmuDir = if (vmuPath.isEmpty()) dataDir else pathOf(vmuPath)
@@ -55,30 +72,6 @@ data class FlycastStandaloneConfig(val perGameVmu: Boolean, val vmuDir: String?)
             val relative = treeId.substringAfter(':')
             val root = if (volume == PRIMARY_VOLUME) PRIMARY_ROOT else "/storage/$volume"
             return if (relative.isEmpty()) root else "$root/$relative"
-        }
-
-        private fun sectionEntries(text: String, wanted: String): Map<String, String> {
-            val entries = mutableMapOf<String, String>()
-            var section = ""
-            for (raw in text.lineSequence()) {
-                val line = raw.trimStart()
-                if (line.isEmpty() || line.startsWith(";")) continue
-                if (line.startsWith("[")) {
-                    section = line.substring(1).substringBefore(']', missingDelimiterValue = section)
-                    continue
-                }
-                val eq = line.indexOf('=').takeIf { it > 0 } ?: continue
-                if (section != wanted) continue
-                val key = line.substring(0, eq).trim(' ', '\t')
-                entries[key] = unquote(line.substring(eq + 1).removePrefix(" "))
-            }
-            return entries
-        }
-
-        private fun unquote(value: String): String {
-            if (!value.startsWith("\"")) return value
-            val end = value.lastIndexOf('"').takeIf { it > 0 } ?: value.length
-            return value.substring(1, end)
         }
     }
 }

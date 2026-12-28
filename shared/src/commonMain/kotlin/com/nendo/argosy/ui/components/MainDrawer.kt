@@ -26,15 +26,18 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FeaturedPlayList
-import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import com.nendo.argosy.ui.quaypass.QuayPassIcons
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,16 +57,20 @@ import com.nendo.argosy.res.painterResource
 import com.nendo.argosy.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.remote.romm.ServerState
 import com.nendo.argosy.data.social.SocialUser
 import com.nendo.argosy.platform.PlatformFeatures
 import com.nendo.argosy.ui.ACCOUNTS_SECTION_NAME
 import com.nendo.argosy.ui.DRAWER_ACCOUNT_ROW_INDEX
 import com.nendo.argosy.ui.DRAWER_NAV_ITEM_OFFSET
 import com.nendo.argosy.ui.DrawerItem
+import com.nendo.argosy.ui.EDIT_HOME_DRAWER_ITEM
 import com.nendo.argosy.ui.DrawerState
+import com.nendo.argosy.ui.drawerRouteAt
 import com.nendo.argosy.ui.components.friends.SocialAvatar
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
+import com.nendo.argosy.ui.theme.SurfaceRole
 import com.nendo.argosy.ui.navigation.Screen
 import com.nendo.argosy.platform.image.bitmap
 import com.nendo.argosy.platform.image.intrinsicHeight
@@ -86,21 +93,25 @@ fun MainDrawer(
     } else {
         Dimens.navDrawerWidth
     }
-    ModalDrawerSheet(modifier = modifier.width(drawerWidth)) {
+    ModalDrawerSheet(
+        modifier = modifier
+            .width(drawerWidth)
+            .surfaceMaterial(SurfaceRole.PANEL, DrawerDefaults.shape, DrawerDefaults.modalContainerColor),
+        drawerContainerColor = Color.Transparent
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .padding(vertical = Dimens.spacingLg)
         ) {
             DrawerStatusBar(
-                isRommConnected = drawerState.rommConnected,
                 localUser = drawerState.localUser,
                 localAvatarDoodle = drawerState.localAvatarDoodle,
                 rommUsername = drawerState.rommUsername,
                 rommAvatarUrl = drawerState.rommAvatarUrl,
                 isFocused = drawerState.navFocusIndex == DRAWER_ACCOUNT_ROW_INDEX,
                 onOpenAccounts = {
-                    onNavigate(Screen.Settings.createRoute(section = ACCOUNTS_SECTION_NAME))
+                    drawerRouteAt(items, DRAWER_ACCOUNT_ROW_INDEX)?.let(onNavigate)
                 }
             )
             HorizontalDivider(
@@ -113,7 +124,7 @@ fun MainDrawer(
                 currentRoute = currentRoute,
                 focusedIndex = drawerState.navFocusIndex - DRAWER_NAV_ITEM_OFFSET,
                 badgeFor = drawerState::badgeCountFor,
-                isRommConnected = drawerState.rommConnected,
+                serverState = drawerState.serverState,
                 onNavigate = onNavigate,
                 onCloseApp = onCloseApp,
                 modifier = Modifier.weight(1f)
@@ -134,7 +145,7 @@ private fun NavigationContent(
     currentRoute: String?,
     focusedIndex: Int,
     badgeFor: (String) -> Int?,
-    isRommConnected: Boolean,
+    serverState: ServerState,
     onNavigate: (String) -> Unit,
     onCloseApp: () -> Unit,
     modifier: Modifier = Modifier
@@ -192,7 +203,7 @@ private fun NavigationContent(
             )
         }
 
-        DrawerDeviceStatus(isRommConnected = isRommConnected)
+        DrawerDeviceStatus(serverState = serverState)
     }
 }
 
@@ -203,7 +214,6 @@ private fun NavigationContent(
  */
 @Composable
 private fun DrawerStatusBar(
-    isRommConnected: Boolean,
     localUser: SocialUser?,
     localAvatarDoodle: String? = null,
     rommUsername: String? = null,
@@ -246,7 +256,7 @@ private fun DrawerStatusBar(
             Text(
                 text = rommUsername ?: stringResource(R.string.ui_drawer_account_none),
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isFocused) theme.focusAccent else MaterialTheme.colorScheme.onSurface,
+                color = if (isFocused) theme.accentInk else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -308,8 +318,9 @@ private fun AccountAvatar(
  * the account, so they sit away from the account row rather than competing with it.
  */
 @Composable
-private fun DrawerDeviceStatus(isRommConnected: Boolean) {
+private fun DrawerDeviceStatus(serverState: ServerState) {
     val mutedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    val isOnline = serverState == ServerState.ONLINE
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -317,23 +328,28 @@ private fun DrawerDeviceStatus(isRommConnected: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Icon(
-            painter = painterResource(
-                if (isRommConnected) R.drawable.ic_romm_connected
-                else R.drawable.ic_romm_disconnected
-            ),
-            contentDescription = if (isRommConnected) {
-                stringResource(R.string.ui_drawer_server_connected)
-            } else {
-                stringResource(R.string.ui_drawer_server_offline)
-            },
-            tint = if (isRommConnected) Color.Unspecified else mutedColor,
-            modifier = Modifier.size(Dimens.iconMd)
-        )
+        if (serverState.isConfigured) {
+            Icon(
+                painter = painterResource(
+                    if (isOnline) R.drawable.ic_romm_connected
+                    else R.drawable.ic_romm_disconnected
+                ),
+                contentDescription = if (isOnline) {
+                    stringResource(R.string.ui_drawer_server_connected)
+                } else {
+                    stringResource(R.string.ui_drawer_server_offline)
+                },
+                tint = if (isOnline) Color.Unspecified else mutedColor,
+                modifier = Modifier.size(Dimens.iconMd)
+            )
+        } else {
+            Spacer(modifier = Modifier.size(Dimens.iconMd))
+        }
         SystemStatusBar(
             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             scrim = false,
-            allowWrap = true
+            allowWrap = true,
+            showsNowPlayingLabel = false
         )
     }
 }
@@ -359,15 +375,17 @@ private fun DrawerBadge(count: Int) {
 
 internal fun getIconForRoute(route: String): ImageVector = when (route) {
     Screen.Home.route -> Icons.Filled.FeaturedPlayList
+    EDIT_HOME_DRAWER_ITEM.route -> Icons.Filled.Edit
     Screen.Social.route -> Icons.Default.Groups
     Screen.Library.route -> Icons.Default.VideoLibrary
     Screen.Collections.route -> Icons.Default.CollectionsBookmark
     Screen.MediaLibrary.route -> Icons.Default.Movie
+    Screen.Music.route -> Icons.Default.LibraryMusic
     Screen.Downloads.route -> Icons.Default.Download
     Screen.SyncMonitor.route -> Icons.Default.Sync
     Screen.SaveSync.route -> Icons.Default.CloudSync
     Screen.Apps.route -> Icons.Default.Apps
-    Screen.Running.route -> Icons.Default.Layers
+    Screen.Running.route -> Icons.Default.ViewCarousel
     Screen.QuayPass.route -> QuayPassIcons.Encounter
     Screen.Settings.route -> Icons.Default.Settings
     else -> Icons.Default.Apps

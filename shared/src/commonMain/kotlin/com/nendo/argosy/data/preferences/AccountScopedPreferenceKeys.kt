@@ -34,9 +34,17 @@ object AccountScopedPreferenceKeys {
         "region_priority"
     )
 
+    private val PLAY_CHOICES = setOf(
+        "romm_not_on_device_action"
+    )
+
     private val DOWNLOAD_CATEGORIES = setOf(
         "download_category_defaults",
         "download_category_platform_overrides"
+    )
+
+    private val BIOS = setOf(
+        "bios_skipped_firmware_ids"
     )
 
     private val SOCIAL = setOf(
@@ -147,7 +155,9 @@ object AccountScopedPreferenceKeys {
         "ambient_audio_volume",
         "ambient_audio_uri",
         "ambient_audio_shuffle",
-        "ambient_audio_play_in_background"
+        "ambient_audio_repeat",
+        "ambient_audio_play_in_background",
+        "ambient_audio_game_volume"
     )
 
     private val RECAPS = setOf(
@@ -157,9 +167,18 @@ object AccountScopedPreferenceKeys {
         "pre_launch_recap_baseline"
     )
 
+    private val NOTIFICATIONS = setOf(
+        "notifications_enabled",
+        "notify_downloads_finished",
+        "notify_battery",
+        "notify_charging",
+        "notify_controllers",
+        "notice_corner"
+    )
+
     val PER_ACCOUNT: Set<String> =
-        RETROACHIEVEMENTS + SYNC_WATERMARKS_AND_FILTERS + REGION_PRIORITY + DOWNLOAD_CATEGORIES +
-            SOCIAL + QUAYPASS + INTERFACE + RECAPS
+        RETROACHIEVEMENTS + SYNC_WATERMARKS_AND_FILTERS + REGION_PRIORITY + PLAY_CHOICES + DOWNLOAD_CATEGORIES + BIOS +
+            SOCIAL + QUAYPASS + INTERFACE + RECAPS + NOTIFICATIONS
 
     fun isPerAccount(key: Preferences.Key<*>): Boolean = key.name in PER_ACCOUNT
 }

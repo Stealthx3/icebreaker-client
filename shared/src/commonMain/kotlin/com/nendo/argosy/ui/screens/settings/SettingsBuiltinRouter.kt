@@ -22,9 +22,11 @@ import com.nendo.argosy.ui.input.stepOption
 import com.nendo.argosy.libretro.shader.ShaderChainConfig
 import com.nendo.argosy.libretro.shader.ShaderChainManager
 import com.nendo.argosy.libretro.shader.ShaderPreviewRenderer
+import com.nendo.argosy.libretro.shader.ShaderSourceStore
 import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.core.notification.NotificationType
 import com.nendo.argosy.core.notification.showError
+import com.nendo.argosy.core.emulator.AudioLatencySteps
 import com.nendo.argosy.core.emulator.LibretroSettingDef
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.screens.settings.sections.BuiltinEmulatorItem
@@ -473,6 +475,13 @@ internal fun routeSetBuiltinLimitHotkeysToPlayer1(vm: SettingsViewModel, enabled
     }
 }
 
+internal fun routeSetBuiltinConfirmReturnHome(vm: SettingsViewModel, enabled: Boolean) {
+    vm._uiState.update { it.copy(builtinControls = it.builtinControls.copy(confirmReturnHome = enabled)) }
+    vm.viewModelScope.launch {
+        vm.libretroSettingsRepo.setBuiltinConfirmReturnHome(enabled)
+    }
+}
+
 internal fun routeSetSpeedrunStartOnReset(vm: SettingsViewModel, enabled: Boolean) {
     vm._uiState.update { it.copy(builtinControls = it.builtinControls.copy(speedrunStartOnReset = enabled)) }
     vm.viewModelScope.launch {
@@ -733,6 +742,16 @@ internal fun routeCycleBuiltinAudioVolume(vm: SettingsViewModel, direction: Int)
     }
 }
 
+internal fun routeCycleBuiltinAudioLatency(vm: SettingsViewModel, direction: Int) {
+    val cycle = LibretroSettingDef.AudioLatency.type as LibretroSettingDef.SettingType.Cycle
+    val next = cycle.next(vm._uiState.value.builtinVideo.audioLatency, direction)
+    val nextMs = AudioLatencySteps.latencyMsFor(next) ?: return
+    vm._uiState.update { it.copy(builtinVideo = it.builtinVideo.copy(audioLatency = next)) }
+    vm.viewModelScope.launch {
+        vm.libretroSettingsRepo.setBuiltinAudioLatencyMs(nextMs)
+    }
+}
+
 internal fun routeCycleBuiltinRewindSpeed(vm: SettingsViewModel, direction: Int) {
     val options = listOf(1, 2, 4)
     val currentDisplay = vm._uiState.value.builtinVideo.rewindSpeed
@@ -811,6 +830,7 @@ internal fun routeUpdatePlatformLibretroSetting(vm: SettingsViewModel, setting: 
             LibretroSettingDef.SkipDuplicateFrames -> current.copy(skipDuplicateFrames = value?.toBooleanStrictOrNull())
             LibretroSettingDef.LowLatencyAudio -> current.copy(lowLatencyAudio = value?.toBooleanStrictOrNull())
             LibretroSettingDef.AudioVolume -> current.copy(audioVolume = value?.removeSuffix("%")?.toIntOrNull())
+            LibretroSettingDef.AudioLatency -> current.copy(audioLatencyMs = value?.let(AudioLatencySteps::latencyMsFor))
             LibretroSettingDef.VSync -> current.copy(vsync = value?.toBooleanStrictOrNull())
             LibretroSettingDef.RewindSpeed -> current.copy(rewindSpeed = value?.removeSuffix("x")?.toIntOrNull())
             LibretroSettingDef.RewindBufferDuration -> current.copy(rewindBufferDuration = value?.removeSuffix("s")?.toIntOrNull())
@@ -836,7 +856,7 @@ internal fun routeResetAllPlatformLibretroSettings(vm: SettingsViewModel) {
             shader = null, shaderChain = null, filter = null, aspectRatio = null, portraitPosition = null, rotation = null,
             overscanCrop = null, frame = null, blackFrameInsertion = null, fastForwardEnabled = null, fastForwardSpeed = null,
             rewindEnabled = null, rewindSpeed = null, rewindBufferDuration = null,
-            skipDuplicateFrames = null, lowLatencyAudio = null, audioVolume = null, vsync = null,
+            skipDuplicateFrames = null, lowLatencyAudio = null, audioVolume = null, audioLatencyMs = null, vsync = null,
             graphicsApi = null, gpuDriver = null
         )
         if (updated.hasAnyOverrides()) {
@@ -1037,11 +1057,7 @@ internal fun routeConfirmCustomFrameRemoval(vm: SettingsViewModel) {
     val id = vm._uiState.value.pendingCustomFrameRemovalId ?: return
     vm.viewModelScope.launch {
         val removed = withContext(Dispatchers.IO) { vm.frameRegistry.deleteCustomFrame(id) }
-        if (removed) {
-            vm.libretroSettingsRepo.observeAll().first()
-                .filter { it.frame == id }
-                .forEach { vm.libretroSettingsRepo.upsert(it.copy(frame = null)) }
-        }
+        if (removed) vm.libretroSettingsRepo.clearFrame(id)
         val maxIndex = com.nendo.argosy.ui.screens.settings.sections
             .framePickerMaxFocusIndex(vm.frameRegistry)
         vm._uiState.update {
@@ -1241,19 +1257,24 @@ internal fun routeCyclePlatformContext(vm: SettingsViewModel, direction: Int) {
         } == true
         it.copy(
             builtinVideo = it.builtinVideo.copy(platformContextIndex = newIndex),
-            builtinControls = it.builtinControls.copy(
-                showStickMappings = !isGlobal,
-                showDpadAsAnalog = !isGlobal && platformSlug != null && PlatformWeightRegistry.hasAnalogStick(platformSlug),
-                showRumble = isGlobal || (platformSlug != null && PlatformWeightRegistry.hasRumble(platformSlug)),
-                showMotion = isGlobal || (platformSlug != null && PlatformWeightRegistry.hasMotion(platformSlug)),
-                showResetAll = !isGlobal && hasControlOverrides
-            ),
+            builtinControls = it.builtinControls.inPlatformContext(platformSlug, hasControlOverrides),
             focusedIndex = 0
         )
     }
     routeLoadControllerPorts(vm)
     routeRefreshBuiltinGraphics(vm)
 }
+
+internal fun BuiltinControlsState.inPlatformContext(
+    platformSlug: String?,
+    hasControlOverrides: Boolean
+): BuiltinControlsState = copy(
+    showStickMappings = platformSlug != null,
+    showDpadAsAnalog = platformSlug != null && PlatformWeightRegistry.hasAnalogStick(platformSlug),
+    showRumble = platformSlug == null || PlatformWeightRegistry.hasRumble(platformSlug),
+    showMotion = platformSlug == null || PlatformWeightRegistry.hasMotion(platformSlug),
+    showResetAll = platformSlug != null && hasControlOverrides
+)
 
 internal fun routeLoadControllerPorts(vm: SettingsViewModel) {
     val platform = vm._uiState.value.builtinVideo.currentPlatformContext
@@ -1336,6 +1357,11 @@ internal fun routeInitShaderChainManager(vm: SettingsViewModel): ShaderChainMana
         previewRenderer = ShaderPreviewRenderer(),
         scope = vm.viewModelScope,
         previewInputProvider = { routeResolvePreviewBitmap(vm) },
+        sourceStore = ShaderSourceStore(
+            read = { vm.libretroSettingsRepo.getShaderSourcesJson().first() },
+            write = { json -> vm.libretroSettingsRepo.setShaderSourcesJson(json) }
+        ),
+        canImportFiles = true,
         onChainChanged = { config -> routePersistShaderChain(vm, config) }
     )
 }

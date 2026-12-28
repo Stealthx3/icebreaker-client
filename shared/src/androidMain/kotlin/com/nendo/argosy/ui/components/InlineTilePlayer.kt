@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -51,10 +52,17 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
+import coil.compose.AsyncImage
+import coil.decode.BitmapFactoryDecoder
+import coil.request.ImageRequest
+import coil.request.videoFrameMillis
+import com.nendo.argosy.core.media.MediaFileProbe
+import com.nendo.argosy.core.media.VideoFileTypes
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.generated.ColorTokens
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
+import com.nendo.argosy.ui.theme.reducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -69,26 +77,9 @@ private const val MINUTES_PER_HOUR = 60L
 private const val SEEK_STEP_MS = 10_000L
 
 /**
- * A grid tile that plays a local video file in place: muted and looping while it is only a preview,
- * audible and captioned with a transport readout once the caller says the tile is engaged.
- *
- * Draws into a `TextureView`, not a `SurfaceView`: a punched-through surface ignores the grid's
- * focus-scale `graphicsLayer` and would paint in the wrong place.
- *
- * The player is released, never paused, on every exit path. Hardware decoders are finite and shared
- * with the emulator and the fullscreen player.
- *
- * @param filePath an already resolved local path; nothing here opens a network stream.
- * @param isPlaying the caller's decision to spend a decoder on this tile.
- * @param isEngaged sound on, audio focus taken, transport readout visible.
- * @param isPaused holds the file where it is; a preview that is not engaged is never paused.
- * @param seekTicks a running count of seek presses, signed by direction. Each new tick moves the
- *   file by one step; the caller never has to know where it had reached.
- * @param startPositionMs where to open the file, for a tile returning to something it was already
- *   part way through.
- * @param onPositionChanged reports where the file reached, as it plays and once more as it closes.
- * @param onTakeAudio raised when this tile starts sounding, for the caller to hush its own audio.
- * @param onReleaseAudio raised when it stops.
+ * A grid tile that plays the local file at [filePath]: muted and looping as a preview, audible with a
+ * readout once [isEngaged]. The player is released, never paused, on every exit path. [seekTicks] is
+ * a running count of seek presses, signed by direction. [onPositionChanged] also reports once on close.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -102,7 +93,78 @@ actual fun InlineTilePlayer(
     startPositionMs: Long,
     onPositionChanged: (Long) -> Unit,
     onTakeAudio: () -> Unit,
-    onReleaseAudio: () -> Unit) {
+    onReleaseAudio: () -> Unit
+) {
+    if (VideoFileTypes.isAnimatedImage(filePath)) {
+        AnimatedTileImage(filePath = filePath, modifier = modifier)
+        return
+    }
+    VideoTilePlayer(
+        filePath = filePath,
+        isPlaying = isPlaying,
+        isEngaged = isEngaged,
+        modifier = modifier,
+        isPaused = isPaused,
+        seekTicks = seekTicks,
+        startPositionMs = startPositionMs,
+        onPositionChanged = onPositionChanged,
+        onTakeAudio = onTakeAudio,
+        onReleaseAudio = onReleaseAudio
+    )
+}
+
+@Composable
+private fun AnimatedTileImage(filePath: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val still = reducedMotion()
+    val request = remember(filePath, still) {
+        ImageRequest.Builder(context)
+            .data(File(filePath))
+            .apply { if (still) decoderFactory(BitmapFactoryDecoder.Factory()) }
+            .build()
+    }
+    Box(modifier = modifier) {
+        TilePlaceholder(icon = Icons.Outlined.Movie, modifier = Modifier.fillMaxSize())
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun VideoFirstFrame(filePath: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(filePath) {
+        ImageRequest.Builder(context)
+            .data(File(filePath))
+            .videoFrameMillis(0L)
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun VideoTilePlayer(
+    filePath: String,
+    isPlaying: Boolean,
+    isEngaged: Boolean,
+    modifier: Modifier,
+    isPaused: Boolean,
+    seekTicks: Int,
+    startPositionMs: Long,
+    onPositionChanged: (Long) -> Unit,
+    onTakeAudio: () -> Unit,
+    onReleaseAudio: () -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -133,10 +195,11 @@ actual fun InlineTilePlayer(
     }
 
     LaunchedEffect(filePath) {
-        isFileReadable = withContext(Dispatchers.IO) { isReadableVideoFile(filePath) }
+        isFileReadable = withContext(Dispatchers.IO) { MediaFileProbe.isReadable(filePath) }
     }
 
-    val shouldPlay = isPlaying && isStarted && isFileReadable == true && !hasFailed
+    val previewAllowed = isEngaged || !reducedMotion()
+    val shouldPlay = isPlaying && previewAllowed && isStarted && isFileReadable == true && !hasFailed
 
     DisposableEffect(filePath, shouldPlay) {
         val listener = object : Player.Listener {
@@ -256,6 +319,9 @@ actual fun InlineTilePlayer(
                 icon = if (isFileReadable == false || hasFailed) Icons.Outlined.VideocamOff else Icons.Outlined.Movie,
                 modifier = Modifier.fillMaxSize()
             )
+            if (isFileReadable == true && !hasFailed) {
+                VideoFirstFrame(filePath = filePath, modifier = Modifier.fillMaxSize())
+            }
         }
 
         if (isEngaged && active != null && hasFirstFrame) {
@@ -273,7 +339,7 @@ actual fun InlineTilePlayer(
 private fun TilePlaceholder(icon: ImageVector, modifier: Modifier = Modifier) {
     val theme = LocalArgosyTheme.current
     Box(
-        modifier = modifier.background(theme.surfaceRaised),
+        modifier = modifier.background(tileFrameFill(theme.surfaceRaised)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -360,11 +426,6 @@ private fun tileFocusRequest(onFocusChanged: (Boolean) -> Unit): AudioFocusReque
             onFocusChanged(change == AudioManager.AUDIOFOCUS_GAIN)
         }
         .build()
-
-private fun isReadableVideoFile(filePath: String): Boolean = runCatching {
-    val file = File(filePath)
-    file.isFile && file.canRead() && file.length() > 0L
-}.getOrDefault(false)
 
 private fun aspectOf(size: VideoSize): Float =
     if (size.height == 0 || size.width == 0) 0f

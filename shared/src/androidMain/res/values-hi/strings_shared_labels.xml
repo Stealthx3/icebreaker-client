@@ -91,21 +91,6 @@
 
     <!-- ================= Custom home-grid tile menu actions ================= -->
 
-    <string name="custom_tile_menu_action_arrange">स्थानांतरित या आकार बदलें</string>
-    <string name="custom_tile_menu_action_recurate">प्लेलिस्ट</string>
-    <string name="custom_tile_menu_action_fit_cover">कवर को सेल में फ़िट करें</string>
-    <string name="custom_tile_menu_action_crop_cover">सेल भरने के लिए कवर क्रॉप करें</string>
-    <string name="custom_tile_menu_action_edit_filters">फ़िल्टर</string>
-    <string name="custom_tile_menu_action_edit_tile">खाता या गेम</string>
-    <string name="custom_tile_menu_action_browse_achievements">उपलब्धियाँ ब्राउज़ करें</string>
-    <string name="custom_tile_menu_action_remove">टाइल हटाएँ</string>
-    <string name="custom_tile_menu_action_start_game_queue">कतार शुरू करें</string>
-    <string name="custom_tile_menu_action_set_focus_game">अगला गेम चुनें</string>
-    <string name="custom_tile_menu_action_advance_focus_game">पूर्ण चिह्नित करें</string>
-    <string name="custom_tile_menu_action_hidden_tiles">छिपी टाइलें</string>
-    <string name="custom_tile_menu_action_page_backdrop">इस पेज के लिए बैकड्रॉप</string>
-    <string name="custom_tile_menu_action_page_music">इस पेज के लिए संगीत</string>
-    <string name="custom_tile_menu_action_delete_page">पेज हटाएँ</string>
     <string name="custom_tile_menu_action_open_on_screen">स्क्रीन %1$d पर खोलें</string>
     <string name="custom_tile_menu_action_play_on_screen">स्क्रीन %1$d पर खेलें</string>
 

@@ -1,11 +1,10 @@
 package com.nendo.argosy.data.launcher
 
 /**
- * The Frontend Sync export folders Argosy reads: GameNative's four per-store folders and
- * DroidDeck's single game files folder. Each holds one `<Title><ext>` file per install whose
- * content is the store's numeric id. GameNative's slugs and every marker extension are
- * upstream-exact - renaming them breaks marker discovery. [launcherPackage] is the launcher that
- * exported the folder and the one its markers mark installed.
+ * The Frontend Sync export folders Argosy reads, one `<Title><ext>` file per install holding the
+ * store's numeric id. Slugs and marker extensions are upstream-exact: renaming them breaks marker
+ * discovery. [launcherPackage] is the launcher that exported the folder. [markerExtension] on
+ * [DROIDDECK] covers its Steam markers only; `FrontendSyncMarkers.readStore` reads the others.
  */
 enum class GameNativeSyncFolder(
     val slug: String,

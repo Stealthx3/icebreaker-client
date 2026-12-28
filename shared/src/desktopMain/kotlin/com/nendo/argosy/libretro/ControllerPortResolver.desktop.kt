@@ -5,7 +5,6 @@ import javax.inject.Inject
 import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
 
 actual class ControllerPortResolver @Inject constructor() {
-    actual var onPortClaimed: ((controllerId: String, port: Int) -> Unit)? = null
 
     actual fun setControllerOrder(orders: List<ControllerOrderEntity>) {
     }
@@ -16,8 +15,7 @@ actual class ControllerPortResolver @Inject constructor() {
     actual fun setLaunchPad(controllerId: String?, isDocked: Boolean) {
     }
 
-    actual fun releaseDisconnected(connectedControllerIds: Set<String>) {
-    }
+    actual fun releaseDisconnected(connectedControllerIds: Set<String>): Map<String, Int> = emptyMap()
 
     actual fun playerOneControllerId(): String? = null
 
@@ -26,4 +24,6 @@ actual class ControllerPortResolver @Inject constructor() {
     actual fun hasCustomOrder(): Boolean = false
 
     actual fun peekPort(device: InputDevice): Int? = null
+
+    actual fun seatOf(controllerId: String): Int? = null
 }

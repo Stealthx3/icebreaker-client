@@ -26,6 +26,7 @@ import com.nendo.argosy.platform.getQuantityString
 import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.res.ArgosyR as R
+import com.nendo.argosy.data.emulator.PlaySessionTracker
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.sync.SyncDirection
 import com.nendo.argosy.data.sync.SyncOperation
@@ -50,7 +51,8 @@ private const val BATCH_WINDOW_MS = 3_000L
 class SyncNotificationObserver @Inject constructor(
     @ApplicationContext private val context: Context,
     private val saveSyncRepository: SaveSyncRepository,
-    private val notificationManager: NotificationManager
+    private val notificationManager: NotificationManager,
+    private val playSessionTracker: PlaySessionTracker
 ) {
     private var previousState: SyncQueueState? = null
     private var isInitialLoad = true
@@ -142,29 +144,26 @@ class SyncNotificationObserver @Inject constructor(
                 title = NotificationText.Res(R.string.ui_sync_notice_success_title),
                 subtitle = subtitle,
                 type = NotificationType.SUCCESS,
-                imagePath = op.coverPath,
-                duration = NotificationDuration.MEDIUM,
+                images = NoticeImage.coverOf(op.coverPath),
+                duration = NotificationDuration.SHORT,
                 key = "sync-${op.gameId}",
-                immediate = true
+                immediate = true,
+                category = categoryFor(op.gameId)
             )
             return
         }
 
-        val titles = batch.take(3).joinToString(", ") { it.gameName }
-        val subtitle = if (batch.size > 3) {
-            NotificationText.Res(R.string.ui_sync_notice_batch_subtitle, listOf(titles, batch.size - 3))
-        } else {
-            NotificationText.Raw(titles)
-        }
+        val newestFirst = batch.asReversed()
         notificationManager.show(
             title = NotificationText.Plural(
                 R.plurals.ui_sync_notice_batch_title,
                 batch.size,
                 listOf(batch.size)
             ),
-            subtitle = subtitle,
+            subtitle = syncBatchNames(newestFirst.map { it.gameName }),
             type = NotificationType.SUCCESS,
-            duration = NotificationDuration.MEDIUM,
+            images = newestFirst.flatMap { NoticeImage.coverOf(it.coverPath) },
+            duration = NotificationDuration.SHORT,
             key = "sync-batch",
             immediate = true
         )
@@ -190,14 +189,25 @@ class SyncNotificationObserver @Inject constructor(
             title = title,
             subtitle = subtitle,
             type = NotificationType.ERROR,
-            imagePath = operation.coverPath,
+            images = NoticeImage.coverOf(operation.coverPath),
             duration = NotificationDuration.MEDIUM,
             key = "sync-${operation.gameId}",
-            immediate = true
+            immediate = true,
+            category = categoryFor(operation.gameId)
         )
     }
+
+    private fun categoryFor(gameId: Long): NotificationCategory =
+        if (playSessionTracker.activeSession.value?.gameId == gameId) {
+            NotificationCategory.SAVE
+        } else {
+            NotificationCategory.GENERAL
+        }
 
     private fun SyncQueueState.toNotificationState(): List<Pair<Long, SyncStatus>> {
         return operations.map { it.gameId to it.status }
     }
 }
+
+internal fun syncBatchNames(names: List<String>): NotificationText? =
+    truncatedNames(names, R.string.ui_sync_notice_batch_names_two, R.string.ui_sync_notice_batch_names_more)

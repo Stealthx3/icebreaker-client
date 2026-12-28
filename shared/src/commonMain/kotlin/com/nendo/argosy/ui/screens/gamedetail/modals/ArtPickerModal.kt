@@ -46,6 +46,7 @@ import com.nendo.argosy.ui.components.InputButton
 import com.nendo.argosy.ui.components.Modal
 import com.nendo.argosy.ui.components.ModalSearchField
 import com.nendo.argosy.ui.components.animateScrollToItemCentered
+import com.nendo.argosy.ui.theme.reducedMotion
 import com.nendo.argosy.ui.primitives.FocusIndicators
 import com.nendo.argosy.ui.primitives.argosyFocusIndicators
 import com.nendo.argosy.ui.screens.gamedetail.ArtCandidate
@@ -55,6 +56,7 @@ import com.nendo.argosy.ui.screens.gamedetail.components.OptionItem
 import com.nendo.argosy.ui.screens.gamedetail.pickerConfig
 import com.nendo.argosy.ui.screens.gamedetail.stepped
 import com.nendo.argosy.ui.theme.Dimens
+import com.nendo.argosy.ui.theme.LocalArgosyTheme
 import com.nendo.argosy.ui.theme.generated.ColorTokens
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import com.nendo.argosy.ui.theme.generated.DimensionTokens
@@ -71,7 +73,11 @@ fun ArtPickerModal(
     errorMessage: String?,
     canSearch: Boolean,
     query: String,
+    searchFocused: Boolean,
+    keyboardOpen: Boolean,
     onQueryChange: (String) -> Unit,
+    onOpenKeyboard: () -> Unit,
+    onCloseKeyboard: () -> Unit,
     onSearch: () -> Unit,
     onChooseFile: () -> Unit,
     onSelect: (ArtCandidate) -> Unit,
@@ -80,10 +86,11 @@ fun ArtPickerModal(
 ) {
     val config = slot.pickerConfig
     val gridState = rememberLazyGridState()
+    val reduced = reducedMotion()
 
     LaunchedEffect(focusIndex, candidates.size) {
         if (candidates.isNotEmpty()) {
-            gridState.animateScrollToItemCentered(focusIndex.coerceIn(0, candidates.lastIndex))
+            gridState.animateScrollToItemCentered(focusIndex.coerceIn(0, candidates.lastIndex), reduced)
         }
     }
 
@@ -119,8 +126,11 @@ fun ArtPickerModal(
             ModalSearchField(
                 query = query,
                 onQueryChange = onQueryChange,
+                keyboardOpen = keyboardOpen,
+                onOpenKeyboard = onOpenKeyboard,
+                onCloseKeyboard = onCloseKeyboard,
+                focused = searchFocused,
                 placeholder = stringResource(R.string.gamedetail_art_picker_search_placeholder),
-                autoFocus = false,
                 onSearch = onSearch,
                 modifier = Modifier.padding(bottom = Dimens.spacingSm)
             )
@@ -133,6 +143,7 @@ fun ArtPickerModal(
                 } else {
                     stringResource(R.string.gamedetail_art_picker_search_unavailable)
                 },
+                isFocused = !searchFocused,
                 onChooseFile = onChooseFile
             )
             else -> {
@@ -156,7 +167,7 @@ fun ArtPickerModal(
                             candidate = candidate,
                             slot = slot,
                             config = config,
-                            isFocused = index == focusIndex,
+                            isFocused = !searchFocused && index == focusIndex,
                             onClick = { onSelect(candidate) }
                         )
                     }
@@ -307,7 +318,7 @@ private fun ArtTile(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isFocused) {
-                    MaterialTheme.colorScheme.primary
+                    LocalArgosyTheme.current.accentInk
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -348,7 +359,7 @@ private fun LoadingState() {
 }
 
 @Composable
-private fun ChooseFileState(message: String, onChooseFile: () -> Unit) {
+private fun ChooseFileState(message: String, isFocused: Boolean, onChooseFile: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -366,7 +377,7 @@ private fun ChooseFileState(message: String, onChooseFile: () -> Unit) {
         OptionItem(
             icon = Icons.Default.FolderOpen,
             label = stringResource(R.string.gamedetail_art_picker_choose_file),
-            isFocused = true,
+            isFocused = isFocused,
             onClick = onChooseFile
         )
     }

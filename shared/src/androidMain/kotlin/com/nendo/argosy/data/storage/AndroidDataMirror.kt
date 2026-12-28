@@ -390,7 +390,7 @@ actual class AndroidDataMirror @Inject constructor(
         private val SCOPE_ROOT = Regex("^/data/media/\\d+/Android/(data|obb)$")
         private val INSIDE_PACKAGE = Regex("^/data/media/\\d+/Android/(data|obb)/[^/]+/.+")
 
-        internal fun lowerOf(path: String): String? {
+        internal actual fun lowerOf(path: String): String? {
             val clean = path.replace(LEFT_TO_RIGHT_ISOLATE, "").trimEnd('/')
             if (".." in clean.split('/')) return null
             EMULATED.find(clean)?.let { return "$LOWER_PREFIX${it.groupValues[1]}/${it.groupValues[2]}" }

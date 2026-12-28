@@ -8,7 +8,7 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 profile=$1 out=$2; shift 2
 mkdir -p "$out"
-pipe='$HOME/.var/app/io.github.stealthx3.ArgosyDesktop/cache/key-pipe'
+pipe='$HOME/.var/app/io.github.stealthx3.icebreaker-client/cache/key-pipe'
 send() { "$here/exec.sh" "$profile" --user "printf '%s\n' $(printf %q "$1") > $pipe"; }
 for step in "$@"; do
     case "$step" in

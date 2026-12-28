@@ -1,6 +1,6 @@
 package com.nendo.argosy.libretro
 
-import com.nendo.argosy.platform.PlatformInputDevice as InputDevice
+import android.view.InputDevice
 import com.nendo.argosy.platform.controllerNumber
 import com.nendo.argosy.platform.descriptor
 import com.nendo.argosy.platform.id
@@ -13,7 +13,7 @@ import com.nendo.argosy.platform.sources
 import com.nendo.argosy.platform.vendorId
 import com.nendo.argosy.platform.SOURCE_GAMEPAD
 import com.nendo.argosy.platform.SOURCE_JOYSTICK
-import com.nendo.argosy.platform.PlatformKeyEvent as KeyEvent
+import android.view.KeyEvent
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.device
 import com.nendo.argosy.platform.deviceId
