@@ -2174,3 +2174,9 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Gotcha:** `icesuite.py publish-flatpak` re-commits with `flatpak build-commit-from` without end-of-life options, which drops the markers. Fixed by re-committing the ref inside the site repo with `--end-of-life`/`--end-of-life-rebase`, signed with the icesuite key, then the tool's own `flatpak_update_repo` and `build_site` (imported as a module). An OSTree repo extracted from a git branch lacks empty folders (`refs/remotes`, `tmp`); create them before using it as a source.
 - **Checked:** a throwaway 0.5.0 install from icesuite-test, after `flatpak update`: "end-of-life, in favor of app/io.github.stealthx3.icebreaker-client", rebased, now `icebreaker-client` 1.0.1 from icesuite-test.
 
+
+### 2026-12-17: Takt summary runs on `pull_request` (fork divergence)
+- **Problem:** `takt-summary.yml` ended in `startup_failure` on every pull request since at least 2026-12-13. The run annotation: GitHub restricts `pull_request_target` on public repositories by default, and the event needs an Actions policy to run.
+- **Change:** the trigger is `pull_request` instead. The job still checks out `takt_gate.py` from the base commit, reads the description through an environment variable, and holds only `contents: read`.
+- **Trade-off:** under `pull_request` the workflow file comes from the pull request, so a pull request that edits this workflow can change its own check. Reviews watch for edits to `.github/workflows/` and `scripts/ci/takt_gate.py`.
+- **Upstream:** the file is upstream's (`rommapp/argosy-launcher`, unchanged in v3.5.0). Upstream merges keep this one-line difference. If the owner allows `pull_request_target` in the repository's Actions policy, revert this commit instead.
