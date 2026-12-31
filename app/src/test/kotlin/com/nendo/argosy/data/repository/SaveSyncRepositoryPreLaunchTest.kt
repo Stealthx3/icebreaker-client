@@ -16,7 +16,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -699,9 +701,12 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `Sync neither uploads nor downloads while two saves on this computer wait for a choice`() = runTest {
-        coEvery { orchestrator.asksAboutMovedSave(gameId, emulatorId, "autosave") } returns true
+        coEvery { orchestrator.hasQuestionAtLaunch(gameId, emulatorId, "autosave") } returns true
 
-        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+        assertEquals(ForceSyncResult.OpenQuestion, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        verify(exactly = 0) { syncQueueManager.addConflict(any()) }
+        coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
 
         coVerify(exactly = 0) { conflictResolver.analyzeChannel(any(), any(), any()) }
         coVerify(exactly = 0) { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) }
@@ -710,9 +715,34 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `Sync goes on when there is nothing to ask`() = runTest {
-        coEvery { orchestrator.asksAboutMovedSave(any(), any(), any()) } returns false
+        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.InSync
 
         assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
     }
 }
+    @Test
+    fun `Sync asks its own question once and moves nothing until the player answers`() = runTest {
+        val info = com.nendo.argosy.data.sync.ConflictInfo(
+            gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
+        )
+        val answer = kotlinx.coroutines.CompletableDeferred<com.nendo.argosy.data.sync.ConflictResolution>()
+        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.Conflict(info)
+        coEvery { syncQueueManager.awaitResolution(gameId) } coAnswers { answer.await() }
+
+        val sync = backgroundScope.launch(kotlinx.coroutines.Dispatchers.Default) { repo.forceSyncChannel(gameId, emulatorId, "autosave") }
+        io.mockk.coVerify(timeout = 5_000) { syncQueueManager.awaitResolution(gameId) }
+
+        verify(exactly = 1) { syncQueueManager.addConflict(info) }
+        coVerify(exactly = 0) { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
+
+        answer.complete(com.nendo.argosy.data.sync.ConflictResolution.KEEP_LOCAL)
+        sync.join()
+
+        coVerify(exactly = 1) { apiClient.uploadSave(any(), any(), any(), true, any(), any(), any()) }
+        verify(exactly = 1) { syncQueueManager.addConflict(any()) }
+    }
+

@@ -1695,7 +1695,8 @@ class GameDetailViewModel @Inject constructor(
             platformSlug = game.platformSlug,
             channelName = _uiState.value.saveChannel.activeChannel,
             onLoadingChange = { syncing -> _uiState.update { it.copy(isSyncingSaves = syncing) } },
-            onSyncStatusChanged = ::handleSaveStatusChanged
+            onSyncStatusChanged = ::handleSaveStatusChanged,
+            onOpenQuestion = { gameConfirm.requestSaveQuestion(currentGameId, game.title) { playGame() } }
         )
     }
 

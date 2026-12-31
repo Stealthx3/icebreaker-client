@@ -107,6 +107,7 @@ sealed class ForceSyncResult {
     data class Uploaded(val rommSaveId: Long?) : ForceSyncResult()
     data class Downloaded(val channelName: String?) : ForceSyncResult()
     data object SkippedByUser : ForceSyncResult()
+    data object OpenQuestion : ForceSyncResult()
     data class Error(val message: String) : ForceSyncResult()
 }
 
@@ -135,7 +136,6 @@ class SaveSyncRepository @Inject constructor(
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
     private val DESCRIBE_TIMEOUT_MS = 5_000L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
-    private val MOVED_SAVE_MESSAGE = "This game has two different saves on this computer. Start it to choose one."
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
     fun setApi(api: RomMApi?) = apiClient.setApi(api)
@@ -866,8 +866,8 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ForceSyncResult = withContext(Dispatchers.IO) {
-        if (asksAboutMovedSave(gameId, emulatorId, channelName)) {
-            return@withContext ForceSyncResult.Error(MOVED_SAVE_MESSAGE)
+        if (orchestrator.hasQuestionAtLaunch(gameId, emulatorId, channelName)) {
+            return@withContext ForceSyncResult.OpenQuestion
         }
         when (val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)) {
             SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")

@@ -28,6 +28,11 @@ sealed interface GameConfirm {
         override val gameId: Long,
         override val title: String
     ) : GameConfirm
+
+    data class SaveQuestion(
+        override val gameId: Long,
+        override val title: String
+    ) : GameConfirm
 }
 
 /**
@@ -50,6 +55,9 @@ class GameConfirmController(
     fun requestHide(gameId: Long, onConfirmed: () -> Unit) {
         scope.launch { show(buildHide(gameId) ?: return@launch) { onConfirmed() } }
     }
+
+    fun requestSaveQuestion(gameId: Long, title: String, onConfirmed: () -> Unit) =
+        show(GameConfirm.SaveQuestion(gameId, title)) { onConfirmed() }
 
     fun confirm(withSoundtrack: Boolean) {
         val action = onConfirmed ?: return
@@ -91,6 +99,14 @@ fun GameConfirmModal(
             title = stringResource(R.string.common_game_confirm_hide_title, confirm.title),
             message = stringResource(R.string.common_game_confirm_hide_message),
             confirmLabel = stringResource(R.string.common_game_confirm_hide_confirm),
+            onConfirm = { onConfirm(false) },
+            onDismiss = onDismiss
+        )
+        is GameConfirm.SaveQuestion -> ArgosyConfirmModalHost(
+            visible = true,
+            title = stringResource(R.string.common_game_confirm_save_question_title, confirm.title),
+            message = stringResource(R.string.common_game_confirm_save_question_message),
+            confirmLabel = stringResource(R.string.common_game_confirm_save_question_confirm),
             onConfirm = { onConfirm(false) },
             onDismiss = onDismiss
         )

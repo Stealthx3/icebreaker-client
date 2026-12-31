@@ -1141,8 +1141,12 @@
     <string name="notif_save_folders_checked_message">Copiadas a la carpeta que usa RetroArch: %1$d. Distintas allí, por lo que IceBreaker preguntará al iniciar el juego: %2$d. Se conservan las carpetas antiguas.</string>
     <string name="notif_save_not_placed_title">Partida guardada no colocada</string>
     <string name="notif_save_not_placed_message">%1$s: la carpeta de guardado del emulador aún no existe. Inicia el emulador una vez y después reinicia IceBreaker.</string>
+    <string name="notif_save_not_kept_message">%1$s: IceBreaker no pudo copiar los archivos de GameCube que iba a reemplazar, así que no cambió nada. Comprueba que haya espacio libre en el disco.</string>
     <string name="notif_save_elsewhere_title">Partida guardada no subida</string>
     <string name="notif_save_elsewhere_message">%1$s guardó en una carpeta que IceBreaker no sincroniza. No se subió nada y se conserva tu partida guardada anterior.</string>
     <string name="notif_save_not_fetched_title">Juego no iniciado</string>
     <string name="notif_save_not_fetched_message">%1$s: no se pudo obtener la partida guardada que elegiste. No se cambió nada. Comprueba la conexión con RomM y vuelve a iniciar el juego.</string>
+    <string name="common_game_confirm_save_question_title">Dos partidas guardadas de %1$s</string>
+    <string name="common_game_confirm_save_question_message">La sincronización está en pausa porque este juego tiene dos partidas guardadas distintas. Inicia el juego para elegir cuál conservar.</string>
+    <string name="common_game_confirm_save_question_confirm">Iniciar y elegir</string>
 </resources>

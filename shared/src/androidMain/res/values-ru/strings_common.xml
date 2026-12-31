@@ -1154,8 +1154,12 @@
     <string name="notif_save_folders_checked_message">Скопировано в папку, которую использует RetroArch: %1$d. Отличаются, поэтому IceBreaker спросит при запуске игры: %2$d. Старые папки остались на месте.</string>
     <string name="notif_save_not_placed_title">Сохранение не размещено</string>
     <string name="notif_save_not_placed_message">%1$s: папка сохранений эмулятора ещё не существует. Запустите эмулятор один раз, затем перезапустите IceBreaker.</string>
+    <string name="notif_save_not_kept_message">%1$s: IceBreaker не смог скопировать заменяемые файлы GameCube и поэтому ничего не изменил. Проверьте, есть ли свободное место на диске.</string>
     <string name="notif_save_elsewhere_title">Сохранение не отправлено</string>
     <string name="notif_save_elsewhere_message">%1$s: игра сохранилась в папке, которую IceBreaker не синхронизирует. Ничего не отправлено, прежнее сохранение осталось на месте.</string>
     <string name="notif_save_not_fetched_title">Игра не запущена</string>
     <string name="notif_save_not_fetched_message">%1$s: не удалось получить выбранное сохранение. Ничего не изменено. Проверьте подключение к RomM и запустите игру снова.</string>
+    <string name="common_game_confirm_save_question_title">Два сохранения: %1$s</string>
+    <string name="common_game_confirm_save_question_message">Синхронизация приостановлена: у этой игры два разных сохранения. Запустите игру, чтобы выбрать, какое оставить.</string>
+    <string name="common_game_confirm_save_question_confirm">Запустить и выбрать</string>
 </resources>

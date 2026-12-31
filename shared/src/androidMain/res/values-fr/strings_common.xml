@@ -1152,8 +1152,12 @@
     <string name="notif_save_folders_checked_message">Copiées dans le dossier utilisé par RetroArch : %1$d. Différentes à cet endroit, IceBreaker posera donc la question au lancement du jeu : %2$d. Les anciens dossiers sont conservés.</string>
     <string name="notif_save_not_placed_title">Sauvegarde non mise en place</string>
     <string name="notif_save_not_placed_message">%1$s : le dossier de sauvegarde de l\'émulateur n\'existe pas encore. Lancez l\'émulateur une fois, puis redémarrez IceBreaker.</string>
+    <string name="notif_save_not_kept_message">%1$s : IceBreaker n\'a pas pu copier les fichiers GameCube à remplacer et n\'a donc rien changé. Vérifiez qu\'il reste de l\'espace disque.</string>
     <string name="notif_save_elsewhere_title">Sauvegarde non envoyée</string>
     <string name="notif_save_elsewhere_message">%1$s a sauvegardé dans un dossier qu\'IceBreaker ne synchronise pas. Rien n\'a été envoyé et votre sauvegarde précédente est conservée.</string>
     <string name="notif_save_not_fetched_title">Jeu non lancé</string>
     <string name="notif_save_not_fetched_message">%1$s : la sauvegarde choisie n\'a pas pu être récupérée. Rien n\'a été modifié. Vérifiez la connexion à RomM et relancez le jeu.</string>
+    <string name="common_game_confirm_save_question_title">Deux sauvegardes pour %1$s</string>
+    <string name="common_game_confirm_save_question_message">La synchronisation est en pause car ce jeu a deux sauvegardes différentes. Lance le jeu pour choisir laquelle garder.</string>
+    <string name="common_game_confirm_save_question_confirm">Lancer et choisir</string>
 </resources>

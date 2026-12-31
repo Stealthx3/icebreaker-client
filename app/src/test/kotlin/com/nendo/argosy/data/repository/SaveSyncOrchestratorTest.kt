@@ -655,4 +655,38 @@ class SaveSyncOrchestratorTest {
 
         coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
     }
+
+    @Test
+    fun `an open question is found for Sync while the game has a save on disk`() = runTest {
+        val used = savedIn("pce", "progress")
+        theGameUses(used)
+        syncRemembers(used, "progress")
+        val open = makeSyncEntity(id = 1L).copy(
+            emulatorId = "retroarch", localSavePath = used, syncStatus = SaveSyncEntity.STATUS_CONFLICT, rommSaveId = 8L
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(1L, "retroarch", "autosave", any()) } returns open
+
+        assertTrue(orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+
+    }
+
+    @Test
+    fun `Android's Sync never stops for an open question`() = runTest {
+        orchestrator.asksBeforeReplacing = false
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            makeSyncEntity(id = 1L).copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(false, orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `Sync finds no question when nothing is open`() = runTest {
+        val used = savedIn("pce", "placed")
+        theGameUses(used)
+        syncRemembers(used, "placed")
+
+        assertEquals(false, orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+    }
 }

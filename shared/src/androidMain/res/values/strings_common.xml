@@ -2241,6 +2241,8 @@
     <string name="notif_save_not_placed_title">Save not put in place</string>
     <!-- %1$s is the game title. -->
     <string name="notif_save_not_placed_message">%1$s: the emulator\'s save folder does not exist yet. Start the emulator once, then restart IceBreaker.</string>
+    <!-- %1$s is the game title. -->
+    <string name="notif_save_not_kept_message">%1$s: IceBreaker could not make a copy of the GameCube files it would replace, so it changed nothing. Check that there is free disk space.</string>
     <!-- The game saved in an unexpected folder. -->
     <string name="notif_save_elsewhere_title">Save not uploaded</string>
     <!-- %1$s is the game title. -->
@@ -2249,4 +2251,9 @@
     <string name="notif_save_not_fetched_title">Game not started</string>
     <!-- %1$s is the game title. -->
     <string name="notif_save_not_fetched_message">%1$s: the save you chose could not be fetched. Nothing was changed. Check the connection to RomM and start the game again.</string>
+
+    <!-- Prompt when Sync is pressed while a game has two different saves (noun) to choose between. %1$s is the game title. -->
+    <string name="common_game_confirm_save_question_title">Two saves for %1$s</string>
+    <string name="common_game_confirm_save_question_message">Sync is paused because this game has two different saves. Start the game to choose which one to keep.</string>
+    <string name="common_game_confirm_save_question_confirm">Start and Choose</string>
 </resources>

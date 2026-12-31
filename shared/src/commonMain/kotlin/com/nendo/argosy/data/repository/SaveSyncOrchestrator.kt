@@ -535,6 +535,18 @@ class SaveSyncOrchestrator @Inject constructor(
         return movedSaveToAskAbout(row, path, owner) != null
     }
 
+    /**
+     * Whether starting this game asks the player to choose between two saves.
+     */
+    suspend fun hasQuestionAtLaunch(gameId: Long, emulatorId: String, channelName: String?): Boolean {
+        if (asksAboutMovedSave(gameId, emulatorId, channelName)) return true
+        if (!asksBeforeReplacing) return false
+        val game = gameDao.getById(gameId) ?: return false
+        val owner = syncPreferencesRepository.getRommUserId()
+        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner)
+        return hasOpenChoice(row) && lookupSystemSave(game, emulatorId) is SaveLookup.Found
+    }
+
     private suspend fun openChoicePath(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {
         if (!asksBeforeReplacing || row == null) return null
         return movedSaveToAskAbout(row, savePath, ownerUserId)

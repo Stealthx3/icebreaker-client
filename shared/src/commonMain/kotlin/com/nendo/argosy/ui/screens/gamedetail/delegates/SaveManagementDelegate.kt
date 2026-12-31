@@ -275,7 +275,8 @@ class SaveManagementDelegate @Inject constructor(
         platformSlug: String,
         channelName: String?,
         onLoadingChange: (Boolean) -> Unit,
-        onSyncStatusChanged: (SaveStatusEvent) -> Unit
+        onSyncStatusChanged: (SaveStatusEvent) -> Unit,
+        onOpenQuestion: () -> Unit
     ) {
         scope.launch {
             onLoadingChange(true)
@@ -306,6 +307,7 @@ class SaveManagementDelegate @Inject constructor(
                     ForceSyncResult.SkippedByUser -> notificationManager.showSuccess(
                         NotificationText.Res(R.string.gamedetail_notice_sync_skipped)
                     )
+                    ForceSyncResult.OpenQuestion -> onOpenQuestion()
                     is ForceSyncResult.Error -> notificationManager.showError(NotificationText.Raw(result.message))
                 }
             } finally {
