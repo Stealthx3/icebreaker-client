@@ -112,4 +112,7 @@
         <item quantity="many">%d versions de sauvegarde conservées</item>
         <item quantity="other">%d versions de sauvegarde conservées</item>
     </plurals>
+    <string name="savesync_two_files_title">Deux sauvegardes pour %1$s</string>
+    <string name="savesync_two_files_message">Cette carte GameCube contient deux fichiers pour la même sauvegarde :\n\n%1$s\n\nIceBreaker ne peut pas savoir lequel ton jeu utilise, la synchronisation est donc désactivée pour ce jeu. Déplace l\'un d\'eux hors de ce dossier et elle reprendra :\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">OK</string>
 </resources>

@@ -55,22 +55,26 @@ class AccountSwitchArtifactService @Inject constructor(
      * live bytes could not be proven identical to the archive, in which case they stay on disk.
      */
     suspend fun tearDown(
-        row: SaveOwnershipEntity,
+        known: SaveOwnershipEntity,
         fromUserId: Long,
         toUserId: Long
     ): TeardownResult = withContext(Dispatchers.IO) {
-        val gameId = row.gameId
+        val gameId = known.gameId
         if (gameId == null) {
             Logger.warn(
                 TAG,
-                "Ownership row has no game attribution; leaving its bytes alone | path=${row.savePath}, emulator=${row.emulatorId}"
+                "Ownership row has no game attribution; leaving its bytes alone | path=${known.savePath}, emulator=${known.emulatorId}"
             )
             return@withContext TeardownResult.NOTHING_TO_DO
         }
         val game = gameDao.getById(gameId) ?: run {
-            Logger.warn(TAG, "Game $gameId is gone; leaving its save bytes alone | path=${row.savePath}")
+            Logger.warn(TAG, "Game $gameId is gone; leaving its save bytes alone | path=${known.savePath}")
             return@withContext TeardownResult.NOTHING_TO_DO
         }
+
+        val moved = saveCacheManager.otherCardFile(game, known.emulatorId, known.savePath)
+            ?.takeIf { saveOwnershipDao.get(it, known.emulatorId) == null }
+        val row = if (moved == null) known else known.copy(savePath = moved)
 
         if (!fal.exists(row.savePath)) {
             Logger.debug(TAG, "Nothing on disk for game $gameId; the slot is already free | path=${row.savePath}")

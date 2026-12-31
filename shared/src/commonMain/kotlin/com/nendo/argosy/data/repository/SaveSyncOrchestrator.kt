@@ -396,6 +396,7 @@ class SaveSyncOrchestrator @Inject constructor(
         expectedExtension: String?,
         mayAsk: Boolean = true
     ): DiskCheck = withContext(Dispatchers.IO) {
+        if (savePathResolver.holdsTwinnedCard(game, emulatorId)) return@withContext DiskCheck.Untouched
         val channel = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
         val client = apiClient.get()
         val coreName = client.resolveCoreForGame(game, emulatorId)
@@ -428,6 +429,9 @@ class SaveSyncOrchestrator @Inject constructor(
 
         val diskHash = cacheManager.calculateLocalSaveHash(savePath, game.id, emulatorId)
             ?: return@withContext DiskCheck.Untouched
+        if (mayAsk && asksAboutCutOffCard(game, emulatorId, channel, savePath, ownerUserId)) {
+            return@withContext DiskCheck.Undecided(savePath, unsentOnDisk = true)
+        }
 
         if (active == null) {
             if (saveOwnershipTracker.claim(savePath, emulatorId) is SaveClaim.Foreign) return@withContext DiskCheck.Untouched
@@ -535,6 +539,14 @@ class SaveSyncOrchestrator @Inject constructor(
         return movedSaveToAskAbout(row, path, owner) != null
     }
 
+    suspend fun holdsTwinnedCard(gameId: Long): Boolean = twinnedCard(gameId) != null
+
+    suspend fun twinnedCard(gameId: Long): com.nendo.argosy.data.sync.platform.TwinnedCard? {
+        val game = gameDao.getById(gameId) ?: return null
+        val emulatorId = emulatorResolver.getEmulatorIdForGame(game.id, game.platformId, game.platformSlug) ?: return null
+        return savePathResolver.twinnedCard(game, emulatorId)
+    }
+
     /**
      * The question about two saves that is open for this game, or null. [asksAtLaunch] is false where
      * starting the game leaves the save alone: a variant, a hardcore save, another emulator's save.
@@ -546,8 +558,9 @@ class SaveSyncOrchestrator @Inject constructor(
         val game = gameDao.getById(gameId) ?: return null
         val rommId = game.rommId ?: return null
         val owner = syncPreferencesRepository.getRommUserId()
-        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner) ?: return null
         val found = (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path ?: return null
+        asksAboutCutOffCard(game, emulatorId, channelName, found, owner)
+        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner) ?: return null
         val asked = movedSaveToAskAbout(row, found, owner)
             ?: (row.localSavePath?.takeIf { File(it).exists() } ?: found).takeIf { hasOpenChoice(row) }
             ?: return null
@@ -562,6 +575,27 @@ class SaveSyncOrchestrator @Inject constructor(
         if (!asksBeforeReplacing || row == null) return null
         return movedSaveToAskAbout(row, savePath, ownerUserId)
             ?: if (row.syncStatus == SaveSyncEntity.STATUS_CONFLICT) row.localSavePath?.takeIf { File(it).isFile } ?: savePath else null
+    }
+
+    private suspend fun asksAboutCutOffCard(
+        game: GameEntity,
+        emulatorId: String,
+        channelName: String?,
+        savePath: String,
+        ownerUserId: Long?
+    ): Boolean {
+        if (!asksBeforeReplacing || !savePathResolver.wasPlacingCutOff(savePath)) return false
+        val rommId = game.rommId ?: return false
+        val key = SaveSyncApiClient.syncKeyOf(channelName)
+        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, key, ownerUserId)
+            ?: SaveSyncEntity(
+                gameId = game.id, rommId = rommId, emulatorId = emulatorId, channelName = key,
+                syncStatus = SaveSyncEntity.STATUS_CONFLICT, ownerUserId = ownerUserId
+            )
+        Logger.warn(TAG, "[SaveSync] DISK gameId=${game.id} | placing files on the card was cut off, asking which save to use | path=$savePath")
+        saveSyncDao.upsert(row.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
+        savePathResolver.forgetCutOff(savePath)
+        return true
     }
 
     private suspend fun hasOpenChoice(row: SaveSyncEntity?): Boolean =
@@ -586,7 +620,7 @@ class SaveSyncOrchestrator @Inject constructor(
 
     suspend fun placeVersion(game: GameEntity, emulatorId: String, version: SaveCacheEntity, savePath: String): Boolean =
         if (File(savePath).exists()) replaceDisk(game, emulatorId, version, savePath)
-        else saveCacheManager.get().restoreSave(version.id, savePath, emulatorId)
+        else saveCacheManager.get().let { it.protectCard(game, emulatorId, savePath) && it.restoreSave(version.id, savePath, emulatorId) }
 
     suspend fun canPlace(version: SaveCacheEntity): Boolean = saveCacheManager.get().isRestorable(version)
 
@@ -670,6 +704,7 @@ class SaveSyncOrchestrator @Inject constructor(
                 Logger.debug(TAG, "downloadPendingServerSaves: skipping non-installed gameId=${entity.gameId} silently")
                 return@mapNotNull null
             }
+            if (savePathResolver.holdsTwinnedCard(game, entity.emulatorId)) return@mapNotNull null
             serverSaveGate.holdFor(entity.gameId, game.localPath, entity.channelName, entity.serverUpdatedAt)?.let { hold ->
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=${entity.gameId} channel=${entity.channelName} | Not placed on disk: ${hold.reason}")
                 if (hold is ServerSaveHold.Superseded && entity.syncStatus == SaveSyncEntity.STATUS_SERVER_NEWER) {

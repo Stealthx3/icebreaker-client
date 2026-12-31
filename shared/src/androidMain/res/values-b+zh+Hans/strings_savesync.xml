@@ -96,4 +96,7 @@
     <plurals name="savesync_presentation_versions">
         <item quantity="other">保留了 %d 个存档版本</item>
     </plurals>
+    <string name="savesync_two_files_title">%1$s 有两个存档</string>
+    <string name="savesync_two_files_message">此 GameCube 存储卡中有两个文件对应同一个存档：\n\n%1$s\n\nIceBreaker 无法判断游戏使用哪一个，因此已关闭此游戏的同步。将其中一个移出此文件夹后，同步会重新开始：\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">确定</string>
 </resources>

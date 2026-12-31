@@ -26,6 +26,7 @@
     <string name="error_restore_cached_save_no_local_cache_id">Aucune sauvegarde locale à restaurer</string>
     <string name="error_restore_cached_save_no_server_save_id">Aucune sauvegarde serveur à restaurer</string>
     <string name="error_restore_cached_save_restore_failed">Échec de la restauration de la sauvegarde</string>
+    <string name="error_restore_cached_save_two_files">La carte contient deux fichiers pour la même sauvegarde, rien n\'a donc été remplacé. La version choisie est dans ce dossier : %1$s</string>
 
     <string name="error_download_game_not_found">Jeu introuvable</string>
     <string name="error_download_game_not_synced">Le jeu n\'est pas synchronisé depuis RomM</string>

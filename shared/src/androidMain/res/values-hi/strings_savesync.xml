@@ -105,4 +105,7 @@
         <item quantity="one">%d सेव संस्करण रखा गया</item>
         <item quantity="other">%d सेव संस्करण रखे गए</item>
     </plurals>
+    <string name="savesync_two_files_title">%1$s के लिए दो सेव</string>
+    <string name="savesync_two_files_message">इस GameCube कार्ड पर एक ही सेव की दो फ़ाइलें हैं:\n\n%1$s\n\nIceBreaker नहीं बता सकता कि आपका गेम किसका उपयोग करता है, इसलिए इस गेम के लिए सिंक बंद है। इनमें से एक को इस फ़ोल्डर से हटाएँ, सिंक फिर शुरू हो जाएगा:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">ठीक है</string>
 </resources>

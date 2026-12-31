@@ -26,6 +26,7 @@
     <string name="error_restore_cached_save_no_local_cache_id">没有可恢复的本地存档</string>
     <string name="error_restore_cached_save_no_server_save_id">没有可恢复的服务器存档</string>
     <string name="error_restore_cached_save_restore_failed">恢复存档失败</string>
+    <string name="error_restore_cached_save_two_files">存储卡中有两个文件对应同一个存档，因此未替换任何内容。您选择的版本位于此文件夹：%1$s</string>
 
     <string name="error_download_game_not_found">未找到游戏</string>
     <string name="error_download_game_not_synced">游戏未从RomM同步</string>

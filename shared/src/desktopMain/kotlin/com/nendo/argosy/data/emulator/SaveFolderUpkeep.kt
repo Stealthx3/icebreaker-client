@@ -40,8 +40,7 @@ class SaveFolderUpkeep @Inject constructor(
     private val saveSyncDao: SaveSyncDao,
     private val saveCacheDao: SaveCacheDao,
     private val activeSaves: ActiveSaveRepository,
-    private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
-    private val gciSaveHandler: com.nendo.argosy.data.sync.platform.GciSaveHandler
+    private val saveCacheManager: dagger.Lazy<SaveCacheManager>
 ) {
     private val scope = SafeCoroutineScope(Dispatchers.IO, "SaveFolderUpkeep")
     private val marker get() = File(DesktopDirectories.data, "retroarch_folders_checked_v1")
@@ -55,7 +54,6 @@ class SaveFolderUpkeep @Inject constructor(
         scope.launch {
             try {
                 guarded {
-                    gciSaveHandler.finishInterruptedSwap()
                     val firstCheck = DONE !in handledBefore()
                     if (!firstCheck) SaveFolderGate.open()
                     val before = coreNames()
@@ -160,7 +158,6 @@ class SaveFolderUpkeep @Inject constructor(
     private fun tell(event: SaveFolderEvent) {
         val (title, message) = when (event) {
             is SaveFolderEvent.NotPlaced -> R.string.notif_save_not_placed_title to R.string.notif_save_not_placed_message
-            is SaveFolderEvent.NotKept -> R.string.notif_save_not_placed_title to R.string.notif_save_not_kept_message
             is SaveFolderEvent.NotFetched -> R.string.notif_save_not_fetched_title to R.string.notif_save_not_fetched_message
             is SaveFolderEvent.SavedElsewhere -> R.string.notif_save_elsewhere_title to R.string.notif_save_elsewhere_message
         }

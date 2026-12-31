@@ -331,6 +331,11 @@ class SyncCoordinator @Inject constructor(
                         break
                     }
 
+                    if (item.syncType == SyncType.SAVE_FILE && saveSyncRepository.get().holdsTwinnedCard(item.gameId)) {
+                        Logger.info(TAG, "processQueue: SAVE_FILE row ${item.id} gameId=${item.gameId} is held: two files on the card hold the same save")
+                        continue
+                    }
+
                     when (val outcome = processItem(item, signedInUserId, screenshots)) {
                         ItemOutcome.Done -> {
                             if (item.sessionId != null) {
@@ -487,6 +492,7 @@ class SyncCoordinator @Inject constructor(
         }
         val ownerApi = (route as? OwnerRoute.Delegated)?.account
         val pinnedCache = item.cacheId?.let { saveCacheDao.getById(it) }
+            ?.takeUnless { ownerApi == null && com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(saveCacheManager.get().getCacheFile(it)) }
 
         if (pinnedCache == null && ownerApi != null) {
             Logger.warn(
@@ -766,7 +772,9 @@ class SyncCoordinator @Inject constructor(
         kotlinx.coroutines.withTimeoutOrNull(ORPHAN_RECOVERY_TIMEOUT_MS) { saveRecoveryGate.await() }
             ?: Logger.warn(TAG, "processDirtySaveCaches: orphan-recovery gate timed out, draining anyway")
 
-        val dirtySaves = saveCacheDao.getNeedingRemoteSync()
+        val waiting = saveCacheDao.getNeedingRemoteSync()
+        val held = waiting.map { it.gameId }.distinct().filter { saveSyncRepository.get().holdsTwinnedCard(it) }.toSet()
+        val dirtySaves = waiting.filterNot { it.gameId in held }
         if (dirtySaves.isEmpty()) return 0
 
         Logger.debug(TAG, "processDirtySaveCaches: Found ${dirtySaves.size} saves needing sync")

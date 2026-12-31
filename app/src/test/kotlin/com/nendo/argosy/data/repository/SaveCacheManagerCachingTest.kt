@@ -72,7 +72,7 @@ class SaveCacheManagerCachingTest {
             saveOwnershipTracker = mockk(relaxed = true),
             saveOwnershipDao = mockk(relaxed = true),
             saveUnitResolver = mockk(relaxed = true),
-            gciSaveHandler = GciSaveHandler(context, fal, archiver, io.mockk.mockk { io.mockk.coEvery { keep(any(), any(), any(), any()) } returns true }),
+            gciSaveHandler = GciSaveHandler(context, fal, archiver),
             sigilSaveHandler = com.nendo.argosy.data.sync.fixtures.notRoutedSigil(),
         )
     }
@@ -896,5 +896,60 @@ class SaveCacheManagerCachingTest {
 
         assertFalse(manager.restoreSave(1L, target.path, "retroarch"))
         assertEquals("before", target.readText())
+    }
+
+    @Test
+    fun `opening the saves list never drops a locked copy whose content differs`() = runTest {
+        fun kept(id: Long, twin: String): SaveCacheEntity {
+            val path = "1/$id/save.zip"
+            val file = keptFile(path, "")
+            java.util.zip.ZipOutputStream(file.outputStream()).use { out ->
+                listOf("a.gci" to "first", "b.gci" to twin).forEach { (name, text) ->
+                    out.putNextEntry(java.util.zip.ZipEntry(name)); out.write(text.toByteArray()); out.closeEntry()
+                }
+            }
+            return version(id, path, "unit-hash").copy(isLocked = true, isRollback = true)
+        }
+        val held = keepsRows(kept(1L, "twin before").copy(isActive = true), kept(2L, "twin after playing"))
+
+        manager.dedupeIdenticalCaches(1L)
+
+        assertEquals(setOf(1L, 2L), held.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `both files of a card with two for one save are kept, and a change to either counts`() = runTest {
+        val card = File(tempDir, "GC/USA/Card A").apply { mkdirs() }
+        val a = gci(card, "a.gci", "GZLE", "gczelda", 1)
+        gci(card, "b.gci", "GZLE", "gczelda", 2)
+        val kept = mutableListOf<SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(kept)) } returns 1L
+
+        manager.cacheCurrentSave(gameId = 1L, emulatorId = "dolphin", savePath = a.path)
+        gci(card, "b.gci", "GZLE", "gczelda", 3)
+        manager.cacheCurrentSave(gameId = 1L, emulatorId = "dolphin", savePath = a.path)
+
+        assertEquals(2, kept.map { it.contentHash }.distinct().size)
+        java.util.zip.ZipFile(File(tempDir, "save_cache/${kept.last().cachePath}")).use { zip ->
+            val names = zip.entries().toList().map { File(it.name).name }.filter { it.endsWith(".gci") }.sorted()
+            assertEquals(listOf("a.gci", "b.gci"), names)
+        }
+    }
+
+    @Test
+    fun `the game's other card files are kept when the known file is gone`() = runTest {
+        val card = File(tempDir, "GC/USA/Card A").apply { mkdirs() }
+        val other = gci(card, "renamed.gci", "GZLE", "gczelda", 1)
+        coEvery { gameDao.getById(1L) } returns com.nendo.argosy.data.local.entity.GameEntity(
+            id = 1L, title = "Zelda", sortTitle = "zelda", platformId = 1L, platformSlug = "ngc",
+            rommId = null, igdbId = null, localPath = "/roms/z.iso", source = com.nendo.argosy.data.model.GameSource.ROMM_SYNCED
+        )
+        coEvery { savePathResolver.gciFilesOf(any(), "dolphin") } returns listOf(other.path)
+        val kept = slot<SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(kept)) } returns 1L
+
+        assertTrue(manager.protectBeforeOverwrite(1L, "dolphin", File(card, "known.gci").path))
+
+        assertTrue(kept.captured.cachePath.endsWith("renamed.gci"))
     }
 }

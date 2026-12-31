@@ -1104,7 +1104,6 @@
     <string name="notif_save_folders_checked_message">In den von RetroArch verwendeten Ordner kopiert: %1$d. Dort abweichend, daher fragt IceBreaker beim Spielstart: %2$d. Die alten Ordner bleiben erhalten.</string>
     <string name="notif_save_not_placed_title">Spielstand nicht bereitgelegt</string>
     <string name="notif_save_not_placed_message">%1$s: Der Spielstandordner des Emulators existiert noch nicht. Starten Sie den Emulator einmal und starten Sie danach IceBreaker neu.</string>
-    <string name="notif_save_not_kept_message">%1$s: IceBreaker konnte die GameCube-Dateien, die ersetzt würden, nicht kopieren und hat deshalb nichts geändert. Prüfen Sie, ob genug Speicherplatz frei ist.</string>
     <string name="notif_save_elsewhere_title">Spielstand nicht hochgeladen</string>
     <string name="notif_save_elsewhere_message">%1$s hat in einem Ordner gespeichert, den IceBreaker nicht synchronisiert. Es wurde nichts hochgeladen, und Ihr früherer Spielstand bleibt erhalten.</string>
     <string name="notif_save_not_fetched_title">Spiel nicht gestartet</string>

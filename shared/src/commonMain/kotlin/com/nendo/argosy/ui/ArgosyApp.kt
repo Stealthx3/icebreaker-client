@@ -82,6 +82,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nendo.argosy.ui.components.BackgroundSyncConflictDialog
 import com.nendo.argosy.ui.components.SyncOverlay
+import com.nendo.argosy.ui.components.TwinnedCardModal
 import com.nendo.argosy.ui.components.FloatingNavBar
 import com.nendo.argosy.ui.components.FooterHints
 import com.nendo.argosy.ui.components.revealOnBottomEdgeTouch
@@ -117,6 +118,7 @@ import com.nendo.argosy.ui.input.NetplayJoinInputHandler
 import com.nendo.argosy.data.netplay.NetplayJoinState
 import com.nendo.argosy.data.netplay.VerifySubState
 import com.nendo.argosy.ui.components.CoreCrashModal
+import com.nendo.argosy.ui.components.GameStillOpenModal
 import com.nendo.argosy.ui.components.SaveConflictModal
 import com.nendo.argosy.ui.components.ScreenDimmerOverlay
 import com.nendo.argosy.ui.input.BackgroundConflictInputHandler
@@ -1470,6 +1472,9 @@ fun ArgosyApp(
                 onDismiss = AppShutdown::dismissConfirm
             )
             QuickConnectionsModals(state = quickConnectionsState, controller = viewModel.quickConnections)
+
+            GameStillOpenModal()
+            TwinnedCardModal()
 
             saveConflictInfo?.let { info ->
                 SaveConflictModal(

@@ -674,6 +674,37 @@ class SavePathResolver @Inject constructor(
         return target
     }
 
+    /**
+     * The GameCube files of [game] on every card folder of [emulatorId]; empty for other platforms.
+     */
+    suspend fun gciFilesOf(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String): List<String> = withContext(Dispatchers.IO) {
+        val romPath = game.localPath ?: return@withContext emptyList()
+        val config = SavePathRegistry.getConfigForPlatform(emulatorId, game.platformSlug)?.takeIf { it.usesGciFormat }
+            ?: return@withContext emptyList()
+        gciSaveHandler.discoverAllSavePaths(config, romPath, gciBaseOverride(config, game.id, game.platformSlug))
+    }
+
+    fun wasPlacingCutOff(savePath: String): Boolean = gciSaveHandler.wasPlacingCutOff(savePath)
+
+    fun forgetCutOff(savePath: String) = gciSaveHandler.forgetCutOff(savePath)
+
+    /**
+     * The card on which two files hold the same save of [game], or null.
+     */
+    suspend fun twinnedCard(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String): com.nendo.argosy.data.sync.platform.TwinnedCard? =
+        withContext(Dispatchers.IO) {
+            val twins = gciSaveHandler.twinsAmong(gciFilesOf(game, emulatorId))
+            if (twins.isEmpty()) return@withContext null
+            com.nendo.argosy.data.sync.platform.TwinnedCard(
+                gameId = game.id,
+                gameTitle = game.title,
+                folder = File(twins.first()).parent.orEmpty(),
+                files = twins.map { com.nendo.argosy.data.sync.platform.TwinFile(File(it).name, java.time.Instant.ofEpochMilli(File(it).lastModified())) }
+            )
+        }
+
+    suspend fun holdsTwinnedCard(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String): Boolean = twinnedCard(game, emulatorId) != null
+
     private fun discoverGciSavePath(
         config: SavePathConfig,
         romPath: String,

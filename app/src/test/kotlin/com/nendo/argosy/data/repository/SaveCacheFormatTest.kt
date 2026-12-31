@@ -74,7 +74,7 @@ class SaveCacheFormatTest {
             saveOwnershipTracker = mockk(relaxed = true),
             saveOwnershipDao = mockk(relaxed = true),
             saveUnitResolver = mockk(relaxed = true),
-            gciSaveHandler = GciSaveHandler(context, fal, archiver, io.mockk.mockk { io.mockk.coEvery { keep(any(), any(), any(), any()) } returns true }),
+            gciSaveHandler = GciSaveHandler(context, fal, archiver),
             sigilSaveHandler = sigil,
         )
     }

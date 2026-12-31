@@ -90,7 +90,7 @@ class SaveCacheRestoreTargetTest {
             saveOwnershipTracker = ownership,
             saveOwnershipDao = mockk(relaxed = true),
             saveUnitResolver = saveUnitResolver,
-            gciSaveHandler = GciSaveHandler(context, fal, archiver, io.mockk.mockk { io.mockk.coEvery { keep(any(), any(), any(), any()) } returns true }),
+            gciSaveHandler = GciSaveHandler(context, fal, archiver),
             sigilSaveHandler = sigil,
         )
     }

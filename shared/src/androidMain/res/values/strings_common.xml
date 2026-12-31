@@ -2241,8 +2241,6 @@
     <string name="notif_save_not_placed_title">Save not put in place</string>
     <!-- %1$s is the game title. -->
     <string name="notif_save_not_placed_message">%1$s: the emulator\'s save folder does not exist yet. Start the emulator once, then restart IceBreaker.</string>
-    <!-- %1$s is the game title. -->
-    <string name="notif_save_not_kept_message">%1$s: IceBreaker could not make a copy of the GameCube files it would replace, so it changed nothing. Check that there is free disk space.</string>
     <!-- The game saved in an unexpected folder. -->
     <string name="notif_save_elsewhere_title">Save not uploaded</string>
     <!-- %1$s is the game title. -->

@@ -103,4 +103,7 @@
         <item quantity="one">%d Spielstandversion gesichert</item>
         <item quantity="other">%d Spielstandversionen gesichert</item>
     </plurals>
+    <string name="savesync_two_files_title">Zwei Spielstände für %1$s</string>
+    <string name="savesync_two_files_message">Auf dieser GameCube-Karte liegen zwei Dateien für denselben Spielstand:\n\n%1$s\n\nIceBreaker kann nicht erkennen, welche dein Spiel verwendet. Die Synchronisierung ist für dieses Spiel aus. Verschiebe eine der Dateien aus diesem Ordner, dann startet sie wieder:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">OK</string>
 </resources>

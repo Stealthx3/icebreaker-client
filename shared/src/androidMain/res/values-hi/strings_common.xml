@@ -1104,7 +1104,6 @@
     <string name="notif_save_folders_checked_message">RetroArch द्वारा उपयोग किए जाने वाले फ़ोल्डर में कॉपी किए गए: %1$d. वहाँ अलग हैं, इसलिए गेम शुरू करने पर IceBreaker पूछेगा: %2$d. पुराने फ़ोल्डर रखे गए हैं।</string>
     <string name="notif_save_not_placed_title">सेव नहीं रखा गया</string>
     <string name="notif_save_not_placed_message">%1$s: एमुलेटर का सेव फ़ोल्डर अभी मौजूद नहीं है। एमुलेटर को एक बार शुरू करें, फिर IceBreaker को दोबारा शुरू करें।</string>
-    <string name="notif_save_not_kept_message">%1$s: IceBreaker बदली जाने वाली GameCube फ़ाइलों की कॉपी नहीं बना सका, इसलिए उसने कुछ नहीं बदला। जाँचें कि डिस्क में खाली जगह है।</string>
     <string name="notif_save_elsewhere_title">सेव अपलोड नहीं हुआ</string>
     <string name="notif_save_elsewhere_message">%1$s ने ऐसे फ़ोल्डर में सेव किया जिसे IceBreaker सिंक नहीं करता। कुछ भी अपलोड नहीं किया गया और आपका पिछला सेव सुरक्षित है।</string>
     <string name="notif_save_not_fetched_title">गेम शुरू नहीं हुआ</string>

@@ -224,6 +224,11 @@ class GameLaunchDelegate @Inject constructor(
         return session.emulatorPackage
     }
 
+    private suspend fun tellAboutTwinnedCard(gameId: Long) {
+        if (!saveSyncRepository.holdsTwinnedCard(gameId)) return
+        com.nendo.argosy.ui.components.TwinnedCardNotice.tellOnce(gameId) { saveSyncRepository.twinnedCard(gameId) }
+    }
+
     private suspend fun awaitSessionEndSettled(ticket: LaunchProgressTracker.Ticket, channelName: String?): Boolean {
         ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.CheckingSave(channelName)))
         combine(
@@ -359,6 +364,7 @@ class GameLaunchDelegate @Inject constructor(
                     onLaunchFailed()
                     return@launch
                 }
+                tellAboutTwinnedCard(gameId)
                 val prefs = preferencesRepository.preferences.first()
                 val canSync = resolvedVariantId == null && emulatorId != null && SavePathRegistry.canSyncWithSettings(
                     emulatorId,

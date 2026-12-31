@@ -109,6 +109,7 @@ sealed class ForceSyncResult {
     data object SkippedByUser : ForceSyncResult()
     data object OpenQuestion : ForceSyncResult()
     data object NotConnected : ForceSyncResult()
+    data object TwoFilesOnCard : ForceSyncResult()
     data class Error(val message: String) : ForceSyncResult()
 }
 
@@ -378,6 +379,10 @@ class SaveSyncRepository @Inject constructor(
         channelName: String?,
         secureSaves: Boolean
     ): PreLaunchSyncResult = withContext(Dispatchers.IO) {
+        if (orchestrator.holdsTwinnedCard(gameId)) {
+            Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | two files on the card hold the same save; sync is off for this game | decision=LocalIsNewer")
+            return@withContext PreLaunchSyncResult.LocalIsNewer
+        }
         val syncChannel = snapshotRouter.get().launchChannel(gameId, channelName)
         val myDeviceId = apiClient.getDeviceId() ?: run {
             Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | No deviceId (pre-4.7 server or sync disabled) | decision=NoConnection")
@@ -708,6 +713,10 @@ class SaveSyncRepository @Inject constructor(
         return KeptLocalUpload.Queued
     }
 
+    suspend fun holdsTwinnedCard(gameId: Long): Boolean = orchestrator.holdsTwinnedCard(gameId)
+
+    suspend fun twinnedCard(gameId: Long): com.nendo.argosy.data.sync.platform.TwinnedCard? = orchestrator.twinnedCard(gameId)
+
     /**
      * Locks the slot's versions still waiting to upload and takes them off the upload list, after the
      * player kept this device's save.
@@ -879,6 +888,7 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ForceSyncResult = withContext(Dispatchers.IO) {
+        if (orchestrator.holdsTwinnedCard(gameId)) return@withContext ForceSyncResult.TwoFilesOnCard
         val question = orchestrator.openQuestion(gameId, emulatorId, channelName)
         val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)
         if (question != null && analysis != SyncAnalysis.NoConnection) {

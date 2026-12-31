@@ -849,4 +849,16 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
     }
+
+    @Test
+    fun `a card with two files for one save is left alone at launch and in Sync`() = runTest {
+        coEvery { orchestrator.holdsTwinnedCard(gameId) } returns true
+
+        assertEquals(PreLaunchSyncResult.LocalIsNewer, repo.preLaunchSyncForGame(gameId, rommId, emulatorId, null, secureSaves = true))
+        assertEquals(ForceSyncResult.TwoFilesOnCard, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        coVerify(exactly = 0) { orchestrator.checkDiskAgainstActive(any<Long>(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { orchestrator.queueUpload(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { conflictResolver.analyzeChannel(any(), any(), any()) }
+    }
 }

@@ -308,6 +308,8 @@ class SaveManagementDelegate @Inject constructor(
                         NotificationText.Res(R.string.gamedetail_notice_sync_skipped)
                     )
                     ForceSyncResult.OpenQuestion -> onOpenQuestion()
+                    ForceSyncResult.TwoFilesOnCard ->
+                        saveSyncRepository.twinnedCard(gameId)?.let(com.nendo.argosy.ui.components.TwinnedCardNotice::show)
                     ForceSyncResult.NotConnected -> notificationManager.showError(
                         NotificationText.Res(R.string.gamedetail_notice_sync_not_connected)
                     )

@@ -20,6 +20,7 @@ sealed class RestoreCachedSaveFailureReason {
     data object NoLocalCacheId : RestoreCachedSaveFailureReason()
     data object NoServerSaveId : RestoreCachedSaveFailureReason()
     data object RestoreFailed : RestoreCachedSaveFailureReason()
+    data class TwoFilesOnCard(val folder: String) : RestoreCachedSaveFailureReason()
 }
 
 class RestoreCachedSaveUseCase @Inject constructor(
@@ -88,6 +89,12 @@ class RestoreCachedSaveUseCase @Inject constructor(
         if (!canRestore(restoredCacheId)) {
             Log.w(TAG, "Version $restoredCacheId of game $gameId has no file of its own any more; leaving the save on disk")
             return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
+        }
+
+        if (saveSyncRepository.holdsTwinnedCard(gameId)) {
+            val folder = saveCacheManager.writeBesideCard(restoredCacheId, targetPath, game.title)
+                ?: return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
+            return Result.Error(RestoreCachedSaveFailureReason.TwoFilesOnCard(folder))
         }
 
         val hashBefore = saveCacheManager.calculateLocalSaveHash(targetPath, gameId, emulatorId)

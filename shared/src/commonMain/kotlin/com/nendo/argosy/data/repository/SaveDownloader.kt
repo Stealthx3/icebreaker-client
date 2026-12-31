@@ -229,6 +229,11 @@ class SaveDownloader @Inject constructor(
             return@withContext SaveSyncResult.Error("No save tracking found")
         }
 
+        if (savePathResolver.holdsTwinnedCard(game, resolvedEmulatorId)) {
+            Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Two files on the card hold the same save, writing nothing")
+            return@withContext SaveSyncResult.NotConfigured
+        }
+
         val saveId = knownServerSaveId ?: syncEntity.rommSaveId
         if (saveId == null) {
             Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | No server save ID in sync entity")

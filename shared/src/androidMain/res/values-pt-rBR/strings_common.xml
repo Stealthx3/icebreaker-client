@@ -1099,7 +1099,6 @@
     <string name="notif_save_folders_checked_message">Copiados para a pasta que o RetroArch usa: %1$d. Diferentes lá, então o IceBreaker pergunta ao iniciar o jogo: %2$d. As pastas antigas foram mantidas.</string>
     <string name="notif_save_not_placed_title">Save não colocado</string>
     <string name="notif_save_not_placed_message">%1$s: a pasta de saves do emulador ainda não existe. Inicie o emulador uma vez e depois reinicie o IceBreaker.</string>
-    <string name="notif_save_not_kept_message">%1$s: o IceBreaker não conseguiu copiar os arquivos do GameCube que substituiria, então não alterou nada. Verifique se há espaço livre em disco.</string>
     <string name="notif_save_elsewhere_title">Save não enviado</string>
     <string name="notif_save_elsewhere_message">%1$s salvou em uma pasta que o IceBreaker não sincroniza. Nada foi enviado e o seu save anterior foi mantido.</string>
     <string name="notif_save_not_fetched_title">Jogo não iniciado</string>

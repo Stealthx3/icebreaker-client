@@ -613,6 +613,7 @@ class SaveCacheManager @Inject constructor(
      */
     suspend fun protectBeforeOverwrite(gameId: Long, emulatorId: String, savePath: String): Boolean = withContext(Dispatchers.IO) {
         if (!fal.prepareSaveAccess(savePath)) return@withContext false
+        if (gameDao.getById(gameId)?.let { protectCard(it, emulatorId, savePath) } == false) return@withContext false
         when (sigilSaveHandler.collect(gameId, emulatorId)) {
             SigilCollect.NotRouted -> isProvenAbsent(savePath) || when (holdsSaveForGame(gameId, savePath)) {
                 false -> true
@@ -623,6 +624,23 @@ class SaveCacheManager @Inject constructor(
             is SigilCollect.Unreadable -> false
             is SigilCollect.Found -> cacheAsRollback(gameId, emulatorId, savePath) !is CacheResult.Failed
         }
+    }
+
+    /**
+     * Keeps the game's other files on the GameCube card of [savePath] as a rollback version, when
+     * [savePath] itself does not exist. False when they could not be kept.
+     */
+    suspend fun protectCard(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): Boolean {
+        val other = otherCardFile(game, emulatorId, savePath) ?: return true
+        return cacheAsRollback(game.id, emulatorId, other) !is CacheResult.Failed
+    }
+
+    /**
+     * A file of the game on the GameCube card of [savePath], when [savePath] itself does not exist.
+     */
+    suspend fun otherCardFile(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): String? {
+        if (!savePath.endsWith(".gci", ignoreCase = true) || fal.exists(savePath)) return null
+        return savePathResolver.gciFilesOf(game, emulatorId).firstOrNull { File(it).parent == File(savePath).parent }
     }
 
     private fun isProvenAbsent(savePath: String): Boolean {
@@ -822,7 +840,7 @@ class SaveCacheManager @Inject constructor(
             val writeOk = if (isUnitCache(entity)) {
                 restoreUnit(entity, cacheFile, targetPath)
             } else if (isGciUnitArchive(entity, targetPath)) {
-                gciSaveHandler.placeUnitArchive(cacheFile, File(targetPath).parent ?: targetPath, entity.gameId, targetEmulatorId)
+                gciSaveHandler.placeUnitArchive(cacheFile, File(targetPath).parent ?: targetPath)
                     .also { placedGciMembers = it }
                     .isNotEmpty()
             } else if (isFolderCache(entity)) {
@@ -848,9 +866,6 @@ class SaveCacheManager @Inject constructor(
                 Log.d(TAG, "[RESTORE] unzip returned=$ok | post-restore listing of $targetPath: ${restoreListing(targetPath)}")
                 ok
             } else {
-                if (targetPath.endsWith(".gci", ignoreCase = true) && !gciSaveHandler.keepTwins(entity.gameId, targetEmulatorId, targetPath)) {
-                    return@withContext false
-                }
                 val parentPath = targetPath.substringBeforeLast('/')
                 if (parentPath.isNotEmpty() && parentPath != targetPath) {
                     fal.mkdirs(parentPath)
@@ -858,7 +873,7 @@ class SaveCacheManager @Inject constructor(
                 val bytesWithoutTrailer = saveArchiver.readBytesWithoutTrailer(cacheFile)
                 if (targetPath.endsWith(".gci", ignoreCase = true)) {
                     val bare = bytesWithoutTrailer?.let { File(context.cacheDir, "gci_${System.nanoTime()}").apply { writeBytes(it) } }
-                    gciSaveHandler.replaceFile(bare ?: cacheFile, targetPath).also { bare?.delete() }
+                    gciSaveHandler.placeSingle(bare ?: cacheFile, targetPath).also { bare?.delete() }
                 } else if (bytesWithoutTrailer != null) {
                     fal.writeBytes(targetPath, bytesWithoutTrailer)
                 } else {
@@ -1236,6 +1251,7 @@ class SaveCacheManager @Inject constructor(
             }
             for (entry in dupes) {
                 if (entry.id == keeper.id || entry.isActive) continue
+                if (entry.isLocked && entry.id in kept && getCacheFile(entry).isFile && !holdSameFile(entry, keeper)) continue
                 dropVersions(listOf(entry))
                 deleted++
                 SaveDebugLogger.logCacheDeleted(
@@ -1251,6 +1267,21 @@ class SaveCacheManager @Inject constructor(
             Log.d(TAG, "Deduped $deleted identical caches for game $gameId")
         }
         deleted
+    }
+
+    /**
+     * Writes the GameCube files of version [cacheId] into a folder of their own beside the card of
+     * [cardFile]. Returns the folder, or null when nothing was written.
+     */
+    suspend fun writeBesideCard(cacheId: Long, cardFile: String, title: String): String? {
+        val file = saveCacheDao.getById(cacheId)?.let(::getCacheFile)?.takeIf { it.isFile } ?: return null
+        return gciSaveHandler.writeBesideCard(file, cardFile, title)
+    }
+
+    private fun holdSameFile(one: SaveCacheEntity, other: SaveCacheEntity): Boolean {
+        val files = listOf(getCacheFile(one), getCacheFile(other))
+        return one.cachePath == other.cachePath ||
+            files.all { it.isFile } && files.map { saveArchiver.calculateContentHash(it) }.distinct().size == 1
     }
 
     suspend fun getCachesForGameOnce(gameId: Long): List<SaveCacheEntity> =

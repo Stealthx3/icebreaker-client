@@ -374,4 +374,55 @@ class SaveSyncOrchestratorDiskCheckTest {
         assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = true))
         assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = false))
     }
+
+    @Test
+    fun `a card whose placing was cut off is neither adopted nor replaced under either Secure Saves setting`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        io.mockk.every { savePathResolver.wasPlacingCutOff(savePath) } returns true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } returns null
+
+        for (secureSaves in listOf(true, false)) {
+            assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves))
+        }
+
+        coVerifyOrder {
+            saveSyncDao.upsert(match { it.gameId == gameId && it.localSavePath == savePath && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT })
+            savePathResolver.forgetCutOff(savePath)
+        }
+        coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `placing over a card whose known file is gone keeps the other files first`() = runTest {
+        val game = gameDao.getById(gameId)!!
+        coEvery { saveCacheManager.protectCard(game, emulatorId, "/gone/a.gci") } returns false
+        assertEquals(false, orchestrator.placeVersion(game, emulatorId, active, "/gone/a.gci"))
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+
+        coEvery { saveCacheManager.protectCard(game, emulatorId, "/gone/a.gci") } returns true
+        assertEquals(true, orchestrator.placeVersion(game, emulatorId, active, "/gone/a.gci"))
+    }
+
+    @Test
+    fun `a marker left on a complete card costs one question`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        var marked = true
+        var row = SaveSyncEntity(
+            id = 4L, gameId = gameId, rommId = 100L, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 9L, localSavePath = savePath, localContentHash = "disk", syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+        io.mockk.every { savePathResolver.wasPlacingCutOff(savePath) } answers { marked }
+        io.mockk.every { savePathResolver.forgetCutOff(savePath) } answers { marked = false }
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } answers { row }
+        coEvery { saveSyncDao.upsert(any()) } answers { row = firstArg(); 4L }
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = true))
+        assertEquals(SaveSyncEntity.STATUS_CONFLICT, row.syncStatus)
+
+        row = row.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED)
+        repeat(2) { assertEquals(SaveSyncOrchestrator.DiskCheck.Matches, check(secureSaves = true)) }
+        coVerify(exactly = 1) { saveSyncDao.upsert(any()) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
 }

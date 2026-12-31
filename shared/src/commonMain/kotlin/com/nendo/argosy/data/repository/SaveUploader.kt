@@ -120,6 +120,14 @@ class SaveUploader @Inject constructor(
         } else {
             emulatorId
         }
+        if (savePathResolver.holdsTwinnedCard(game, resolvedEmulatorId)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Two files on the card hold the same save, uploading nothing")
+            return@withContext SaveSyncResult.NotConfigured
+        }
+        if (savePathResolver.gciFilesOf(game, resolvedEmulatorId).any(savePathResolver::wasPlacingCutOff)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | Placing files on the card was cut off, uploading nothing until the player has chosen")
+            return@withContext SaveSyncResult.NotConfigured
+        }
         if (resolvedEmulatorId != emulatorId) {
             Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Canonical emulator=$resolvedEmulatorId (original=$emulatorId)")
         }
@@ -539,11 +547,14 @@ class SaveUploader @Inject constructor(
 
         val game = gameDao.getById(gameId)
             ?: return@withContext SaveSyncResult.Error("Game not found")
-
         val resolvedEmulatorId = if (emulatorId == "default" || emulatorId.isBlank()) {
             client.resolveEmulatorForGame(game) ?: return@withContext SaveSyncResult.Error("Cannot determine emulator")
         } else {
             emulatorId
+        }
+        if (savePathResolver.holdsTwinnedCard(game, resolvedEmulatorId) || com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(cacheFile)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId | Two files hold the same save, uploading nothing")
+            return@withContext SaveSyncResult.NotConfigured
         }
         val trackedRow = saveSyncDao.getByGameEmulatorAndChannel(gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)
         if (!overwrite && awaitsChoice(trackedRow)) {

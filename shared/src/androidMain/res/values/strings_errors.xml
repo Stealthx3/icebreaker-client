@@ -45,6 +45,8 @@
     <string name="error_restore_cached_save_no_local_cache_id">No local save to restore</string>
     <string name="error_restore_cached_save_no_server_save_id">No server save to restore</string>
     <string name="error_restore_cached_save_restore_failed">Failed to restore save</string>
+    <!-- %1$s is a folder. "Save" is a noun. -->
+    <string name="error_restore_cached_save_two_files">The card holds two files for the same save, so nothing was replaced. The version you chose is in this folder: %1$s</string>
 
     <!-- DownloadGameUseCase / DownloadGameFailureReason -->
     <string name="error_download_game_not_found">Game not found</string>

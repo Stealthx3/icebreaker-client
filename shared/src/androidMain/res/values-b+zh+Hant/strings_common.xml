@@ -1067,7 +1067,6 @@
     <string name="notif_save_folders_checked_message">已複製到 RetroArch 使用的資料夾：%1$d。該處內容不同，啟動遊戲時 IceBreaker 會詢問：%2$d。舊資料夾已保留。</string>
     <string name="notif_save_not_placed_title">存檔未放置</string>
     <string name="notif_save_not_placed_message">%1$s：模擬器的存檔資料夾尚不存在。請先啟動一次模擬器，然後重新啟動 IceBreaker。</string>
-    <string name="notif_save_not_kept_message">%1$s：IceBreaker 無法備份將被取代的 GameCube 檔案，因此未做任何變更。請檢查磁碟是否有可用空間。</string>
     <string name="notif_save_elsewhere_title">存檔未上傳</string>
     <string name="notif_save_elsewhere_message">%1$s 儲存到了 IceBreaker 不同步的資料夾。沒有上傳任何內容，您先前的存檔已保留。</string>
     <string name="notif_save_not_fetched_title">遊戲未啟動</string>

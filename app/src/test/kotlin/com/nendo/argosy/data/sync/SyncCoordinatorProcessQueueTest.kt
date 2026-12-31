@@ -485,4 +485,21 @@ class SyncCoordinatorProcessQueueTest {
             cacheId = cacheId,
         )
     }
+
+    @Test
+    fun `an upload for a card with two files for one save is held, neither sent nor dropped`() = runTest {
+        val row = saveFileRow(id = 10L, sessionId = null)
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(any()) } returns emptyList()
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(com.nendo.argosy.data.local.entity.SyncPriority.SAVE_FILE) } returns listOf(row)
+        coEvery { saveSyncRepository.holdsTwinnedCard(row.gameId) } returns true
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 0) { pendingSyncQueueDao.markInProgress(10L) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.deleteById(10L) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.markFailed(10L, any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.recordRetryableFailure(10L, any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
 }
