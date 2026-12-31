@@ -481,8 +481,7 @@ actual class PlaySessionTracker @Inject constructor(
         return HostGameProcess.running.value?.packageName == session.emulatorPackage
     }
 
-    actual val sessionEnding: kotlinx.coroutines.flow.StateFlow<Boolean> =
-        kotlinx.coroutines.flow.MutableStateFlow(false)
+    actual val sessionEnding: StateFlow<Boolean> = saveRecoveryGate.sessionEnding
 }
 
 private fun ActiveSession.toSaveInput() = SessionSaveInput(

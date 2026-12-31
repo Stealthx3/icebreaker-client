@@ -224,13 +224,24 @@ class GameLaunchDelegate @Inject constructor(
         return session.emulatorPackage
     }
 
-    private suspend fun closeRunningGameFirst(): Boolean =
+    private suspend fun awaitSessionEndSettled(ticket: LaunchProgressTracker.Ticket, channelName: String?): Boolean {
+        ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.CheckingSave(channelName)))
+        combine(
+            sessionEndRunning,
+            playSessionTracker.pendingSessionConflict,
+            launchProgressTracker.progress
+        ) { running, conflict, shown ->
+            (!running && conflict == null) || shown == null
+        }.first { it }
+        return !ticket.isCancelled
+    }
+
+    private suspend fun closeRunningGameFirst(ticket: LaunchProgressTracker.Ticket, channelName: String?): Boolean =
         when (gameLauncher.closeRunningGame()) {
             com.nendo.argosy.data.emulator.RunningGameClose.NOTHING_RUNNING -> true
             com.nendo.argosy.data.emulator.RunningGameClose.CLOSED -> {
                 kotlinx.coroutines.withTimeoutOrNull(SESSION_END_WAIT_MS) { playSessionTracker.activeSession.first { it == null } }
-                playSessionTracker.pendingSessionConflict.first { it == null }
-                true
+                awaitSessionEndSettled(ticket, channelName)
             }
             com.nendo.argosy.data.emulator.RunningGameClose.STILL_RUNNING -> {
                 com.nendo.argosy.util.PlatformLog.w("GameLaunchDelegate", "The running game did not close; the new launch is cancelled")
@@ -277,15 +288,7 @@ class GameLaunchDelegate @Inject constructor(
             }
             try {
                 if (isSessionEnding || playSessionTracker.pendingSessionConflict.value != null) {
-                    ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.CheckingSave(channelName)))
-                    combine(
-                        sessionEndRunning,
-                        playSessionTracker.pendingSessionConflict,
-                        launchProgressTracker.progress
-                    ) { running, conflict, shown ->
-                        (!running && conflict == null) || shown == null
-                    }.first { it }
-                    if (ticket.isCancelled || isSyncing) {
+                    if (!awaitSessionEndSettled(ticket, channelName) || isSyncing) {
                         onLaunchFailed()
                         return@launch
                     }
@@ -314,7 +317,7 @@ class GameLaunchDelegate @Inject constructor(
                     return@launch
                 }
 
-                if ((sessionRequiresKill || (!canResume && activeSession != null)) && !closeRunningGameFirst()) {
+                if ((sessionRequiresKill || (!canResume && activeSession != null)) && !closeRunningGameFirst(ticket, channelName)) {
                     onLaunchFailed()
                     return@launch
                 }
@@ -839,7 +842,7 @@ class GameLaunchDelegate @Inject constructor(
                     callbacks.onLaunchFailed()
                     return@launch
                 }
-                if (playSessionTracker.activeSession.value != null && !closeRunningGameFirst()) {
+                if (playSessionTracker.activeSession.value != null && !closeRunningGameFirst(ticket, null)) {
                     callbacks.onLaunchFailed()
                     return@launch
                 }

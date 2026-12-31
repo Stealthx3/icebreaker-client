@@ -666,22 +666,55 @@ class GameLaunchDelegateTest {
     }
 
     @Test
-    fun `the new launch waits for the closed game's save question to be answered`() = runTest {
+    fun `the new launch waits for the closed game's sync and then for its save question`() = runTest {
         useCaseReturns(LaunchResult.Success(intent))
         activeSession.value = com.nendo.argosy.data.emulator.ActiveSession(3L, Instant.EPOCH, "org.ppsspp.PPSSPP")
         coEvery { gameLauncher.closeRunningGame() } answers {
+            trackerSessionEnding.value = true
             activeSession.value = null
-            sessionConflict.value = mockk(relaxed = true)
             com.nendo.argosy.data.emulator.RunningGameClose.CLOSED
+        }
+        fun launches(times: Int) = coVerify(exactly = times) {
+            launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
 
         delegate(tracker(), router()).launchSimple(this, gameId, callbacks = callbacks())
         runCurrent()
-        coVerify(exactly = 0) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        launches(0)
+
+        sessionConflict.value = mockk(relaxed = true)
+        trackerSessionEnding.value = false
+        runCurrent()
+        launches(0)
 
         sessionConflict.value = null
         runCurrent()
+        launches(1)
+    }
+
+    @Test
+    fun `launching from a game page waits for the closed game's sync too`() = runTest {
+        useCaseReturns(LaunchResult.Success(intent))
+        activeSession.value = com.nendo.argosy.data.emulator.ActiveSession(3L, Instant.EPOCH, "org.ppsspp.PPSSPP")
+        every { preferences.preferences } returns kotlinx.coroutines.flow.flowOf(com.nendo.argosy.data.preferences.UserPreferences())
+        coEvery { activeSaves.getActiveRow(gameId) } returns null
+        coEvery { playSessionTracker.canResumeSession(any(), any()) } returns false
+        coEvery { gameLauncher.closeRunningGame() } answers {
+            trackerSessionEnding.value = true
+            activeSession.value = null
+            com.nendo.argosy.data.emulator.RunningGameClose.CLOSED
+        }
+
+        delegate(tracker(), router()).launchGame(this, gameId, skipPreLaunchSync = true, start = GameStart(gameId, onFailure = {}))
+        runCurrent()
+
+        coVerify(exactly = 1) { gameLauncher.closeRunningGame() }
+        coVerify(exactly = 0) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        trackerSessionEnding.value = false
+        advanceTimeBy(1_000)
+        runCurrent()
+
         coVerify(exactly = 1) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 }
-
