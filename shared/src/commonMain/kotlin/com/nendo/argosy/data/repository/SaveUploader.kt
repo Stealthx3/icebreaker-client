@@ -780,7 +780,9 @@ class SaveUploader @Inject constructor(
         val verifiedHash = serverSave.contentHash ?: return
         val serverTimestamp = SaveSyncApiClient.parseTimestamp(serverSave.updatedAt)
         val matches = saveCacheDao.getAllByGameChannelAndHash(gameId, ownerUserId, channelName, verifiedHash)
-        val older = matches.firstOrNull { (uploadedCacheId == null || it.id != uploadedCacheId) && saveCacheManager.get().isRestorable(it) }
+        val older = matches.firstOrNull {
+            it.id != uploadedCacheId && saveCacheManager.get().isRestorable(it) && saveCacheManager.get().verifyCachedArchive(it.id)
+        }
         if (uploadedCacheId != null && older != null) {
             saveCacheManager.get().deleteCachedSave(uploadedCacheId)
             if (older.rommSaveId != serverSave.id) {

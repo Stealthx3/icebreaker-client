@@ -83,6 +83,7 @@ class SaveUploaderTest {
         }
         every { context.cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
         coEvery { saveCacheManager.isRestorable(any()) } returns true
+        coEvery { saveCacheManager.verifyCachedArchive(any()) } returns true
 
         every { apiClient.getApi() } returns romMApi
         every { apiClient.getDeviceId() } returns deviceId
