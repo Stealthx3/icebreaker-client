@@ -159,7 +159,11 @@ class SaveCacheManager @Inject constructor(
             ?: "${base}_${java.util.UUID.randomUUID()}"
     }
 
-    internal var checksKeptFiles = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+    private var checksKeptFiles = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    internal fun checksKeptFilesForTest(value: Boolean) {
+        checksKeptFiles = value
+    }
 
     /**
      * Whether another version's file took the place of [entity]'s, which versions before 1.0.2 let

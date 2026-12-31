@@ -498,7 +498,7 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     private fun newestOnServer(id: Long, device: String?) {
-        repo.asksBeforeReplacing = true
+        repo.asksBeforeReplacingForTest(true)
         coEvery { apiClient.checkSavesForGame(gameId, rommId) } returns listOf(makeServerSave(id).copy(originDeviceId = device))
         coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 80L)
     }
@@ -698,7 +698,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `the core's folder gets the save the player settled on elsewhere`() = runTest {
-        repo.asksBeforeReplacing = true
+        repo.asksBeforeReplacingForTest(true)
         val game = mockk<com.nendo.argosy.data.local.entity.GameEntity> { every { id } returns gameId }
         val active = mockk<com.nendo.argosy.data.local.entity.SaveCacheEntity> {
             every { emulatorId } returns this@SaveSyncRepositoryPreLaunchTest.emulatorId

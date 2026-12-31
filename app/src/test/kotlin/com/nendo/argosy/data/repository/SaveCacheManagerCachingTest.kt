@@ -892,7 +892,7 @@ class SaveCacheManagerCachingTest {
         val save = File(tempDir, "game.srm").apply { writeText("mine") }
         manager.cacheAsRollback(1L, "retroarch", save.path)
         coEvery { saveCacheDao.getById(any()) } answers { stored.single() }
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         val target = File(tempDir, "target.srm")
 
         assertTrue(manager.restoreSave(1L, target.path, "retroarch"))
@@ -976,7 +976,7 @@ class SaveCacheManagerCachingTest {
 
     @Test
     fun `merging identical versions keeps the one that still has its file`() = runTest {
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         val good = keptFile("1/good/game.srm", "same")
         keptFile("1/bad/game.srm", "another")
         val held = keepsRows(version(1L, "1/good/game.srm", "same"), version(2L, "1/bad/game.srm", "same").copy(isLocked = true))
@@ -989,7 +989,7 @@ class SaveCacheManagerCachingTest {
 
     @Test
     fun `a backup whose file another version replaced does not count as one`() = runTest {
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         val save = File(tempDir, "game.srm").apply { writeText("mine") }
         val damaged = version(7L, "1/shared/game.srm", "mine")
         val file = keptFile(damaged.cachePath, "another")
@@ -1029,7 +1029,7 @@ class SaveCacheManagerCachingTest {
 
     @Test
     fun `choosing a version whose file was replaced leaves the save on disk`() = runTest {
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         val target = File(tempDir, "target.srm").apply { writeText("progress") }
         keptFile("1/shared/game.srm", "another")
         keepsRows(version(1L, "1/shared/game.srm", "mine"))
@@ -1071,7 +1071,7 @@ class SaveCacheManagerCachingTest {
 
     @Test
     fun `a hardcore save from the phone is intact and restores, whichever way its hash was taken`() = runTest {
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         val file = hardcoreFile("1/phone/game.srm", "progress")
         val bare = version(1L, "1/phone/game.srm", "progress")
         val whole = bare.copy(id = 2L, contentHash = SaveArchiver(mockk(relaxed = true), fal).calculateFileHash(file))
@@ -1088,7 +1088,7 @@ class SaveCacheManagerCachingTest {
 
     @Test
     fun `a hardcore version whose file another one replaced is still refused`() = runTest {
-        manager.checksKeptFiles = true
+        manager.checksKeptFilesForTest(true)
         hardcoreFile("1/phone/game.srm", "another")
         keepsRows(version(1L, "1/phone/game.srm", "progress"))
         val target = File(tempDir, "target.srm").apply { writeText("before") }

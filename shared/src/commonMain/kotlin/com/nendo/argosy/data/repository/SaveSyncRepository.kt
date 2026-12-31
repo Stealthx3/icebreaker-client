@@ -135,7 +135,12 @@ class SaveSyncRepository @Inject constructor(
     private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
     private val liveSavePath: LiveSavePath
 ) {
-    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+    private var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    internal fun asksBeforeReplacingForTest(value: Boolean) {
+        asksBeforeReplacing = value
+    }
+
     private val DESCRIBE_TIMEOUT_MS = 5_000L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
     private val MOVED_SAVE_MESSAGE = "This game has two different saves on this computer. Start it to choose one."
