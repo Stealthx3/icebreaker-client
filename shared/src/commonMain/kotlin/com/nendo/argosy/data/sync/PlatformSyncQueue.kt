@@ -2,6 +2,7 @@ package com.nendo.argosy.data.sync
 
 import com.nendo.argosy.domain.usecase.sync.SyncLibraryUseCase
 import com.nendo.argosy.domain.usecase.sync.SyncPlatformUseCase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,7 +11,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -19,20 +19,28 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class PlatformSyncQueue @Inject constructor(
+class PlatformSyncQueue internal constructor(
     private val syncPlatformUseCase: dagger.Lazy<SyncPlatformUseCase>,
-    private val syncLibraryUseCase: dagger.Lazy<SyncLibraryUseCase>
+    private val syncLibraryUseCase: dagger.Lazy<SyncLibraryUseCase>,
+    dispatcher: CoroutineDispatcher,
+    private val drainMutex: Mutex
 ) {
+    @Inject
+    constructor(
+        syncPlatformUseCase: dagger.Lazy<SyncPlatformUseCase>,
+        syncLibraryUseCase: dagger.Lazy<SyncLibraryUseCase>
+    ) : this(syncPlatformUseCase, syncLibraryUseCase, Dispatchers.IO, Mutex())
+
     sealed interface Job {
         data class Library(val initializeFirst: Boolean, val changesSince: java.time.Instant? = null) : Job
         data class Platform(val id: Long, val name: String) : Job
     }
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope = CoroutineScope(dispatcher + SupervisorJob())
     private data class Pending(val job: Job, val onComplete: (() -> Unit)?)
 
     private val pending = ArrayDeque<Pending>()
-    private val drainMutex = Mutex()
+    private val afterLibrary = LinkedHashMap<Long, String>()
     private val lock = Any()
 
     private val _activeJob = MutableStateFlow<Job?>(null)
@@ -85,10 +93,22 @@ class PlatformSyncQueue @Inject constructor(
      * platforms when it starts, so a platform enabled while one runs is not part of it.
      */
     fun enqueuePlatformAfterLibrary(platformId: Long, platformName: String) {
-        scope.launch {
-            isLibraryBusy.first { !it }
-            enqueuePlatform(platformId, platformName)
+        synchronized(lock) {
+            if (isLibraryBusyNow()) {
+                afterLibrary[platformId] = platformName
+                return
+            }
         }
+        enqueuePlatform(platformId, platformName)
+    }
+
+    private fun queueAfterLibrary() {
+        for ((id, name) in afterLibrary) {
+            if (id in _queuedPlatformIds.value) continue
+            pending.addLast(Pending(Job.Platform(id, name), onComplete = null))
+            _queuedPlatformIds.update { it + id }
+        }
+        afterLibrary.clear()
     }
 
     fun enqueueLibrary(
@@ -106,31 +126,40 @@ class PlatformSyncQueue @Inject constructor(
     }
 
     private suspend fun drain() {
-        if (!drainMutex.tryLock()) return
-        try {
-            while (true) {
-                val item = synchronized(lock) { pending.removeFirstOrNull() } ?: break
-                val job = item.job
-                _activeJob.value = job
-                try {
-                    when (job) {
-                        is Job.Platform -> syncPlatformUseCase.get().invoke(job.id, job.name)
-                        is Job.Library -> syncLibraryUseCase.get()
-                            .invoke(initializeFirst = job.initializeFirst, changesSince = job.changesSince)
-                    }
-                } finally {
-                    synchronized(lock) {
-                        when (job) {
-                            is Job.Platform -> _queuedPlatformIds.update { it - job.id }
-                            is Job.Library -> _libraryQueued.value = false
-                        }
-                        _activeJob.value = null
-                    }
-                    item.onComplete?.invoke()
-                }
+        do {
+            if (!drainMutex.tryLock()) return
+            try {
+                runPending()
+            } finally {
+                drainMutex.unlock()
             }
-        } finally {
-            drainMutex.unlock()
+        } while (synchronized(lock) { pending.isNotEmpty() })
+    }
+
+    private suspend fun runPending() {
+        while (true) {
+            val item = synchronized(lock) { pending.removeFirstOrNull() } ?: break
+            val job = item.job
+            _activeJob.value = job
+            try {
+                when (job) {
+                    is Job.Platform -> syncPlatformUseCase.get().invoke(job.id, job.name)
+                    is Job.Library -> syncLibraryUseCase.get()
+                        .invoke(initializeFirst = job.initializeFirst, changesSince = job.changesSince)
+                }
+            } finally {
+                synchronized(lock) {
+                    when (job) {
+                        is Job.Platform -> _queuedPlatformIds.update { it - job.id }
+                        is Job.Library -> {
+                            _libraryQueued.value = false
+                            queueAfterLibrary()
+                        }
+                    }
+                    _activeJob.value = null
+                }
+                item.onComplete?.invoke()
+            }
         }
     }
 }

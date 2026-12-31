@@ -2180,3 +2180,9 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Change:** the trigger is `pull_request` instead. The job still checks out `takt_gate.py` from the base commit, reads the description through an environment variable, and holds only `contents: read`.
 - **Trade-off:** under `pull_request` the workflow file comes from the pull request, so a pull request that edits this workflow can change its own check. Reviews watch for edits to `.github/workflows/` and `scripts/ci/takt_gate.py`.
 - **Upstream:** the file is upstream's (`rommapp/argosy-launcher`, unchanged in v3.5.0). Upstream merges keep this one-line difference. If the owner allows `pull_request_target` in the repository's Actions policy, revert this commit instead.
+
+### 2026-12-31: a platform queued during a library sync could be lost
+- **Fault (also in 1.0.2):** `PlatformSyncQueue.enqueuePlatformAfterLibrary` waited on `isLibraryBusy`, a derived flow that can still say "not busy" just after a library sync was queued. `enqueuePlatform` then refused, and nobody looked at the answer: the platform was dropped. A second gap: an entry added after the queue was found empty but before its lock was released stayed until the next one.
+- **Fix:** the decision is made under the queue's own lock; waiting platforms are queued when the library sync ends; the queue is checked once more after the lock is released.
+- **Checked:** two tests that force each order; both, and the old test that timed out now and then, fail on the old logic. 12 of 12 repeats pass on the new one.
+- **Not covered:** a sync that throws still leaves later entries waiting until the next one is queued, as before.
