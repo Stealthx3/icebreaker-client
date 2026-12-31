@@ -23,10 +23,11 @@ object HostGameProcess {
     @Volatile
     private var process: Process? = null
     private var gameId = ""
+    private val stop = GameStopSignal()
 
     @Synchronized
     fun start(packageName: String?, command: List<String>, workingDirectory: String? = null): Result<Unit> {
-        if (process?.isAlive == true) {
+        if (_running.value != null) {
             return Result.failure(IllegalStateException("A game is already running"))
         }
         val logName = packageName?.let { com.nendo.argosy.data.emulator.EmulatorRegistry.getByPackage(it)?.id ?: it } ?: UNKNOWN_EMULATOR
@@ -49,7 +50,7 @@ object HostGameProcess {
             Logger.info(TAG, "Started ${command.first()} for $packageName (pid ${started.pid()})")
             started.onExit().thenAccept { exited ->
                 Logger.info(TAG, "Game process exited with ${exited.exitValue()}")
-                finish(exited)
+                Thread({ stop.awaitGone(id); finish(exited) }, "game-exit").apply { isDaemon = true }.start()
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -67,7 +68,7 @@ object HostGameProcess {
         val (launcher, session, id) = synchronized(this) { Triple(process, _running.value, gameId) }
         if (launcher == null || session == null) return GameStopSignal.Result.NOT_RUNNING
         if (packageName != null && session.packageName != packageName) return GameStopSignal.Result.NOT_RUNNING
-        return GameStopSignal().quit(launcher, id, waitMs)
+        return stop.quit(id, waitMs, launcher::isAlive)
     }
 
     @Synchronized
