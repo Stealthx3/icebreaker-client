@@ -541,6 +541,12 @@ class SaveSyncOrchestrator @Inject constructor(
 
     suspend fun holdsTwinnedCard(gameId: Long): Boolean = twinnedCard(gameId) != null
 
+    suspend fun holdsBackSync(gameId: Long): Boolean {
+        val game = gameDao.getById(gameId) ?: return false
+        val emulatorId = emulatorResolver.getEmulatorIdForGame(game.id, game.platformId, game.platformSlug) ?: return false
+        return savePathResolver.holdsBackSync(game, emulatorId)
+    }
+
     suspend fun twinnedCard(gameId: Long): com.nendo.argosy.data.sync.platform.TwinnedCard? {
         val game = gameDao.getById(gameId) ?: return null
         val emulatorId = emulatorResolver.getEmulatorIdForGame(game.id, game.platformId, game.platformSlug) ?: return null
@@ -584,7 +590,9 @@ class SaveSyncOrchestrator @Inject constructor(
         savePath: String,
         ownerUserId: Long?
     ): Boolean {
-        if (!asksBeforeReplacing || !savePathResolver.wasPlacingCutOff(savePath)) return false
+        if (!asksBeforeReplacing) return false
+        val cutOff = (savePathResolver.gciFilesOf(game, emulatorId) + savePath).distinct().filter(savePathResolver::wasPlacingCutOff)
+        if (cutOff.isEmpty()) return false
         val rommId = game.rommId ?: return false
         val key = SaveSyncApiClient.syncKeyOf(channelName)
         val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, key, ownerUserId)
@@ -594,7 +602,7 @@ class SaveSyncOrchestrator @Inject constructor(
             )
         Logger.warn(TAG, "[SaveSync] DISK gameId=${game.id} | placing files on the card was cut off, asking which save to use | path=$savePath")
         saveSyncDao.upsert(row.copy(localSavePath = savePath, syncStatus = SaveSyncEntity.STATUS_CONFLICT))
-        savePathResolver.forgetCutOff(savePath)
+        cutOff.forEach(savePathResolver::forgetCutOff)
         return true
     }
 
@@ -704,7 +712,7 @@ class SaveSyncOrchestrator @Inject constructor(
                 Logger.debug(TAG, "downloadPendingServerSaves: skipping non-installed gameId=${entity.gameId} silently")
                 return@mapNotNull null
             }
-            if (savePathResolver.holdsTwinnedCard(game, entity.emulatorId)) return@mapNotNull null
+            if (savePathResolver.holdsBackSync(game, entity.emulatorId)) return@mapNotNull null
             serverSaveGate.holdFor(entity.gameId, game.localPath, entity.channelName, entity.serverUpdatedAt)?.let { hold ->
                 Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=${entity.gameId} channel=${entity.channelName} | Not placed on disk: ${hold.reason}")
                 if (hold is ServerSaveHold.Superseded && entity.syncStatus == SaveSyncEntity.STATUS_SERVER_NEWER) {

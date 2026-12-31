@@ -40,7 +40,7 @@ class GciSaveHandlerRoundTripTest {
         every { context.cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
         val fal = realFsFal()
         val archiver = SaveArchiver(androidDataAccessor, fal)
-        handler = GciSaveHandler(context, fal, archiver)
+        handler = GciSaveHandler(context, fal, archiver).apply { marksPlacing = true }
     }
 
     @After
@@ -388,5 +388,18 @@ class GciSaveHandlerRoundTripTest {
 
         assertEquals(newer.readBytes().toList(), card()["a.gci"])
         assertTrue(handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+    }
+
+    @Test
+    fun `where nobody can be asked a cut off placing leaves no marker`() = runTest {
+        handler.marksPlacing = false
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("c.gci", "ZELDA_BACK", 3)
+        var steps = 0
+        handler.step = { if (steps++ == 1) throw IllegalStateException("killed") }
+
+        runCatching { handler.placeUnitArchive(archiveOf(gci("a.gci", "ZELDA_DATA", 8, elsewhere), gci("c.gci", "ZELDA_BACK", 9, elsewhere)), cardDir.path) }
+
+        assertTrue(!handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
     }
 }

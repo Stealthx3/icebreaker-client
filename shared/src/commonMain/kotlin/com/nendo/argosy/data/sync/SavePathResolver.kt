@@ -705,6 +705,13 @@ class SavePathResolver @Inject constructor(
 
     suspend fun holdsTwinnedCard(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String): Boolean = twinnedCard(game, emulatorId) != null
 
+    /**
+     * Whether nothing of [game] may be sent or fetched unasked: its card holds two files for one save,
+     * or placing files on it was cut off and the player has not been asked yet.
+     */
+    suspend fun holdsBackSync(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String): Boolean =
+        holdsTwinnedCard(game, emulatorId) || gciFilesOf(game, emulatorId).any(::wasPlacingCutOff)
+
     private fun discoverGciSavePath(
         config: SavePathConfig,
         romPath: String,

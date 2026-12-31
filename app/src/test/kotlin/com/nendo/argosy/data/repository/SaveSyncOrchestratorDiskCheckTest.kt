@@ -425,4 +425,14 @@ class SaveSyncOrchestratorDiskCheckTest {
         coVerify(exactly = 1) { saveSyncDao.upsert(any()) }
         coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
     }
+
+    @Test
+    fun `a marker on another card folder of the game is asked about and removed too`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        coEvery { savePathResolver.gciFilesOf(any(), emulatorId) } returns listOf(savePath, "/Card B/a.gci")
+        io.mockk.every { savePathResolver.wasPlacingCutOff("/Card B/a.gci") } returns true
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = false))
+        io.mockk.verify(exactly = 1) { savePathResolver.forgetCutOff("/Card B/a.gci") }
+    }
 }

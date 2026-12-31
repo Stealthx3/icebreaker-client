@@ -838,21 +838,11 @@ class SaveUploaderTest {
     }
 
     @Test
-    fun `nothing is uploaded from a card with two files for one save`() = runTest {
-        coEvery { savePathResolver.holdsTwinnedCard(any(), any()) } returns true
+    fun `neither the live save nor a kept version is uploaded from a card that waits for the player`() = runTest {
+        coEvery { savePathResolver.holdsBackSync(any(), any()) } returns true
 
         assertEquals(SaveSyncResult.NotConfigured, uploader.uploadSave(gameId, emulatorId, forceOverwrite = true))
         assertEquals(SaveSyncResult.NotConfigured, uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "hash", overwrite = true))
-
-        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
-    }
-
-    @Test
-    fun `nothing is uploaded from a card whose placing was cut off`() = runTest {
-        coEvery { savePathResolver.gciFilesOf(any(), any()) } returns listOf("/card/a.gci", "/card/c.gci")
-        every { savePathResolver.wasPlacingCutOff("/card/c.gci") } returns true
-
-        assertEquals(SaveSyncResult.NotConfigured, uploader.uploadSave(gameId, emulatorId, forceOverwrite = true))
 
         coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
     }

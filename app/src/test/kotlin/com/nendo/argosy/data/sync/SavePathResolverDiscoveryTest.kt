@@ -993,4 +993,18 @@ class SavePathResolverDiscoveryTest {
         assertTrue(File(card, "b.gci").renameTo(File(tempDir, "b.gci")))
         assertNull(resolver.twinnedCard(game(1L, "GZLE"), "dolphin"))
     }
+
+    @Test
+    fun `sync waits while any card of the game carries the marker of a cut off placing`() = runTest {
+        val game = GameEntity(
+            id = 1L, title = "Zelda", sortTitle = "zelda", platformId = 1L, platformSlug = "ngc", rommId = 1L, igdbId = null,
+            localPath = "/roms/z.iso", source = GameSource.ROMM_SYNCED
+        )
+        every { gciSaveHandler.discoverAllSavePaths(any(), any(), any()) } returns listOf("/Card A/a.gci", "/Card B/a.gci")
+        every { gciSaveHandler.twinsAmong(any()) } returns emptyList()
+        assertEquals(false, resolver.holdsBackSync(game, "dolphin"))
+
+        every { gciSaveHandler.wasPlacingCutOff("/Card B/a.gci") } returns true
+        assertEquals(true, resolver.holdsBackSync(game, "dolphin"))
+    }
 }

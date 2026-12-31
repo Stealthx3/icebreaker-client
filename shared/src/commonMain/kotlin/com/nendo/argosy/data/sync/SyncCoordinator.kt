@@ -331,8 +331,8 @@ class SyncCoordinator @Inject constructor(
                         break
                     }
 
-                    if (item.syncType == SyncType.SAVE_FILE && saveSyncRepository.get().holdsTwinnedCard(item.gameId)) {
-                        Logger.info(TAG, "processQueue: SAVE_FILE row ${item.id} gameId=${item.gameId} is held: two files on the card hold the same save")
+                    if (item.syncType == SyncType.SAVE_FILE && saveSyncRepository.get().holdsBackSync(item.gameId)) {
+                        Logger.info(TAG, "processQueue: SAVE_FILE row ${item.id} gameId=${item.gameId} is held: the GameCube card waits for the player")
                         continue
                     }
 
@@ -773,7 +773,7 @@ class SyncCoordinator @Inject constructor(
             ?: Logger.warn(TAG, "processDirtySaveCaches: orphan-recovery gate timed out, draining anyway")
 
         val waiting = saveCacheDao.getNeedingRemoteSync()
-        val held = waiting.map { it.gameId }.distinct().filter { saveSyncRepository.get().holdsTwinnedCard(it) }.toSet()
+        val held = waiting.map { it.gameId }.distinct().filter { saveSyncRepository.get().holdsBackSync(it) }.toSet()
         val dirtySaves = waiting.filterNot { it.gameId in held }
         if (dirtySaves.isEmpty()) return 0
 

@@ -487,11 +487,11 @@ class SyncCoordinatorProcessQueueTest {
     }
 
     @Test
-    fun `an upload for a card with two files for one save is held, neither sent nor dropped`() = runTest {
+    fun `an upload for a card that waits for the player is held, neither sent nor dropped`() = runTest {
         val row = saveFileRow(id = 10L, sessionId = null)
         coEvery { pendingSyncQueueDao.getPendingByPriorityTier(any()) } returns emptyList()
         coEvery { pendingSyncQueueDao.getPendingByPriorityTier(com.nendo.argosy.data.local.entity.SyncPriority.SAVE_FILE) } returns listOf(row)
-        coEvery { saveSyncRepository.holdsTwinnedCard(row.gameId) } returns true
+        coEvery { saveSyncRepository.holdsBackSync(row.gameId) } returns true
 
         coordinator.processQueue()
 
@@ -500,6 +500,18 @@ class SyncCoordinatorProcessQueueTest {
         coVerify(exactly = 0) { pendingSyncQueueDao.markFailed(10L, any()) }
         coVerify(exactly = 0) { pendingSyncQueueDao.recordRetryableFailure(10L, any()) }
         coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a kept version of a card that waits for the player is not uploaded`() = runTest {
+        val waiting = mockk<com.nendo.argosy.data.local.entity.SaveCacheEntity>(relaxed = true) { every { gameId } returns 1L }
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waiting)
+        coEvery { saveSyncRepository.holdsBackSync(1L) } returns true
+
+        coordinator.processQueue()
+
+        coVerify(atLeast = 1) { saveSyncRepository.holdsBackSync(1L) }
         coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 }

@@ -715,6 +715,8 @@ class SaveSyncRepository @Inject constructor(
 
     suspend fun holdsTwinnedCard(gameId: Long): Boolean = orchestrator.holdsTwinnedCard(gameId)
 
+    suspend fun holdsBackSync(gameId: Long): Boolean = orchestrator.holdsBackSync(gameId)
+
     suspend fun twinnedCard(gameId: Long): com.nendo.argosy.data.sync.platform.TwinnedCard? = orchestrator.twinnedCard(gameId)
 
     /**

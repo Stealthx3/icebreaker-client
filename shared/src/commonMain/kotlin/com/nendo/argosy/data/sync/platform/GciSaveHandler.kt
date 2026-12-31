@@ -58,6 +58,7 @@ class GciSaveHandler @Inject constructor(
     }
 
     internal var step: (String) -> Unit = {}
+    internal var marksPlacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
 
     /**
      * The files of one game on one card that hold the same save, same maker, game and internal name,
@@ -94,7 +95,7 @@ class GciSaveHandler @Inject constructor(
 
     private fun swapIn(cardDir: String, code: String, staged: Map<String, String>, superseded: List<String>): Boolean {
         val placing = "$cardDir/$PLACING$code"
-        if (!fal.writeBytes(placing, code.toByteArray())) {
+        if (marksPlacing && !fal.writeBytes(placing, code.toByteArray())) {
             staged.values.forEach { fal.delete(it) }
             Logger.error(TAG, "The card is not writable; it is unchanged | card=$cardDir")
             return false
@@ -109,7 +110,7 @@ class GciSaveHandler @Inject constructor(
             if (!fal.delete(path)) return false
         }
         step(placing)
-        fal.delete(placing)
+        if (marksPlacing) fal.delete(placing)
         return true
     }
 
