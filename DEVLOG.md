@@ -2216,3 +2216,9 @@ Proposed at the Phase 5 close (2026-11-28); starts only on the owner's go-ahead,
 - **Step 7:** `QuitCombo` in the desktop gamepad dispatcher, ahead of the game input gate (SDL already delivers background events): Select and Start held together on one pad for 2 s while a game runs stops the supervised emulator through `HostGameProcess.stop`, once per hold; the session then ends the normal way, save sync included. README: one line under Install.
 - **Checked:** `:shared:desktopTest` 210/210 (4 new combo tests with a fake clock). **Not checked:** the combo with a real emulator, including under Game Mode (Steam may claim the combo for its own overlay).
 
+
+### 2026-12-17: Takt summary runs on `pull_request` (fork divergence)
+- **Problem:** `takt-summary.yml` ended in `startup_failure` on every pull request since at least 2026-12-13. The run annotation: GitHub restricts `pull_request_target` on public repositories by default, and the event needs an Actions policy to run.
+- **Change:** the trigger is `pull_request` instead. The job still checks out `takt_gate.py` from the base commit, reads the description through an environment variable, and holds only `contents: read`.
+- **Trade-off:** under `pull_request` the workflow file comes from the pull request, so a pull request that edits this workflow can change its own check. Reviews watch for edits to `.github/workflows/` and `scripts/ci/takt_gate.py`.
+- **Upstream:** the file is upstream's (`rommapp/argosy-launcher`, unchanged in v3.5.0). Upstream merges keep this one-line difference. If the owner allows `pull_request_target` in the repository's Actions policy, revert this commit instead.
