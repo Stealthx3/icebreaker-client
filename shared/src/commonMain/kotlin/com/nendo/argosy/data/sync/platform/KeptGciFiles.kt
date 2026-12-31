@@ -60,7 +60,8 @@ class KeptGciFiles @Inject constructor(
                     isLocked = true,
                     contentHash = hash,
                     isRollback = true,
-                    ownerUserId = owner
+                    ownerUserId = owner,
+                    saveFormat = SaveCacheEntity.FORMAT_NATIVE
                 )
             )
             Logger.info(TAG, "Kept ${paths.size} GameCube file(s) of gameId=$gameId before replacing them | $relative")
