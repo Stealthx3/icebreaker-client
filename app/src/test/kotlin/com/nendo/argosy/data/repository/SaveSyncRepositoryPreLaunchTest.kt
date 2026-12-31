@@ -721,7 +721,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `Sync neither uploads nor downloads while two saves on this computer wait for a choice`() = runTest {
-        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = true)
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/save.srm", asksAtLaunch = true)
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
 
         assertEquals(ForceSyncResult.OpenQuestion, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
@@ -760,7 +760,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `Sync asks here when starting the game would not ask`() = runTest {
-        val question = SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = false)
+        val question = SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/save.srm", asksAtLaunch = false)
         val info = com.nendo.argosy.data.sync.ConflictInfo(
             gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
         )
@@ -777,17 +777,40 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `an open question without RomM transfers nothing and leads nowhere`() = runTest {
-        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = true)
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/save.srm", asksAtLaunch = true)
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.NoConnection
-        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+        assertEquals(ForceSyncResult.NotConnected, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
 
-        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = false)
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/save.srm", asksAtLaunch = false)
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
-        coEvery { conflictResolver.describeQuestion(any(), any(), any()) } throws java.io.IOException("gone")
-        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+        coEvery { conflictResolver.describeQuestion(any(), any(), any()) } throws SaveInventoryUnavailableException("gone")
+        assertEquals(ForceSyncResult.NotConnected, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
 
         verify(exactly = 0) { syncQueueManager.addConflict(any()) }
         coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `keeping this computer's save in Sync's question uploads that file and locks older versions`() = runTest {
+        val question = SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/asked.srm", asksAtLaunch = false)
+        val info = com.nendo.argosy.data.sync.ConflictInfo(
+            gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 60L
+        )
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns question
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
+        coEvery { conflictResolver.describeQuestion(gameId, "autosave", question) } returns info
+        coEvery { syncQueueManager.awaitResolution(gameId) } returns com.nendo.argosy.data.sync.ConflictResolution.KEEP_LOCAL
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 80L)
+        newestOnServer(70L, device = "phone")
+
+        assertEquals(ForceSyncResult.Uploaded(null), repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        io.mockk.verifyOrder {
+            syncQueueManager.addConflict(match { it.serverSaveId == 60L })
+            syncQueueManager.addConflict(match { it.serverSaveId == 70L })
+        }
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/asked.srm") }
+        coVerify { saveCacheDao.lockInsteadOfUploading(gameId, any(), "autosave") }
     }
 
     @Test

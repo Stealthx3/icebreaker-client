@@ -539,11 +539,12 @@ class SaveSyncOrchestrator @Inject constructor(
      * The question about two saves that is open for this game, or null. [asksAtLaunch] is false where
      * starting the game leaves the save alone: a variant, a hardcore save, another emulator's save.
      */
-    data class OpenSaveQuestion(val gameTitle: String, val savePath: String, val asksAtLaunch: Boolean)
+    data class OpenSaveQuestion(val gameTitle: String, val rommId: Long, val savePath: String, val asksAtLaunch: Boolean)
 
     suspend fun openQuestion(gameId: Long, emulatorId: String, channelName: String?): OpenSaveQuestion? {
         if (!asksBeforeReplacing) return null
         val game = gameDao.getById(gameId) ?: return null
+        val rommId = game.rommId ?: return null
         val owner = syncPreferencesRepository.getRommUserId()
         val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner) ?: return null
         val found = (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path ?: return null
@@ -554,7 +555,7 @@ class SaveSyncOrchestrator @Inject constructor(
         val leavesSaveAlone = game.localPath == null || active?.isHardcore == true || active != null && active.emulatorId != emulatorId ||
             saveCacheDao.getMostRecent(game.id, owner)?.isHardcore == true ||
             game.activeVariantFileId != null || game.lastPlayedFileId != null
-        return OpenSaveQuestion(game.title, asked, asksAtLaunch = !leavesSaveAlone)
+        return OpenSaveQuestion(game.title, rommId, asked, asksAtLaunch = !leavesSaveAlone)
     }
 
     private suspend fun openChoicePath(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {

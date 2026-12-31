@@ -1190,6 +1190,8 @@
     <string name="gamedetail_notice_save_downloaded">Server save downloaded</string>
     <!-- Brief message after the user chose not to sync. Past tense statement about the sync. -->
     <string name="gamedetail_notice_sync_skipped">Sync skipped</string>
+    <!-- Error after pressing Sync on a game page while RomM does not answer. -->
+    <string name="gamedetail_notice_sync_not_connected">Not connected to RomM</string>
     <!-- Brief message when an edition of the game exists only on this device, so there is nothing
          to fetch. "Variant" is one edition of a game. -->
     <string name="gamedetail_notice_variant_local_only">Cannot download local-only variant</string>

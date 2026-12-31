@@ -334,8 +334,7 @@ class SaveSyncConflictResolver @Inject constructor(
      */
     suspend fun describeQuestion(gameId: Long, channelName: String?, question: SaveSyncOrchestrator.OpenSaveQuestion): ConflictInfo? =
         withContext(Dispatchers.IO) {
-            val rommId = gameDao.getById(gameId)?.rommId ?: return@withContext null
-            val saves = apiClient.get().checkSavesForGame(gameId, rommId).filterNot { SaveSyncApiClient.isStateShapedSave(it) }
+            val saves = apiClient.get().checkSavesForGame(gameId, question.rommId).filterNot { SaveSyncApiClient.isStateShapedSave(it) }
             val newest = SaveSyncApiClient.selectLatestServerSave(saves, channelName, romBaseName = null, preferGciZipBundle = false)
                 ?: return@withContext null
             ConflictInfo(

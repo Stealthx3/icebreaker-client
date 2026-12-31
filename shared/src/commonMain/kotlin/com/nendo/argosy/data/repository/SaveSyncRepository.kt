@@ -108,6 +108,7 @@ sealed class ForceSyncResult {
     data class Downloaded(val channelName: String?) : ForceSyncResult()
     data object SkippedByUser : ForceSyncResult()
     data object OpenQuestion : ForceSyncResult()
+    data object NotConnected : ForceSyncResult()
     data class Error(val message: String) : ForceSyncResult()
 }
 
@@ -884,15 +885,14 @@ class SaveSyncRepository @Inject constructor(
             if (question.asksAtLaunch) return@withContext ForceSyncResult.OpenQuestion
             val described = try {
                 conflictResolver.describeQuestion(gameId, channelName, question)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@withContext ForceSyncResult.Error("Not connected to RomM")
+            } catch (e: SaveInventoryUnavailableException) {
+                Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] FORCE_SYNC gameId=$gameId | RomM did not answer while a save question is open; nothing transferred", e)
+                return@withContext ForceSyncResult.NotConnected
             }
-            described?.let { return@withContext resolveConflictAndApply(it, emulatorId) }
+            described?.let { return@withContext askAndApply(it, question, emulatorId) }
         }
         when (analysis) {
-            SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")
+            SyncAnalysis.NoConnection -> ForceSyncResult.NotConnected
             SyncAnalysis.NoLocalSave,
             SyncAnalysis.NoServerSave -> ForceSyncResult.Error("Nothing to sync")
             SyncAnalysis.InSync -> ForceSyncResult.AlreadyInSync
@@ -930,6 +930,39 @@ class SaveSyncRepository @Inject constructor(
         SaveSyncResult.NotConfigured -> ForceSyncResult.Error("Save sync not configured")
     }
 
+    private suspend fun askAndApply(
+        first: ConflictInfo,
+        question: SaveSyncOrchestrator.OpenSaveQuestion,
+        emulatorId: String
+    ): ForceSyncResult {
+        var info = first
+        while (true) {
+            syncQueueManager.addConflict(info)
+            when (syncQueueManager.awaitResolution(info.gameId)) {
+                ConflictResolution.SKIP -> return ForceSyncResult.SkippedByUser
+                ConflictResolution.KEEP_SERVER -> return downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+                ConflictResolution.KEEP_LOCAL -> Unit
+            }
+            val kept = uploadKeptLocal(
+                gameId = info.gameId,
+                rommId = question.rommId,
+                emulatorId = emulatorId,
+                channelName = info.channelName,
+                localSavePath = question.savePath,
+                uploadPath = question.savePath,
+                shownServerSaveId = info.serverSaveId
+            )
+            when (kept) {
+                KeptLocalUpload.Uploaded -> return ForceSyncResult.Uploaded(null)
+                KeptLocalUpload.Queued, KeptLocalUpload.NotSent -> return ForceSyncResult.NotConnected
+                is KeptLocalUpload.NewerOnServer -> info = info.copy(
+                    serverSaveId = kept.save.id,
+                    serverTimestamp = SaveSyncApiClient.parseTimestamp(kept.save.updatedAt)
+                )
+            }
+        }
+    }
+
     private suspend fun resolveConflictAndApply(
         info: ConflictInfo,
         emulatorId: String
@@ -937,6 +970,7 @@ class SaveSyncRepository @Inject constructor(
         syncQueueManager.addConflict(info)
         return when (syncQueueManager.awaitResolution(info.gameId)) {
             ConflictResolution.KEEP_LOCAL -> uploadAndMap(info.gameId, emulatorId, info.channelName, forceOverwrite = true)
+                .also { if (it is ForceSyncResult.Uploaded) stopUploadingOlderVersions(info.gameId, info.channelName) }
             ConflictResolution.KEEP_SERVER -> downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
             ConflictResolution.SKIP -> ForceSyncResult.SkippedByUser
         }

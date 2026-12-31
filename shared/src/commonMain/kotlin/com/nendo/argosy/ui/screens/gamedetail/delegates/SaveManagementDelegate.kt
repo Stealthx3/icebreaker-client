@@ -308,6 +308,9 @@ class SaveManagementDelegate @Inject constructor(
                         NotificationText.Res(R.string.gamedetail_notice_sync_skipped)
                     )
                     ForceSyncResult.OpenQuestion -> onOpenQuestion()
+                    ForceSyncResult.NotConnected -> notificationManager.showError(
+                        NotificationText.Res(R.string.gamedetail_notice_sync_not_connected)
+                    )
                     is ForceSyncResult.Error -> notificationManager.showError(NotificationText.Raw(result.message))
                 }
             } finally {

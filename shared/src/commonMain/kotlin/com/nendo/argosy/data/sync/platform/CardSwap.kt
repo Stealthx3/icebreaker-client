@@ -8,9 +8,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * Replaces files of a card folder as a whole. The new files are written beside the old ones first;
- * a journal then marks the change as decided, and [finishInterrupted] completes one that was cut off
- * after that point. Before it the card is untouched.
+ * Replaces files of a card folder as a whole. A journal marks the change as decided once every new
+ * file is written: the card is untouched before it, and [finishInterrupted] completes it after.
  */
 class CardSwap(private val journalDir: File, private val step: () -> Unit = {}) {
     private val journal get() = File(journalDir, "card-swap")
