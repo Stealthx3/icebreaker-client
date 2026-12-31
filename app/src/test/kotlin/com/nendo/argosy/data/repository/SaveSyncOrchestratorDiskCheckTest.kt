@@ -480,6 +480,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         val versions = (61L..63L).map { active.copy(id = it) }
         versions.forEach { version -> coEvery { saveCacheDao.getById(version.id) } returns version }
         coEvery { saveCacheManager.isRestorable(versions[2]) } returns false
+        coEvery { saveCacheManager.getCacheFile(versions[2]) } returns java.io.File("/gone")
         coEvery { queueDao.getByGameIdForOwner(gameId, any()) } returns listOf(
             queued(1L, "autosave", 61L), queued(2L, "Before boss", 62L), queued(3L, "autosave", 63L), queued(4L, null, null),
             queued(5L, "autosave", 61L, com.nendo.argosy.data.local.entity.SyncType.SAVE_STATE)
@@ -489,8 +490,36 @@ class SaveSyncOrchestratorDiskCheckTest {
 
         coVerify(exactly = 1) { queueDao.deleteById(1L) }
         coVerify(exactly = 1) { queueDao.deleteById(4L) }
-        coVerify(exactly = 2) { queueDao.deleteById(any()) }
+        coVerify(exactly = 1) { queueDao.deleteById(3L) }
+        coVerify(exactly = 3) { queueDao.deleteById(any()) }
         coVerify(exactly = 1) { saveCacheDao.setLocked(61L, true) }
-        coVerify(exactly = 1) { saveCacheDao.setLocked(any(), any()) }
+        coVerify(exactly = 1) { saveCacheDao.setLocked(63L, true) }
+        coVerify(exactly = 2) { saveCacheDao.setLocked(any(), any()) }
+    }
+
+    @Test
+    fun `a restored version keeps its own waiting upload, and none reads the disk for another slot`() = runTest {
+        coEvery { queueDao.getByGameIdForOwner(gameId, any()) } returns listOf(
+            queued(1L, "Before boss", 61L), queued(2L, "Before boss", 62L), queued(3L, "autosave", 63L), queued(4L, null, null)
+        )
+
+        orchestrator.dropSupersededUploads(gameId, "Before boss", restoredCacheId = 62L)
+
+        coVerify(exactly = 1) { queueDao.deleteById(1L) }
+        coVerify(exactly = 1) { queueDao.deleteById(4L) }
+        coVerify(exactly = 2) { queueDao.deleteById(any()) }
+        coVerify(exactly = 0) { saveCacheDao.setLocked(62L, any()) }
+    }
+
+    @Test
+    fun `a save on RomM is no newer than the disk only when its version came first`() = runTest {
+        val onRomM = com.nendo.argosy.data.remote.romm.RomMSave(id = 70L, romId = 100L, userId = 1L, fileName = "game.srm", updatedAt = "2026-10-05T00:00:00Z")
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, any(), "disk") } returns listOf(active.copy(id = 52L))
+        for ((sent, expected) in listOf(51L to true, 52L to true, 53L to false)) {
+            coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 70L) } returns listOf(active.copy(id = sent))
+            assertEquals(expected, orchestrator.isNoNewerThan(onRomM, gameId, emulatorId, savePath))
+        }
+        coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 70L) } returns emptyList()
+        assertEquals(false, orchestrator.isNoNewerThan(onRomM, gameId, emulatorId, savePath))
     }
 }

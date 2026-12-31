@@ -754,6 +754,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">已破關（硬核）</string>
     <string name="ui_monthly_recap_award_beaten_softcore">已破關（軟核）</string>
     <string name="ui_monthly_recap_done">完成</string>
+    <string name="ui_sync_overlay_still_sending_title">較早的存檔仍在上傳</string>
+    <string name="ui_sync_overlay_still_sending_message">「%1$s」的一個較早存檔仍在上傳到 RomM。您的選擇未執行，未變更任何內容。</string>
+    <string name="ui_sync_overlay_still_sending_retry">重試</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">再等一會兒，然後執行您的選擇。</string>
+    <string name="ui_sync_overlay_still_sending_launch">立即遊玩</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">使用此電腦上的存檔遊玩。此遊戲的同步將暫停，之後會再次詢問您。</string>
     <string name="ui_sync_overlay_restore_failed_title">無法還原存檔</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy 無法還原「%1$s」的所選存檔。</string>
     <string name="ui_sync_overlay_restore_failed_launch">不同步直接啟動</string>
@@ -1069,6 +1075,10 @@
     <string name="notif_save_not_placed_message">%1$s：模擬器的存檔資料夾尚不存在。請先啟動一次模擬器，然後重新啟動 IceBreaker。</string>
     <string name="notif_save_elsewhere_title">存檔未上傳</string>
     <string name="notif_save_elsewhere_message">%1$s 儲存到了 IceBreaker 不同步的資料夾。沒有上傳任何內容，您先前的存檔已保留。</string>
+    <string name="notif_save_still_sending_title">選擇未執行</string>
+    <string name="notif_save_still_sending_message">%1$s：一個較早的存檔仍在上傳到 RomM。未變更任何內容。請稍後重新選擇。</string>
+    <string name="notif_save_newer_here_title">此電腦上有更新的存檔</string>
+    <string name="notif_save_newer_here_message">%1$s：此電腦已向 RomM 上傳了比提問中顯示的更新的存檔。未變更任何內容。請核對日期後重新選擇。</string>
     <string name="notif_save_not_fetched_title">遊戲未啟動</string>
     <string name="notif_save_not_fetched_message">%1$s：無法取得您選擇的存檔。未變更任何內容。請檢查與 RomM 的連線，然後重新啟動遊戲。</string>
     <string name="common_game_confirm_save_question_title">%1$s 有兩個存檔</string>

@@ -69,7 +69,8 @@ class SyncSaveOnSessionEndUseCase @Inject constructor(
         sessionStartTime: Long = 0L,
         coreName: String? = null,
         isHardcore: Boolean = false,
-        channelName: String? = null
+        channelName: String? = null,
+        sendsNow: Boolean = true
     ): Result {
         Logger.debug(TAG, "[SaveSync] SESSION gameId=$gameId | Session end sync starting | emulatorPackage=$emulatorPackage, core=$coreName, sessionStart=$sessionStartTime, hardcore=$isHardcore")
 
@@ -144,6 +145,12 @@ class SyncSaveOnSessionEndUseCase @Inject constructor(
         if (!romMRepository.isConnected()) {
             saveSyncRepository.queueUpload(gameId, emulatorId, savePath, activeChannel)
             Logger.info(TAG, "[SaveSync] SESSION gameId=$gameId | Result=QUEUED | Offline at session end, queued for retry on reconnect | path=$savePath")
+            return Result.Queued
+        }
+
+        if (!sendsNow) {
+            saveSyncRepository.queueUpload(gameId, emulatorId, savePath, activeChannel)
+            Logger.info(TAG, "[SaveSync] SESSION gameId=$gameId | Result=QUEUED | An earlier save is still being sent, queued behind it | path=$savePath")
             return Result.Queued
         }
 

@@ -83,6 +83,7 @@ class SyncCoordinatorProcessQueueTest {
         every { syncPreferencesRepository.preferences } returns flowOf(SyncPreferences(saveSyncEnabled = true))
         coEvery { syncPreferencesRepository.isSavePathCachePurged() } returns true
         coEvery { gameDao.getById(any()) } returns game
+        coEvery { saveSyncRepository.ownUploadUnshown(any(), any(), any(), any(), any(), any(), any()) } returns null
         coEvery { pendingSyncQueueDao.promoteEligibleFailedToPending() } returns 0
         coEvery { pendingSyncQueueDao.getPendingByPriorityTier(any()) } returns emptyList()
         coEvery { saveSyncRepository.rekeySaveSyncToLocalEmulators() } returns 0
@@ -513,5 +514,169 @@ class SyncCoordinatorProcessQueueTest {
 
         coVerify(atLeast = 1) { saveSyncRepository.holdsBackSync(1L) }
         coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    private fun waitingVersion(id: Long, channel: String?) = com.nendo.argosy.data.local.entity.SaveCacheEntity(
+        id = id, gameId = 1L, emulatorId = "snes9x", cachedAt = Instant.ofEpochSecond(id), saveSize = 1L, cachePath = "1/$id/save.srm",
+        channelName = channel, needsRemoteSync = true, contentHash = "hash-$id"
+    )
+
+    @Test
+    fun `a queued upload the player's answer took back during the run is not sent from the run's own list`() = runTest {
+        val first = saveFileRow(id = 50L, sessionId = null, channel = "autosave")
+        val second = saveFileRow(id = 51L, sessionId = null, channel = "autosave")
+        var dropped = false
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(SyncPriority.SAVE_FILE) } returns listOf(first, second)
+        coEvery { pendingSyncQueueDao.wasDropped(51L) } answers { dropped }
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) } answers {
+            dropped = true
+            SaveSyncResult.Success()
+        }
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.markFailed(51L, any()) }
+    }
+
+    @Test
+    fun `a waiting version the player's answer took back during the run is not sent, with or without a slot`() = runTest {
+        val cacheFile = File(tempFilesDir, "save.srm").apply { writeText("old") }
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waitingVersion(60L, "autosave"), waitingVersion(61L, null))
+        every { saveCacheManager.getCacheFile(any()) } returns cacheFile
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } returns null
+        coEvery { saveCacheDao.wasTakenOffUploadList(any()) } returns true
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.markSyncError(any(), any()) }
+    }
+
+    private suspend fun answersServerForAVersionWithoutASlot(download: SaveSyncResult) {
+        val info = ConflictInfo(1L, "Game", null, Instant.EPOCH, Instant.EPOCH, isHashConflict = true, serverSaveId = 70L)
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waitingVersion(62L, null))
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } returns info
+        coEvery { syncQueueManager.awaitResolution(1L) } returns ConflictResolution.KEEP_SERVER
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns download
+        coordinator.processQueue()
+    }
+
+    @Test
+    fun `the server's save chosen for a waiting version without a slot takes back what else waited`() = runTest {
+        coordinator.asksBeforeReplacing = true
+        answersServerForAVersionWithoutASlot(SaveSyncResult.Success())
+
+        coVerify(exactly = 0) { saveCacheDao.markSynced(any(), any()) }
+        coVerify(exactly = 1) { saveSyncRepository.settleChosenServer(1L, null, "snes9x", 70L) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `nothing is taken back when the server's save for a version without a slot did not arrive`() = runTest {
+        answersServerForAVersionWithoutASlot(SaveSyncResult.Error("no network"))
+
+        coVerify(exactly = 0) { saveSyncRepository.settleChosenServer(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.markSynced(any(), any()) }
+    }
+
+    @Test
+    fun `a game whose save is being handled is left for the next run and holds up no other game`() = runTest {
+        val busy = saveFileRow(id = 52L, sessionId = null, channel = "autosave")
+        val other = busy.copy(id = 53L, gameId = 2L)
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(SyncPriority.SAVE_FILE) } returns listOf(busy, other)
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        SaveSendGate.ifFree(1L) { coordinator.processQueue() }
+
+        coVerify(exactly = 0) { pendingSyncQueueDao.markInProgress(52L, any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.markFailed(52L, any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.deleteById(52L) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(1L, any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { saveSyncRepository.uploadSave(2L, any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a waiting version of a game that is being handled stays on the list`() = runTest {
+        val cacheFile = File(tempFilesDir, "save.srm").apply { writeText("old") }
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waitingVersion(63L, "autosave"))
+        every { saveCacheManager.getCacheFile(any()) } returns cacheFile
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } returns null
+
+        SaveSendGate.ifFree(1L) { coordinator.processQueue() }
+
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.markSynced(any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.markSyncError(any(), any()) }
+    }
+
+    @Test
+    fun `keeping this computer's save for a version without a slot takes back what else waited`() = runTest {
+        val info = ConflictInfo(1L, "Game", null, Instant.EPOCH, Instant.EPOCH, isHashConflict = true, serverSaveId = 70L)
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waitingVersion(64L, null))
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } returns info
+        coEvery { syncQueueManager.awaitResolution(1L) } returns ConflictResolution.KEEP_LOCAL
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 1) { saveSyncRepository.takeBackWaiting(1L, null) }
+    }
+
+    @Test
+    fun `the server's save does not replace a newer one this device uploaded after the question`() = runTest {
+        coEvery { saveSyncRepository.ownUploadUnshown(1L, 100L, "snes9x", null, 70L, Instant.EPOCH, any()) } returns mockk(relaxed = true)
+
+        answersServerForAVersionWithoutASlot(SaveSyncResult.Success())
+
+        coVerify(exactly = 0) { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.settleChosenServer(any(), any(), any(), any()) }
+    }
+
+    private fun signedInAs(user: () -> Long) {
+        every { syncPreferencesRepository.preferences } answers { flowOf(SyncPreferences(saveSyncEnabled = true, rommUserId = user())) }
+    }
+
+    @Test
+    fun `a run ends when another account signs in and leaves the rest of its queue untouched`() = runTest {
+        var user = 7L
+        signedInAs { user }
+        coEvery { pendingSyncQueueDao.getPendingByPriorityTier(SyncPriority.SAVE_FILE) } returns
+            listOf(saveFileRow(id = 54L, sessionId = null, channel = "autosave"), saveFileRow(id = 55L, sessionId = null, channel = "autosave"))
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) } answers {
+            user = 8L
+            SaveSyncResult.Success()
+        }
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.markInProgress(55L, any()) }
+        coVerify(exactly = 0) { pendingSyncQueueDao.markFailed(55L, any()) }
+        coVerify(exactly = 0) { saveCacheDao.getNeedingRemoteSync() }
+        coVerify(exactly = 0) { saveSyncRepository.downloadPendingServerSaves() }
+    }
+
+    @Test
+    fun `a waiting version is not sent, checked or parked once another account signed in`() = runTest {
+        var user = 7L
+        signedInAs { user }
+        val cacheFile = File(tempFilesDir, "save.srm").apply { writeText("old") }
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns
+            listOf(waitingVersion(65L, "autosave"), waitingVersion(66L, "autosave"), waitingVersion(67L, null))
+        every { saveCacheManager.getCacheFile(any()) } returns cacheFile
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } returns null
+        coEvery { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            user = 8L
+            SaveSyncResult.Success()
+        }
+
+        coordinator.processQueue()
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { saveSyncRepository.checkForConflict(any(), any(), "autosave") }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.downloadPendingServerSaves() }
     }
 }

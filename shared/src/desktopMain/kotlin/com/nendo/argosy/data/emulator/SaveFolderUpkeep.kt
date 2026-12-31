@@ -159,6 +159,8 @@ class SaveFolderUpkeep @Inject constructor(
         val (title, message) = when (event) {
             is SaveFolderEvent.NotPlaced -> R.string.notif_save_not_placed_title to R.string.notif_save_not_placed_message
             is SaveFolderEvent.NotFetched -> R.string.notif_save_not_fetched_title to R.string.notif_save_not_fetched_message
+            is SaveFolderEvent.NewerHere -> R.string.notif_save_newer_here_title to R.string.notif_save_newer_here_message
+            is SaveFolderEvent.StillSending -> R.string.notif_save_still_sending_title to R.string.notif_save_still_sending_message
             is SaveFolderEvent.SavedElsewhere -> R.string.notif_save_elsewhere_title to R.string.notif_save_elsewhere_message
         }
         notificationManager.show(

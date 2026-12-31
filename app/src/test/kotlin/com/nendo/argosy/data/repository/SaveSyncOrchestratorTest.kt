@@ -68,6 +68,8 @@ class SaveSyncOrchestratorTest {
         source = GameSource.ROMM_SYNCED
     )
 
+    private val switchMarkers: com.nendo.argosy.data.preferences.AccountSwitchMarkerStore = mockk(relaxed = true)
+
     @Before
     fun setup() {
         saveSyncDao = mockk(relaxed = true)
@@ -112,7 +114,7 @@ class SaveSyncOrchestratorTest {
             saveHandlerRegistry = mockk(relaxed = true),
             saveAccessNotices = com.nendo.argosy.data.sync.SaveAccessNotices(),
             saveOwnershipTracker = saveOwnershipTracker,
-            accountSwitchMarkerStore = mockk(relaxed = true),
+            accountSwitchMarkerStore = switchMarkers,
             fileAccessLayer = fileAccessLayer,
             gameArtDao = mockk(relaxed = true),
             diskJudge = ActiveSaveDiskJudge(saveCacheDao, saveSyncDao, saveOwnershipTracker)
@@ -566,11 +568,7 @@ class SaveSyncOrchestratorTest {
 
     @Test
     fun `a background download still replaces a save the server has`() = runTest {
-        val used = savedIn("pce", "placed")
-        theGameUses(used)
-        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(
-            makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = used, lastUploadedHash = "placed", localContentHash = "placed")
-        )
+        onePendingDownload()
 
         assertEquals(1, orchestrator.downloadPendingServerSaves())
     }
@@ -688,5 +686,64 @@ class SaveSyncOrchestratorTest {
         syncRemembers(used, "placed")
 
         assertEquals(null, orchestrator.openQuestion(1L, "retroarch", null))
+    }
+
+    private fun onePendingDownload(): SaveSyncEntity {
+        val used = savedIn("pce", "placed")
+        theGameUses(used)
+        val row = makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = used, lastUploadedHash = "placed", localContentHash = "placed")
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(row)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns row
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        return row
+    }
+
+    private suspend fun fetchesNothing() {
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+        coVerify(exactly = 0) { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) }
+        assertTrue(syncQueueManager.state.value.operations.isEmpty())
+    }
+
+    @Test
+    fun `a pending download the player decided on since the list was made is not fetched`() = runTest {
+        val row = onePendingDownload()
+        for (now in listOf(row.copy(syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD), row.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT), row.copy(rommSaveId = 99L), null)) {
+            coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns now
+            fetchesNothing()
+        }
+    }
+
+    @Test
+    fun `nothing is fetched under a running game, for another account or while its save is in use`() = runTest {
+        onePendingDownload()
+        every { switchMarkers.isPlaying(1L) } returns true
+        fetchesNothing()
+        every { switchMarkers.isPlaying(1L) } returns false
+
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(1L) { fetchesNothing() }
+
+        coEvery { syncPreferencesRepository.getRommUserId() } returnsMany listOf(7L, 8L)
+        fetchesNothing()
+    }
+
+    @Test
+    fun `a download under way learns that the game started or the player decided`() = runTest {
+        val row = onePendingDownload()
+        val wanted = mutableListOf<Boolean>()
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val stillWanted = arg<(suspend () -> Boolean)?>(6)!!
+            wanted += stillWanted()
+            every { switchMarkers.isPlaying(1L) } returns true
+            wanted += stillWanted()
+            every { switchMarkers.isPlaying(1L) } returns false
+            coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns row.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+            wanted += stillWanted()
+            SaveSyncResult.Error("not written")
+        }
+
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+
+        assertEquals(listOf(true, false, false), wanted)
+        assertTrue(syncQueueManager.state.value.operations.isEmpty())
     }
 }

@@ -436,9 +436,10 @@ class SaveSyncApiClient @Inject constructor(
         channelName: String? = null,
         skipBackup: Boolean = false,
         knownServerSaveId: Long? = null,
-        targetPath: String? = null
+        targetPath: String? = null,
+        stillWanted: (suspend () -> Boolean)? = null
     ): SaveSyncResult = snapshotRouter.get().download(gameId, emulatorId, channelName)
-        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath)
+        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath, stillWanted = stillWanted)
 
     suspend fun downloadToCache(
         serverSaveId: Long,

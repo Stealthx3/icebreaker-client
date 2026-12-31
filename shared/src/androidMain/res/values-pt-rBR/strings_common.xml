@@ -803,6 +803,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">Vencido (Hardcore)</string>
     <string name="ui_monthly_recap_award_beaten_softcore">Vencido (Softcore)</string>
     <string name="ui_monthly_recap_done">Concluído</string>
+    <string name="ui_sync_overlay_still_sending_title">Um save anterior ainda está sendo enviado</string>
+    <string name="ui_sync_overlay_still_sending_message">Um save anterior de \"%1$s\" ainda está a caminho do RomM. Sua escolha não foi aplicada e nada foi alterado.</string>
+    <string name="ui_sync_overlay_still_sending_retry">Tentar novamente</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">Aguardar mais um pouco e então aplicar sua escolha.</string>
+    <string name="ui_sync_overlay_still_sending_launch">Jogar agora</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Jogar com o save deste computador. A sincronização deste jogo fica em espera e você será perguntado novamente.</string>
     <string name="ui_sync_overlay_restore_failed_title">Não foi possível restaurar o save</string>
     <string name="ui_sync_overlay_restore_failed_message">O Argosy não pôde recolocar o save selecionado de \"%1$s\".</string>
     <string name="ui_sync_overlay_restore_failed_launch">Iniciar sem sincronizar</string>
@@ -1101,6 +1107,10 @@
     <string name="notif_save_not_placed_message">%1$s: a pasta de saves do emulador ainda não existe. Inicie o emulador uma vez e depois reinicie o IceBreaker.</string>
     <string name="notif_save_elsewhere_title">Save não enviado</string>
     <string name="notif_save_elsewhere_message">%1$s salvou em uma pasta que o IceBreaker não sincroniza. Nada foi enviado e o seu save anterior foi mantido.</string>
+    <string name="notif_save_still_sending_title">Escolha não aplicada</string>
+    <string name="notif_save_still_sending_message">%1$s: um save anterior ainda está a caminho do RomM. Nada foi alterado. Escolha novamente em instantes.</string>
+    <string name="notif_save_newer_here_title">Save mais recente neste computador</string>
+    <string name="notif_save_newer_here_message">%1$s: este computador enviou ao RomM um save mais recente do que o mostrado na pergunta. Nada foi alterado. Confira as datas e escolha novamente.</string>
     <string name="notif_save_not_fetched_title">Jogo não iniciado</string>
     <string name="notif_save_not_fetched_message">%1$s: não foi possível obter o save escolhido. Nada foi alterado. Verifique a conexão com o RomM e inicie o jogo novamente.</string>
     <string name="common_game_confirm_save_question_title">Dois saves de %1$s</string>

@@ -18,6 +18,10 @@ import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.sync.ConflictInfo
 import com.nendo.argosy.data.sync.ConflictResolution
 import com.nendo.argosy.data.sync.ConflictResolutionService
+import com.nendo.argosy.data.sync.Gated
+import com.nendo.argosy.data.sync.SaveFolderEvent
+import com.nendo.argosy.data.sync.SaveFolderEvents
+import com.nendo.argosy.data.sync.SaveSendGate
 import com.nendo.argosy.data.sync.SyncQueueManager
 import com.nendo.argosy.domain.model.SnapshotConflictChoice
 import com.nendo.argosy.domain.usecase.savechannel.ResolveSnapshotConflictUseCase
@@ -222,19 +226,27 @@ class SaveConflictPrompts @Inject constructor(
             }
             if (stored != null) {
                 conflictResolutionService.resolve(stored, resolution)
-            } else if (resolution == ConflictResolution.KEEP_LOCAL) {
-                val result = saveSyncRepository.uploadSave(
-                    gameId = info.gameId,
-                    emulatorId = info.emulatorId,
-                    channelName = info.channelName,
-                    forceOverwrite = true
-                )
-                if (result is com.nendo.argosy.data.repository.SaveSyncResult.Success) {
-                    saveSyncRepository.stopUploadingOlderVersions(info.gameId, info.channelName)
-                }
             } else {
-                saveSyncRepository.clearDirtyFlags(info.gameId)
+                val outcome = SaveSendGate.answer(info.gameId) { carryOut(info, resolution) }
+                if (outcome == Gated.Busy) SaveFolderEvents.report(SaveFolderEvent.StillSending(info.gameName))
             }
+        }
+    }
+
+    private suspend fun carryOut(info: SaveConflictInfo, resolution: ConflictResolution) {
+        if (resolution != ConflictResolution.KEEP_LOCAL) {
+            saveSyncRepository.takeBackWaiting(info.gameId, info.channelName)
+            saveSyncRepository.clearDirtyFlags(info.gameId)
+            return
+        }
+        val result = saveSyncRepository.uploadSave(
+            gameId = info.gameId,
+            emulatorId = info.emulatorId,
+            channelName = info.channelName,
+            forceOverwrite = true
+        )
+        if (result is com.nendo.argosy.data.repository.SaveSyncResult.Success) {
+            saveSyncRepository.takeBackWaiting(info.gameId, info.channelName)
         }
     }
 

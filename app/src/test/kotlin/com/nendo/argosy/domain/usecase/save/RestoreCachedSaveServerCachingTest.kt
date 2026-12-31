@@ -150,4 +150,38 @@ class RestoreCachedSaveServerCachingTest {
         )
         coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
     }
+
+    @Test
+    fun `a restored version takes back what waited to upload, before the server hears of it`() = runTest {
+        useCase(serverEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+
+        coVerifyOrder {
+            saveCacheManager.restoreSave(downloadedCacheId, targetPath, "vbam")
+            saveSyncRepository.takeBackAllBut(gameId, "autosave", downloadedCacheId)
+            saveSyncRepository.confirmOrQueueDeviceSync(gameId, serverSaveId)
+        }
+    }
+
+    @Test
+    fun `a restore that fails takes nothing back`() = runTest {
+        coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns false
+
+        useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+
+        coVerify(exactly = 0) { saveSyncRepository.takeBackAllBut(any(), any(), any()) }
+    }
+
+    @Test
+    fun `nothing is restored while an earlier save of the game is on its way`() = runTest {
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) {
+            assertEquals(
+                RestoreCachedSaveUseCase.Result.Error(RestoreCachedSaveFailureReason.StillSending),
+                useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = true)
+            )
+        }
+
+        coVerify(exactly = 0) { saveCacheManager.protectBeforeOverwrite(any(), any(), any()) }
+        coVerify(exactly = 0) { activeSaveRepository.activateCache(any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any()) }
+    }
 }

@@ -34,6 +34,9 @@ interface PendingSyncQueueDao {
     @Update
     suspend fun update(entity: PendingSyncQueueEntity)
 
+    @Query("SELECT NOT EXISTS(SELECT 1 FROM pending_sync_queue WHERE id = :id)")
+    suspend fun wasDropped(id: Long): Boolean
+
     @Query("DELETE FROM pending_sync_queue WHERE id = :id")
     suspend fun deleteById(id: Long)
 

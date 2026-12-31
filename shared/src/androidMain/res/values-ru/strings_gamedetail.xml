@@ -420,6 +420,7 @@
     <string name="gamedetail_notice_save_uploaded">Локальное сохранение отправлено</string>
     <string name="gamedetail_notice_save_downloaded">Серверное сохранение загружено</string>
     <string name="gamedetail_notice_sync_skipped">Синхронизация пропущена</string>
+    <string name="gamedetail_notice_sync_still_sending">Предыдущее сохранение ещё отправляется. Ничего не изменено. Повторите чуть позже.</string>
     <string name="gamedetail_notice_sync_not_connected">Нет подключения к RomM</string>
     <string name="gamedetail_notice_variant_local_only">Нельзя скачать локальный вариант</string>
     <string name="gamedetail_notice_downloading_variant">Загрузка %1$s</string>

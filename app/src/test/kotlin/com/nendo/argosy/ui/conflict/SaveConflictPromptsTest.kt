@@ -62,13 +62,40 @@ class SaveConflictPromptsTest {
     fun `keep mine at session end takes older versions off the upload list`() = runTest(UnconfinedTestDispatcher()) {
         keepsMineWithoutAnEntry(backgroundScope, com.nendo.argosy.data.repository.SaveSyncResult.Success(rommSaveId = 80L))
 
-        coVerify(exactly = 1) { saveSyncRepository.stopUploadingOlderVersions(1L, "autosave") }
+        coVerify(exactly = 1) { saveSyncRepository.takeBackWaiting(1L, "autosave") }
     }
 
     @Test
     fun `a failed upload at session end leaves older versions waiting`() = runTest(UnconfinedTestDispatcher()) {
         keepsMineWithoutAnEntry(backgroundScope, com.nendo.argosy.data.repository.SaveSyncResult.Error("down"))
 
-        coVerify(exactly = 0) { saveSyncRepository.stopUploadingOlderVersions(any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.takeBackWaiting(any(), any()) }
+    }
+
+    private fun skipsWithoutAnEntry(scope: kotlinx.coroutines.CoroutineScope) {
+        val dialog = prompts(scope)
+        sessionConflict.value = SaveConflictEvent(
+            gameId = 1L, emulatorId = "retroarch", channelName = "autosave", localTimestamp = Instant.EPOCH, serverTimestamp = Instant.EPOCH
+        )
+        dialog.dismissSaveConflict()
+    }
+
+    @Test
+    fun `skipping at session end takes back the queued upload too, not only the upload list`() = runTest(UnconfinedTestDispatcher()) {
+        skipsWithoutAnEntry(backgroundScope)
+
+        coVerify(exactly = 1) { saveSyncRepository.takeBackWaiting(1L, "autosave") }
+        coVerify(exactly = 1) { saveSyncRepository.clearDirtyFlags(1L) }
+    }
+
+    @Test
+    fun `an answer at session end changes nothing while an earlier save is still on its way`() = runTest(UnconfinedTestDispatcher()) {
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(1L) {
+            keepsMineWithoutAnEntry(backgroundScope, com.nendo.argosy.data.repository.SaveSyncResult.Success(rommSaveId = 80L))
+            kotlinx.coroutines.delay(com.nendo.argosy.data.sync.SaveSendGate.ANSWER_WAIT_MS * 2)
+        }
+
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.takeBackWaiting(any(), any()) }
     }
 }

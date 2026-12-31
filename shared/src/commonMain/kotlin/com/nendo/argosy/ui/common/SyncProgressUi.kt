@@ -41,6 +41,7 @@ fun SyncProgress.statusMessage(): String = when (this) {
         false -> stringResource(R.string.sync_prelaunch_write_failed)
     }
     is SyncProgress.PreLaunch.Launching -> stringResource(R.string.sync_prelaunch_launching)
+    is SyncProgress.PreLaunch.WaitingForUpload -> stringResource(R.string.sync_prelaunch_waiting_for_upload)
     is SyncProgress.PreLaunch.TimedOut -> stringResource(R.string.sync_prelaunch_timed_out)
     is SyncProgress.Error -> message
     is SyncProgress.Skipped -> stringResource(R.string.sync_progress_skipped)

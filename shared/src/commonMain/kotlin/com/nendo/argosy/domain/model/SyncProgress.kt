@@ -30,6 +30,10 @@ sealed class SyncProgress {
             override val channelName: String?
         ) : PreLaunch()
 
+        data class WaitingForUpload(
+            override val channelName: String?
+        ) : PreLaunch()
+
         data class TimedOut(
             override val channelName: String?
         ) : PreLaunch()
@@ -45,7 +49,8 @@ sealed class SyncProgress {
         val emulatorId: String,
         val targetPath: String,
         val isFolderBased: Boolean,
-        val channelName: String?
+        val channelName: String?,
+        val serverSaveId: Long? = null
     ) : SyncProgress()
 
     data class LocalModified(
@@ -58,7 +63,9 @@ sealed class SyncProgress {
         val hasTwoSaves: Boolean = false,
         val localSave: SaveChoiceDetails? = null,
         val otherSave: SaveChoiceDetails? = null,
-        val offersNewest: Boolean = false
+        val offersNewest: Boolean = false,
+        val stillSending: Boolean = false,
+        val ownUploadShownAt: java.time.Instant? = null
     ) : SyncProgress()
 
     sealed class BlockedReason : SyncProgress() {

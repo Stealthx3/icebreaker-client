@@ -336,7 +336,21 @@ class SyncCoordinator @Inject constructor(
                         continue
                     }
 
-                    when (val outcome = processItem(item, signedInUserId, screenshots)) {
+                    val sent = if (item.syncType == SyncType.SAVE_FILE) {
+                        SaveSendGate.ifFree(item.gameId) { processForAccount(item, signedInUserId, screenshots) }
+                    } else {
+                        Gated.Done(processForAccount(item, signedInUserId, screenshots))
+                    }
+                    if (sent !is Gated.Done) {
+                        Logger.info(TAG, "processQueue: SAVE_FILE row ${item.id} gameId=${item.gameId} waits for the next run: a save of this game is being handled")
+                        continue
+                    }
+
+                    when (val outcome = sent.value) {
+                        ItemOutcome.AccountChanged -> {
+                            Logger.info(TAG, "processQueue: the signed-in account changed, ending this run")
+                            return@withContext ProcessResult.Completed(processed, failed)
+                        }
                         ItemOutcome.Done -> {
                             if (item.sessionId != null) {
                                 pendingSyncQueueDao.markCompleted(item.id)
@@ -368,6 +382,7 @@ class SyncCoordinator @Inject constructor(
             if (saveSyncEnabled) {
                 val dirtySaves = processDirtySaveCaches(signedInUserId)
                 processed += dirtySaves
+                if (accountChanged(signedInUserId)) return@withContext ProcessResult.Completed(processed, failed)
 
                 val downloaded = saveSyncRepository.get().downloadPendingServerSaves()
                 processed += downloaded
@@ -417,6 +432,7 @@ class SyncCoordinator @Inject constructor(
 
     private sealed interface ItemOutcome {
         data object Done : ItemOutcome
+        data object AccountChanged : ItemOutcome
         data class Failed(val reason: String) : ItemOutcome
         data class Deferred(val reason: String) : ItemOutcome
         data class Rejected(val reason: String) : ItemOutcome
@@ -429,6 +445,18 @@ class SyncCoordinator @Inject constructor(
 
     private fun Boolean.toOutcome(item: PendingSyncQueueEntity): ItemOutcome =
         if (this) ItemOutcome.Done else ItemOutcome.Failed("${item.syncType} sync failed")
+
+    internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+
+    private suspend fun accountChanged(signedInUserId: Long?): Boolean =
+        accountSwitchMarkerStore.isSwitching() || syncPreferencesRepository.preferences.first().rommUserId != signedInUserId
+
+    private suspend fun processForAccount(
+        item: PendingSyncQueueEntity,
+        signedInUserId: Long?,
+        screenshots: ScreenshotTally
+    ): ItemOutcome =
+        if (accountChanged(signedInUserId)) ItemOutcome.AccountChanged else processItem(item, signedInUserId, screenshots)
 
     private suspend fun processItem(
         item: PendingSyncQueueEntity,
@@ -465,6 +493,10 @@ class SyncCoordinator @Inject constructor(
      * than the signed-in one, because the bytes on that path are then not the owner's.
      */
     private suspend fun processSaveFile(item: PendingSyncQueueEntity, signedInUserId: Long?): ItemOutcome {
+        if (pendingSyncQueueDao.wasDropped(item.id)) {
+            Logger.info(TAG, "processSaveFile: row ${item.id} gameId=${item.gameId} was taken back during this run, sending nothing")
+            return ItemOutcome.Done
+        }
         val game = gameDao.getById(item.gameId) ?: return ItemOutcome.Failed("Game ${item.gameId} not found")
         if (game.localPath == null) {
             Logger.debug(TAG, "processSaveFile: dropping queue item for non-local game gameId=${item.gameId}")
@@ -757,6 +789,13 @@ class SyncCoordinator @Inject constructor(
         }
     }
 
+    private suspend fun sendUnlessTakenBack(cache: SaveCacheEntity, signedInUserId: Long?, send: suspend () -> SaveSyncResult): SaveSyncResult? {
+        val sent = SaveSendGate.ifFree(cache.gameId) {
+            if (accountChanged(signedInUserId) || saveCacheDao.wasTakenOffUploadList(cache.id)) null else send()
+        }
+        return (sent as? Gated.Done)?.value
+    }
+
     private suspend fun clearChainDirtyFlags(cache: SaveCacheEntity) {
         val channel = cache.channelName
         if (channel == null) saveCacheDao.clearDirtyFlagForNoChannel(cache.gameId, cache.ownerUserId)
@@ -837,6 +876,7 @@ class SyncCoordinator @Inject constructor(
         val conflictedChains = mutableSetOf<Triple<Long, Long?, String?>>()
 
         for (cache in channelCaches) {
+            if (accountChanged(signedInUserId)) return synced
             val chain = Triple(cache.gameId, cache.ownerUserId, cache.channelName)
             if (chain in conflictedChains) continue
             val game = gameDao.getById(cache.gameId) ?: continue
@@ -898,16 +938,18 @@ class SyncCoordinator @Inject constructor(
                 status = SyncStatus.IN_PROGRESS
             ))
 
-            val result = saveSyncRepository.get().uploadCacheEntry(
-                gameId = cache.gameId,
-                rommId = game.rommId,
-                emulatorId = cache.emulatorId,
-                channelName = cache.channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
-                cacheFile = cacheFile,
-                contentHash = cache.contentHash,
-                uploadedCacheId = cache.id,
-                ownerApi = ownerApi
-            )
+            val result = sendUnlessTakenBack(cache, signedInUserId) {
+                saveSyncRepository.get().uploadCacheEntry(
+                    gameId = cache.gameId,
+                    rommId = game.rommId,
+                    emulatorId = cache.emulatorId,
+                    channelName = cache.channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
+                    cacheFile = cacheFile,
+                    contentHash = cache.contentHash,
+                    uploadedCacheId = cache.id,
+                    ownerApi = ownerApi
+                )
+            }
 
             when (result) {
                 is SaveSyncResult.Success -> {
@@ -955,6 +997,7 @@ class SyncCoordinator @Inject constructor(
                     syncQueueManager.completeOperation(cache.gameId, result.message)
                     Logger.warn(TAG, "processDirtySaveCaches: Failed channel cache id=${cache.id} gameId=${cache.gameId} | ${result.message}")
                 }
+                null,
                 is SaveSyncResult.NoSaveFound,
                 is SaveSyncResult.NotConfigured -> {
                     syncQueueManager.removeOperation(cache.gameId)
@@ -968,6 +1011,7 @@ class SyncCoordinator @Inject constructor(
         }
 
         for (cache in nonChannelCaches) {
+            if (accountChanged(signedInUserId)) return synced
             val game = gameDao.getById(cache.gameId) ?: continue
             if (game.rommId == null) continue
             if (game.localPath == null) {
@@ -990,16 +1034,31 @@ class SyncCoordinator @Inject constructor(
                 continue
             }
             if (resolution == ConflictResolution.KEEP_SERVER) {
-                val serverSaveId = conflicts[cache.gameId]?.second?.serverSaveId
-                val downloadResult = saveSyncRepository.get().downloadSave(
-                    gameId = cache.gameId,
-                    emulatorId = cache.emulatorId,
-                    channelName = null,
-                    knownServerSaveId = serverSaveId
-                )
-                if (downloadResult is SaveSyncResult.Success) {
-                    saveCacheDao.markSynced(cache.id, Instant.now())
-                    saveSyncRepository.get().settleChosenServer(cache.gameId, null)
+                val asked = conflicts[cache.gameId]?.second
+                val serverSaveId = asked?.serverSaveId
+                val placed = SaveSendGate.answer(cache.gameId) {
+                    if (accountChanged(signedInUserId)) return@answer null
+                    val unshown = saveSyncRepository.get().ownUploadUnshown(
+                        cache.gameId, game.rommId, cache.emulatorId, null, serverSaveId, asked?.localTimestamp ?: cache.cachedAt
+                    )
+                    if (unshown != null) {
+                        SaveFolderEvents.report(SaveFolderEvent.NewerHere(game.title))
+                        return@answer null
+                    }
+                    val downloaded = saveSyncRepository.get().downloadSave(
+                        gameId = cache.gameId,
+                        emulatorId = cache.emulatorId,
+                        channelName = null,
+                        knownServerSaveId = serverSaveId
+                    )
+                    if (downloaded is SaveSyncResult.Success) {
+                        if (!asksBeforeReplacing) saveCacheDao.markSynced(cache.id, Instant.now())
+                        saveSyncRepository.get().settleChosenServer(cache.gameId, null, cache.emulatorId, serverSaveId)
+                    }
+                    downloaded
+                }
+                if (placed == Gated.Busy) SaveFolderEvents.report(SaveFolderEvent.StillSending(game.title))
+                if (placed is Gated.Done && placed.value is SaveSyncResult.Success) {
                     activeSaveRepository.setActiveSaveApplied(cache.gameId, false)
                     Logger.debug(TAG, "processDirtySaveCaches: Downloaded server save for gameId=${cache.gameId}")
                 } else {
@@ -1019,14 +1078,16 @@ class SyncCoordinator @Inject constructor(
             syncQueueManager.updateOperation(cache.gameId) { it.copy(status = SyncStatus.IN_PROGRESS) }
 
             val forceOverwrite = resolution == ConflictResolution.KEEP_LOCAL
-            val result = saveSyncRepository.get().uploadSave(
-                gameId = cache.gameId,
-                emulatorId = cache.emulatorId,
-                channelName = null,
-                forceOverwrite = forceOverwrite,
-                isHardcore = cache.isHardcore,
-                uploadedCacheId = cache.id
-            )
+            val result = sendUnlessTakenBack(cache, signedInUserId) {
+                saveSyncRepository.get().uploadSave(
+                    gameId = cache.gameId,
+                    emulatorId = cache.emulatorId,
+                    channelName = null,
+                    forceOverwrite = forceOverwrite,
+                    isHardcore = cache.isHardcore,
+                    uploadedCacheId = cache.id
+                ).also { if (forceOverwrite && it is SaveSyncResult.Success) saveSyncRepository.get().takeBackWaiting(cache.gameId, null) }
+            }
 
             when (result) {
                 is SaveSyncResult.Success -> {
@@ -1054,6 +1115,7 @@ class SyncCoordinator @Inject constructor(
                     syncQueueManager.completeOperation(cache.gameId, "Conflict not resolved")
                     Logger.debug(TAG, "processDirtySaveCaches: Conflict gameId=${cache.gameId}")
                 }
+                null,
                 is SaveSyncResult.NoSaveFound,
                 is SaveSyncResult.NotConfigured -> {
                     syncQueueManager.removeOperation(cache.gameId)

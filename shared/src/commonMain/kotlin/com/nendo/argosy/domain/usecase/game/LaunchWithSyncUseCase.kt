@@ -356,7 +356,8 @@ class LaunchWithSyncUseCase @Inject constructor(
                             emulatorId = downloadResult.emulatorId,
                             targetPath = downloadResult.targetPath,
                             isFolderBased = downloadResult.isFolderBased,
-                            channelName = downloadResult.channelName
+                            channelName = downloadResult.channelName,
+                            serverSaveId = downloadResult.serverSaveId
                         ))
                     }
                     else -> {

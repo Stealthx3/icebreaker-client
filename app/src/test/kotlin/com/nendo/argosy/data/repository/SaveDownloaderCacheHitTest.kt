@@ -223,4 +223,14 @@ class SaveDownloaderCacheHitTest {
 
         coVerify(exactly = 1) { saveCacheManager.restoreSave(77L, savePath, "mgba") }
     }
+
+    @Test
+    fun `a download nobody wants any more leaves the disk alone`() = runTest {
+        val result = downloader.downloadSave(gameId, "mgba", stillWanted = { false })
+
+        assertTrue(result is SaveSyncResult.Error)
+        coVerify(exactly = 0) { saveCacheManager.protectBeforeOverwrite(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
 }

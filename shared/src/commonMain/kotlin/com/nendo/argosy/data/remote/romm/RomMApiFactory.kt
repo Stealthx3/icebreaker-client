@@ -47,7 +47,7 @@ class RomMApiFactory @Inject constructor(
 
         val downloadTimeoutInterceptor = Interceptor { chain ->
             val path = chain.request().url.encodedPath
-            if (path.contains("/content") || path.endsWith("/api/roms")) {
+            if (path.contains("/content") && !path.contains("/api/saves/") || path.endsWith("/api/roms")) {
                 chain.withReadTimeout(DOWNLOAD_STALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .withWriteTimeout(DOWNLOAD_STALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .proceed(chain.request())

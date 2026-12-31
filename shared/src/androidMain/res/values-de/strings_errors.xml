@@ -27,6 +27,7 @@
     <string name="error_restore_cached_save_no_server_save_id">Kein Server-Spielstand zum Wiederherstellen</string>
     <string name="error_restore_cached_save_restore_failed">Spielstand konnte nicht wiederhergestellt werden</string>
     <string name="error_restore_cached_save_two_files">Auf der Karte liegen zwei Dateien für denselben Spielstand, deshalb wurde nichts ersetzt. Die gewählte Version liegt in diesem Ordner: %1$s</string>
+    <string name="error_restore_cached_save_still_sending">Ein früherer Spielstand wird noch übertragen. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.</string>
 
     <string name="error_download_game_not_found">Spiel nicht gefunden</string>
     <string name="error_download_game_not_synced">Spiel ist nicht mit RomM synchronisiert</string>

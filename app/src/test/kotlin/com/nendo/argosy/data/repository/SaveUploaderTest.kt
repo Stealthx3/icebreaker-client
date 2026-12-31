@@ -846,4 +846,35 @@ class SaveUploaderTest {
 
         coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
     }
+
+    private fun questionOpensDuringTheUpload() {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val before = SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 50L, localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, any(), any()) } returnsMany listOf(
+            before, before.copy(rommSaveId = 60L, syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+        )
+    }
+
+    @Test
+    fun `a question that opened while the live save was on its way stays open when it lands`() = runTest {
+        questionOpensDuringTheUpload()
+
+        assertTrue(uploader.uploadSave(gameId, emulatorId, channelName = null) is SaveSyncResult.Success)
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `a question that opened while a waiting version was on its way stays open when it lands`() = runTest {
+        questionOpensDuringTheUpload()
+
+        assertTrue(uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new") is SaveSyncResult.Success)
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+        coVerify(exactly = 0) { saveSyncDao.updateLocalContentHash(any(), any()) }
+    }
 }

@@ -23,6 +23,8 @@ fun RestoreCachedSaveFailureReason.toNotificationText(): NotificationText = when
         NotificationText.Res(R.string.error_restore_cached_save_no_server_save_id)
     RestoreCachedSaveFailureReason.RestoreFailed ->
         NotificationText.Res(R.string.error_restore_cached_save_restore_failed)
+    RestoreCachedSaveFailureReason.StillSending ->
+        NotificationText.Res(R.string.error_restore_cached_save_still_sending)
     is RestoreCachedSaveFailureReason.TwoFilesOnCard ->
         NotificationText.Res(R.string.error_restore_cached_save_two_files, listOf(folder))
 }

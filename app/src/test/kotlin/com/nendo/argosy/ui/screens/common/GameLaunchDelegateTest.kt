@@ -83,6 +83,7 @@ class GameLaunchDelegateTest {
         coEvery { resolver.launchOptionsFor(gameId, any(), any()) } returns options
         every { manager.startGame(any()) } returns Result.success(Unit)
         coEvery { saveSync.offeringNewest(any(), any(), any()) } answers { secondArg() }
+        coEvery { saveSync.ownUploadUnshown(any(), any(), any(), any(), any(), any(), any()) } returns null
         DualScreenManagerHolder.instance = manager
         every { sessionEndCoordinator.syncOverlayState } returns syncOverlayState
         every { sessionEndCoordinator.sessionEndRunning } returns sessionEndRunning
@@ -514,8 +515,12 @@ class GameLaunchDelegateTest {
         verify(exactly = 1) { tracker.finish(any(), false) }
     }
 
-    private fun TestScope.launchChoosingTheServerSave(): Boolean {
-        val choice = com.nendo.argosy.domain.model.SyncProgress.LocalModified(gameId, "/saves/game.srm", "autosave", 60L)
+    private var launchTracker: LaunchProgressTracker? = null
+
+    private fun TestScope.launchChoosingTheServerSave(
+        choice: SyncProgress = SyncProgress.LocalModified(gameId, "/saves/game.srm", "autosave", 60L),
+        option: com.nendo.argosy.domain.model.LaunchPromptOption = com.nendo.argosy.domain.model.LaunchPromptOption.RESTORE_SERVER
+    ): Boolean {
         every { preferences.preferences } returns MutableStateFlow(
             com.nendo.argosy.data.preferences.UserPreferences(saveSyncEnabled = true)
         )
@@ -526,10 +531,11 @@ class GameLaunchDelegateTest {
         coEvery { activeSaves.getActiveRow(gameId) } returns null
         useCaseReturns(LaunchResult.Success(intent))
         val tracker = tracker()
+        launchTracker = tracker
         var failed = false
         delegate(tracker, router()).launchGame(this, gameId, start = GameStart(gameId, onFailure = {}), onLaunchFailed = { failed = true })
         runCurrent()
-        tracker.answer(com.nendo.argosy.domain.model.LaunchPromptOption.RESTORE_SERVER)
+        tracker.answer(option)
         runCurrent()
         advanceTimeBy(holdMs)
         runCurrent()
@@ -634,6 +640,78 @@ class GameLaunchDelegateTest {
         coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, any(), "autosave", "/saves/game.srm", 60L) }
     }
 
+    private fun TestScope.whileASaveIsOnItsWay(ofGame: Long, test: (land: () -> Unit) -> Unit) {
+        val landed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        launch { com.nendo.argosy.data.sync.SaveSendGate.ifFree(ofGame) { landed.await() } }
+        runCurrent()
+        try {
+            test { landed.complete(Unit); runCurrent() }
+        } finally {
+            landed.complete(Unit)
+            runCurrent()
+        }
+    }
+
+    private fun TestScope.waitOutTheLimit() {
+        advanceTimeBy(com.nendo.argosy.data.sync.SaveSendGate.ANSWER_WAIT_MS + 1_000L)
+        runCurrent()
+    }
+
+    private val stillSending get() =
+        ((launchTracker?.progress?.value?.step as? LaunchStep.Prompt)?.conflict as? SyncProgress.LocalModified)?.stillSending == true
+
+    @Test
+    fun `the game can be played while an earlier save is still on its way, and nothing is decided`() = runTest {
+        whileASaveIsOnItsWay(gameId) {
+            launchChoosingTheServerSave()
+            assertEquals(LaunchStep.Save(SyncProgress.PreLaunch.WaitingForUpload("autosave")), launchTracker?.progress?.value?.step)
+            waitOutTheLimit()
+            assertTrue(stillSending)
+
+            launchTracker?.answer(com.nendo.argosy.domain.model.LaunchPromptOption.LAUNCH_WITHOUT_SYNC)
+            runCurrent()
+            advanceTimeBy(holdMs)
+            runCurrent()
+        }
+
+        verify(exactly = 1) { manager.startGame(any()) }
+        coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, any(), "autosave", "/saves/game.srm", 60L) }
+        coVerify(exactly = 0) { saveSync.useKeptCopy(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSync.settleChosenServer(any(), any()) }
+        coVerify(exactly = 0) { saveSync.uploadKeptLocal(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `trying again carries out the same choice once the earlier save has landed`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.Success()
+        whileASaveIsOnItsWay(gameId) { land ->
+            launchChoosingTheServerSave()
+            waitOutTheLimit()
+            assertTrue(stillSending)
+            land()
+
+            launchTracker?.answer(com.nendo.argosy.domain.model.LaunchPromptOption.TRY_AGAIN)
+            runCurrent()
+            advanceTimeBy(holdMs)
+            runCurrent()
+        }
+
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave") }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    @Test
+    fun `another game's save on its way holds up neither the answer nor the start`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.Success()
+        whileASaveIsOnItsWay(gameId + 1) { launchChoosingTheServerSave() }
+
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave") }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
     @Test
     fun `a running game that will not close cancels the new launch before any sync`() = runTest {
         useCaseReturns(LaunchResult.Success(intent))
@@ -719,5 +797,64 @@ class GameLaunchDelegateTest {
         runCurrent()
 
         coVerify(exactly = 1) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the server's save does not replace a newer upload of this device until the player says so again`() = runTest {
+        coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
+            com.nendo.argosy.data.repository.SaveSyncResult.Success()
+        coEvery { saveSync.ownUploadUnshown(gameId, 100L, any(), "autosave", 60L, null, "/saves/game.srm") } returns
+            com.nendo.argosy.data.remote.romm.RomMSave(id = 71L, romId = 100L, userId = 1L, fileName = "game.srm", updatedAt = "2026-10-06T00:00:00Z")
+
+        launchChoosingTheServerSave()
+
+        coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
+        val again = (launchTracker?.progress?.value?.step as? LaunchStep.Prompt)?.conflict as? SyncProgress.LocalModified
+        assertEquals(java.time.Instant.parse("2026-10-06T00:00:00Z"), again?.ownUploadShownAt)
+        assertEquals(60L, again?.serverSaveId)
+
+        launchTracker?.answer(com.nendo.argosy.domain.model.LaunchPromptOption.RESTORE_SERVER)
+        runCurrent()
+        advanceTimeBy(holdMs)
+        runCurrent()
+
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave") }
+        verify(exactly = 1) { manager.startGame(any()) }
+    }
+
+    private fun TestScope.launchAnsweringHardcore(option: com.nendo.argosy.domain.model.LaunchPromptOption) {
+        val asked = SyncProgress.HardcoreConflict(gameId, "Game", "/tmp/none", "mgba", "/saves/game.srm", false, "autosave", 60L)
+        launchChoosingTheServerSave(asked, option)
+    }
+
+    @Test
+    fun `playing casually takes back what waited to upload, keeping hardcore too, and a failure neither`() = runTest {
+        coEvery { saveSync.resolveHardcoreConflict(any(), any()) } returns com.nendo.argosy.data.repository.SaveSyncResult.Error("no")
+        launchAnsweringHardcore(com.nendo.argosy.domain.model.LaunchPromptOption.DOWNGRADE_TO_CASUAL)
+        coVerify(exactly = 0) { saveSync.settleChosenServer(any(), any(), any(), any()) }
+
+        coEvery { saveSync.resolveHardcoreConflict(any(), any()) } returns com.nendo.argosy.data.repository.SaveSyncResult.Success()
+        launchAnsweringHardcore(com.nendo.argosy.domain.model.LaunchPromptOption.DOWNGRADE_TO_CASUAL)
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave", "mgba", 60L) }
+
+        launchAnsweringHardcore(com.nendo.argosy.domain.model.LaunchPromptOption.KEEP_HARDCORE)
+        coVerify(exactly = 1) { saveSync.takeBackWaiting(gameId, "autosave") }
+    }
+
+    @Test
+    fun `a hardcore answer waits for an earlier save, and the game can be played without one`() = runTest {
+        whileASaveIsOnItsWay(gameId) {
+            launchAnsweringHardcore(com.nendo.argosy.domain.model.LaunchPromptOption.DOWNGRADE_TO_CASUAL)
+            waitOutTheLimit()
+            assertTrue(stillSending)
+
+            launchTracker?.answer(com.nendo.argosy.domain.model.LaunchPromptOption.LAUNCH_WITHOUT_SYNC)
+            runCurrent()
+            advanceTimeBy(holdMs)
+            runCurrent()
+        }
+
+        coVerify(exactly = 0) { saveSync.resolveHardcoreConflict(any(), any()) }
+        verify(exactly = 1) { manager.startGame(any()) }
     }
 }

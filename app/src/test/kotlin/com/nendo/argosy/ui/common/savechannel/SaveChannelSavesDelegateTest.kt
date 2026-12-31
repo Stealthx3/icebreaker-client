@@ -26,6 +26,7 @@ class SaveChannelSavesDelegateTest {
     private lateinit var saveCacheManager: SaveCacheManager
     private lateinit var delegate: SaveChannelSavesDelegate
     private lateinit var restoreCachedSaveUseCase: RestoreCachedSaveUseCase
+    private val restoresPoint = mockk<com.nendo.argosy.domain.usecase.savechannel.RestoreSaveChannelPointUseCase>(relaxed = true)
 
     @Before
     fun setup() {
@@ -41,7 +42,7 @@ class SaveChannelSavesDelegateTest {
             getUnifiedSavesUseCase = mockk(relaxed = true),
             restoreCachedSaveUseCase = restoreCachedSaveUseCase,
             activateSaveChannelUseCase = mockk(relaxed = true),
-            restoreSaveChannelPointUseCase = mockk(relaxed = true),
+            restoreSaveChannelPointUseCase = restoresPoint,
             createSaveChannelUseCase = mockk(relaxed = true),
             copySaveChannelUseCase = mockk(relaxed = true),
             renameSaveChannelUseCase = mockk(relaxed = true),
@@ -402,5 +403,25 @@ class SaveChannelSavesDelegateTest {
 
         assertEquals(null, holder.state.value.deleteTarget)
         assertTrue(!holder.state.value.canDeleteVersion)
+    }
+
+    private fun TestScope.restoresAVersion() {
+        holder.state.value = holder.state.value.copy(showRestoreConfirmation = true, restoreSelectedEntry = entry(channelName = "Before boss"))
+        delegate.restoreSave(this, "mgba", syncToServer = false, onSaveStatusChanged = {})
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `the slot does not change when a version cannot be restored yet`() = runTest {
+        val gameId = holder.currentGameId
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { restoresAVersion() }
+
+        coVerify(exactly = 0) { restoresPoint(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { restoreCachedSaveUseCase(any(), any(), any(), any()) }
+        assertEquals(false, holder.state.value.showRestoreConfirmation)
+
+        restoresAVersion()
+        coVerify(exactly = 1) { restoresPoint(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { restoreCachedSaveUseCase(any(), any(), any(), any()) }
     }
 }

@@ -162,6 +162,7 @@ class AccountSwitchCoordinator @Inject constructor(
         try {
             _progress.value = AccountSwitchProgress.Preparing
             socialRepository.get().suspendForAccountSwitch()
+            SaveSendGate.awaitIdle()
             bindQueuedWorkToOutgoing(fromUserId)
 
             val outgoing = collectOutgoing(fromUserId)

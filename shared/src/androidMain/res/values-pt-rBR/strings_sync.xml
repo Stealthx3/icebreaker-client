@@ -6,6 +6,7 @@
     <string name="sync_prelaunch_connecting">Conectando...</string>
     <string name="sync_prelaunch_connected">Conectado</string>
     <string name="sync_prelaunch_connect_failed">Falha na conexão</string>
+    <string name="sync_prelaunch_waiting_for_upload">Aguardando o envio de um save anterior</string>
     <string name="sync_prelaunch_timed_out">O servidor demorou demais</string>
     <string name="sync_prelaunch_downloading">Baixando...</string>
     <string name="sync_prelaunch_download_complete">Download concluído</string>

@@ -555,7 +555,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
         io.mockk.coVerifyOrder {
             apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/save.srm")
-            orchestrator.dropQueuedUploads(gameId)
+            orchestrator.dropSupersededUploads(gameId, "autosave")
         }
     }
 
@@ -576,7 +576,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertTrue(keepLocal(shown = 70L) is SaveSyncRepository.KeptLocalUpload.NewerOnServer)
 
-        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any(), any()) }
     }
 
     @Test
@@ -839,7 +839,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
 
-        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any(), any()) }
     }
 
     @Test
@@ -889,6 +889,141 @@ class SaveSyncRepositoryPreLaunchTest {
         answersServerInSync(SaveSyncResult.Error("no network"))
 
         coVerify(exactly = 0) { orchestrator.dropSupersededUploads(any(), any()) }
-        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any(), any()) }
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.duringATransfer(answer: suspend () -> Unit, settled: () -> Unit) {
+        val landed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val transfer = launch { com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { landed.await() } }
+        testScheduler.runCurrent()
+        val answering = launch { com.nendo.argosy.data.sync.SaveSendGate.answer(gameId) { answer() } }
+        testScheduler.runCurrent()
+        coVerify(exactly = 0) { orchestrator.dropSupersededUploads(any(), any()) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+
+        settled()
+        landed.complete(Unit)
+        transfer.join()
+        answering.join()
+    }
+
+    @Test
+    fun `an old save already on its way when the server's was chosen does not stay the newest`() = runTest {
+        repo.asksBeforeReplacing = true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns storedRow(SaveSyncEntity.STATUS_SYNCED)
+
+        duringATransfer({ repo.settleChosenServer(gameId, "autosave", emulatorId, 60L) }) { newestOnServer(70L, device = "device-1") }
+
+        coVerify(exactly = 1) { orchestrator.dropSupersededUploads(gameId, "autosave") }
+        coVerify(exactly = 1) { syncPreferences.declineServerSave(gameId, 70L) }
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), any()) }
+    }
+
+    @Test
+    fun `this computer's save is sent after an old one already on its way, not before`() = runTest {
+        repo.asksBeforeReplacing = true
+
+        duringATransfer({ keepLocal(shown = 60L) }) { newestOnServer(70L, device = "device-1") }
+
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/save.srm") }
+    }
+
+    private fun questionInSync(answer: com.nendo.argosy.data.sync.ConflictResolution) {
+        repo.asksBeforeReplacing = true
+        coEvery { orchestrator.openQuestion(any(), any(), any()) } returns null
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.Conflict(
+            com.nendo.argosy.data.sync.ConflictInfo(
+                gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 60L
+            )
+        )
+        coEvery { syncQueueManager.awaitResolution(gameId) } returns answer
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns storedRow(SaveSyncEntity.STATUS_SYNCED)
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        coEvery { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+    }
+
+    @Test
+    fun `keep mine in Sync takes back what waited in that slot`() = runTest {
+        questionInSync(com.nendo.argosy.data.sync.ConflictResolution.KEEP_LOCAL)
+
+        assertEquals(ForceSyncResult.Uploaded(null), repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        coVerify(exactly = 1) { orchestrator.dropSupersededUploads(gameId, "autosave") }
+    }
+
+    @Test
+    fun `an answer in Sync changes nothing and stays open while an earlier save is still on its way`() = runTest {
+        questionInSync(com.nendo.argosy.data.sync.ConflictResolution.KEEP_SERVER)
+        val landed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val transfer = launch { com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { landed.await() } }
+        testScheduler.runCurrent()
+
+        assertEquals(ForceSyncResult.StillSending, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        coVerify(exactly = 0) { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { orchestrator.dropSupersededUploads(any(), any()) }
+        coVerify(exactly = 1) { saveSyncDao.upsert(match { it.syncStatus == SaveSyncEntity.STATUS_CONFLICT && it.rommSaveId == 60L }) }
+        landed.complete(Unit)
+        transfer.join()
+    }
+
+    private suspend fun unshownOwn(shownServer: Long? = 60L, shownAt: String? = null, shownPath: String? = null) =
+        repo.ownUploadUnshown(gameId, rommId, emulatorId, "autosave", shownServer, shownAt?.let(java.time.Instant::parse), shownPath)?.id
+
+    @Test
+    fun `only this device's own newest save that the question did not show asks again`() = runTest {
+        newestOnServer(70L, device = "phone")
+        assertEquals(null, unshownOwn())
+
+        newestOnServer(70L, device = "device-1")
+        assertEquals(70L, unshownOwn())
+        assertEquals(null, unshownOwn(shownServer = 70L))
+        assertEquals(70L, unshownOwn(shownAt = "2025-01-15T11:00:00Z"))
+        assertEquals(null, unshownOwn(shownAt = "2025-01-15T12:00:00Z"))
+
+        coEvery { orchestrator.isNoNewerThan(any(), gameId, emulatorId, "/saves/save.srm") } returns true
+        assertEquals(null, unshownOwn(shownPath = "/saves/save.srm"))
+
+        coEvery { syncPreferences.isServerSaveDeclined(gameId, 70L) } returns true
+        assertEquals(null, unshownOwn())
+    }
+
+    @Test
+    fun `Sync asks again when this device uploaded a newer save than the question showed, then does as told`() = runTest {
+        questionInSync(com.nendo.argosy.data.sync.ConflictResolution.KEEP_SERVER)
+        coEvery { orchestrator.rommIdOf(gameId) } returns rommId
+        coEvery { apiClient.checkSavesForGame(gameId, rommId) } returns listOf(makeServerSave(70L).copy(originDeviceId = "device-1"))
+
+        assertEquals(ForceSyncResult.Downloaded("autosave"), repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        val newer = java.time.Instant.parse("2025-01-15T12:00:00Z")
+        io.mockk.coVerifyOrder {
+            syncQueueManager.addConflict(match { it.localTimestamp == java.time.Instant.EPOCH })
+            syncQueueManager.addConflict(match { it.localTimestamp == newer })
+            apiClient.downloadSave(any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 2) { syncQueueManager.awaitResolution(gameId) }
+    }
+
+    @Test
+    fun `a listed question without a save id settles on the save that was fetched`() = runTest {
+        repo.asksBeforeReplacing = true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns storedRow(SaveSyncEntity.STATUS_SYNCED)
+        newestOnServer(70L, device = "device-1")
+
+        repo.settleChosenServer(gameId, "autosave", emulatorId, null)
+
+        coVerify(exactly = 1) { syncPreferences.declineServerSave(gameId, 70L) }
+        coVerify(exactly = 1) { apiClient.uploadSave(gameId, emulatorId, "autosave", true, any(), any(), "/saves/save.srm") }
+    }
+
+    @Test
+    fun `a restored version takes back every other one that waited in its slot`() = runTest {
+        repo.asksBeforeReplacing = true
+        repo.takeBackAllBut(gameId, "Before boss", 62L)
+
+        coVerify(exactly = 1) { orchestrator.dropSupersededUploads(gameId, "Before boss", 62L) }
+        coVerify(exactly = 1) { saveCacheDao.lockInsteadOfUploading(gameId, any(), "Before boss", 62L) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(gameId, any(), any(), -1) }
     }
 }

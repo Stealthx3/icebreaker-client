@@ -461,6 +461,7 @@
     <string name="gamedetail_notice_save_uploaded">लोकल सेव अपलोड हुआ</string>
     <string name="gamedetail_notice_save_downloaded">सर्वर सेव डाउनलोड हुआ</string>
     <string name="gamedetail_notice_sync_skipped">सिंक छोड़ा गया</string>
+    <string name="gamedetail_notice_sync_still_sending">एक पिछला सेव अभी अपलोड हो रहा है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="gamedetail_notice_sync_not_connected">RomM से कनेक्ट नहीं है</string>
     <string name="gamedetail_notice_variant_local_only">लोकल-ओनली वैरिएंट डाउनलोड नहीं हो सकता</string>
     <string name="gamedetail_notice_downloading_variant">%1$s डाउनलोड हो रहा है</string>

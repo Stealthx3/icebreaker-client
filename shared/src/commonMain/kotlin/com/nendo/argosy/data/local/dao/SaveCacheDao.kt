@@ -279,6 +279,9 @@ interface SaveCacheDao {
     @Query("SELECT * FROM save_cache WHERE needsRemoteSync = 1 ORDER BY cachedAt DESC")
     suspend fun getNeedingRemoteSync(): List<SaveCacheEntity>
 
+    @Query("SELECT NOT EXISTS(SELECT 1 FROM save_cache WHERE id = :id AND needsRemoteSync = 1)")
+    suspend fun wasTakenOffUploadList(id: Long): Boolean
+
     @Query("SELECT * FROM save_cache WHERE gameId = :gameId AND needsRemoteSync = 1 ORDER BY cachedAt DESC LIMIT 1")
     suspend fun getLatestNeedingSync(gameId: Long): SaveCacheEntity?
 
@@ -425,9 +428,10 @@ interface SaveCacheDao {
         UPDATE save_cache
         SET needsRemoteSync = 0, isLocked = 1
         WHERE gameId = :gameId AND channelName IS :channelName AND needsRemoteSync = 1
+          AND id != :exceptId
           AND (ownerUserId IS NULL OR ownerUserId = :ownerUserId)
     """)
-    suspend fun lockInsteadOfUploading(gameId: Long, ownerUserId: Long?, channelName: String?)
+    suspend fun lockInsteadOfUploading(gameId: Long, ownerUserId: Long?, channelName: String?, exceptId: Long = -1)
 
     @Query("UPDATE save_cache SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)

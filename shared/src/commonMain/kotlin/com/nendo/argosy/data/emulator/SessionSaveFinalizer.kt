@@ -121,13 +121,26 @@ class SessionSaveFinalizer @Inject constructor(
         activeSaveRepository.activateCache(input.gameId, cacheId)
         activeSaveRepository.setActiveSaveApplied(input.gameId, false)
 
+        val sent = com.nendo.argosy.data.sync.SaveSendGate.answer(input.gameId) { syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = true) }
+        return if (sent is com.nendo.argosy.data.sync.Gated.Done) sent.value else syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = false)
+    }
+
+    private suspend fun syncAndRecord(
+        input: SessionSaveInput,
+        game: GameEntity,
+        activeChannel: String?,
+        cache: SaveCacheManager.CacheResult,
+        cacheId: Long,
+        sendsNow: Boolean
+    ): SessionSaveOutcome {
         val sync = syncSaveOnSessionEnd.get()(
             gameId = input.gameId,
             emulatorPackage = input.emulatorPackage,
             sessionStartTime = input.startTime.toEpochMilli(),
             coreName = input.coreName,
             isHardcore = input.isHardcore,
-            channelName = input.channelName
+            channelName = input.channelName,
+            sendsNow = sendsNow
         )
         val ownerUserId = activeSaveRepository.activeOwnerId()
         var conflictId: Long? = null

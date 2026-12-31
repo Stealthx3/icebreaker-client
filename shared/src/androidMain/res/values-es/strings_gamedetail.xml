@@ -466,6 +466,7 @@
     <string name="gamedetail_notice_save_uploaded">Partida guardada local subida</string>
     <string name="gamedetail_notice_save_downloaded">Partida guardada del servidor descargada</string>
     <string name="gamedetail_notice_sync_skipped">Sincronización omitida</string>
+    <string name="gamedetail_notice_sync_still_sending">Una partida anterior aún se está subiendo. No se cambió nada. Inténtalo de nuevo en un momento.</string>
     <string name="gamedetail_notice_sync_not_connected">No conectado a RomM</string>
     <string name="gamedetail_notice_variant_local_only">No se puede descargar una variante solo local</string>
     <string name="gamedetail_notice_downloading_variant">Descargando %1$s</string>

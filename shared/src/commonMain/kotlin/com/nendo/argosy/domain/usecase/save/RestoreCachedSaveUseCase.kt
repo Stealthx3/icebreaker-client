@@ -20,6 +20,7 @@ sealed class RestoreCachedSaveFailureReason {
     data object NoLocalCacheId : RestoreCachedSaveFailureReason()
     data object NoServerSaveId : RestoreCachedSaveFailureReason()
     data object RestoreFailed : RestoreCachedSaveFailureReason()
+    data object StillSending : RestoreCachedSaveFailureReason()
     data class TwoFilesOnCard(val folder: String) : RestoreCachedSaveFailureReason()
 }
 
@@ -39,6 +40,16 @@ class RestoreCachedSaveUseCase @Inject constructor(
     }
 
     suspend operator fun invoke(
+        entry: UnifiedSaveEntry,
+        gameId: Long,
+        emulatorId: String,
+        syncToServer: Boolean
+    ): Result {
+        val restored = com.nendo.argosy.data.sync.SaveSendGate.answer(gameId) { restore(entry, gameId, emulatorId, syncToServer) }
+        return if (restored is com.nendo.argosy.data.sync.Gated.Done) restored.value else Result.Error(RestoreCachedSaveFailureReason.StillSending)
+    }
+
+    private suspend fun restore(
         entry: UnifiedSaveEntry,
         gameId: Long,
         emulatorId: String,
@@ -133,6 +144,7 @@ class RestoreCachedSaveUseCase @Inject constructor(
             )
         }
 
+        saveSyncRepository.takeBackAllBut(gameId, targetChannel, restoredCacheId)
         if (entry.serverSaveId != null) {
             saveSyncRepository.confirmOrQueueDeviceSync(gameId, entry.serverSaveId)
         }

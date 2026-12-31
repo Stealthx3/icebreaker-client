@@ -16,7 +16,13 @@
 - **Starting another game now closes the first one properly.** IceBreaker asks the emulator to close, waits until it has, syncs its save, and only then starts the next game. If it does not close, for example because it asks you something first, the new game does not start and IceBreaker asks you to close the first one.
 - **Sync no longer chooses for you.** If there are two saves to choose between, it offers to start the game, where you choose, or asks you right there.
 - **After you keep the save on this computer, older ones still waiting to upload no longer replace it.** They stay on this computer as locked versions, which are not cleaned up.
-- **If you choose the save from RomM, an older upload still waiting no longer undoes that choice.** What was waiting stays on this computer as a locked version.
+- **If you choose the save from RomM, an older upload still waiting no longer undoes that choice.** What was waiting stays on this computer, usually as a locked version. The same goes for keeping the save on this computer, wherever IceBreaker asks.
+- **If you choose the save from RomM, but this computer has sent a newer one since, IceBreaker asks again** and shows you the newer date.
+- **Restoring an older version, or switching to another slot, sticks.** An upload that was still waiting is no longer sent over it later.
+- **What you just played is sent last.** If an older save is still uploading when you quit a game, the new one waits its turn.
+- **IceBreaker no longer replaces a save in the background once you have started the game or chosen to keep yours.**
+- **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account.
+- **If an earlier save of the game is still uploading when you choose, IceBreaker waits up to ten seconds for it.** If that is not enough, nothing is changed and it tells you. When you start a game you can try again, or play right away with the save on this computer; sync then waits for that game and asks you again.
 - **A good copy is only removed as a duplicate if the other one is checked and can be restored.**
 - **IceBreaker leaves a GameCube card alone if two different files on it hold the same save.** It can't tell which one your game uses. It shows you both files with their dates and folder, and sync is off for that game until you have moved one of them away. If you restore a version meanwhile, IceBreaker puts it in a folder of its own next to the card instead of replacing anything.
 - **You can tell IceBreaker that a game is closed.** If a program that belongs to the game is still open, or IceBreaker can't tell, it asks. The save is synced once the game counts as closed.
@@ -41,6 +47,7 @@ A GameCube file that 1.0.2 or earlier already deleted cannot be brought back by 
 
 ## Known problems
 
+- If IceBreaker or the connection stops during an upload, RomM may still store that older save as its newest. Your other saves stay on RomM as older versions.
 - Only choose "The Game Is Closed" when the game really is closed. If it still runs, a half-written save can be uploaded.
 - If you move one of two different GameCube files away, IceBreaker may still ask about that game once, saying a save could not be restored. Both answers work.
 - If you quit IceBreaker while a game is still running, the next start may sync that game's save before you have finished playing.

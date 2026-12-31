@@ -807,6 +807,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">Terminé (Hardcore)</string>
     <string name="ui_monthly_recap_award_beaten_softcore">Terminé (Softcore)</string>
     <string name="ui_monthly_recap_done">Terminé</string>
+    <string name="ui_sync_overlay_still_sending_title">Une sauvegarde précédente est encore en cours d\'envoi</string>
+    <string name="ui_sync_overlay_still_sending_message">Une sauvegarde précédente de « %1$s » est encore en route vers RomM. Votre choix n\'a pas été appliqué et rien n\'a été modifié.</string>
+    <string name="ui_sync_overlay_still_sending_retry">Réessayer</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">Attendre encore un peu, puis appliquer votre choix.</string>
+    <string name="ui_sync_overlay_still_sending_launch">Jouer maintenant</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Jouer avec la sauvegarde de cet ordinateur. La synchronisation de ce jeu attend, et la question vous sera posée de nouveau.</string>
     <string name="ui_sync_overlay_restore_failed_title">Impossible de restaurer la sauvegarde</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy n\'a pas pu remettre en place la sauvegarde choisie pour « %1$s ».</string>
     <string name="ui_sync_overlay_restore_failed_launch">Lancer sans synchroniser</string>
@@ -1154,6 +1160,10 @@
     <string name="notif_save_not_placed_message">%1$s : le dossier de sauvegarde de l\'émulateur n\'existe pas encore. Lancez l\'émulateur une fois, puis redémarrez IceBreaker.</string>
     <string name="notif_save_elsewhere_title">Sauvegarde non envoyée</string>
     <string name="notif_save_elsewhere_message">%1$s a sauvegardé dans un dossier qu\'IceBreaker ne synchronise pas. Rien n\'a été envoyé et votre sauvegarde précédente est conservée.</string>
+    <string name="notif_save_still_sending_title">Choix non appliqué</string>
+    <string name="notif_save_still_sending_message">%1$s : une sauvegarde précédente est encore en route vers RomM. Rien n\'a été modifié. Choisissez de nouveau dans un instant.</string>
+    <string name="notif_save_newer_here_title">Sauvegarde plus récente sur cet ordinateur</string>
+    <string name="notif_save_newer_here_message">%1$s : cet ordinateur a envoyé à RomM une sauvegarde plus récente que celle affichée dans la question. Rien n\'a été modifié. Vérifiez les dates et choisissez de nouveau.</string>
     <string name="notif_save_not_fetched_title">Jeu non lancé</string>
     <string name="notif_save_not_fetched_message">%1$s : la sauvegarde choisie n\'a pas pu être récupérée. Rien n\'a été modifié. Vérifiez la connexion à RomM et relancez le jeu.</string>
     <string name="common_game_confirm_save_question_title">Deux sauvegardes pour %1$s</string>

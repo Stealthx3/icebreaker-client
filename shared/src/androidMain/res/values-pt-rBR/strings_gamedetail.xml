@@ -462,6 +462,7 @@
     <string name="gamedetail_notice_status_saved">Status salvo</string>
     <!-- Brief message after the user chose not to sync. Past tense statement about the sync. -->
     <string name="gamedetail_notice_sync_skipped">Sincronização ignorada</string>
+    <string name="gamedetail_notice_sync_still_sending">Um save anterior ainda está sendo enviado. Nada foi alterado. Tente novamente em instantes.</string>
     <string name="gamedetail_notice_sync_not_connected">Não conectado ao RomM</string>
     <!-- Brief message when an edition of the game exists only on this device, so there is nothing
          to download. -->

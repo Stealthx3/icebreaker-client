@@ -162,9 +162,10 @@ class SaveDownloader @Inject constructor(
         skipBackup: Boolean = false,
         knownServerSaveId: Long? = null,
         fromSnapshot: Boolean = false,
-        targetPath: String? = null
+        targetPath: String? = null,
+        stillWanted: (suspend () -> Boolean)? = null
     ): SaveSyncResult = downloadMutexes.computeIfAbsent(gameId) { kotlinx.coroutines.sync.Mutex() }.withLock {
-        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot, targetPath)
+        downloadSaveLocked(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, fromSnapshot, targetPath, stillWanted)
     }
 
     private suspend fun downloadSaveLocked(
@@ -174,7 +175,8 @@ class SaveDownloader @Inject constructor(
         skipBackup: Boolean,
         knownServerSaveId: Long?,
         fromSnapshot: Boolean,
-        targetPath: String?
+        targetPath: String?,
+        stillWanted: (suspend () -> Boolean)?
     ): SaveSyncResult = withContext(Dispatchers.IO) {
         com.nendo.argosy.data.sync.SaveFolderGate.await()
         Logger.debug(TAG, "[SaveSync] DOWNLOAD gameId=$gameId emulator=$emulatorId channel=$channelName | Starting download")
@@ -394,6 +396,10 @@ class SaveDownloader @Inject constructor(
 
         var diskBefore: DiskBefore? = null
         suspend fun backUp(path: String): Boolean {
+            if (stillWanted?.invoke() == false) {
+                Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The game started or the save was decided on during this download, writing nothing")
+                return false
+            }
             if (skipBackup) return true
             if (putsBack && diskBefore == null) {
                 diskBefore = saveCacheManager.get().calculateLocalSaveHash(path, gameId, resolvedEmulatorId)?.let { DiskBefore(path, it) }
@@ -560,7 +566,8 @@ class SaveDownloader @Inject constructor(
                         emulatorId = resolvedEmulatorId,
                         targetPath = targetPath,
                         isFolderBased = true,
-                        channelName = channelName ?: syncEntity.channelName
+                        channelName = channelName ?: syncEntity.channelName,
+                        serverSaveId = saveId
                     )
                 }
 
@@ -705,7 +712,8 @@ class SaveDownloader @Inject constructor(
                             emulatorId = resolvedEmulatorId,
                             targetPath = resolutionTarget,
                             isFolderBased = false,
-                            channelName = channelName ?: syncEntity.channelName
+                            channelName = channelName ?: syncEntity.channelName,
+                            serverSaveId = saveId
                         )
                     }
                     if (!listOfNotNull(existingMember, storedMember).distinct().all { backUp(it) }) {
@@ -762,7 +770,8 @@ class SaveDownloader @Inject constructor(
                             emulatorId = resolvedEmulatorId,
                             targetPath = targetPath,
                             isFolderBased = false,
-                            channelName = channelName ?: syncEntity.channelName
+                            channelName = channelName ?: syncEntity.channelName,
+                            serverSaveId = saveId
                         )
                     }
 
