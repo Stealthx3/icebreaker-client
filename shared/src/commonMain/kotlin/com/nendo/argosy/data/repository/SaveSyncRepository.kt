@@ -135,6 +135,7 @@ class SaveSyncRepository @Inject constructor(
 ) {
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
     private val DESCRIBE_TIMEOUT_MS = 5_000L
+    private val NO_EXCLUSION = -1L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
@@ -695,6 +696,7 @@ class SaveSyncRepository @Inject constructor(
         val newest = newestInSlot(gameId, rommId, slot)
         newest.getOrNull()?.takeIf { unshown(gameId, it, shownServerSaveId) }?.let { return KeptLocalUpload.NewerOnServer(it) }
         settleKeptLocal(gameId, emulatorId, channelName, shownServerSaveId)
+        stopUploadingOlderVersions(gameId, slot)
         if (newest.isSuccess &&
             uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
         ) {
@@ -703,6 +705,14 @@ class SaveSyncRepository @Inject constructor(
         }
         orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
         return KeptLocalUpload.Queued
+    }
+
+    private suspend fun stopUploadingOlderVersions(gameId: Long, slot: String) {
+        val owner = syncPreferencesRepository.getRommUserId()
+        for (stored in SaveSlotClassifier.storedChannelsFor(slot)) {
+            if (stored == null) saveCacheDao.clearDirtyFlagForNoChannel(gameId, owner)
+            else saveCacheDao.clearDirtyFlagForChannel(gameId, owner, stored, excludeId = NO_EXCLUSION)
+        }
     }
 
     /**

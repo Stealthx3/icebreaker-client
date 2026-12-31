@@ -560,6 +560,27 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     @Test
+    fun `keeping this computer's save stops older versions of the slot from uploading over it`() = runTest {
+        newestOnServer(70L, device = "phone")
+
+        assertEquals(SaveSyncRepository.KeptLocalUpload.Uploaded, keepLocal(shown = 70L))
+
+        coVerify { saveCacheDao.clearDirtyFlagForChannel(gameId, any(), "autosave", -1L) }
+        coVerify { saveCacheDao.clearDirtyFlagForNoChannel(gameId, any()) }
+        coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
+    }
+
+    @Test
+    fun `a newer save the player has not seen leaves older versions waiting`() = runTest {
+        newestOnServer(71L, device = "phone")
+
+        assertTrue(keepLocal(shown = 70L) is SaveSyncRepository.KeptLocalUpload.NewerOnServer)
+
+        coVerify(exactly = 0) { saveCacheDao.clearDirtyFlagForChannel(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.clearDirtyFlagForNoChannel(any(), any()) }
+    }
+
+    @Test
     fun `the conflict list learns of a newer phone save`() = runTest {
         newestOnServer(70L, device = "phone")
 
@@ -714,14 +735,6 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     @Test
-    fun `Sync goes on when there is nothing to ask`() = runTest {
-        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
-        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.InSync
-
-        assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
-    }
-}
-    @Test
     fun `Sync asks its own question once and moves nothing until the player answers`() = runTest {
         val info = com.nendo.argosy.data.sync.ConflictInfo(
             gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
@@ -746,3 +759,11 @@ class SaveSyncRepositoryPreLaunchTest {
         verify(exactly = 1) { syncQueueManager.addConflict(any()) }
     }
 
+    @Test
+    fun `Sync goes on when there is nothing to ask`() = runTest {
+        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.InSync
+
+        assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+    }
+}
