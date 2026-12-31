@@ -813,6 +813,35 @@ class SaveSyncRepositoryPreLaunchTest {
         coVerify { saveCacheDao.lockInsteadOfUploading(gameId, any(), "autosave") }
     }
 
+    private fun syncAnswersItsConflictWithKeepLocal(upload: SaveSyncResult) {
+        repo.asksBeforeReplacing = true
+        val info = com.nendo.argosy.data.sync.ConflictInfo(
+            gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
+        )
+        coEvery { orchestrator.openQuestion(any(), any(), any()) } returns null
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.Conflict(info)
+        coEvery { syncQueueManager.awaitResolution(gameId) } returns com.nendo.argosy.data.sync.ConflictResolution.KEEP_LOCAL
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns upload
+    }
+
+    @Test
+    fun `keeping this computer's save in a Sync conflict locks older versions`() = runTest {
+        syncAnswersItsConflictWithKeepLocal(SaveSyncResult.Success(rommSaveId = 80L))
+
+        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Uploaded)
+
+        coVerify { saveCacheDao.lockInsteadOfUploading(gameId, any(), "autosave") }
+    }
+
+    @Test
+    fun `a failed upload in a Sync conflict leaves older versions waiting`() = runTest {
+        syncAnswersItsConflictWithKeepLocal(SaveSyncResult.Error("down"))
+
+        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
+    }
+
     @Test
     fun `Sync goes on when there is nothing to ask`() = runTest {
         coEvery { orchestrator.openQuestion(any(), any(), any()) } returns null

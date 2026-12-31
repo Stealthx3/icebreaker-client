@@ -179,6 +179,7 @@ class ConflictResolutionServiceTest {
 
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Resolved)
         coVerify { pendingConflictDao.dismiss(5L) }
+        coVerify(exactly = 1) { saveSyncRepository.stopUploadingOlderVersions(conflict.gameId, conflict.slot) }
     }
 
     @Test
@@ -187,6 +188,7 @@ class ConflictResolutionServiceTest {
 
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Failed)
         coVerify(exactly = 0) { pendingConflictDao.dismiss(any()) }
+        coVerify(exactly = 0) { saveSyncRepository.stopUploadingOlderVersions(any(), any()) }
     }
 
     @Test

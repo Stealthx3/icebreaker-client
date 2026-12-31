@@ -48,4 +48,27 @@ class SaveConflictPromptsTest {
         coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { conflictResolutionService.resolve(any(), any()) }
     }
+
+    private fun keepsMineWithoutAnEntry(scope: kotlinx.coroutines.CoroutineScope, upload: com.nendo.argosy.data.repository.SaveSyncResult) {
+        coEvery { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns upload
+        val dialog = prompts(scope)
+        sessionConflict.value = SaveConflictEvent(
+            gameId = 1L, emulatorId = "retroarch", channelName = "autosave", localTimestamp = Instant.EPOCH, serverTimestamp = Instant.EPOCH
+        )
+        dialog.forceUploadConflictSave()
+    }
+
+    @Test
+    fun `keep mine at session end takes older versions off the upload list`() = runTest(UnconfinedTestDispatcher()) {
+        keepsMineWithoutAnEntry(backgroundScope, com.nendo.argosy.data.repository.SaveSyncResult.Success(rommSaveId = 80L))
+
+        coVerify(exactly = 1) { saveSyncRepository.stopUploadingOlderVersions(1L, "autosave") }
+    }
+
+    @Test
+    fun `a failed upload at session end leaves older versions waiting`() = runTest(UnconfinedTestDispatcher()) {
+        keepsMineWithoutAnEntry(backgroundScope, com.nendo.argosy.data.repository.SaveSyncResult.Error("down"))
+
+        coVerify(exactly = 0) { saveSyncRepository.stopUploadingOlderVersions(any(), any()) }
+    }
 }
