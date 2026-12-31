@@ -14,6 +14,8 @@ object HostGameProcess {
     private const val UNKNOWN_EMULATOR = "unknown"
     const val QUIT_WAIT_MS = 15_000L
     private const val SHUTDOWN_WAIT_MS = 1_500L
+    private const val ASK_AFTER_NS = 4_000_000_000L
+    private val OBSERVE_DELAYS_MS = listOf(1_000L, 2_000L, 3_000L, 4_000L, 5_000L)
 
     data class Session(val packageName: String?, val command: List<String>)
 
@@ -22,6 +24,7 @@ object HostGameProcess {
 
     @Volatile
     private var process: Process? = null
+    @Volatile
     private var gameId = ""
     private val stop = GameStopSignal()
 
@@ -48,9 +51,10 @@ object HostGameProcess {
             _running.value = Session(packageName, command)
             GameModeWindowTagger.start(System.getenv())
             Logger.info(TAG, "Started ${command.first()} for $packageName (pid ${started.pid()})")
+            Thread({ observeStart(id) }, "game-start").apply { isDaemon = true }.start()
             started.onExit().thenAccept { exited ->
                 Logger.info(TAG, "Game process exited with ${exited.exitValue()}")
-                Thread({ stop.awaitGone(id); finish(exited) }, "game-exit").apply { isDaemon = true }.start()
+                Thread({ awaitGone(id); finish(exited) }, "game-exit").apply { isDaemon = true }.start()
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -68,7 +72,27 @@ object HostGameProcess {
         val (launcher, session, id) = synchronized(this) { Triple(process, _running.value, gameId) }
         if (launcher == null || session == null) return GameStopSignal.Result.NOT_RUNNING
         if (packageName != null && session.packageName != packageName) return GameStopSignal.Result.NOT_RUNNING
-        return stop.quit(id, waitMs, launcher::isAlive)
+        val result = stop.quit(id, waitMs, launcher::isAlive)
+        if (result == GameStopSignal.Result.STILL_RUNNING) GameStillOpen.askAgain()
+        return result
+    }
+
+    private fun observeStart(id: String) {
+        for (delay in OBSERVE_DELAYS_MS) {
+            Thread.sleep(delay)
+            if (gameId != id) return
+            stop.observe(id)
+        }
+    }
+
+    private fun awaitGone(id: String) {
+        val declared = java.util.concurrent.atomic.AtomicBoolean()
+        val since = System.nanoTime()
+        stop.awaitGone(id, declaredClosed = declared::get) { programs ->
+            if (System.nanoTime() - since >= ASK_AFTER_NS) GameStillOpen.waitFor(programs) { declared.set(true) }
+        }
+        GameStillOpen.clear()
+        stop.forget(id)
     }
 
     @Synchronized
@@ -76,6 +100,7 @@ object HostGameProcess {
         if (process !== exited) return
         GameModeWindowTagger.stop()
         process = null
+        gameId = ""
         _running.value = null
     }
 }

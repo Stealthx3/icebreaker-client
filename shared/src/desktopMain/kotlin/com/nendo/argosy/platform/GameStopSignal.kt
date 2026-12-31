@@ -12,18 +12,28 @@ internal class GameStopSignal(
         override fun toString(): String = "$program ($pid)"
     }
 
+    private val seen = java.util.concurrent.ConcurrentHashMap<String, Set<HostProcess>>()
+    private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Remembers the emulator processes of a game that has just started; only these, or the same
+     * program started again, are ever asked to close.
+     */
+    fun observe(gameId: String) {
+        val found = emulatorsOf(marked(gameId) ?: return)
+        if (found.isNotEmpty()) seen.merge(gameId, found.toSet()) { old, new -> old + new }
+    }
+
+    fun forget(gameId: String) {
+        seen.remove(gameId)
+        asked.remove(gameId)
+    }
+
     fun quit(gameId: String, waitMs: Long, launcherRuns: () -> Boolean): Result {
-        val marked = marked(gameId).orEmpty()
-        val emulators = emulatorsOf(marked)
-        if (emulators.isEmpty()) {
-            if (!launcherRuns()) return Result.NOT_RUNNING
-            Logger.warn(TAG, "The running game was not found on the host; nothing signalled")
-            return Result.STILL_RUNNING
-        }
-        Logger.info(TAG, "Asking ${emulators.joinToString()} to close: first below the launchers, of ${marked.joinToString()}")
-        runScript(SEND_TERM, listOf(assignment(gameId)) + emulators.map { "${it.pid}:${it.started}" })
+        if (launcherRuns() && !seen.containsKey(gameId)) observe(gameId)
+        askOnce(gameId)
         val end = System.nanoTime() + waitMs * NANOS_PER_MS
-        while (launcherRuns() || holding(gameId).isNotEmpty()) {
+        while (launcherRuns() || holding(gameId)?.isEmpty() != true) {
             if (System.nanoTime() >= end) {
                 Logger.warn(TAG, "The running game did not close within $waitMs ms; its session stays open")
                 return Result.STILL_RUNNING
@@ -33,20 +43,51 @@ internal class GameStopSignal(
         return Result.EXITED
     }
 
-    fun awaitGone(gameId: String, pollMs: Long = GONE_POLL_MS) {
-        var reported = emptyList<HostProcess>()
-        while (true) {
+    private fun askOnce(gameId: String) {
+        if (gameId in asked) return
+        val known = seen[gameId].orEmpty()
+        val paths = known.map { it.path }.toSet()
+        val marked = marked(gameId).orEmpty()
+        val targets = emulatorsOf(marked).filter { found -> found.path in paths || known.any { it.pid == found.pid && it.started == found.started } }
+        if (targets.isEmpty()) {
+            Logger.warn(TAG, "No emulator of the running game was recognised on the host; nothing signalled, found ${marked.joinToString()}")
+            return
+        }
+        asked += gameId
+        Logger.info(TAG, "Asking ${targets.joinToString()} to close: first below the launchers, of ${marked.joinToString()}")
+        runScript(SEND_TERM, listOf(assignment(gameId)) + targets.map { "${it.pid}:${it.started}" })
+    }
+
+    /**
+     * Returns once nothing of the game is left, or [declaredClosed] says so. [onWaiting] receives the
+     * programs waited for, none when the host does not answer.
+     */
+    fun awaitGone(gameId: String, pollMs: Long = GONE_POLL_MS, declaredClosed: () -> Boolean = { false }, onWaiting: (List<String>) -> Unit = {}) {
+        var reported: List<HostProcess>? = null
+        var silent = 0
+        while (!declaredClosed()) {
             val left = holding(gameId)
-            if (left.isEmpty()) return
-            if (left != reported) Logger.info(TAG, "The launcher exited; the session stays open for ${left.joinToString()}")
+            if (left != null && left.isEmpty()) return
+            if (left == null) {
+                if (++silent == SILENT_POLLS) {
+                    Logger.warn(TAG, "The host does not list its programs; the session stays open")
+                    onWaiting(emptyList())
+                }
+            } else {
+                silent = 0
+                if (left != reported) Logger.info(TAG, "The launcher exited; the session stays open for ${left.joinToString()}")
+                onWaiting(left.map { it.program }.distinct())
+            }
             reported = left
             Thread.sleep(pollMs)
         }
+        Logger.info(TAG, "The player says the game is closed")
     }
 
-    private fun holding(gameId: String): List<HostProcess> = marked(gameId).orEmpty().filter { it.program !in LAUNCHERS && !isDesktopProgram(it) }
+    private fun holding(gameId: String): List<HostProcess>? = marked(gameId)?.let(::holdingOf)
 
-    private fun marked(gameId: String): List<HostProcess>? = runScript(LIST_MARKED, listOf(assignment(gameId)))?.let(::parse)
+    private fun marked(gameId: String): List<HostProcess>? =
+        runScript(LIST_MARKED, listOf(assignment(gameId)))?.takeIf { it.trimEnd().endsWith(END) }?.let(::parse)
 
     companion object {
         private const val TAG = "GameStopSignal"
@@ -54,6 +95,8 @@ internal class GameStopSignal(
         private const val NANOS_PER_MS = 1_000_000L
         private const val QUIT_POLL_MS = 150L
         private const val GONE_POLL_MS = 1_000L
+        private const val SILENT_POLLS = 5
+        private const val END = "end-of-list"
         private const val APP_IMAGE = "appimage-runtime"
         private val SHELLS = setOf("sh", "bash", "dash", "zsh", "ksh", "fish", "busybox")
         private val LAUNCHERS = SHELLS + setOf(
@@ -85,7 +128,7 @@ internal class GameStopSignal(
                 [ "${'$'}(head -c 10 "${'$'}d/exe" 2>/dev/null | tail -c 2)" = AI ] && program=$APP_IMAGE
                 echo "${'$'}{d#/proc/} ${'$'}parent ${'$'}1 ${'$'}program"
             done
-            true
+            echo $END
         """.trimIndent()
 
         fun assignment(gameId: String): String = "$VARIABLE=$gameId"
@@ -99,6 +142,13 @@ internal class GameStopSignal(
 
         fun isDesktopProgram(process: HostProcess): Boolean =
             process.program in DESKTOP_PROGRAMS || DESKTOP_PREFIXES.any { process.program.startsWith(it) }
+
+        fun holdingOf(marked: List<HostProcess>): List<HostProcess> {
+            val byPid = marked.associateBy { it.pid }
+            return marked.filter { process ->
+                process.program !in LAUNCHERS && generateSequence(process) { byPid[it.parent] }.none(::isDesktopProgram)
+            }
+        }
 
         fun emulatorsOf(marked: List<HostProcess>): List<HostProcess> {
             val byPid = marked.associateBy { it.pid }

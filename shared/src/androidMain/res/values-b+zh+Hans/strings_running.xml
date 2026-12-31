@@ -16,4 +16,9 @@
     <string name="running_confirm_close_all_message">此列表中的所有应用都将停止。所有游戏中未保存的进度都将丢失。</string>
     <string name="running_confirm_close_all_confirm">全部关闭</string>
     <string name="running_notice_switch_failed">无法切换到%1$s</string>
+    <string name="running_still_open_title">游戏已关闭吗？</string>
+    <string name="running_still_open_message">IceBreaker 仍在等待 %1$s，因此存档尚未同步。请关闭该程序，或确认游戏已关闭。</string>
+    <string name="running_still_open_message_unknown">IceBreaker 无法判断游戏是否仍在运行，因此存档尚未同步。游戏已关闭吗？</string>
+    <string name="running_still_open_closed">游戏已关闭</string>
+    <string name="running_still_open_wait">继续等待</string>
 </resources>

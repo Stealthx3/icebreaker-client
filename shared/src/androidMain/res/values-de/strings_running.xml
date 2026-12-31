@@ -16,4 +16,9 @@
     <string name="running_confirm_close_all_message">Jede App in dieser Liste wird beendet. Nicht gespeicherter Fortschritt in jedem Spiel geht verloren.</string>
     <string name="running_confirm_close_all_confirm">Alle schließen</string>
     <string name="running_notice_switch_failed">Wechsel zu %1$s nicht möglich</string>
+    <string name="running_still_open_title">Ist das Spiel beendet?</string>
+    <string name="running_still_open_message">IceBreaker wartet noch auf %1$s, deshalb ist der Spielstand noch nicht synchronisiert. Schließe das Programm oder bestätige, dass das Spiel beendet ist.</string>
+    <string name="running_still_open_message_unknown">IceBreaker kann nicht erkennen, ob das Spiel noch läuft, deshalb ist der Spielstand noch nicht synchronisiert. Ist es beendet?</string>
+    <string name="running_still_open_closed">Das Spiel ist beendet</string>
+    <string name="running_still_open_wait">Weiter warten</string>
 </resources>

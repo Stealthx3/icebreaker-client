@@ -107,6 +107,7 @@ class GameStopSignalTest {
         val launcher = launch(id, script("fork.sh", "python3 '${savingGame()}' &\ndisown"))
         waitFor("the game start") { File(dir, "ready").exists() }
         waitFor("the launcher exit") { !launcher.isAlive }
+        stop.observe(id)
         val gone = java.util.concurrent.CountDownLatch(1)
         Thread { stop.awaitGone(id, pollMs = 50); gone.countDown() }.start()
 
@@ -137,6 +138,7 @@ class GameStopSignalTest {
         }
         val launcher = launch(id, "python3", script.absolutePath)
         waitFor("the restart") { File(dir, "ready").exists() && !launcher.isAlive }
+        stop.observe(id)
         val gone = java.util.concurrent.CountDownLatch(1)
         Thread { stop.awaitGone(id, pollMs = 50); gone.countDown() }.start()
 
@@ -191,10 +193,77 @@ class GameStopSignalTest {
     }
 
     @Test
-    fun aGameThatAlreadyExitedIsNotRunning() {
+    fun aGameThatAlreadyExitedCountsAsClosed() {
         val launcher = launch("gone", "true").also { it.waitFor() }
 
-        assertEquals(GameStopSignal.Result.NOT_RUNNING, stop.quit("gone", waitMs = 100, launcher::isAlive))
-        assertFalse(launcher.isAlive)
+        assertEquals(GameStopSignal.Result.EXITED, stop.quit("gone", waitMs = 2_000, launcher::isAlive))
+    }
+
+    @Test
+    fun aProgramThatAppearedLaterIsNeverSignalled() {
+        val id = UUID.randomUUID().toString()
+        val launcher = launch(id, "sleep", "30")
+        stop.observe(id)
+        launcher.destroy()
+        launcher.waitFor()
+        val editor = launch(id, "python3", "-c", "open('$dir/ready','w').close()\nimport time\ntime.sleep(30)")
+        waitFor("the editor start") { File(dir, "ready").exists() }
+
+        assertEquals(GameStopSignal.Result.STILL_RUNNING, stop.quit(id, waitMs = 500, launcher::isAlive))
+
+        assertTrue(editor.isAlive)
+    }
+
+    @Test
+    fun aSecondAttemptDoesNotSignalAgain() {
+        val id = UUID.randomUUID().toString()
+        val game = File(dir, "counts.py").apply {
+            writeText("import signal,time\ndef hit(*a): open('$dir/hits','a').write('x')\nsignal.signal(signal.SIGTERM,hit)\nopen('$dir/ready','w').close()\nwhile True: time.sleep(1)\n")
+        }
+        val launcher = launch(id, "python3", game.absolutePath)
+        waitFor("the game start") { File(dir, "ready").exists() }
+
+        repeat(3) { assertEquals(GameStopSignal.Result.STILL_RUNNING, stop.quit(id, waitMs = 400, launcher::isAlive)) }
+
+        assertEquals("x", File(dir, "hits").readText())
+    }
+
+    @Test
+    fun thePlayerCanSayTheGameIsClosed() {
+        val id = UUID.randomUUID().toString()
+        val left = launch(id, "sleep", "30")
+        val declared = java.util.concurrent.atomic.AtomicBoolean()
+        val named = java.util.concurrent.atomic.AtomicReference<List<String>>()
+        val gone = java.util.concurrent.CountDownLatch(1)
+        Thread { stop.awaitGone(id, pollMs = 50, declaredClosed = declared::get) { named.set(it) }; gone.countDown() }.start()
+        waitFor("the program's name") { named.get()?.size == 1 }
+
+        assertFalse(gone.await(300, java.util.concurrent.TimeUnit.MILLISECONDS))
+        declared.set(true)
+
+        assertTrue(gone.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(left.isAlive)
+    }
+
+    @Test
+    fun helpersOfABrowserDoNotHoldTheSession() {
+        val listing = "30 1 5 /opt/google/chrome/chrome\n31 30 6 /usr/bin/cat\n32 1 7 /usr/bin/kate\n"
+        assertEquals(listOf(32L), GameStopSignal.holdingOf(GameStopSignal.parse(listing)).map { it.pid })
+    }
+
+
+    @Test
+    fun aFailedOrCutOffListingIsNotAClosedGame() {
+        val id = UUID.randomUUID().toString()
+        val launcher = launch(id, "sleep", "30")
+        for (broken in listOf<String?>(null, "")) {
+            val fails = java.util.concurrent.atomic.AtomicInteger(1)
+            val flaky = GameStopSignal { script, args -> if (fails.getAndDecrement() > 0) broken else HostShell.runScript(script, args) }
+            val gone = java.util.concurrent.CountDownLatch(1)
+            Thread { flaky.awaitGone(id, pollMs = 50); gone.countDown() }.apply { isDaemon = true }.start()
+
+            assertFalse(gone.await(600, java.util.concurrent.TimeUnit.MILLISECONDS), "a listing of '$broken' counted as closed")
+        }
+        assertTrue(launcher.isAlive)
     }
 }

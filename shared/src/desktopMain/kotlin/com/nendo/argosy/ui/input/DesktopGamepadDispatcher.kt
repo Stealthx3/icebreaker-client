@@ -16,6 +16,7 @@ import com.nendo.argosy.platform.PlatformMotionEvent
 import com.nendo.argosy.platform.SOURCE_DPAD
 import com.nendo.argosy.platform.SOURCE_GAMEPAD
 import com.nendo.argosy.platform.SOURCE_JOYSTICK
+import com.nendo.argosy.platform.GameStillOpen
 import com.nendo.argosy.platform.HostGameProcess
 import com.nendo.argosy.platform.action
 import com.nendo.argosy.platform.keyCode
@@ -26,6 +27,7 @@ import com.nendo.argosy.platform.sdl.Sdl3Library
 import com.nendo.argosy.util.Logger
 import com.nendo.argosy.util.SafeCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -83,7 +85,7 @@ class DesktopGamepadDispatcher @Inject constructor(
         launchSource(sdl, runBlocking { modes.first() })
         scope.launch { modes.drop(1).collect { restart(sdl, it) } }
         scope.launch {
-            HostGameProcess.running.map { it != null }.distinctUntilChanged().collect { running ->
+            HostGameProcess.running.combine(GameStillOpen.wait) { game, wait -> game != null && wait == null }.distinctUntilChanged().collect { running ->
                 EventQueue.invokeLater { gameRunningChanged(running) }
             }
         }
@@ -133,6 +135,8 @@ class DesktopGamepadDispatcher @Inject constructor(
     }
 
     internal fun handle(event: SdlPadEvent) {
+        val behindAnotherWindow = GameStillOpen.wait.value != null && java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow == null
+        if (behindAnotherWindow && (event is SdlPadEvent.Button || event is SdlPadEvent.Axis)) return
         if (!gameGate.accept(event, System.currentTimeMillis())) return
         val deviceId = SdlGamepadMapping.deviceId(event.instanceId)
         if (event is SdlPadEvent.Button || event is SdlPadEvent.Axis) _padActivity.value = System.currentTimeMillis()
