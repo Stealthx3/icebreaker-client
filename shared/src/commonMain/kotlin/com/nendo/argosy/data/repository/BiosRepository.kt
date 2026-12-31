@@ -27,6 +27,7 @@ import com.nendo.argosy.platform.getString
 import com.nendo.argosy.platform.resources
 import com.nendo.argosy.data.emulator.BiosPathConfig
 import com.nendo.argosy.data.emulator.BiosPathRegistry
+import com.nendo.argosy.data.emulator.EdenInstall
 import com.nendo.argosy.data.emulator.EmulatorRegistry
 import com.nendo.argosy.data.emulator.SwitchKeyManager
 import com.nendo.argosy.data.local.dao.FirmwareDao
@@ -967,17 +968,16 @@ class BiosRepository @Inject constructor(
         }
     }
 
-    fun isEdenInstalled(): Boolean = findInstalledEdenPackage() != null
+    fun isEdenInstalled(): Boolean = EdenInstall.dataRoot(context) != null
 
     suspend fun installSwitchFirmware(
         onProgress: ((current: Int, total: Int, fileName: String) -> Unit)? = null
     ): SwitchInstallResult = withContext(Dispatchers.IO) {
-        val edenPackage = findInstalledEdenPackage()
-        if (edenPackage == null) {
+        val edenBasePath = EdenInstall.dataRoot(context)
+        if (edenBasePath == null) {
             Logger.info(TAG, "Switch firmware install skipped: Eden not installed")
             return@withContext SwitchInstallResult.EdenNotInstalled
         }
-        val edenBasePath = BiosPathRegistry.getEdenDataPath(edenPackage)
 
         val switchFirmware = firmwareDao.getByPlatformSlug("switch")
         val prodKeysFile = switchFirmware.find {

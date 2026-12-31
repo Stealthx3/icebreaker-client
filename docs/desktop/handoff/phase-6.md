@@ -2,11 +2,11 @@
 
 Rewritten (not appended) at the end of every work unit, so a fresh session can start from it alone. History and reasoning live in `DEVLOG.md` (Phase 6 section). Phase 5's summary: `phase-5.md`.
 
-**Updated:** 2026-11-28. No steps done yet. **Phase gate:** Phase 5 closed on 2026-11-28; Phase 6 starts only on the owner's go-ahead. The plan below is a proposal for the owner to confirm or change at the gate.
+**Updated:** 2026-11-28. Steps 1–7 done. **Phase 6 started** (owner, 2026-11-28; runs without per-step approvals; tell the owner when the package is ready for Flathub). Step 1 waits on the owner's Flathub PR (counted done for planning: nothing for Claude until reviewers reply). **Step 2 unit 1 done** (DEVLOG 2026-11-28): catalog v5 (m3u flags, xemu, PICO-8), Flycast saves on Linux, desktop multi-disc launch, Eden keys and firmware via `EdenInstall`. **Step 3 done** (DEVLOG 2026-11-28): missing RetroArch cores download from the libretro buildbot on launch. Still to check on real emulators: a multi-disc launch, the Eden install, a core download. **Step 4 done:** session screenshots from desktop emulators queue for RomM upload. **Live checks owed:** the DuckStation Flatpak memory-card folder (`config/duckstation` vs our `data/duckstation`, DEVLOG 2026-11-28). **Step 5 done:** live hardware readings and status-only Connections from sysfs. **Step 6 done:** the Deck and ROG Ally X pads count as built in (SDL-listed ids); Legion Go, original Ally and MSI Claw wait for verified ids. **Step 7 done:** quit combo (Select+Start, 2 s). **Owner decisions 2026-11-28:** step 7 quit combo only; history rewrite with a careful Claude-written list; Flathub gets 1.1.0 with Phase 6; upstream 3.1.1 merged before the submission. Next: step 8 (3.1.1 merge), then the rewrite, then 1.1.0, then tell the owner it's ready for Flathub.
 
 ## State
 
-- **Pacer:** `phase-gate`. It never resumes from there; wait for the owner. Usage limits are suspended for this project (owner, 2026-11-28).
+- **Pacer:** `working`. Usage limits are suspended for this project (owner, 2026-11-28).
 - **Git:** remote `git@github.com:Stealthx3/icebreaker-client.git` (renamed 2026-11-28). Tags `icebreaker-v1.0.1` (at `cd3ee5457`), `icebreaker-v1.0.0`, `icebreaker-v0.5.0`. No history rewrite.
 - **Other sessions' uncommitted files:** `docs/desktop/flathub-plan.md`, `docs/desktop/upstream-2.31-triage.md`, `scripts/desktop/vmlab/lab.sh`, `gm-define.sh`, `qemu-venus.sh`. Leave them alone.
 - **Lab VMs** are shut down (owner pause, 2026-11-27). Start only what a step needs; the IceFin guests are shared.
@@ -21,16 +21,23 @@ Owner decisions: new ID, repo renamed to `Stealthx3/icebreaker-client`, name sta
 - **Not verified:** a real start of 1.0.1 (it would move the owner's real data out of the old ID's folder); the Steam re-add on a real Steam; the data move after a real rebase on a machine.
 - **icesuite-test (owner: "Yes, publish it"):** catalog PR #7 merged (`app_id` now the new ID); `gh-pages` `8f56a153b8d3`: `io.github.stealthx3.IceBreaker` end-of-life with the rebase, `io.github.stealthx3.icebreaker-client` 1.0.1 added; 516.6 MB of 950. A throwaway 0.5.0 install from icesuite-test rebased to 1.0.1 on `flatpak update`. Published on `lab-icefin-qa2` (lent by IceFin QA, with a QA walk running: fresh site clone, low priority, their `~/icesuite-site` untouched); IceFin QA told to sync.
 
-## Phase 6 plan (proposed)
+## Phase 6 plan (owner-confirmed 2026-11-28)
 
-1. **Flathub follow-through.** The owner writes the manifest, runs the generator on `icebreaker-v1.0.1` and opens the PR. Claude fixes app-side review findings in this repo only; never on the PR, never in the manifest.
-2. **Catalog and Eden (5c).** Vita3K, ScummVM, PICO-8, xemu; Flycast VMU, Azahar and PPSSPP save paths; m3u multi-disc launch; Eden keys and firmware.
-3. **RetroArch core installs (5d).** Fetch a missing core from the libretro buildbot into the RetroArch Flatpak's `cores/`.
-4. **Screenshot upload (5e).** Watch each emulator's screenshot folder during the session; hand off to upstream's upload queue.
-5. **Live hardware readings (5f)** and the Connections page as status only.
-6. **Handheld seat picker (5g).** SDL3 built-in pad detection (Deck, Legion Go, ROG Ally, MSI Claw).
-7. **Keep running, Resume and the Home combo (5h).**
-8. **Upstream 3.1.1 merge.** Triage first, like v2.31 (`scripts/desktop/merge/`).
+1. **Flathub follow-through.** The owner writes the manifest, runs the generator and opens the PR; Claude fixes app-side review findings in this repo only. (Waits on the owner.)
+2. **Catalog and Eden (5c).** Done (`9b60a4258`, xemu duplicate fixed in `ffaa9a318`).
+3. **RetroArch core installs (5d).** Done (`e60bc288b`).
+4. **Screenshot upload (5e).** Done (`ffaa9a318`).
+5. **Live hardware readings and status-only Connections (5f).** Done (`6a618ec5e`).
+6. **Handheld seat picker (5g).** Done (`8ff618271`): Deck and ROG Ally X only (SDL-listed ids).
+7. **Quit combo (5h, narrowed).** Done (`55f1c8f6c`).
+8. **Upstream 3.1.1 merge.** Next. 194 upstream commits from v2.31.0 to `origin/upstream` (`a1496b753`, "Bump version to 3.1.1"). Do it like v2.31: a triage file `docs/desktop/upstream-3.1.1-triage.md` first (keep / adapt / desktop-gap per commit; the 2.31 one and DEVLOG 2026-11-21 show the shape), merge in a worktree (`../argosy-desktop-merge`), helpers in `scripts/desktop/merge/` (README), regenerate desktop migrations (`python3 -I scripts/desktop/gen_desktop_migrations.py`), gates: `:shared:desktopTest`, `:app:testDebugUnitTest`, a Flatpak build and start. The 2.31 triage lists the v3.0 beta items that land with 3.1.1 (per-controller layouts and swaps, gameplay videos, Switch 2 via Eden NX2, and more).
+
+**After step 8, in order:**
+- **History rewrite with a careful list** (owner): write context-aware literal/regex patterns (full home paths, hostname, real emails) into a new file next to `~/.config/pii-redaction/rewrite-argosy-desktop/replacements.txt`; prove no pattern matches today's tree (`git grep`); rewrite in a fresh clone with `git filter-repo --refs main <our tags> ^upstream --prune-empty never --prune-degenerate never` (keeps upstream's commits; `git-filter-repo` from Ubuntu's package via `apt-get download`, see DEVLOG 2026-11-28); require: tree of `main` identical, upstream ref unchanged, `pii-scan history` clean for our commits; then force-push `main` and our tags (the owner's choice of this option is the go-ahead).
+- **Release 1.1.0:** `packageVersion`, metainfo release (stable), screenshots pinned to the tag, tag `icebreaker-v1.1.0`, CI green on both arches, publish to the Pages repo (`/icebreaker-client/`) and a GitHub Release with CI bundles; refresh the old-ID end-of-life folder only if needed.
+- **Tell the owner it's ready for Flathub:** the tag and its commit, the guide's step 4 command with the new tag, and the two remaining `AI-DISCLOSURE.md` lines.
+
+**Live checks owed (no hardware here):** a multi-disc launch, an Eden keys/firmware install, a core download, a screenshot upload, the quit combo, the seat picker on a Deck; the DuckStation Flatpak memory-card folder (`config/duckstation` vs our `data/duckstation`, DEVLOG 2026-11-28; save zone, don't change from code reading alone).
 
 ## Owner items
 

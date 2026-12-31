@@ -14,7 +14,7 @@ class LinuxEmulatorDatabaseTest {
 
     @Test
     fun everyEntryIsAnUpstreamIdOrListsItsOwnPlatforms() {
-        assertEquals(41, bundled.emulators.size)
+        assertEquals(42, bundled.emulators.size)
         val upstream = bundled.emulators.filter { it.platforms.isEmpty() }
         assertEquals(20, upstream.size)
         upstream.forEach { assertNotNull(EmulatorRegistry.getById(it.id), it.id) }
@@ -22,6 +22,28 @@ class LinuxEmulatorDatabaseTest {
             assertTrue(linux.id.startsWith("linux_"), linux.id)
             assertNotNull(linux.launch, linux.id)
         }
+    }
+
+    @Test
+    fun playlistsGoOnlyToEmulatorsThatOpenThem() {
+        val byId = bundled.emulators.associateBy { it.id }
+        listOf("duckstation", "dolphin", "linux_mednafen").forEach { assertTrue(byId.getValue(it).m3u, it) }
+        listOf("flycast", "pcsx2", "ppsspp", "azahar").forEach { assertFalse(byId.getValue(it).m3u, it) }
+    }
+
+    @Test
+    fun screenshotFoldersAreHomeRelativeOrTheGameFolder() {
+        val withFolders = bundled.emulators.filter { it.screenshotDirs.isNotEmpty() }
+        assertEquals(11, withFolders.size)
+        withFolders.flatMap { it.screenshotDirs }.forEach { assertTrue(it.startsWith("~/") || it == "{game_dir}", it) }
+    }
+
+    @Test
+    fun xemuOpensTheDiscThroughItsDvdPath() {
+        val xemu = bundled.emulators.single { it.id == "hakux" }
+        assertEquals("app.xemu.xemu", xemu.flathubId)
+        assertEquals(listOf("-dvd_path", "{rom}"), xemu.launch?.args)
+        assertTrue(bundled.emulators.none { it.id == "linux_xemu" })
     }
 
     @Test
