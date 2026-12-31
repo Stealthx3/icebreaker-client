@@ -32,7 +32,7 @@ class GciSaveHandlerRoundTripTest {
     private val gameId = "GZLE"
     private val makerCode = "01"
 
-    private val kept = io.mockk.mockk<KeptGciFiles> { io.mockk.coEvery { keep(any(), any(), any()) } returns true }
+    private val kept = io.mockk.mockk<KeptGciFiles> { io.mockk.coEvery { keep(any(), any(), any(), any()) } returns true }
 
     @Before
     fun setUp() {
@@ -181,12 +181,12 @@ class GciSaveHandlerRoundTripTest {
         val (first, twin) = twinnedCard()
         val prepared = handler.prepareForUpload(first.absolutePath, saveContext()) ?: error("no bundle")
         val twinThereWhenKept = mutableListOf<Boolean>()
-        io.mockk.coEvery { kept.keep(1L, "dolphin", any()) } answers { twinThereWhenKept += twin.exists(); true }
+        io.mockk.coEvery { kept.keep(1L, "dolphin", any(), any()) } answers { twinThereWhenKept += twin.exists(); true }
 
         assertTrue(handler.extractDownload(prepared.file, saveContext()).success)
 
         assertEquals(listOf(true), twinThereWhenKept)
-        io.mockk.coVerify { kept.keep(1L, "dolphin", match { paths -> paths.size == 3 && twin.absolutePath in paths }) }
+        io.mockk.coVerify { kept.keep(1L, "dolphin", match { paths -> paths.size == 3 && twin.absolutePath in paths }, any()) }
         assertTrue(!twin.exists())
     }
 
@@ -196,7 +196,7 @@ class GciSaveHandlerRoundTripTest {
         val prepared = handler.prepareForUpload(first.absolutePath, saveContext()) ?: error("no bundle")
         first.writeBytes(first.readBytes().also { it[it.size - 1] = 9 })
         val before = first.parentFile.listFiles().orEmpty().associate { it.name to it.readBytes().toList() }
-        io.mockk.coEvery { kept.keep(any(), any(), any()) } returns false
+        io.mockk.coEvery { kept.keep(any(), any(), any(), any()) } returns false
 
         assertTrue(!handler.extractDownload(prepared.file, saveContext()).success)
         assertTrue(handler.placeUnitArchive(prepared.file, first.parent, 1L, "dolphin").isEmpty())
@@ -213,7 +213,7 @@ class GciSaveHandlerRoundTripTest {
 
         assertTrue(handler.extractDownload(prepared.file, saveContext()).success)
 
-        io.mockk.coVerify(exactly = 0) { kept.keep(any(), any(), any()) }
+        io.mockk.coVerify(exactly = 0) { kept.keep(any(), any(), any(), any()) }
     }
 
     private fun saveContext() = SaveContext(

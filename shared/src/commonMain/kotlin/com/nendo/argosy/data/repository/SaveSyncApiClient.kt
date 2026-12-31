@@ -491,13 +491,14 @@ class SaveSyncApiClient @Inject constructor(
      * incoming archive replaces: a layout whose components map to distinct archive roots keeps
      * every component absent from [archiveRoots], and defers the clear to placement when the
      * archive has not been read yet (null). Prefix layouts clear every match, as before.
+     * A GameCube file stays: placing keeps a copy of what it replaces, then replaces it.
      */
     suspend fun clearSavesBeforeRestore(
         targetPath: String,
         platformSlug: String,
         titleId: String?,
         archiveRoots: Set<String>?
-    ): Boolean = clearMatchedSaves(targetPath, platformSlug, titleId) { handler ->
+    ): Boolean = targetPath.endsWith(".gci", ignoreCase = true) || clearMatchedSaves(targetPath, platformSlug, titleId) { handler ->
         { matches -> handler.pathsClearedBeforeRestore(matches, archiveRoots) }
     }
 

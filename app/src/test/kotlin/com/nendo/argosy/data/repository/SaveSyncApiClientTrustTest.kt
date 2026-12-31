@@ -73,4 +73,13 @@ class SaveSyncApiClientTrustTest {
 
         coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
     }
+
+    @Test
+    fun `a GameCube file is not cleared before a restore`() = kotlinx.coroutines.test.runTest {
+        val file = java.io.File.createTempFile("card", ".gci")
+
+        org.junit.Assert.assertTrue(client.clearSavesBeforeRestore(file.absolutePath, "ngc", null, null))
+
+        org.junit.Assert.assertTrue(file.delete())
+    }
 }

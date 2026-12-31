@@ -848,12 +848,18 @@ class SaveCacheManager @Inject constructor(
                 Log.d(TAG, "[RESTORE] unzip returned=$ok | post-restore listing of $targetPath: ${restoreListing(targetPath)}")
                 ok
             } else {
+                if (targetPath.endsWith(".gci", ignoreCase = true) && !gciSaveHandler.keepTwins(entity.gameId, targetEmulatorId, targetPath)) {
+                    return@withContext false
+                }
                 val parentPath = targetPath.substringBeforeLast('/')
                 if (parentPath.isNotEmpty() && parentPath != targetPath) {
                     fal.mkdirs(parentPath)
                 }
                 val bytesWithoutTrailer = saveArchiver.readBytesWithoutTrailer(cacheFile)
-                if (bytesWithoutTrailer != null) {
+                if (targetPath.endsWith(".gci", ignoreCase = true)) {
+                    val bare = bytesWithoutTrailer?.let { File(context.cacheDir, "gci_${System.nanoTime()}").apply { writeBytes(it) } }
+                    gciSaveHandler.replaceFile(bare ?: cacheFile, targetPath).also { bare?.delete() }
+                } else if (bytesWithoutTrailer != null) {
                     fal.writeBytes(targetPath, bytesWithoutTrailer)
                 } else {
                     fal.copyFile(cacheFile.absolutePath, targetPath)

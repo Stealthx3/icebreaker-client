@@ -21,7 +21,7 @@ import javax.inject.Singleton
 
 /**
  * Keeps a game's GameCube card files as a locked rollback version, which restores all of them
- * under their own names.
+ * under their own names. It carries the hash the restored card has, which counts each save once.
  */
 @Singleton
 class KeptGciFiles @Inject constructor(
@@ -32,7 +32,7 @@ class KeptGciFiles @Inject constructor(
     private val gameDao: GameDao,
     private val syncPreferencesRepository: SyncPreferencesRepository
 ) {
-    suspend fun keep(gameId: Long, emulatorId: String, paths: List<String>): Boolean {
+    suspend fun keep(gameId: Long, emulatorId: String, paths: List<String>, unit: List<String>): Boolean {
         val owner = syncPreferencesRepository.getRommUserId()
         val base = AppPaths.saveCacheDir(context.filesDir)
         val relative = "${AppPaths.ownerCacheSegment(owner)}$gameId/gci_${UUID.randomUUID()}/$ARCHIVE_NAME"
@@ -42,10 +42,11 @@ class KeptGciFiles @Inject constructor(
             if (!saveArchiver.zipFiles(paths.map { fal.getTransformedFile(it) }, archive) || !holdsAll(archive, paths)) {
                 error("the copy is not complete")
             }
-            val hash = saveArchiver.calculateZipHash(archive)
-            val same = saveCacheDao.getAllByGameAndHash(gameId, owner, hash)
-                .firstOrNull { it.isRollback && it.isLocked && File(base, it.cachePath).isFile }
-            if (same != null) {
+            val hash = cardHash(unit, archive.parentFile)
+            val same = saveCacheDao.getAllByGameAndHash(gameId, owner, hash).filter { it.isRollback && it.isLocked }
+                .map { File(base, it.cachePath) }
+                .any { it.isFile && it.extension == "zip" && saveArchiver.calculateZipHash(it) == saveArchiver.calculateZipHash(archive) }
+            if (same) {
                 archive.parentFile?.deleteRecursively()
                 return true
             }
@@ -73,6 +74,18 @@ class KeptGciFiles @Inject constructor(
             archive.parentFile?.deleteRecursively()
             gameDao.getById(gameId)?.let { SaveFolderEvents.report(SaveFolderEvent.NotKept(it.title)) }
             false
+        }
+    }
+
+    private fun cardHash(unit: List<String>, workDir: File?): String {
+        val files = unit.map { fal.getTransformedFile(it) }
+        files.singleOrNull()?.let { return saveArchiver.calculateContentHash(it) }
+        val zip = File(workDir, "unit.zip")
+        try {
+            check(saveArchiver.zipFiles(files, zip)) { "the card could not be hashed" }
+            return saveArchiver.calculateZipHash(zip)
+        } finally {
+            zip.delete()
         }
     }
 

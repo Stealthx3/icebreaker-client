@@ -55,6 +55,20 @@ class GciSaveHandler @Inject constructor(
             fileName.endsWith(".gci", ignoreCase = true) || fileName.endsWith(".zip", ignoreCase = true)
     }
 
+    internal var swapsWholeCard = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
+    private val cardSwap by lazy { CardSwap(File(context.filesDir, "gci-swap")) }
+
+    fun finishInterruptedSwap(): Boolean = !swapsWholeCard || cardSwap.finishInterrupted()
+
+    /**
+     * Puts [source] at [target], on desktop in one step that cannot leave a partial file.
+     */
+    fun replaceFile(source: File, target: String): Boolean {
+        if (!swapsWholeCard) return fal.copyFile(source.absolutePath, target) && fal.commitSaveAccess(target)
+        val file = File(target)
+        return cardSwap.replace(file.parentFile, mapOf(file.name to source), emptySet())
+    }
+
     override fun isValidCachedSavePath(path: String): Boolean =
         File(path).extension.let { it.isEmpty() || it.equals("gci", ignoreCase = true) }
 
@@ -90,6 +104,7 @@ class GciSaveHandler @Inject constructor(
      * carries the same game code, one entry per GCI identity, ordered by file name.
      */
     fun unitMembers(anyMemberPath: String): List<String> {
+        finishInterruptedSwap()
         if (!fal.exists(anyMemberPath)) return emptyList()
         val gameId = GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(anyMemberPath))?.gameId
             ?: return listOf(anyMemberPath)
@@ -129,6 +144,7 @@ class GciSaveHandler @Inject constructor(
                 val gameCode = members.firstNotNullOfOrNull { GameCubeHeaderParser.parseGciHeader(it)?.gameId }
                     ?: return@withContext emptyList()
                 fal.mkdirs(cardDir)
+                if (!finishInterruptedSwap()) return@withContext emptyList()
                 val existing = fal.listFiles(cardDir).orEmpty()
                     .filter { it.isFile && it.extension.equals("gci", ignoreCase = true) }
                     .filter {
@@ -137,6 +153,12 @@ class GciSaveHandler @Inject constructor(
                     }
                     .map { it.path }
                 if (!keepsSuperseded(gameId, emulatorId, existing, members.map { it.name })) return@withContext emptyList()
+                if (swapsWholeCard) {
+                    val names = members.map { it.name.lowercase() }.toSet()
+                    val removed = existing.map { File(it).name }.filter { it.lowercase() !in names }.toSet()
+                    val swapped = cardSwap.replace(File(cardDir), members.associateBy { it.name }, removed)
+                    return@withContext if (swapped) members.map { "$cardDir/${it.name}" } else emptyList()
+                }
                 val placed = members.mapNotNull { member ->
                     val target = "$cardDir/${member.name}"
                     fal.prepareSaveAccess(target)
@@ -167,7 +189,7 @@ class GciSaveHandler @Inject constructor(
             } else {
                 val path = extractSingleGci(
                     tempFile, romPath, context.config, context.basePathOverride
-                )
+                ) { target -> keepTwins(context.gameId, context.emulatorId, target) }
                 if (path == null) {
                     return@withContext ExtractResult(false, null, "Single GCI extraction failed")
                 }
@@ -307,6 +329,7 @@ class GciSaveHandler @Inject constructor(
 
         try {
             val cardDir = File(GameCubeHeaderParser.buildGciPath(baseDir, romInfo.region, "x.gci")).parent
+            if (swapsWholeCard && cardDir != null) return@withContext placeUnitArchive(zipFile, cardDir, gameId, emulatorId)
             val existingFiles = findGciFilesInPath(baseDir, romInfo.gameId)
                 .filter { File(it).parent == cardDir }
             var entryCount = 0
@@ -359,7 +382,8 @@ class GciSaveHandler @Inject constructor(
         tempGciFile: File,
         romPath: String,
         config: SavePathConfig,
-        basePathOverride: String? = null
+        basePathOverride: String? = null,
+        mayReplace: suspend (String) -> Boolean
     ): String? = withContext(Dispatchers.IO) {
         val romInfo = parseRomHeader(romPath)
         if (romInfo == null) {
@@ -395,11 +419,12 @@ class GciSaveHandler @Inject constructor(
 
         val ownPath = GameCubeHeaderParser.buildGciPath(baseDir, romInfo.region, gciFilename)
         val targetPath = existingCopyOf(gciInfo, baseDir, File(ownPath).parent) ?: ownPath
+        if (!mayReplace(targetPath)) return@withContext null
         val parentDir = File(targetPath).parent
         if (parentDir != null) fal.mkdirs(parentDir)
         fal.prepareSaveAccess(targetPath)
 
-        if (fal.copyFile(tempGciFile.absolutePath, targetPath) && fal.commitSaveAccess(targetPath)) {
+        if (replaceFile(tempGciFile, targetPath)) {
             Logger.debug(TAG, "Extracted single GCI | $targetPath")
             targetPath
         } else {
@@ -420,8 +445,35 @@ class GciSaveHandler @Inject constructor(
 
     private suspend fun keepsSuperseded(gameId: Long, emulatorId: String, existing: List<String>, incoming: List<String>): Boolean {
         val names = incoming.map { it.lowercase() }.toSet()
-        if (incoming.isEmpty() || existing.all { File(it).name.lowercase() in names }) return true
-        if (keptGciFiles.keep(gameId, emulatorId, existing)) return true
+        val removes = existing.any { File(it).name.lowercase() !in names }
+        if (incoming.isEmpty() || !removes && !holdsTwins(existing)) return true
+        return keepAll(gameId, emulatorId, existing)
+    }
+
+    /**
+     * Keeps every file of [target]'s game on its card when two of them hold the same save. True when
+     * they are kept or there are none; false when [target] must not be written.
+     */
+    suspend fun keepTwins(gameId: Long, emulatorId: String, target: String): Boolean = withContext(Dispatchers.IO) {
+        val cardDir = File(target).parent ?: return@withContext true
+        val code = fal.takeIf { it.exists(target) }?.let { GameCubeHeaderParser.parseGciHeader(it.getTransformedFile(target))?.gameId }
+            ?: return@withContext true
+        val existing = fal.listFiles(cardDir).orEmpty()
+            .filter { it.isFile && it.extension.equals("gci", ignoreCase = true) }
+            .filter { GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(it.path))?.gameId.equals(code, ignoreCase = true) }
+            .map { it.path }
+        !holdsTwins(existing) || keepAll(gameId, emulatorId, existing)
+    }
+
+    private fun holdsTwins(paths: List<String>): Boolean {
+        val saves = paths.mapNotNull { GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(it)) }
+            .map { Triple(it.makerCode, it.gameId, it.internalFilename) }
+        return saves.size != saves.toSet().size
+    }
+
+    private suspend fun keepAll(gameId: Long, emulatorId: String, existing: List<String>): Boolean {
+        val unit = existing.firstOrNull()?.let(::unitMembers).orEmpty()
+        if (keptGciFiles.keep(gameId, emulatorId, existing, unit)) return true
         Logger.error(TAG, "Placing stopped: the GameCube files it replaces could not be kept | gameId=$gameId")
         return false
     }
@@ -438,6 +490,7 @@ class GciSaveHandler @Inject constructor(
     }
 
     fun findGciFilesInPath(basePath: String, gameId: String): List<String> {
+        finishInterruptedSwap()
         val results = mutableListOf<String>()
 
         for (region in GameCubeHeaderParser.REGION_FOLDERS) {

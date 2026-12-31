@@ -40,7 +40,8 @@ class SaveFolderUpkeep @Inject constructor(
     private val saveSyncDao: SaveSyncDao,
     private val saveCacheDao: SaveCacheDao,
     private val activeSaves: ActiveSaveRepository,
-    private val saveCacheManager: dagger.Lazy<SaveCacheManager>
+    private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
+    private val gciSaveHandler: com.nendo.argosy.data.sync.platform.GciSaveHandler
 ) {
     private val scope = SafeCoroutineScope(Dispatchers.IO, "SaveFolderUpkeep")
     private val marker get() = File(DesktopDirectories.data, "retroarch_folders_checked_v1")
@@ -54,6 +55,7 @@ class SaveFolderUpkeep @Inject constructor(
         scope.launch {
             try {
                 guarded {
+                    gciSaveHandler.finishInterruptedSwap()
                     val firstCheck = DONE !in handledBefore()
                     if (!firstCheck) SaveFolderGate.open()
                     val before = coreNames()
