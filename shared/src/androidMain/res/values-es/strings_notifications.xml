@@ -206,4 +206,5 @@
 
     <string name="notif_new_display_title">Nueva pantalla detectada</string>
     <string name="notif_new_display_action">Configurar pantallas</string>
+    <string name="notif_gamelaunch_close_running_game">Todavía hay un juego en marcha. Ciérralo antes de iniciar otro.</string>
 </resources>

@@ -94,6 +94,7 @@ class GameLaunchDelegate @Inject constructor(
 ) {
     companion object {
         private const val EMULATOR_KILL_DELAY_MS = 500L
+        private const val SESSION_END_WAIT_MS = 30_000L
         private val HARDCORE_CONFLICT_OPTIONS = listOf(
             LaunchPromptOption.KEEP_HARDCORE,
             LaunchPromptOption.DOWNGRADE_TO_CASUAL,
@@ -223,6 +224,21 @@ class GameLaunchDelegate @Inject constructor(
         return session.emulatorPackage
     }
 
+    private suspend fun closeRunningGameFirst(): Boolean =
+        when (gameLauncher.closeRunningGame()) {
+            com.nendo.argosy.data.emulator.RunningGameClose.NOTHING_RUNNING -> true
+            com.nendo.argosy.data.emulator.RunningGameClose.CLOSED -> {
+                kotlinx.coroutines.withTimeoutOrNull(SESSION_END_WAIT_MS) { playSessionTracker.activeSession.first { it == null } }
+                playSessionTracker.pendingSessionConflict.first { it == null }
+                true
+            }
+            com.nendo.argosy.data.emulator.RunningGameClose.STILL_RUNNING -> {
+                com.nendo.argosy.util.PlatformLog.w("GameLaunchDelegate", "The running game did not close; the new launch is cancelled")
+                notificationManager.showError(NotificationText.Res(R.string.notif_gamelaunch_close_running_game))
+                false
+            }
+        }
+
     private suspend fun endSessionAndAwaitConflictAnswer(): SessionEndResult {
         val result = playSessionTracker.endSession()
         playSessionTracker.pendingSessionConflict.first { it == null }
@@ -294,6 +310,11 @@ class GameLaunchDelegate @Inject constructor(
                 if (!canResume && !evictsOwnSessionAlive && liveInBackground == null &&
                     !preLaunchRecapStep.run(ticket, gameId, game.title)
                 ) {
+                    onLaunchFailed()
+                    return@launch
+                }
+
+                if ((sessionRequiresKill || (!canResume && activeSession != null)) && !closeRunningGameFirst()) {
                     onLaunchFailed()
                     return@launch
                 }
@@ -815,6 +836,10 @@ class GameLaunchDelegate @Inject constructor(
             try {
                 val continuesPickedLaunch = selectedDiscPath != null || variantFileId != null || skipVariantPrompt
                 if (game != null && !continuesPickedLaunch && !preLaunchRecapStep.run(ticket, gameId, game.title)) {
+                    callbacks.onLaunchFailed()
+                    return@launch
+                }
+                if (playSessionTracker.activeSession.value != null && !closeRunningGameFirst()) {
                     callbacks.onLaunchFailed()
                     return@launch
                 }

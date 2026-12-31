@@ -20,6 +20,7 @@ import com.nendo.argosy.domain.usecase.game.LaunchGameUseCase
 import com.nendo.argosy.ui.theme.generated.ComponentDefaults
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
@@ -64,6 +65,8 @@ class GameLaunchDelegateTest {
     private val trackerSessionEnding = MutableStateFlow(false)
     private val sessionConflict = MutableStateFlow<SaveConflictEvent?>(null)
     private val sessionEndCoordinator: SessionEndCoordinator = mockk(relaxed = true)
+    private val gameLauncher: com.nendo.argosy.data.emulator.GameLauncher = mockk(relaxed = true)
+    private val activeSession = MutableStateFlow<com.nendo.argosy.data.emulator.ActiveSession?>(null)
 
     @Before
     fun setUp() {
@@ -71,7 +74,8 @@ class GameLaunchDelegateTest {
         every { game.id } returns gameId
         every { game.title } returns "Game"
         coEvery { gameRepository.getById(gameId) } returns game
-        every { playSessionTracker.activeSession } returns MutableStateFlow(null)
+        every { playSessionTracker.activeSession } returns activeSession
+        coEvery { gameLauncher.closeRunningGame() } returns com.nendo.argosy.data.emulator.RunningGameClose.NOTHING_RUNNING
         every { playSessionTracker.sessionEnding } returns trackerSessionEnding
         every { playSessionTracker.pendingSessionConflict } returns sessionConflict
         coEvery { emulatorResolver.getEmulatorPackageForGame(any(), any(), any()) } returns null
@@ -113,7 +117,7 @@ class GameLaunchDelegateTest {
         launchGameUseCase = launchGameUseCase,
         launchWithSyncUseCase = launchWithSync,
         playSessionTracker = playSessionTracker,
-        gameLauncher = mockk(relaxed = true),
+        gameLauncher = gameLauncher,
         hapticManager = mockk(relaxed = true),
         notificationManager = mockk(relaxed = true),
         sessionEndCoordinator = sessionEndCoordinator,
@@ -626,4 +630,58 @@ class GameLaunchDelegateTest {
 
         coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, any(), "autosave", "/saves/game.srm", 60L) }
     }
+
+    @Test
+    fun `a running game that will not close cancels the new launch before any sync`() = runTest {
+        useCaseReturns(LaunchResult.Success(intent))
+        activeSession.value = com.nendo.argosy.data.emulator.ActiveSession(3L, Instant.EPOCH, "org.ppsspp.PPSSPP")
+        coEvery { gameLauncher.closeRunningGame() } returns com.nendo.argosy.data.emulator.RunningGameClose.STILL_RUNNING
+        var failed = false
+
+        delegate(tracker(), router()).launchSimple(this, gameId, callbacks = callbacks(onLaunchFailed = { failed = true }))
+        runCurrent()
+
+        assertTrue(failed)
+        coVerify(exactly = 0) { playSessionTracker.endSession(any(), any()) }
+        coVerify(exactly = 0) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a running game is closed and its session ended before the new game launches`() = runTest {
+        useCaseReturns(LaunchResult.Success(intent))
+        activeSession.value = com.nendo.argosy.data.emulator.ActiveSession(3L, Instant.EPOCH, "org.ppsspp.PPSSPP")
+        coEvery { gameLauncher.closeRunningGame() } answers {
+            activeSession.value = null
+            com.nendo.argosy.data.emulator.RunningGameClose.CLOSED
+        }
+
+        delegate(tracker(), router()).launchSimple(this, gameId, callbacks = callbacks())
+        runCurrent()
+
+        coVerifyOrder {
+            gameLauncher.closeRunningGame()
+            launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { playSessionTracker.endSession(any(), any()) }
+    }
+
+    @Test
+    fun `the new launch waits for the closed game's save question to be answered`() = runTest {
+        useCaseReturns(LaunchResult.Success(intent))
+        activeSession.value = com.nendo.argosy.data.emulator.ActiveSession(3L, Instant.EPOCH, "org.ppsspp.PPSSPP")
+        coEvery { gameLauncher.closeRunningGame() } answers {
+            activeSession.value = null
+            sessionConflict.value = mockk(relaxed = true)
+            com.nendo.argosy.data.emulator.RunningGameClose.CLOSED
+        }
+
+        delegate(tracker(), router()).launchSimple(this, gameId, callbacks = callbacks())
+        runCurrent()
+        coVerify(exactly = 0) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        sessionConflict.value = null
+        runCurrent()
+        coVerify(exactly = 1) { launchGameUseCase(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
 }
+

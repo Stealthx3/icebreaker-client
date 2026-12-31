@@ -138,4 +138,12 @@ actual class GameLauncher @Inject constructor(
     actual suspend fun forceStopEmulator(packageName: String) {
         withContext(Dispatchers.IO) { HostGameProcess.quit(packageName) }
     }
+
+    actual suspend fun closeRunningGame(): RunningGameClose = withContext(Dispatchers.IO) {
+        when (HostGameProcess.quit(null)) {
+            com.nendo.argosy.platform.GameStopSignal.Result.NOT_RUNNING -> RunningGameClose.NOTHING_RUNNING
+            com.nendo.argosy.platform.GameStopSignal.Result.EXITED -> RunningGameClose.CLOSED
+            com.nendo.argosy.platform.GameStopSignal.Result.STILL_RUNNING -> RunningGameClose.STILL_RUNNING
+        }
+    }
 }

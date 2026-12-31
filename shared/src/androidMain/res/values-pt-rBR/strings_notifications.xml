@@ -433,4 +433,5 @@
     <!-- Follows a controller button icon, so it reads as "[X] Set up displays". Keep it short
           enough to sit on one line beside the icon. -->
     <string name="notif_new_display_action">Configurar displays</string>
+    <string name="notif_gamelaunch_close_running_game">Um jogo ainda está em execução. Feche-o antes de iniciar outro.</string>
 </resources>

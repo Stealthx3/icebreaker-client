@@ -192,4 +192,5 @@
 
     <string name="notif_new_display_title">检测到新显示屏</string>
     <string name="notif_new_display_action">设置显示屏</string>
+    <string name="notif_gamelaunch_close_running_game">仍有游戏在运行。请先关闭它再启动其他游戏。</string>
 </resources>

@@ -427,4 +427,7 @@
     <!-- Follows a controller button icon, so it reads as "[X] Set up displays". Keep it short
          enough to sit on one line beside the icon. -->
     <string name="notif_new_display_action">Set up displays</string>
+
+    <!-- Shown on desktop when a new game is started while the previous game's emulator did not close. -->
+    <string name="notif_gamelaunch_close_running_game">A game is still running. Close it before starting another.</string>
 </resources>
