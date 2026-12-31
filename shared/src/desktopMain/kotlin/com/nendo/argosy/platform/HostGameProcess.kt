@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 object HostGameProcess {
     private const val TAG = "HostGameProcess"
     private const val UNKNOWN_EMULATOR = "unknown"
+    const val QUIT_WAIT_MS = 15_000L
 
     data class Session(val packageName: String?, val command: List<String>)
 
@@ -51,22 +52,11 @@ object HostGameProcess {
         }
     }
 
-    @Synchronized
-    fun stopAll() {
-        process?.let { running ->
-            running.descendants().forEach { it.destroy() }
-            running.destroy()
-        }
-        GameModeWindowTagger.stop()
-    }
-
-    @Synchronized
-    fun stop(packageName: String) {
-        if (_running.value?.packageName != packageName) return
-        process?.let { running ->
-            running.descendants().forEach { it.destroy() }
-            running.destroy()
-        }
+    internal fun quit(packageName: String?, waitMs: Long = QUIT_WAIT_MS): GameStopSignal.Result {
+        val (launcher, session) = synchronized(this) { process to _running.value }
+        if (launcher == null || session == null) return GameStopSignal.Result.NOT_RUNNING
+        if (packageName != null && session.packageName != packageName) return GameStopSignal.Result.NOT_RUNNING
+        return GameStopSignal().quit(launcher, session.command, waitMs)
     }
 
     @Synchronized
