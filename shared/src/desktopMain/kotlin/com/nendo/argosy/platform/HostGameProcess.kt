@@ -13,6 +13,7 @@ object HostGameProcess {
     private const val TAG = "HostGameProcess"
     private const val UNKNOWN_EMULATOR = "unknown"
     const val QUIT_WAIT_MS = 15_000L
+    private const val SHUTDOWN_WAIT_MS = 1_500L
 
     data class Session(val packageName: String?, val command: List<String>)
 
@@ -50,6 +51,11 @@ object HostGameProcess {
             Logger.error(TAG, "Could not start ${command.first()}", e)
             Result.failure(e)
         }
+    }
+
+    fun stopAll() {
+        quit(null, SHUTDOWN_WAIT_MS)
+        GameModeWindowTagger.stop()
     }
 
     internal fun quit(packageName: String?, waitMs: Long = QUIT_WAIT_MS): GameStopSignal.Result {
