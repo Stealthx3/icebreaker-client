@@ -124,7 +124,7 @@ class CrossEmulatorSaveMigratorTest {
             saveOwnershipTracker = ownership,
             saveOwnershipDao = mockk(relaxed = true),
             saveUnitResolver = mockk(relaxed = true),
-            gciSaveHandler = GciSaveHandler(context, fal, archiver),
+            gciSaveHandler = GciSaveHandler(context, fal, archiver, io.mockk.mockk { io.mockk.coEvery { keep(any(), any(), any()) } returns true }),
             sigilSaveHandler = sigil,
         )
         migrator = CrossEmulatorSaveMigrator(

@@ -32,6 +32,8 @@ class GciSaveHandlerRoundTripTest {
     private val gameId = "GZLE"
     private val makerCode = "01"
 
+    private val kept = io.mockk.mockk<KeptGciFiles> { io.mockk.coEvery { keep(any(), any(), any()) } returns true }
+
     @Before
     fun setUp() {
         tempDir = createTempDirectory("gci_roundtrip").toFile()
@@ -40,7 +42,7 @@ class GciSaveHandlerRoundTripTest {
         every { context.cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
         val fal = realFsFal()
         val archiver = SaveArchiver(androidDataAccessor, fal)
-        handler = GciSaveHandler(context, fal, archiver)
+        handler = GciSaveHandler(context, fal, archiver, kept)
     }
 
     @After
@@ -162,6 +164,56 @@ class GciSaveHandlerRoundTripTest {
         assertTrue("Extract reported failure: ${result.error}", result.success)
         assertEquals(expected, held.readBytes().toList())
         assertEquals(listOf(held.name), cardDir.list()?.toList())
+    }
+
+    private fun twinnedCard(): Pair<File, File> {
+        val cardDir = File(baseDir, "USA/Card A").apply { mkdirs() }
+        fun save(name: String, internal: String, fill: Int) = SaveFixtures.gciSave(
+            File(cardDir, name), gameId = gameId, makerCode = makerCode, internalFilename = internal, payload = ByteArray(256) { fill.toByte() }
+        )
+        val first = save("$makerCode-$gameId-ZELDA_DATA.gci", "ZELDA_DATA", 1)
+        save("$makerCode-$gameId-ZELDA_BACK.gci", "ZELDA_BACK", 2)
+        return first to save("zz-twin.gci", "ZELDA_DATA", 3)
+    }
+
+    @Test
+    fun `a twin is kept with the rest of the card before placing removes it`() = runTest {
+        val (first, twin) = twinnedCard()
+        val prepared = handler.prepareForUpload(first.absolutePath, saveContext()) ?: error("no bundle")
+        val twinThereWhenKept = mutableListOf<Boolean>()
+        io.mockk.coEvery { kept.keep(1L, "dolphin", any()) } answers { twinThereWhenKept += twin.exists(); true }
+
+        assertTrue(handler.extractDownload(prepared.file, saveContext()).success)
+
+        assertEquals(listOf(true), twinThereWhenKept)
+        io.mockk.coVerify { kept.keep(1L, "dolphin", match { paths -> paths.size == 3 && twin.absolutePath in paths }) }
+        assertTrue(!twin.exists())
+    }
+
+    @Test
+    fun `placing changes nothing when the files it replaces cannot be kept`() = runTest {
+        val (first, twin) = twinnedCard()
+        val prepared = handler.prepareForUpload(first.absolutePath, saveContext()) ?: error("no bundle")
+        first.writeBytes(first.readBytes().also { it[it.size - 1] = 9 })
+        val before = first.parentFile.listFiles().orEmpty().associate { it.name to it.readBytes().toList() }
+        io.mockk.coEvery { kept.keep(any(), any(), any()) } returns false
+
+        assertTrue(!handler.extractDownload(prepared.file, saveContext()).success)
+        assertTrue(handler.placeUnitArchive(prepared.file, first.parent, 1L, "dolphin").isEmpty())
+
+        assertTrue(twin.exists())
+        assertEquals(before, first.parentFile.listFiles().orEmpty().associate { it.name to it.readBytes().toList() })
+    }
+
+    @Test
+    fun `placing the same file names keeps nothing extra`() = runTest {
+        val (first, twin) = twinnedCard()
+        twin.delete()
+        val prepared = handler.prepareForUpload(first.absolutePath, saveContext()) ?: error("no bundle")
+
+        assertTrue(handler.extractDownload(prepared.file, saveContext()).success)
+
+        io.mockk.coVerify(exactly = 0) { kept.keep(any(), any(), any()) }
     }
 
     private fun saveContext() = SaveContext(

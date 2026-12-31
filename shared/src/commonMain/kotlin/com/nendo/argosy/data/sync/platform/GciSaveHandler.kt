@@ -45,7 +45,8 @@ import javax.inject.Singleton
 class GciSaveHandler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val fal: FileAccessLayer,
-    private val saveArchiver: SaveArchiver
+    private val saveArchiver: SaveArchiver,
+    private val keptGciFiles: KeptGciFiles
 ) : PlatformSaveHandler {
     companion object {
         private const val TAG = "GciSaveHandler"
@@ -109,9 +110,9 @@ class GciSaveHandler @Inject constructor(
     /**
      * Writes a GameCube unit archive into [cardDir]: the game's existing members are replaced by
      * exactly the archive's `.gci` entries, under their own names. Returns the written paths, or
-     * an empty list when the archive holds no readable GCI.
+     * an empty list when the archive holds no readable GCI or the files it replaces could not be kept.
      */
-    suspend fun placeUnitArchive(zipFile: File, cardDir: String): List<String> =
+    suspend fun placeUnitArchive(zipFile: File, cardDir: String, gameId: Long, emulatorId: String): List<String> =
         withContext(Dispatchers.IO) {
             val staged = File(this@GciSaveHandler.context.cacheDir, "gci_unit_${System.currentTimeMillis()}")
             staged.mkdirs()
@@ -135,6 +136,7 @@ class GciSaveHandler @Inject constructor(
                             .equals(gameCode, ignoreCase = true)
                     }
                     .map { it.path }
+                if (!keepsSuperseded(gameId, emulatorId, existing, members.map { it.name })) return@withContext emptyList()
                 val placed = members.mapNotNull { member ->
                     val target = "$cardDir/${member.name}"
                     fal.prepareSaveAccess(target)
@@ -156,7 +158,7 @@ class GciSaveHandler @Inject constructor(
 
             if (isZipBundle(tempFile)) {
                 val paths = extractBundle(
-                    tempFile, context.config, romPath, context.gameId, context.basePathOverride
+                    tempFile, context.config, romPath, context.gameId, context.basePathOverride, context.emulatorId
                 )
                 if (paths.isEmpty()) {
                     return@withContext ExtractResult(false, null, "GCI bundle extraction failed")
@@ -281,7 +283,8 @@ class GciSaveHandler @Inject constructor(
         config: SavePathConfig,
         romPath: String,
         gameId: Long,
-        basePathOverride: String? = null
+        basePathOverride: String? = null,
+        emulatorId: String = config.emulatorId
     ): List<String> = withContext(Dispatchers.IO) {
         val extractedPaths = mutableListOf<String>()
 
@@ -312,6 +315,9 @@ class GciSaveHandler @Inject constructor(
                 val entries = zip.entries.toList().filter { !it.isDirectory && it.name.endsWith(".gci", ignoreCase = true) }
                 entryCount = entries.size
                 Logger.debug(TAG, "Found ${entries.size} GCI entries in bundle")
+                if (!keepsSuperseded(gameId, emulatorId, existingFiles, entries.map { File(it.name).name })) {
+                    return@withContext emptyList()
+                }
 
                 for (entry in entries) {
                     val entryName = File(entry.name).name
@@ -411,6 +417,14 @@ class GciSaveHandler @Inject constructor(
             val held = GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(path))
             held?.internalFilename == save.internalFilename && held.makerCode == save.makerCode
         }
+
+    private suspend fun keepsSuperseded(gameId: Long, emulatorId: String, existing: List<String>, incoming: List<String>): Boolean {
+        val names = incoming.map { it.lowercase() }.toSet()
+        if (incoming.isEmpty() || existing.all { File(it).name.lowercase() in names }) return true
+        if (keptGciFiles.keep(gameId, emulatorId, existing)) return true
+        Logger.error(TAG, "Placing stopped: the GameCube files it replaces could not be kept | gameId=$gameId")
+        return false
+    }
 
     private fun removeSupersededGcis(existing: List<String>, placed: List<String>, expected: Int) {
         if (expected == 0 || placed.size < expected) {

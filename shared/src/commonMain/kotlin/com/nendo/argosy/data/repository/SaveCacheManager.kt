@@ -822,7 +822,7 @@ class SaveCacheManager @Inject constructor(
             val writeOk = if (isUnitCache(entity)) {
                 restoreUnit(entity, cacheFile, targetPath)
             } else if (isGciUnitArchive(entity, targetPath)) {
-                gciSaveHandler.placeUnitArchive(cacheFile, File(targetPath).parent ?: targetPath)
+                gciSaveHandler.placeUnitArchive(cacheFile, File(targetPath).parent ?: targetPath, entity.gameId, targetEmulatorId)
                     .also { placedGciMembers = it }
                     .isNotEmpty()
             } else if (isFolderCache(entity)) {
