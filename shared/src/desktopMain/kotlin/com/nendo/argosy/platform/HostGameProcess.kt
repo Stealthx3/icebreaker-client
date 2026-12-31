@@ -22,6 +22,7 @@ object HostGameProcess {
 
     @Volatile
     private var process: Process? = null
+    private var gameId = ""
 
     @Synchronized
     fun start(packageName: String?, command: List<String>, workingDirectory: String? = null): Result<Unit> {
@@ -33,12 +34,16 @@ object HostGameProcess {
             .apply { mkdirs() }
             .resolve("$logName.log")
         return try {
-            val started = ProcessBuilder(HostShell.hostCommand(command, workingDirectory, GameSessionEnvironment.spawnOptions(System.getenv())))
+            val id = java.util.UUID.randomUUID().toString()
+            val options = GameSessionEnvironment.spawnOptions(System.getenv()) + "--env=${GameStopSignal.assignment(id)}"
+            val started = ProcessBuilder(HostShell.hostCommand(command, workingDirectory, options))
+                .apply { if (!HostShell.isSandboxed) GameStopSignal.assignment(id).split('=').let { (name, value) -> environment()[name] = value } }
                 .apply { if (workingDirectory != null && !HostShell.isSandboxed) directory(java.io.File(workingDirectory)) }
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.to(log))
                 .start()
             process = started
+            gameId = id
             _running.value = Session(packageName, command)
             GameModeWindowTagger.start(System.getenv())
             Logger.info(TAG, "Started ${command.first()} for $packageName (pid ${started.pid()})")
@@ -59,10 +64,10 @@ object HostGameProcess {
     }
 
     internal fun quit(packageName: String?, waitMs: Long = QUIT_WAIT_MS): GameStopSignal.Result {
-        val (launcher, session) = synchronized(this) { process to _running.value }
+        val (launcher, session, id) = synchronized(this) { Triple(process, _running.value, gameId) }
         if (launcher == null || session == null) return GameStopSignal.Result.NOT_RUNNING
         if (packageName != null && session.packageName != packageName) return GameStopSignal.Result.NOT_RUNNING
-        return GameStopSignal().quit(launcher, session.command, waitMs)
+        return GameStopSignal().quit(launcher, id, waitMs)
     }
 
     @Synchronized

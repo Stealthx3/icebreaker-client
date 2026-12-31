@@ -4,52 +4,60 @@ import com.nendo.argosy.util.Logger
 import java.util.concurrent.TimeUnit
 
 internal class GameStopSignal(
-    private val sandboxed: Boolean = HostShell.isSandboxed,
-    private val runHost: (List<String>) -> String? = HostShell::run,
+    private val runScript: (String, List<String>) -> String? = HostShell::runScript,
 ) {
     enum class Result { NOT_RUNNING, EXITED, STILL_RUNNING }
 
-    fun signal(launcher: Process, command: List<String>): Boolean {
-        val appId = flatpakAppId(command)
-        if (appId != null) {
-            val pids = appPids(appId, runHost(FLATPAK_PS).orEmpty())
-            if (pids.isEmpty()) {
-                Logger.warn(TAG, "No running instance of $appId found; nothing signalled")
-                return false
-            }
-            runHost(listOf("kill", "-TERM") + pids.map(Long::toString))
-            Logger.info(TAG, "Sent TERM to $appId (pids ${pids.joinToString()})")
-            return true
-        }
-        if (!sandboxed) launcher.descendants().forEach { it.destroy() }
-        launcher.destroy()
-        return true
-    }
+    data class HostProcess(val pid: Long, val parent: Long, val program: String)
 
-    fun quit(launcher: Process, command: List<String>, waitMs: Long): Result {
+    fun quit(launcher: Process, gameId: String, waitMs: Long): Result {
         if (!launcher.isAlive) return Result.NOT_RUNNING
-        if (!signal(launcher, command)) return Result.STILL_RUNNING
+        val emulators = emulatorsOf(parse(runScript(LIST_MARKED, listOf(assignment(gameId))).orEmpty()))
+        if (emulators.isEmpty()) {
+            Logger.warn(TAG, "The running game was not found on the host; nothing signalled")
+            return Result.STILL_RUNNING
+        }
+        Logger.info(TAG, "Asking ${emulators.joinToString { "${it.program} (${it.pid})" }} to close")
+        runScript(SEND_TERM, emulators.map { it.pid.toString() })
         val exited = runCatching { launcher.onExit().get(waitMs, TimeUnit.MILLISECONDS) }.isSuccess
         if (exited) return Result.EXITED
-        Logger.warn(TAG, "${command.firstOrNull()} did not exit within $waitMs ms; the session stays open")
+        Logger.warn(TAG, "The running game did not close within $waitMs ms; its session stays open")
         return Result.STILL_RUNNING
     }
 
     companion object {
         private const val TAG = "GameStopSignal"
-        private val FLATPAK_PS = listOf("flatpak", "ps", "--columns=application,child-pid")
+        private const val VARIABLE = "ICEBREAKER_GAME"
+        private val LAUNCHERS = setOf("bwrap", "flatpak", "xdg-dbus-proxy", "flatpak-spawn")
+        private val SHELLS = setOf("sh", "bash", "dash", "zsh", "ksh", "fish", "busybox")
+        private val SEND_TERM = "kill -TERM \"$@\""
+        private val LIST_MARKED = """
+            for f in ${'$'}(grep -lsxzF -- "${'$'}1" /proc/[0-9]*/environ); do
+                d=${'$'}{f%/environ}
+                parent=${'$'}(sed -n 's/^PPid:[[:space:]]*//p' "${'$'}d/status" 2>/dev/null) || continue
+                program=${'$'}(readlink "${'$'}d/exe" 2>/dev/null || cat "${'$'}d/comm" 2>/dev/null)
+                [ -n "${'$'}parent" ] && echo "${'$'}{d#/proc/} ${'$'}parent ${'$'}{program##*/}"
+            done
+            true
+        """.trimIndent()
 
-        fun flatpakAppId(command: List<String>): String? {
-            if (command.size < 3 || command[0] != "flatpak" || command[1] != "run") return null
-            return command.drop(2).firstOrNull { !it.startsWith("-") }
+        fun assignment(gameId: String): String = "$VARIABLE=$gameId"
+
+        fun parse(listing: String): List<HostProcess> = listing.lineSequence().mapNotNull { line ->
+            val fields = line.trim().split(' ', limit = 3)
+            val pid = fields.getOrNull(0)?.toLongOrNull()
+            val parent = fields.getOrNull(1)?.toLongOrNull()
+            if (pid == null || parent == null || fields.size < 3) null else HostProcess(pid, parent, fields[2].removeSuffix(" (deleted)"))
+        }.toList()
+
+        fun emulatorsOf(marked: List<HostProcess>): List<HostProcess> {
+            val byPid = marked.associateBy { it.pid }
+            val withChildren = marked.map { it.parent }.toSet()
+            fun wraps(process: HostProcess) = process.program in LAUNCHERS || process.program in SHELLS ||
+                process.program.startsWith("python") && process.pid in withChildren
+            return marked.filter { process ->
+                !wraps(process) && generateSequence(byPid[process.parent]) { byPid[it.parent] }.all(::wraps)
+            }
         }
-
-        fun appPids(appId: String, psOutput: String): List<Long> =
-            psOutput.lineSequence()
-                .map { it.trim().split(Regex("\\s+")) }
-                .filter { it.size >= 2 && it[0] == appId }
-                .mapNotNull { it[1].toLongOrNull() }
-                .filter { it > 0 }
-                .toList()
     }
 }
