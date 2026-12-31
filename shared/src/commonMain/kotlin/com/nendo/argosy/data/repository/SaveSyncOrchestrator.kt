@@ -505,8 +505,7 @@ class SaveSyncOrchestrator @Inject constructor(
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
 
     /**
-     * Whether a save with these [hashes] on disk never reached the server, so that only the player can
-     * let it go.
+     * Whether a save with these [hashes] on disk never reached the server; only the player can discard it.
      */
     suspend fun awaitsChoice(gameId: Long, ownerUserId: Long?, hashes: Set<String>): Boolean =
         asksBeforeReplacing && hashes.none { hash ->
@@ -519,11 +518,6 @@ class SaveSyncOrchestrator @Inject constructor(
         }
     }
 
-    /**
-     * Opens the question when sync last kept this save in another core's folder and the file at
-     * [savePath], the one the game uses, differs. Returns the file to ask about, or null. An open
-     * question stays with a file that never reached the server.
-     */
     private suspend fun movedSaveToAskAbout(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {
         if (!asksBeforeReplacing || row == null) return null
         val activeHash = saveCacheDao.getActive(row.gameId, ownerUserId)?.contentHash
@@ -539,8 +533,8 @@ class SaveSyncOrchestrator @Inject constructor(
     }
 
     /**
-     * Whether a question about two RetroArch saves is open for this game, or opens now because sync
-     * was last working in another core's folder.
+     * Whether a question about two RetroArch saves is open for this game, or opens now when sync last
+     * worked in another core's folder.
      */
     suspend fun asksAboutMovedSave(gameId: Long, emulatorId: String, channelName: String?): Boolean {
         if (!asksBeforeReplacing) return false
@@ -561,10 +555,6 @@ class SaveSyncOrchestrator @Inject constructor(
         asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
             row.rommSaveId?.let { syncPreferencesRepository.isServerSaveDeclined(row.gameId, it) } != true
 
-    /**
-     * True while only the player can say whether the save at [savePath] gives way to the active
-     * version, because these bytes never reached the server.
-     */
     private suspend fun awaitsChoice(
         gameId: Long,
         ownerUserId: Long?,

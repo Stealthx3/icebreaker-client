@@ -62,9 +62,6 @@ object RetroArchCoreNames {
         save()
     }
 
-    /**
-     * What the cores answered within [PROBE_TIMEOUT_SECONDS], even when one of them never returns.
-     */
     private fun ask(command: List<String>): String? = runCatching {
         val answers = File.createTempFile("core-names", ".tsv")
         try {

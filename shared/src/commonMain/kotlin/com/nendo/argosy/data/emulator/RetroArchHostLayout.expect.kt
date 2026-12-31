@@ -34,7 +34,7 @@ expect object RetroArchHostLayout {
     fun coreFolderName(coreId: String): String?
 
     /**
-     * Whether [name] is such an exact name, so that a folder spelled differently is another folder.
+     * Whether [name] is an exact core folder name; a folder spelled differently is a different folder.
      */
     fun isExactCoreFolder(name: String): Boolean
 }

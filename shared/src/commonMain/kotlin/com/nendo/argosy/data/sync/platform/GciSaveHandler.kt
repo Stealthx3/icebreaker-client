@@ -402,10 +402,6 @@ class GciSaveHandler @Inject constructor(
         }
     }
 
-    /**
-     * The file that already holds this save, which may carry another name: the emulator goes by the
-     * header, so a second file beside it would leave the old save in use.
-     */
     private fun existingCopyOf(save: GciSaveInfo, baseDir: String, cardDir: String?): String? =
         findGciFilesInPath(baseDir, save.gameId).filter { File(it).parent == cardDir }.firstOrNull { path ->
             val held = GameCubeHeaderParser.parseGciHeader(fal.getTransformedFile(path))

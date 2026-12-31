@@ -116,7 +116,7 @@ interface FileAccessLayer {
     fun prepareSaveAccess(vararg paths: String?): Boolean
 
     /**
-     * Whether a file written at [path] would be lost instead of reaching the device's storage.
+     * Whether a file written at [path] is lost and never reaches the device's storage.
      */
     fun losesFiles(path: String): Boolean = false
 

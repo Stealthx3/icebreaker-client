@@ -124,19 +124,12 @@ class SaveFolderUpkeep @Inject constructor(
         }
     }
 
-    /**
-     * Sync keeps a path per save; one that still names the old folder would be written there again.
-     */
     private suspend fun repoint(pair: RetroArchFolderRepair.Pair) {
         saveSyncDao.getAllWithLocalPath(activeSaves.activeOwnerId())
             .filter { it.localSavePath == pair.old.path }
             .forEach { saveSyncDao.upsert(it.copy(localSavePath = pair.current.path)) }
     }
 
-    /**
-     * Opens a conflict between the save RetroArch has been using and the one left in the old folder,
-     * which is offered as the RomM version it was downloaded from.
-     */
     private suspend fun askAtLaunch(gameId: Long, pair: RetroArchFolderRepair.Pair) {
         val owner = activeSaves.activeOwnerId()
         val row = saveSyncDao.getByGame(gameId, owner)

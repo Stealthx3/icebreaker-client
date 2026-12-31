@@ -151,7 +151,7 @@ class SaveSyncApiClient @Inject constructor(
      * Whether taking server save [saveId] needs the player's word: it, or a version of its slot
      * uploaded since [ownServerSaveId], comes from an IceBreaker that could upload a save started
      * without the player's progress. Another device may have played on from such a save. A version
-     * whose device RomM no longer lists counts as one; one without a device comes from another client.
+     * whose device RomM does not list counts as one; one without a device comes from another client.
      */
     suspend fun distrustsServerSave(saveId: Long, ownServerSaveId: Long?): Boolean {
         if (!asksBeforeReplacing) return false

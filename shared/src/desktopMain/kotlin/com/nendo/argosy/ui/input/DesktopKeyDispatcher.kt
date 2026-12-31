@@ -23,15 +23,9 @@ import javax.inject.Singleton
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /**
- * Desktop counterpart of ArgosyActivity.dispatchKeyEvent: translates a window key event into the
- * key code Android's Generic.kl layout gives the same physical key, then hands it to upstream's
- * GamepadInputHandler, so a keyboard behaves exactly as it does on Android.
- *
- * One divergence: while a text field holds an input session, Enter goes to the field. On Android
- * the soft keyboard's action key submits a field; on desktop the physical keyboard is the input
- * method, so its Enter has to reach the field's IME action rather than become a Confirm press.
- * While the Argosy keyboard is open the physical keyboard types into it ([HardwareTyping]); Up and
- * Down still move over its keys.
+ * Desktop counterpart of ArgosyActivity.dispatchKeyEvent: maps a window key event to the Generic.kl
+ * key code for the same physical key and hands it to GamepadInputHandler. Enter goes to a text field
+ * holding an input session; while the Argosy keyboard is open, keys type into it ([HardwareTyping]).
  */
 @Singleton
 class DesktopKeyDispatcher @Inject constructor(

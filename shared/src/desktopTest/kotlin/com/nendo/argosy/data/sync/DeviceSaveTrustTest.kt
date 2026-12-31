@@ -34,7 +34,7 @@ class DeviceSaveTrustTest {
     }
 
     private fun save(id: Long, minute: Int, slot: String = "autosave") = RomMSave(
-        id = id, romId = 1L, userId = 1L, fileName = "s.srm", updatedAt = "2026-12-16T10:%02d:00Z".format(minute), slot = slot
+        id = id, romId = 1L, userId = 1L, fileName = "s.srm", updatedAt = "2026-12-16T10:${minute.toString().padStart(2, '0')}:00Z", slot = slot
     )
 
     @Test

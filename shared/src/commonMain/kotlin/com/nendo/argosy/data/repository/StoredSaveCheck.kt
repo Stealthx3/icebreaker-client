@@ -4,10 +4,6 @@ import com.nendo.argosy.data.remote.romm.RomMApi
 import java.io.File
 import java.io.IOException
 
-/**
- * Asks the server for an uploaded save's file. RomM can hold a record, checksum included, whose
- * file is gone.
- */
 internal object StoredSaveCheck {
     private const val COMPARE_LIMIT_BYTES = 8L * 1024 * 1024
     private val MISSING = listOf("not found on disk", "save with id")

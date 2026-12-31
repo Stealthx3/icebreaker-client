@@ -1069,10 +1069,6 @@ class StateCacheManager @Inject constructor(
 
     internal var createsOwnStates = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
 
-    /**
-     * A server state another device made, or changed since this one last saw it, is never written
-     * over: the upload becomes a state of its own.
-     */
     private suspend fun mayUpdateInPlace(state: StateCacheEntity, serverStateId: Long, api: RomMApi): Boolean {
         if (!createsOwnStates) return true
         if (!syncPreferencesRepository.isOwnServerState(serverStateId)) return false

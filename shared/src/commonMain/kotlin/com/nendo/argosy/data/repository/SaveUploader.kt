@@ -767,10 +767,6 @@ class SaveUploader @Inject constructor(
         }
     }
 
-    /**
-     * A save uploaded straight from disk that no version records would look like one that never
-     * reached the server. Returns the id of the version made for it, now the active one.
-     */
     private suspend fun recordUploadedDisk(
         gameId: Long,
         ownerUserId: Long?,

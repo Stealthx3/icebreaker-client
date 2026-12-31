@@ -5,10 +5,6 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
-/**
- * Sends a save or state upload once. RomM names an upload by the second, and a copy resent within
- * that second leaves its record without a file. The upload queue retries a failed one.
- */
 internal object SendOnceInterceptor : Interceptor {
     private val UPLOAD_PATHS = Regex(".*/api/(saves|states)(/\\d+)?/?$")
 

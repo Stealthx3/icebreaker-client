@@ -2055,9 +2055,6 @@ object EmulatorRegistry {
     fun getRetroArchSaveDirName(coreId: String): String =
         RetroArchHostLayout.coreFolderName(coreId) ?: sharedCoreFolderName(coreId)
 
-    /**
-     * The name every host used before [RetroArchHostLayout.coreFolderName] existed.
-     */
     internal fun sharedCoreFolderName(coreId: String): String = retroArchSaveDirByCore[coreId] ?: coreId
 
     private val retroArchSideloadedCores = setOf("gba_ds")

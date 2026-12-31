@@ -130,8 +130,8 @@ class HostSaveWatcher @Inject constructor(
     }
 
     /**
-     * Whether the session left a save no kept version holds, however short it was. The folder watch
-     * ignores early writes, because emulators touch their saves while starting.
+     * Whether the session left a save no kept version holds, however short the session. The folder
+     * watch ignores writes made while the emulator starts.
      */
     suspend fun leftNewSave(session: ActiveSession): Boolean {
         val save = resolveSave(session)?.takeIf { it.exists() } ?: return false

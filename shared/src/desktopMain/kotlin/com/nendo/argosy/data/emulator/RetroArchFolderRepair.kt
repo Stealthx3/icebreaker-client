@@ -27,7 +27,7 @@ class RetroArchFolderRepair(
     }
 
     /**
-     * [handled] holds the old files an earlier run already dealt with.
+     * [handled]: files an earlier run already dealt with.
      */
     suspend fun repair(saves: File, states: File, handled: Set<String> = emptySet()): Report {
         val playedBefore = exactFolders(saves).flatMap { it.listFiles().orEmpty().toList() }

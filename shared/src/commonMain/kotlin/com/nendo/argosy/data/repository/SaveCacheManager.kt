@@ -146,10 +146,6 @@ class SaveCacheManager @Inject constructor(
     private val cacheBaseDir: File
         get() = com.nendo.argosy.util.AppPaths.saveCacheDir(context.filesDir)
 
-    /**
-     * Claims a folder for one version. Two versions of a game made within a second would otherwise
-     * share one, and the later file would replace the earlier one's.
-     */
     private fun cacheRelativeDir(ownerUserId: Long?, gameId: Long, timestamp: String): String {
         val base = "${com.nendo.argosy.util.AppPaths.ownerCacheSegment(ownerUserId)}$gameId/$timestamp"
         File(cacheBaseDir, base).parentFile?.mkdirs()
@@ -165,10 +161,6 @@ class SaveCacheManager @Inject constructor(
         checksKeptFiles = value
     }
 
-    /**
-     * Whether another version's file took the place of [entity]'s, which versions before 1.0.2 let
-     * happen. Only single files can be told; anything else counts as intact.
-     */
     private suspend fun wasOverwritten(entity: SaveCacheEntity): Boolean =
         checksKeptFiles && entity.saveFormat != SaveCacheEntity.FORMAT_NEUTRAL && !entity.contentHash.isNullOrBlank() &&
             !entity.cachePath.endsWith(".zip") && !verifyCachedArchive(entity.id)
@@ -183,10 +175,6 @@ class SaveCacheManager @Inject constructor(
 
     private suspend fun countsAsKept(entity: SaveCacheEntity): Boolean = !checksKeptFiles || isRestorable(entity)
 
-    /**
-     * Removes [versions], and those of their files no other version uses: before 1.0.2 two versions
-     * made within a second could share one.
-     */
     private suspend fun dropVersions(versions: List<SaveCacheEntity>) {
         if (versions.isEmpty()) return
         saveCacheDao.deleteByIds(versions.map { it.id })
@@ -1515,10 +1503,6 @@ class SaveCacheManager @Inject constructor(
         }
     }
 
-    /**
-     * The hash of a single kept file, and for a hardcore save also the one without its trailer: a
-     * version cached from the disk was hashed before the trailer, a downloaded one with it.
-     */
     private fun singleFileHashes(file: File): Set<String> = setOfNotNull(
         saveArchiver.calculateFileHash(file),
         file.takeIf { saveArchiver.getTrailerSize(it) > 0L }

@@ -613,7 +613,7 @@ class SaveSyncRepository @Inject constructor(
 
     /**
      * Puts the copy this device kept of server save [serverSaveId] at [localSavePath] and makes it the
-     * active version. False when there is none, for instance because it was never downloaded.
+     * active version. False when there is none, such as a version never downloaded.
      */
     suspend fun useKeptCopy(
         game: com.nendo.argosy.data.local.entity.GameEntity,
@@ -646,9 +646,9 @@ class SaveSyncRepository @Inject constructor(
 
     /**
      * The player chose server save [serverSaveId]. When the server lost it, or this device uploaded
-     * another one since, the chosen one is uploaded again, so that neither comes back at the next sync.
-     * A newer save from another device is left to the usual rules. The server is told when this device
-     * now holds its newest save, or it would refuse what is played on from it.
+     * another one after it, the chosen one is uploaded again; neither returns at the next sync.
+     * A newer save from another device follows the usual rules. The server is told when this device
+     * holds its newest save; the server refuses a save played on from an older one.
      */
     suspend fun makeChosenNewest(gameId: Long, rommId: Long, emulatorId: String, channelName: String?, localSavePath: String, serverSaveId: Long) {
         if (!asksBeforeReplacing) return

@@ -1,11 +1,5 @@
 package com.nendo.argosy.data.emulator
 
-/**
- * The folder RetroArch sorts each core's saves and states into: the `library_name` the core reports
- * from `retro_get_system_info`, letter case included. Read from the Linux x86_64 cores on
- * buildbot.libretro.com on 2026-12-16 with scripts/desktop/testbed/core-folder-names.sh; melonds,
- * play, mamearcade and the GLES builds of mupen64plus_next come from those cores' source.
- */
 internal object RetroArchCoreFolders {
     val byCoreId: Map<String, String> = mapOf(
         "81" to "EightyOne",

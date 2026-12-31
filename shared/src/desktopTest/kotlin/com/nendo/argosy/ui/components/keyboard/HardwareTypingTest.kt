@@ -23,7 +23,7 @@ class HardwareTypingTest {
         val engine = KeyboardEngine(
             layout = layout,
             session = KeyboardSession(
-                label = "Address",
+                label = "field-label",
                 submitLabel = "Go",
                 languageLabel = "English",
                 initialText = "",
