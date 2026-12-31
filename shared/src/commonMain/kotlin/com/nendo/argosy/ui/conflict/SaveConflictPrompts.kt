@@ -223,12 +223,15 @@ class SaveConflictPrompts @Inject constructor(
             if (stored != null) {
                 conflictResolutionService.resolve(stored, resolution)
             } else if (resolution == ConflictResolution.KEEP_LOCAL) {
-                saveSyncRepository.uploadSave(
+                val result = saveSyncRepository.uploadSave(
                     gameId = info.gameId,
                     emulatorId = info.emulatorId,
                     channelName = info.channelName,
                     forceOverwrite = true
                 )
+                if (result is com.nendo.argosy.data.repository.SaveSyncResult.Success) {
+                    saveSyncRepository.stopUploadingOlderVersions(info.gameId, info.channelName)
+                }
             } else {
                 saveSyncRepository.clearDirtyFlags(info.gameId)
             }

@@ -61,6 +61,7 @@ class ConflictResolutionService @Inject constructor(
                     uploadLocal(conflict, emulatorId)
                 }
                 Logger.info(TAG, "[Resolve] KEEP_LOCAL gameId=${conflict.gameId} channel=${conflict.slot} emulator=$emulatorId -> $result")
+                if (result is SaveSyncResult.Success) saveSyncRepository.stopUploadingOlderVersions(conflict.gameId, conflict.slot)
                 settle(conflict, result)
             }
             ConflictResolution.KEEP_SERVER -> {

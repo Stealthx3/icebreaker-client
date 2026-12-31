@@ -565,8 +565,8 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertEquals(SaveSyncRepository.KeptLocalUpload.Uploaded, keepLocal(shown = 70L))
 
-        coVerify { saveCacheDao.clearDirtyFlagForChannel(gameId, any(), "autosave", -1L) }
-        coVerify { saveCacheDao.clearDirtyFlagForNoChannel(gameId, any()) }
+        coVerify { saveCacheDao.lockInsteadOfUploading(gameId, any(), "autosave") }
+        coVerify { saveCacheDao.lockInsteadOfUploading(gameId, any(), null) }
         coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
     }
 
@@ -576,8 +576,7 @@ class SaveSyncRepositoryPreLaunchTest {
 
         assertTrue(keepLocal(shown = 70L) is SaveSyncRepository.KeptLocalUpload.NewerOnServer)
 
-        coVerify(exactly = 0) { saveCacheDao.clearDirtyFlagForChannel(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { saveCacheDao.clearDirtyFlagForNoChannel(any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
     }
 
     @Test

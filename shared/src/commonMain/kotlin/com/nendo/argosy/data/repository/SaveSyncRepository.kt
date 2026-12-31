@@ -135,7 +135,6 @@ class SaveSyncRepository @Inject constructor(
 ) {
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
     private val DESCRIBE_TIMEOUT_MS = 5_000L
-    private val NO_EXCLUSION = -1L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
@@ -696,23 +695,26 @@ class SaveSyncRepository @Inject constructor(
         val newest = newestInSlot(gameId, rommId, slot)
         newest.getOrNull()?.takeIf { unshown(gameId, it, shownServerSaveId) }?.let { return KeptLocalUpload.NewerOnServer(it) }
         settleKeptLocal(gameId, emulatorId, channelName, shownServerSaveId)
-        stopUploadingOlderVersions(gameId, slot)
         if (newest.isSuccess &&
             uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
         ) {
             orchestrator.dropQueuedUploads(gameId)
+            stopUploadingOlderVersions(gameId, slot)
             return KeptLocalUpload.Uploaded
         }
         orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
+        stopUploadingOlderVersions(gameId, slot)
         return KeptLocalUpload.Queued
     }
 
-    private suspend fun stopUploadingOlderVersions(gameId: Long, slot: String) {
+    /**
+     * Locks the slot's versions still waiting to upload and takes them off the upload list, after the
+     * player kept this device's save.
+     */
+    suspend fun stopUploadingOlderVersions(gameId: Long, channelName: String?) {
+        if (!asksBeforeReplacing) return
         val owner = syncPreferencesRepository.getRommUserId()
-        for (stored in SaveSlotClassifier.storedChannelsFor(slot)) {
-            if (stored == null) saveCacheDao.clearDirtyFlagForNoChannel(gameId, owner)
-            else saveCacheDao.clearDirtyFlagForChannel(gameId, owner, stored, excludeId = NO_EXCLUSION)
-        }
+        SaveSlotClassifier.storedChannelsFor(channelName).forEach { saveCacheDao.lockInsteadOfUploading(gameId, owner, it) }
     }
 
     /**
@@ -879,7 +881,7 @@ class SaveSyncRepository @Inject constructor(
         if (orchestrator.hasQuestionAtLaunch(gameId, emulatorId, channelName)) {
             return@withContext ForceSyncResult.OpenQuestion
         }
-        when (val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)) {
+        when (analysis) {
             SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")
             SyncAnalysis.NoLocalSave,
             SyncAnalysis.NoServerSave -> ForceSyncResult.Error("Nothing to sync")

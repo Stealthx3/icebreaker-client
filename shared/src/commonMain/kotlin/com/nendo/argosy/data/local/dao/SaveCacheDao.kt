@@ -421,6 +421,14 @@ interface SaveCacheDao {
     """)
     suspend fun getAllByServerSave(gameId: Long, ownerUserId: Long?, rommSaveId: Long): List<SaveCacheEntity>
 
+    @Query("""
+        UPDATE save_cache
+        SET needsRemoteSync = 0, isLocked = 1
+        WHERE gameId = :gameId AND channelName IS :channelName AND needsRemoteSync = 1
+          AND (ownerUserId IS NULL OR ownerUserId = :ownerUserId)
+    """)
+    suspend fun lockInsteadOfUploading(gameId: Long, ownerUserId: Long?, channelName: String?)
+
     @Query("UPDATE save_cache SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)
 
