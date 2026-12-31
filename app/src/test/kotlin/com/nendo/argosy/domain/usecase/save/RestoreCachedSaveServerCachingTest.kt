@@ -138,4 +138,16 @@ class RestoreCachedSaveServerCachingTest {
         coVerify(exactly = 1) { saveCacheManager.restoreSave(localCacheId, targetPath, "vbam") }
         coVerify(exactly = 1) { activeSaveRepository.activateCache(gameId, localCacheId) }
     }
+
+    @Test
+    fun `a version with two files for one save goes beside a card that already holds the game`() = runTest {
+        coEvery { saveCacheManager.belongsBesideCard(localCacheId, game, "vbam", targetPath) } returns true
+        coEvery { saveCacheManager.writeBesideCard(localCacheId, targetPath, any()) } returns "/saves/beside"
+
+        assertEquals(
+            RestoreCachedSaveUseCase.Result.Error(RestoreCachedSaveFailureReason.TwoFilesOnCard("/saves/beside")),
+            useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+        )
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
 }

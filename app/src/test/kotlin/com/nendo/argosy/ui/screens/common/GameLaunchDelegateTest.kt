@@ -598,6 +598,7 @@ class GameLaunchDelegateTest {
         assertTrue(launchChoosingTheServerSave())
 
         coVerify(exactly = 1) { saveSync.keepChoiceOpen(gameId, 100L, com.nendo.argosy.data.emulator.EmulatorRegistry.BUILTIN_ID, "autosave", "/saves/game.srm", 60L) }
+        coVerify(exactly = 0) { saveSync.settleChosenServer(any(), any()) }
         verify(exactly = 0) { manager.startGame(any()) }
     }
 
@@ -608,6 +609,7 @@ class GameLaunchDelegateTest {
 
         assertEquals(false, launchChoosingTheServerSave())
 
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave") }
         verify(exactly = 1) { manager.startGame(any()) }
     }
 
@@ -618,6 +620,7 @@ class GameLaunchDelegateTest {
         assertEquals(false, launchChoosingTheServerSave())
 
         coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { saveSync.settleChosenServer(gameId, "autosave") }
         verify(exactly = 1) { manager.startGame(any()) }
     }
 

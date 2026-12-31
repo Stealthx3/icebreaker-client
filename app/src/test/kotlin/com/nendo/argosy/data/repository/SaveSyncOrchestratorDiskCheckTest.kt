@@ -37,13 +37,16 @@ class SaveSyncOrchestratorDiskCheckTest {
     private val apiClient: SaveSyncApiClient = mockk(relaxed = true)
     private val ownership: SaveOwnershipTracker = mockk(relaxed = true)
 
+    private val queueDao: com.nendo.argosy.data.local.dao.PendingSyncQueueDao = mockk(relaxed = true)
+    private val payloads = com.nendo.argosy.data.sync.SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build())
+
     private val orchestrator = SaveSyncOrchestrator(
         saveSyncDao = saveSyncDao,
         saveCacheDao = saveCacheDao,
         saveCacheManager = { saveCacheManager },
         activeSaveRepository = activeSaveRepository,
         serverSaveGate = ServerSaveGate(activeSaveRepository, saveSyncDao, mockk(relaxed = true)),
-        pendingSyncQueueDao = mockk(relaxed = true),
+        pendingSyncQueueDao = queueDao,
         gameDao = gameDao,
         emulatorResolver = mockk(relaxed = true),
         savePathResolver = savePathResolver,
@@ -51,7 +54,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         syncPreferencesRepository = mockk(relaxed = true),
         syncQueueManager = SyncQueueManager(),
         apiClient = { apiClient },
-        payloadCodec = com.nendo.argosy.data.sync.SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build()),
+        payloadCodec = payloads,
         saveHandlerRegistry = mockk(relaxed = true),
         saveAccessNotices = com.nendo.argosy.data.sync.SaveAccessNotices(),
         saveOwnershipTracker = ownership,
@@ -434,5 +437,60 @@ class SaveSyncOrchestratorDiskCheckTest {
 
         assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = false))
         io.mockk.verify(exactly = 1) { savePathResolver.forgetCutOff("/Card B/a.gci") }
+    }
+
+    private fun scansOneGame() {
+        coEvery { gameDao.getDownloadedRommGameIds() } returns listOf(gameId)
+        coEvery { gameDao.getByIds(any()) } coAnswers { listOf(gameDao.getById(gameId)!!) }
+        coEvery { apiClient.resolveEmulatorForGame(any()) } returns emulatorId
+        coEvery { activeSaveRepository.getActiveChannel(gameId) } returns "autosave"
+        val file = java.io.File.createTempFile("scan", ".gci").apply { deleteOnExit() }
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns file.path
+        coEvery { savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } returns SaveLookup.Found(file.path)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
+        coEvery { saveCacheDao.getMostRecentInChannel(any(), any(), any()) } returns null
+        coEvery {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns SaveCacheManager.CacheResult.Created(0L, 61L)
+    }
+
+    @Test
+    fun `neither scan picks up a card that waits for the player`() = runTest {
+        scansOneGame()
+        coEvery { savePathResolver.holdsBackSync(any(), emulatorId) } returns true
+
+        for (secureSaves in listOf(true, false)) assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves))
+        assertEquals(SaveSyncOrchestrator.RefreshOutcome.Unchanged, orchestrator.refreshCacheFromSystem(gameId, emulatorId, "autosave", owner))
+
+        coVerify(exactly = 0) { queueDao.insert(any()) }
+        coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        coEvery { savePathResolver.holdsBackSync(any(), emulatorId) } returns false
+        for (secureSaves in listOf(true, false)) assertEquals(1, orchestrator.scanAndQueueLocalChanges(secureSaves))
+    }
+
+    private fun queued(id: Long, channel: String?, cacheId: Long?, type: com.nendo.argosy.data.local.entity.SyncType = com.nendo.argosy.data.local.entity.SyncType.SAVE_FILE) =
+        com.nendo.argosy.data.local.entity.PendingSyncQueueEntity(
+            id = id, gameId = gameId, rommId = 100L, syncType = type, priority = 0, ownerUserId = owner, cacheId = cacheId,
+            payloadJson = payloads.encode(com.nendo.argosy.data.sync.SaveFilePayload(emulatorId, channel))
+        )
+
+    @Test
+    fun `the server's save drops the waiting uploads of that slot and keeps their versions`() = runTest {
+        val versions = (61L..63L).map { active.copy(id = it) }
+        versions.forEach { version -> coEvery { saveCacheDao.getById(version.id) } returns version }
+        coEvery { saveCacheManager.isRestorable(versions[2]) } returns false
+        coEvery { queueDao.getByGameIdForOwner(gameId, any()) } returns listOf(
+            queued(1L, "autosave", 61L), queued(2L, "Before boss", 62L), queued(3L, "autosave", 63L), queued(4L, null, null),
+            queued(5L, "autosave", 61L, com.nendo.argosy.data.local.entity.SyncType.SAVE_STATE)
+        )
+
+        orchestrator.dropSupersededUploads(gameId, "autosave")
+
+        coVerify(exactly = 1) { queueDao.deleteById(1L) }
+        coVerify(exactly = 1) { queueDao.deleteById(4L) }
+        coVerify(exactly = 2) { queueDao.deleteById(any()) }
+        coVerify(exactly = 1) { saveCacheDao.setLocked(61L, true) }
+        coVerify(exactly = 1) { saveCacheDao.setLocked(any(), any()) }
     }
 }

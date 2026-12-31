@@ -402,4 +402,28 @@ class GciSaveHandlerRoundTripTest {
 
         assertTrue(!handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
     }
+
+    @Test
+    fun `a version that holds two files for one save returns whole to an empty card`() = runTest {
+        val version = archiveOf(gci("a.gci", "ZELDA_DATA", 5, elsewhere), gci("z.gci", "ZELDA_DATA", 6, elsewhere))
+
+        assertEquals(2, handler.placeUnitArchive(version, cardDir.path).size)
+
+        assertEquals(setOf("a.gci", "z.gci"), card().keys)
+        assertEquals(2, handler.twinsAmong(handler.unitMembers(File(cardDir, "a.gci").path)).size)
+    }
+
+    @Test
+    fun `files an earlier placing left half way are removed by the next one, those of another game stay`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("x.gci", "ZELDA_DATA", 2).renameTo(File(cardDir, "x.gci.icebreaker-new"))
+        val foreign = SaveFixtures.gciSave(
+            File(cardDir, "f.gci.icebreaker-new"), gameId = "GFZE", makerCode = "8P", internalFilename = "f_zero.dat", payload = ByteArray(64)
+        )
+
+        assertTrue(handler.placeSingle(gci("a.gci", "ZELDA_DATA", 8, elsewhere), File(cardDir, "a.gci").path))
+
+        assertTrue(!File(cardDir, "x.gci.icebreaker-new").exists())
+        assertTrue(foreign.exists())
+    }
 }

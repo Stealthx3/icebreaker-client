@@ -389,6 +389,12 @@ class SaveSyncApiClient @Inject constructor(
         allUpdates
     }
 
+    private suspend fun waitsForPlayer(gameId: Long, emulatorId: String): Boolean {
+        val game = gameDao.getById(gameId) ?: return false
+        val known = emulatorId.takeIf { it.isNotBlank() && it != "default" } ?: resolveEmulatorForGame(game) ?: return false
+        return savePathResolver.holdsBackSync(game, known)
+    }
+
     suspend fun uploadSave(
         gameId: Long,
         emulatorId: String,
@@ -397,7 +403,8 @@ class SaveSyncApiClient @Inject constructor(
         isHardcore: Boolean = false,
         uploadedCacheId: Long? = null,
         savePath: String? = null
-    ): SaveSyncResult = snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
+    ): SaveSyncResult = SaveSyncResult.NotConfigured.takeIf { waitsForPlayer(gameId, emulatorId) }
+        ?: snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
         ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
 
     suspend fun uploadCacheEntry(
@@ -411,7 +418,9 @@ class SaveSyncApiClient @Inject constructor(
         uploadedCacheId: Long? = null,
         ownerApi: AccountApi? = null,
         approveHardcoreDowngrade: Boolean = false
-    ): SaveSyncResult = snapshotRouter.get().takeIf { ownerApi == null }
+    ): SaveSyncResult = SaveSyncResult.NotConfigured.takeIf {
+        ownerApi == null && (waitsForPlayer(gameId, emulatorId) || com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(cacheFile))
+    } ?: snapshotRouter.get().takeIf { ownerApi == null }
         ?.uploadCached(
             gameId, emulatorId, channelName, cacheFile,
             onTopOfCurrent = overwrite,

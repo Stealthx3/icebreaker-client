@@ -109,6 +109,25 @@ class SaveSyncOrchestrator @Inject constructor(
     suspend fun dropQueuedUploads(gameId: Long) =
         pendingSyncQueueDao.deleteByGameAndType(gameId, SyncType.SAVE_FILE, syncPreferencesRepository.getRommUserId())
 
+    /**
+     * Takes the uploads waiting in the slot of [channelName] off the queue, after the player chose the
+     * server's save. A pinned version is locked and stays in the cache; without its file the row stays.
+     */
+    suspend fun dropSupersededUploads(gameId: Long, channelName: String?) {
+        val slots = com.nendo.argosy.domain.model.SaveSlotClassifier.storedChannelsFor(channelName)
+        pendingSyncQueueDao.getByGameIdForOwner(gameId, syncPreferencesRepository.getRommUserId())
+            .filter { it.syncType == SyncType.SAVE_FILE }
+            .filter { row -> payloadCodec.decodeSaveFile(row.payloadJson)?.let { it.channelName in slots } == true }
+            .forEach { row ->
+                val pinned = row.cacheId
+                if (pinned != null) {
+                    val version = saveCacheDao.getById(pinned)?.takeIf { saveCacheManager.get().isRestorable(it) } ?: return@forEach
+                    saveCacheDao.setLocked(version.id, true)
+                }
+                pendingSyncQueueDao.deleteById(row.id)
+            }
+    }
+
     private suspend fun pinCacheForQueuedUpload(
         gameId: Long,
         emulatorId: String,
@@ -143,6 +162,7 @@ class SaveSyncOrchestrator @Inject constructor(
 
         for (game in downloadedGames) {
             val emulatorId = client.resolveEmulatorForGame(game) ?: continue
+            if (savePathResolver.holdsBackSync(game, emulatorId)) continue
             val activeChannel = activeSaveRepository.getActiveChannel(game.id)
 
             if (!secureSaves) {
@@ -226,7 +246,7 @@ class SaveSyncOrchestrator @Inject constructor(
     ): RefreshOutcome = withContext(Dispatchers.IO) {
         val channel = channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME
         if (isStateChannel(channel)) return@withContext RefreshOutcome.Unchanged
-        if (game.localPath == null) return@withContext RefreshOutcome.Unchanged
+        if (game.localPath == null || savePathResolver.holdsBackSync(game, emulatorId)) return@withContext RefreshOutcome.Unchanged
         if (saveCacheDao.getMostRecent(game.id, syncPreferencesRepository.getRommUserId())?.isHardcore == true) {
             Logger.debug(TAG, "[SaveSync] REFRESH gameId=${game.id} | latest cache is hardcore, skipping on-system derivation")
             return@withContext RefreshOutcome.Unchanged

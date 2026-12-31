@@ -186,10 +186,12 @@ class AccountSwitchArtifactService @Inject constructor(
         }
         val existingRow = priorRow?.takeIf { it.savePath == targetPath }
 
-        if (heldByAnotherAccount(existingRow, toUserId)) {
+        val holder = targetPath?.let { rowsAt(artifact.gameId, it) }.orEmpty().plus(listOfNotNull(existingRow))
+            .firstOrNull { heldByAnotherAccount(it, toUserId) }
+        if (holder != null) {
             Logger.warn(
                 TAG,
-                "Refusing to place over game ${artifact.gameId} at $targetPath: still owned by user ${existingRow?.ownerUserId} with bytes on disk"
+                "Refusing to place over game ${artifact.gameId} at $targetPath: still owned by user ${holder.ownerUserId} with bytes on disk"
             )
             return@withContext PlacementResult.FAILED
         }
@@ -259,13 +261,19 @@ class AccountSwitchArtifactService @Inject constructor(
     }
 
     private suspend fun archive(row: SaveOwnershipEntity, gameId: Long, fromUserId: Long): Long? {
-        val result = saveCacheManager.cacheCurrentSave(
-            gameId = gameId,
-            emulatorId = row.emulatorId,
-            savePath = row.savePath,
-            channelName = row.channelName,
-            needsRemoteSync = true
-        )
+        val cutOff = saveCacheManager.cutOffMarkerOf(row.savePath) != null
+        val result = if (cutOff) {
+            Logger.warn(TAG, "Placing files on the card of game $gameId was cut off; keeping it as a backup only | path=${row.savePath}")
+            saveCacheManager.cacheAsRollback(gameId, row.emulatorId, row.savePath)
+        } else {
+            saveCacheManager.cacheCurrentSave(
+                gameId = gameId,
+                emulatorId = row.emulatorId,
+                savePath = row.savePath,
+                channelName = row.channelName,
+                needsRemoteSync = true
+            )
+        }
         val cacheId = when (result) {
             is SaveCacheManager.CacheResult.Created -> result.cacheId
             is SaveCacheManager.CacheResult.Duplicate -> result.cacheId
@@ -319,10 +327,12 @@ class AccountSwitchArtifactService @Inject constructor(
             Logger.warn(TAG, "No source paths resolved for game ${game.id}; nothing removed | path=${row.savePath}")
             return false
         }
+        val marker = saveCacheManager.cutOffMarkerOf(row.savePath)
         var allOk = true
         for (path in paths) {
             if (!saveSyncRepository.clearSaveAtPath(path)) allOk = false
         }
+        if (allOk && marker != null) fal.delete(marker)
         return allOk
     }
 
@@ -382,11 +392,19 @@ class AccountSwitchArtifactService @Inject constructor(
      * A teardown that aborted restores the row to stable under its original owner without
      * removing the file, so placing over it would destroy exactly what the abort protected.
      */
-    private fun heldByAnotherAccount(row: SaveOwnershipEntity?, toUserId: Long): Boolean {
-        if (row == null) return false
+    private fun heldByAnotherAccount(row: SaveOwnershipEntity, toUserId: Long): Boolean {
         if (row.transitionState != SaveOwnershipEntity.STATE_STABLE) return false
         val owner = row.ownerUserId ?: return false
         return owner != toUserId && java.io.File(row.savePath).exists()
+    }
+
+    private suspend fun rowsAt(gameId: Long, targetPath: String): List<SaveOwnershipEntity> {
+        val target = java.io.File(targetPath)
+        val sameCard = saveOwnershipDao.getByGame(gameId).filter {
+            val held = java.io.File(it.savePath)
+            held == target || target.extension.equals("gci", ignoreCase = true) && held.extension.equals("gci", ignoreCase = true) && held.parent == target.parent
+        }
+        return sameCard + listOfNotNull(saveOwnershipDao.getLatestByPath(targetPath))
     }
 
     private suspend fun markNeedsSync(

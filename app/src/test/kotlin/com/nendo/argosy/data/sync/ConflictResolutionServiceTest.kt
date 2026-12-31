@@ -209,4 +209,15 @@ class ConflictResolutionServiceTest {
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_SERVER) is ConflictResolutionOutcome.Resolved)
         coVerify { pendingConflictDao.dismiss(5L) }
     }
+
+    @Test
+    fun `keep server takes back what waited to upload once the save is in place, and only then`() = runTest {
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Error("no network")
+        service.resolve(conflict, ConflictResolution.KEEP_SERVER)
+        coVerify(exactly = 0) { saveSyncRepository.settleChosenServer(any(), any()) }
+
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        service.resolve(conflict, ConflictResolution.KEEP_SERVER)
+        coVerify(exactly = 1) { saveSyncRepository.settleChosenServer(conflict.gameId, conflict.slot) }
+    }
 }

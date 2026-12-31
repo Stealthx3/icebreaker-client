@@ -78,10 +78,11 @@ class GciSaveHandler @Inject constructor(
         fal.mkdirs(cardDir)
         val existing = gameFilesIn(cardDir, code)
         val incomingTwins = incoming.values.groupBy(::identityOf).any { (identity, files) -> identity != null && differ(files) }
-        if (twinsAmong(existing).isNotEmpty() || incomingTwins) {
+        if (twinsAmong(existing).isNotEmpty() || incomingTwins && existing.isNotEmpty()) {
             Logger.warn(TAG, "Two GameCube files hold the same save; the card is left alone | card=$cardDir")
             return false
         }
+        removeLeftovers(cardDir, code)
         val staged = incoming.mapKeys { (name, _) -> "$cardDir/$name" }.mapValues { (target, source) -> source to target + STAGED }
         val ready = staged.all { (_, pair) -> fal.prepareSaveAccess(pair.second) && fal.copyFile(pair.first.absolutePath, pair.second) }
         if (!ready) {
@@ -92,6 +93,10 @@ class GciSaveHandler @Inject constructor(
         val names = incoming.keys.map { it.lowercase() }.toSet()
         return swapIn(cardDir, code, staged.mapValues { it.value.second }, existing.filter { File(it).name.lowercase() !in names })
     }
+
+    private fun removeLeftovers(cardDir: String, code: String) = fal.listFiles(cardDir).orEmpty()
+        .filter { it.isFile && it.name.endsWith(STAGED) && identityOf(fal.getTransformedFile(it.path))?.second == code }
+        .forEach { fal.delete(it.path) }
 
     private fun swapIn(cardDir: String, code: String, staged: Map<String, String>, superseded: List<String>): Boolean {
         val placing = "$cardDir/$PLACING$code"
@@ -121,9 +126,11 @@ class GciSaveHandler @Inject constructor(
     }
 
     /**
-     * Whether placing files on this game's card was cut off, which can leave new files beside old ones.
+     * The marker a cut off placing left on this game's card, which can hold new files beside old ones.
      */
-    fun wasPlacingCutOff(anyMemberPath: String): Boolean = placingMarkerOf(anyMemberPath)?.let(fal::exists) == true
+    fun cutOffMarkerOf(anyMemberPath: String): String? = placingMarkerOf(anyMemberPath)?.takeIf(fal::exists)
+
+    fun wasPlacingCutOff(anyMemberPath: String): Boolean = cutOffMarkerOf(anyMemberPath) != null
 
     fun forgetCutOff(anyMemberPath: String) {
         placingMarkerOf(anyMemberPath)?.let(fal::delete)
@@ -459,6 +466,7 @@ class GciSaveHandler @Inject constructor(
         val staged = targetPath + STAGED
 
         val code = gciInfo.gameId.uppercase()
+        removeLeftovers(cardDir, code)
         if (fal.copyFile(tempGciFile.absolutePath, staged) && swapIn(cardDir, code, mapOf(targetPath to staged), copies - targetPath)) {
             Logger.debug(TAG, "Extracted single GCI | $targetPath")
             targetPath

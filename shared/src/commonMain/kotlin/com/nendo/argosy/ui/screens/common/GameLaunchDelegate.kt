@@ -539,6 +539,7 @@ class GameLaunchDelegate @Inject constructor(
                                     onLaunchFailed()
                                     return@launch
                                 }
+                                if (unsentActive == null) saveSyncRepository.settleChosenServer(gameId, info.channelName)
                                 val rommId = game.rommId
                                 if (offeredId != null && rommId != null) {
                                     saveSyncRepository.makeChosenNewest(

@@ -91,7 +91,7 @@ class RestoreCachedSaveUseCase @Inject constructor(
             return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
         }
 
-        if (saveSyncRepository.holdsTwinnedCard(gameId)) {
+        if (saveSyncRepository.holdsTwinnedCard(gameId) || saveCacheManager.belongsBesideCard(restoredCacheId, game, emulatorId, targetPath)) {
             val folder = saveCacheManager.writeBesideCard(restoredCacheId, targetPath, game.title)
                 ?: return Result.Error(RestoreCachedSaveFailureReason.RestoreFailed)
             return Result.Error(RestoreCachedSaveFailureReason.TwoFilesOnCard(folder))

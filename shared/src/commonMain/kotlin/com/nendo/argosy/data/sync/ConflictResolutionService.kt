@@ -78,6 +78,7 @@ class ConflictResolutionService @Inject constructor(
                     )
                 }
                 Logger.info(TAG, "[Resolve] KEEP_SERVER gameId=${conflict.gameId} channel=${conflict.slot} emulator=$emulatorId -> $result")
+                if (result is SaveSyncResult.Success) saveSyncRepository.settleChosenServer(conflict.gameId, conflict.slot)
                 settle(conflict, result)
             }
         }

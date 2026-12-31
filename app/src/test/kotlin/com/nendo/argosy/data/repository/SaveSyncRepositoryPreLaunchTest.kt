@@ -861,4 +861,34 @@ class SaveSyncRepositoryPreLaunchTest {
         coVerify(exactly = 0) { orchestrator.queueUpload(any(), any(), any(), any()) }
         coVerify(exactly = 0) { conflictResolver.analyzeChannel(any(), any(), any()) }
     }
+
+    private suspend fun answersServerInSync(download: SaveSyncResult): ForceSyncResult {
+        repo.asksBeforeReplacing = true
+        val question = SaveSyncOrchestrator.OpenSaveQuestion("Game", rommId, "/saves/save.srm", asksAtLaunch = false)
+        val info = com.nendo.argosy.data.sync.ConflictInfo(
+            gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 60L
+        )
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns question
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
+        coEvery { conflictResolver.describeQuestion(gameId, "autosave", question) } returns info
+        coEvery { syncQueueManager.awaitResolution(gameId) } returns com.nendo.argosy.data.sync.ConflictResolution.KEEP_SERVER
+        coEvery { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) } returns download
+        return repo.forceSyncChannel(gameId, emulatorId, "autosave")
+    }
+
+    @Test
+    fun `the server's save chosen in Sync takes back what waited to upload`() = runTest {
+        assertEquals(ForceSyncResult.Downloaded("autosave"), answersServerInSync(SaveSyncResult.Success()))
+
+        coVerify(exactly = 1) { orchestrator.dropSupersededUploads(gameId, "autosave") }
+        coVerify(exactly = 1) { saveCacheDao.lockInsteadOfUploading(gameId, any(), "autosave") }
+    }
+
+    @Test
+    fun `a server save that did not arrive leaves the waiting uploads alone`() = runTest {
+        answersServerInSync(SaveSyncResult.Error("no network"))
+
+        coVerify(exactly = 0) { orchestrator.dropSupersededUploads(any(), any()) }
+        coVerify(exactly = 0) { saveCacheDao.lockInsteadOfUploading(any(), any(), any()) }
+    }
 }

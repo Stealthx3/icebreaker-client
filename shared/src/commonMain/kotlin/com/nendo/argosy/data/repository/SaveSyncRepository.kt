@@ -730,6 +730,16 @@ class SaveSyncRepository @Inject constructor(
     }
 
     /**
+     * Takes back what waited to upload in this slot, after the player chose the server's save and it
+     * is in place. The versions stay in the cache, locked.
+     */
+    suspend fun settleChosenServer(gameId: Long, channelName: String?) {
+        if (!asksBeforeReplacing) return
+        orchestrator.dropSupersededUploads(gameId, channelName)
+        stopUploadingOlderVersions(gameId, channelName)
+    }
+
+    /**
      * [choice] offering RomM's newest save instead, when another device made it, it is not the one
      * [choice] offers and the player has not passed it over. Before the first answer only a question
      * about unsent changes ([SyncProgress.LocalModified.offersNewest]) changes; after the player kept
@@ -942,6 +952,10 @@ class SaveSyncRepository @Inject constructor(
         SaveSyncResult.NotConfigured -> ForceSyncResult.Error("Save sync not configured")
     }
 
+    private suspend fun downloadChosen(info: ConflictInfo, emulatorId: String): ForceSyncResult =
+        downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+            .also { if (it is ForceSyncResult.Downloaded) settleChosenServer(info.gameId, info.channelName) }
+
     private suspend fun askAndApply(
         first: ConflictInfo,
         question: SaveSyncOrchestrator.OpenSaveQuestion,
@@ -952,7 +966,7 @@ class SaveSyncRepository @Inject constructor(
             syncQueueManager.addConflict(info)
             when (syncQueueManager.awaitResolution(info.gameId)) {
                 ConflictResolution.SKIP -> return ForceSyncResult.SkippedByUser
-                ConflictResolution.KEEP_SERVER -> return downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+                ConflictResolution.KEEP_SERVER -> return downloadChosen(info, emulatorId)
                 ConflictResolution.KEEP_LOCAL -> Unit
             }
             val kept = uploadKeptLocal(
@@ -983,7 +997,7 @@ class SaveSyncRepository @Inject constructor(
         return when (syncQueueManager.awaitResolution(info.gameId)) {
             ConflictResolution.KEEP_LOCAL -> uploadAndMap(info.gameId, emulatorId, info.channelName, forceOverwrite = true)
                 .also { if (it is ForceSyncResult.Uploaded) stopUploadingOlderVersions(info.gameId, info.channelName) }
-            ConflictResolution.KEEP_SERVER -> downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+            ConflictResolution.KEEP_SERVER -> downloadChosen(info, emulatorId)
             ConflictResolution.SKIP -> ForceSyncResult.SkippedByUser
         }
     }

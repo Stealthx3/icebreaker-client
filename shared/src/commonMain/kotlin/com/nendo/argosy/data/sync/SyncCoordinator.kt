@@ -999,6 +999,7 @@ class SyncCoordinator @Inject constructor(
                 )
                 if (downloadResult is SaveSyncResult.Success) {
                     saveCacheDao.markSynced(cache.id, Instant.now())
+                    saveSyncRepository.get().settleChosenServer(cache.gameId, null)
                     activeSaveRepository.setActiveSaveApplied(cache.gameId, false)
                     Logger.debug(TAG, "processDirtySaveCaches: Downloaded server save for gameId=${cache.gameId}")
                 } else {

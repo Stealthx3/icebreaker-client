@@ -952,4 +952,29 @@ class SaveCacheManagerCachingTest {
 
         assertTrue(kept.captured.cachePath.endsWith("renamed.gci"))
     }
+
+    @Test
+    fun `a kept version with two files for one save belongs beside a card only while the card holds the game`() = runTest {
+        val card = File(tempDir, "beside").apply { mkdirs() }
+        val staging = File(tempDir, "staging2").apply { mkdirs() }
+        val pair = version(9L, "1/pair/card.zip", "x")
+        val single = version(10L, "1/single/card.zip", "y")
+        fun pack(path: String, vararg files: File) =
+            java.util.zip.ZipOutputStream(keptFile(path, "").outputStream()).use { zip ->
+                files.forEach { zip.putNextEntry(java.util.zip.ZipEntry(it.name)); zip.write(it.readBytes()); zip.closeEntry() }
+            }
+        val one = gci(staging, "a.gci", "GZLE", "gczelda", 1)
+        pack(pair.cachePath, one, gci(staging, "b.gci", "GZLE", "gczelda", 2))
+        pack(single.cachePath, one)
+        coEvery { saveCacheDao.getById(9L) } returns pair
+        coEvery { saveCacheDao.getById(10L) } returns single
+        val game = mockk<com.nendo.argosy.data.local.entity.GameEntity>(relaxed = true)
+        val target = File(card, "a.gci").path
+        coEvery { savePathResolver.gciFilesOf(any(), any()) } returns emptyList()
+        assertFalse(manager.belongsBesideCard(9L, game, "dolphin", target))
+
+        coEvery { savePathResolver.gciFilesOf(any(), any()) } returns listOf(File(card, "c.gci").path)
+        assertTrue(manager.belongsBesideCard(9L, game, "dolphin", target))
+        assertFalse(manager.belongsBesideCard(10L, game, "dolphin", target))
+    }
 }

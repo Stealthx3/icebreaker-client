@@ -635,6 +635,17 @@ class SaveCacheManager @Inject constructor(
         return cacheAsRollback(game.id, emulatorId, other) !is CacheResult.Failed
     }
 
+    fun cutOffMarkerOf(savePath: String): String? = gciSaveHandler.cutOffMarkerOf(savePath)
+
+    /**
+     * Whether version [cacheId] holds two files for one save while the card already holds files of [game].
+     */
+    suspend fun belongsBesideCard(cacheId: Long, game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): Boolean {
+        val version = saveCacheDao.getById(cacheId) ?: return false
+        if (!savePath.endsWith(".gci", ignoreCase = true) || !com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(getCacheFile(version))) return false
+        return fal.exists(savePath) || otherCardFile(game, emulatorId, savePath) != null
+    }
+
     /**
      * A file of the game on the GameCube card of [savePath], when [savePath] itself does not exist.
      */

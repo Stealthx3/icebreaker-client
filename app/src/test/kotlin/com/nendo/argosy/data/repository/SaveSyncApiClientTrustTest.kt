@@ -24,10 +24,13 @@ class SaveSyncApiClientTrustTest {
     private val saveSyncDao = mockk<SaveSyncDao>(relaxed = true)
     private val gameDao = mockk<GameDao>(relaxed = true)
     private val emulatorResolver = mockk<com.nendo.argosy.data.emulator.EmulatorResolver>(relaxed = true)
+    private val savePathResolver = mockk<com.nendo.argosy.data.sync.SavePathResolver>(relaxed = true)
+    private val uploader = mockk<SaveUploader>(relaxed = true)
+    private val snapshots = mockk<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>(relaxed = true)
     private val client = SaveSyncApiClient(
-        saveSyncDao, mockk(relaxed = true), emulatorResolver, mockk(relaxed = true), gameDao, mockk(relaxed = true),
+        saveSyncDao, mockk(relaxed = true), emulatorResolver, mockk(relaxed = true), gameDao, savePathResolver,
         mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), { mockk() }, { mockk() }, mockk(relaxed = true), { mockk() }
+        mockk(relaxed = true), { uploader }, { mockk() }, mockk(relaxed = true), { snapshots }
     ).also {
         it.setApi(api)
         it.setDeviceId("this")
@@ -81,5 +84,23 @@ class SaveSyncApiClientTrustTest {
         org.junit.Assert.assertTrue(client.clearSavesBeforeRestore(file.absolutePath, "ngc", null, null))
 
         org.junit.Assert.assertTrue(file.delete())
+    }
+
+    @Test
+    fun `a card that waits for the player goes to a snapshot server no more than to another one`() = runTest {
+        coEvery { gameDao.getById(1L) } returns mockk(relaxed = true)
+        coEvery { snapshots.upload(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        coEvery { snapshots.uploadCached(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        val kept = java.io.File("/cache/card.zip")
+        coEvery { savePathResolver.holdsBackSync(any(), "dolphin") } returns true
+
+        assertEquals(SaveSyncResult.NotConfigured, client.uploadSave(1L, "dolphin", "autosave"))
+        assertEquals(SaveSyncResult.NotConfigured, client.uploadCacheEntry(1L, 100L, "dolphin", "autosave", kept, null))
+        coVerify(exactly = 0) { snapshots.upload(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { snapshots.uploadCached(any(), any(), any(), any(), any(), any(), any()) }
+
+        coEvery { savePathResolver.holdsBackSync(any(), "dolphin") } returns false
+        assertTrue(client.uploadSave(1L, "dolphin", "autosave") is SaveSyncResult.Success)
+        assertTrue(client.uploadCacheEntry(1L, 100L, "dolphin", "autosave", kept, null) is SaveSyncResult.Success)
     }
 }
