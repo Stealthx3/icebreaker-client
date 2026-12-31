@@ -6,18 +6,18 @@
 
 ## What could happen, and to whom
 
-- **You started another game while one was still running.** IceBreaker synced the first game's save before its emulator had finished writing it. If the emulator was installed as a Flatpak, it could also keep running unseen, and what you played after that was not synced.
+- **You started another game while one was still running.** IceBreaker synced the first game's save before its emulator had finished writing it. If the emulator was a Flatpak, or started through a script, it could also keep running unseen, and what you played after that was not synced. Quitting IceBreaker in Game Mode while a game ran had the same effect.
 - **You pressed Sync on a game page while IceBreaker still had a question open about two saves.** It could upload the older one and stop asking.
 - **You updated from 1.0.1 and had saves still waiting to upload.** An old one could be uploaded over the save you had just chosen to keep, or a good copy could be removed because a damaged one looked the same.
-- **You play GameCube games with Dolphin's GCI folder.** If a game had two files for the same save, putting a save in place could delete one of them for good.
+- **You play GameCube games with Dolphin's GCI folder.** If a game had two files for the same save, putting a save in place or restoring one could delete a file for good.
 
 ## What changed
 
-- **Starting another game now closes the first one properly.** IceBreaker asks the emulator to close, waits until it has, syncs its save, and only then starts the next game. If the emulator does not close, the new game does not start and IceBreaker tells you.
-- **Sync leads you to the open question** instead of choosing for you.
-- **After you keep the save on this computer, older ones no longer upload over it.** They stay on this computer.
-- **A copy only counts as a duplicate if it can still be restored.**
-- **GameCube files are copied before any is removed.** If the copy fails, nothing changes and IceBreaker tells you.
+- **Starting another game now closes the first one properly.** IceBreaker asks the emulator to close, waits until it has, syncs its save, and only then starts the next game. If it does not close, for example because it asks you something first, the new game does not start and IceBreaker asks you to close the first one.
+- **Sync no longer chooses for you.** If there are two saves to choose between, it offers to start the game, where you choose, or asks you right there.
+- **After you keep the save on this computer, older ones still waiting to upload no longer replace it.** They stay on this computer as locked versions, which are not cleaned up.
+- **A good copy is only removed as a duplicate if the other one is checked and can be restored.**
+- **GameCube files are copied before any is removed or replaced by a different set.** If the copy fails, your files stay as they are and IceBreaker tells you. If IceBreaker is interrupted while putting a GameCube save in place, it finishes the job the next time it starts, so start IceBreaker before you open Dolphin yourself.
 
 ## If a save looks wrong
 
