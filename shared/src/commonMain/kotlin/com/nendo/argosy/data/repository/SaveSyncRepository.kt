@@ -878,8 +878,18 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ForceSyncResult = withContext(Dispatchers.IO) {
-        if (orchestrator.hasQuestionAtLaunch(gameId, emulatorId, channelName)) {
-            return@withContext ForceSyncResult.OpenQuestion
+        val question = orchestrator.openQuestion(gameId, emulatorId, channelName)
+        val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)
+        if (question != null && analysis != SyncAnalysis.NoConnection) {
+            if (question.asksAtLaunch) return@withContext ForceSyncResult.OpenQuestion
+            val described = try {
+                conflictResolver.describeQuestion(gameId, channelName, question)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@withContext ForceSyncResult.Error("Not connected to RomM")
+            }
+            described?.let { return@withContext resolveConflictAndApply(it, emulatorId) }
         }
         when (analysis) {
             SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")

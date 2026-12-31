@@ -536,15 +536,25 @@ class SaveSyncOrchestrator @Inject constructor(
     }
 
     /**
-     * Whether starting this game asks the player to choose between two saves.
+     * The question about two saves that is open for this game, or null. [asksAtLaunch] is false where
+     * starting the game leaves the save alone: a variant, a hardcore save, another emulator's save.
      */
-    suspend fun hasQuestionAtLaunch(gameId: Long, emulatorId: String, channelName: String?): Boolean {
-        if (asksAboutMovedSave(gameId, emulatorId, channelName)) return true
-        if (!asksBeforeReplacing) return false
-        val game = gameDao.getById(gameId) ?: return false
+    data class OpenSaveQuestion(val gameTitle: String, val savePath: String, val asksAtLaunch: Boolean)
+
+    suspend fun openQuestion(gameId: Long, emulatorId: String, channelName: String?): OpenSaveQuestion? {
+        if (!asksBeforeReplacing) return null
+        val game = gameDao.getById(gameId) ?: return null
         val owner = syncPreferencesRepository.getRommUserId()
-        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner)
-        return hasOpenChoice(row) && lookupSystemSave(game, emulatorId) is SaveLookup.Found
+        val row = saveSyncDao.getByGameEmulatorAndChannel(game.id, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), owner) ?: return null
+        val found = (lookupSystemSave(game, emulatorId) as? SaveLookup.Found)?.path ?: return null
+        val asked = movedSaveToAskAbout(row, found, owner)
+            ?: (row.localSavePath?.takeIf { File(it).exists() } ?: found).takeIf { hasOpenChoice(row) }
+            ?: return null
+        val active = activeSaveRepository.getActiveRow(game.id)
+        val leavesSaveAlone = game.localPath == null || active?.isHardcore == true || active != null && active.emulatorId != emulatorId ||
+            saveCacheDao.getMostRecent(game.id, owner)?.isHardcore == true ||
+            game.activeVariantFileId != null || game.lastPlayedFileId != null
+        return OpenSaveQuestion(game.title, asked, asksAtLaunch = !leavesSaveAlone)
     }
 
     private suspend fun openChoicePath(row: SaveSyncEntity?, savePath: String, ownerUserId: Long?): String? {

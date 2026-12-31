@@ -721,14 +721,14 @@ class SaveSyncRepositoryPreLaunchTest {
 
     @Test
     fun `Sync neither uploads nor downloads while two saves on this computer wait for a choice`() = runTest {
-        coEvery { orchestrator.hasQuestionAtLaunch(gameId, emulatorId, "autosave") } returns true
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = true)
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
 
         assertEquals(ForceSyncResult.OpenQuestion, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
 
         verify(exactly = 0) { syncQueueManager.addConflict(any()) }
         coVerify(exactly = 0) { saveCacheDao.deleteById(any()) }
 
-        coVerify(exactly = 0) { conflictResolver.analyzeChannel(any(), any(), any()) }
         coVerify(exactly = 0) { apiClient.downloadSave(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any()) }
     }
@@ -739,7 +739,7 @@ class SaveSyncRepositoryPreLaunchTest {
             gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
         )
         val answer = kotlinx.coroutines.CompletableDeferred<com.nendo.argosy.data.sync.ConflictResolution>()
-        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
+        coEvery { orchestrator.openQuestion(any(), any(), any()) } returns null
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.Conflict(info)
         coEvery { syncQueueManager.awaitResolution(gameId) } coAnswers { answer.await() }
 
@@ -759,8 +759,40 @@ class SaveSyncRepositoryPreLaunchTest {
     }
 
     @Test
+    fun `Sync asks here when starting the game would not ask`() = runTest {
+        val question = SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = false)
+        val info = com.nendo.argosy.data.sync.ConflictInfo(
+            gameId, "Game", "autosave", java.time.Instant.EPOCH, java.time.Instant.EPOCH, isHashConflict = true, serverSaveId = 70L
+        )
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns question
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
+        coEvery { conflictResolver.describeQuestion(gameId, "autosave", question) } returns info
+        coEvery { syncQueueManager.awaitResolution(gameId) } returns com.nendo.argosy.data.sync.ConflictResolution.SKIP
+
+        assertEquals(ForceSyncResult.SkippedByUser, repo.forceSyncChannel(gameId, emulatorId, "autosave"))
+
+        verify(exactly = 1) { syncQueueManager.addConflict(info) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an open question without RomM transfers nothing and leads nowhere`() = runTest {
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = true)
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.NoConnection
+        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+
+        coEvery { orchestrator.openQuestion(gameId, emulatorId, "autosave") } returns SaveSyncOrchestrator.OpenSaveQuestion("Game", "/saves/save.srm", asksAtLaunch = false)
+        coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.LocalNewer("/saves/save.srm", "autosave")
+        coEvery { conflictResolver.describeQuestion(any(), any(), any()) } throws java.io.IOException("gone")
+        assertTrue(repo.forceSyncChannel(gameId, emulatorId, "autosave") is ForceSyncResult.Error)
+
+        verify(exactly = 0) { syncQueueManager.addConflict(any()) }
+        coVerify(exactly = 0) { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `Sync goes on when there is nothing to ask`() = runTest {
-        coEvery { orchestrator.hasQuestionAtLaunch(any(), any(), any()) } returns false
+        coEvery { orchestrator.openQuestion(any(), any(), any()) } returns null
         coEvery { conflictResolver.analyzeChannel(gameId, emulatorId, "autosave") } returns SyncAnalysis.InSync
 
         assertEquals(ForceSyncResult.AlreadyInSync, repo.forceSyncChannel(gameId, emulatorId, "autosave"))

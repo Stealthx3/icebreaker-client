@@ -666,7 +666,7 @@ class SaveSyncOrchestratorTest {
         )
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(1L, "retroarch", "autosave", any()) } returns open
 
-        assertTrue(orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+        assertEquals(used, orchestrator.openQuestion(1L, "retroarch", null)?.savePath)
 
     }
 
@@ -676,7 +676,7 @@ class SaveSyncOrchestratorTest {
         coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
             makeSyncEntity(id = 1L).copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT)
 
-        assertEquals(false, orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+        assertEquals(null, orchestrator.openQuestion(1L, "retroarch", null))
 
         coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
     }
@@ -687,6 +687,6 @@ class SaveSyncOrchestratorTest {
         theGameUses(used)
         syncRemembers(used, "placed")
 
-        assertEquals(false, orchestrator.hasQuestionAtLaunch(1L, "retroarch", null))
+        assertEquals(null, orchestrator.openQuestion(1L, "retroarch", null))
     }
 }

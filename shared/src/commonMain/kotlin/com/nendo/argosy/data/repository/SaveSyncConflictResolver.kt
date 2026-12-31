@@ -328,6 +328,27 @@ class SaveSyncConflictResolver @Inject constructor(
         }
     }
 
+    /**
+     * [question] as the conflict to show for it, or null when RomM holds no save the player could
+     * choose instead.
+     */
+    suspend fun describeQuestion(gameId: Long, channelName: String?, question: SaveSyncOrchestrator.OpenSaveQuestion): ConflictInfo? =
+        withContext(Dispatchers.IO) {
+            val rommId = gameDao.getById(gameId)?.rommId ?: return@withContext null
+            val saves = apiClient.get().checkSavesForGame(gameId, rommId).filterNot { SaveSyncApiClient.isStateShapedSave(it) }
+            val newest = SaveSyncApiClient.selectLatestServerSave(saves, channelName, romBaseName = null, preferGciZipBundle = false)
+                ?: return@withContext null
+            ConflictInfo(
+                gameId = gameId,
+                gameName = question.gameTitle,
+                channelName = channelName,
+                localTimestamp = Instant.ofEpochMilli(File(question.savePath).lastModified()),
+                serverTimestamp = SaveSyncApiClient.parseTimestamp(newest.updatedAt),
+                isHashConflict = true,
+                serverSaveId = newest.id
+            )
+        }
+
     companion object {
         private const val TAG = "SaveSyncConflictResolver"
     }
