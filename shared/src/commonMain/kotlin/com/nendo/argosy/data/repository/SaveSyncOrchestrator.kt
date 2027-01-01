@@ -807,6 +807,16 @@ class SaveSyncOrchestrator @Inject constructor(
         return game
     }
 
+    private fun onePerGame(pending: List<Pair<SaveSyncEntity, GameEntity>>): List<Pair<SaveSyncEntity, GameEntity>> =
+        pending.groupBy { (entity, _) -> entity.gameId }.values.map { saves ->
+            saves.maxWith(
+                compareBy(
+                    { (entity, game) -> SaveSyncApiClient.isLatestBucket(entity.channelName, game.localPath?.let { File(it).nameWithoutExtension }) },
+                    { (entity, _) -> entity.serverUpdatedAt ?: Instant.EPOCH }
+                )
+            )
+        }
+
     suspend fun downloadPendingServerSaves(): Int = withContext(Dispatchers.IO) {
         if (accountSwitchMarkerStore.isSwitching()) {
             Logger.info(TAG, "[SaveSync] DOWNLOAD | account switch in progress, not writing save files")
@@ -818,7 +828,7 @@ class SaveSyncOrchestrator @Inject constructor(
             return@withContext 0
         }
 
-        val actionable = pendingDownloads.mapNotNull { entity -> placeableGame(entity, ownerUserId)?.let { entity to it } }
+        val actionable = onePerGame(pendingDownloads.mapNotNull { entity -> placeableGame(entity, ownerUserId)?.let { entity to it } })
         if (actionable.isEmpty()) {
             return@withContext 0
         }

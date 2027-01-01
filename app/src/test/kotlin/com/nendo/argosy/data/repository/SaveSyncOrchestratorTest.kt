@@ -25,6 +25,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -229,10 +230,36 @@ class SaveSyncOrchestratorTest {
 
     // --- downloadPendingServerSaves ---
 
+    private suspend fun slotsFetchedFor(vararg pending: SaveSyncEntity): List<String?> {
+        val fetched = mutableListOf<String?>()
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns pending.toList()
+        coEvery { mockApiClient.downloadSave(any(), any(), captureNullable(fetched), any(), any()) } returns SaveSyncResult.Success()
+        orchestrator.downloadPendingServerSaves()
+        return fetched
+    }
+
+    @Test
+    fun `a game nobody chose a slot for gets its default save, in whatever order the slots come`() = runTest {
+        val second = makeSyncEntity(id = 1L, gameId = 1L, channelName = "Second").copy(serverUpdatedAt = Instant.parse("2027-01-01T12:00:00Z"))
+        val default = makeSyncEntity(id = 2L, gameId = 1L, channelName = "autosave").copy(serverUpdatedAt = Instant.parse("2027-01-01T11:00:00Z"))
+
+        assertEquals(listOf("autosave"), slotsFetchedFor(second, default))
+        assertEquals(listOf("autosave"), slotsFetchedFor(default, second))
+    }
+
+    @Test
+    fun `a game with saves only in other slots gets the newest of them`() = runTest {
+        val older = makeSyncEntity(id = 1L, gameId = 1L, channelName = "Second").copy(serverUpdatedAt = Instant.parse("2027-01-01T11:00:00Z"))
+        val newer = makeSyncEntity(id = 2L, gameId = 1L, channelName = "Third").copy(serverUpdatedAt = Instant.parse("2027-01-01T12:00:00Z"))
+
+        assertEquals(listOf("Third"), slotsFetchedFor(older, newer))
+        assertEquals(listOf("Third"), slotsFetchedFor(newer, older))
+    }
+
     @Test
     fun `downloadPendingServerSaves downloads all pending entities`() = runTest {
         val entity1 = makeSyncEntity(id = 1L, gameId = 1L)
-        val entity2 = makeSyncEntity(id = 2L, gameId = 1L, channelName = "slot1")
+        val entity2 = makeSyncEntity(id = 2L, gameId = 2L, channelName = "slot1")
         coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(entity1, entity2)
         coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
 
