@@ -2311,11 +2311,20 @@ Replayed on RomM 5.1. B: the state was made with the released 1.0.1 (good save i
   - *Registry:* dropping a default version in play clears the slot registry, so that a slot used before does not take over.
   - *New Game* (built-in emulator only, so not on the desktop) turned a slot known only from RomM into the default one. It keeps the slot now, also on the page.
   - *Crash after a few seconds, on 1.0.2 in the lab:* RetroArch was ended with SIGSEGV two seconds after its start. Without a new save nothing was filed and the disk kept the placed one. With a new save it was filed and uploaded (to the default slot, the known fault), and the next start left it in place.
+- **Every other place that deletes a game's files (2027-01-01, asked for by the coordinator).**
+  - *Remove Local Files* deleted a game that is a folder with a save in it that no version holds, also while the game ran. It goes through the same steps as Delete Download now (`DeleteGameUseCase.removeLocalFiles`), deletes the same files as before and no versions. What stays is named at the end; one failure does not stop the rest.
+  - *Hard Reset, Factory Reset* did the same, and the second question did not count such a save. `SavesAtStake.AllWithGameFiles` keeps it as a version first, so that it is counted. One that cannot be copied is named, and the reset can go on after yes.
+  - *Moving the library or a platform's folder* deleted a folder of the same name at the new place. It is renamed to `<name>.kept-<n>` and named in the closing message. A game that runs, or whose save is not filed, stays. The old folder is deleted only after the whole copy and the new paths are in place, as before; a copy that breaks off leaves both places as they were.
+  - *Delete no save in a game's folder:* Reset Library, sign-out and account removal (records and versions only), games RomM no longer has (only without files), failed downloads (their own partial files), the file picker (files RomM lists), Combine Content (a folder with anything else in it stays), platform removal (no way in; files only).
 - **Checks after the third reading:** 303 desktop and 5,775 app tests, 0 failures. On the code before, 14 of the new tests fail.
+- **Checks after the other deletions:** 311 desktop and 5,778 app tests, 0 failures. The new tests call functions the code before does not have, so they were not run against it.
 - **Checks after the second reading:** 288 desktop and 5,775 app tests, 0 failures. With the old rules the new tests fail.
 - **For 1.0.4:**
   - The empty default slot holds its place (`ServerSaveGate.holdFor`).
-  - "Remove Local Files": keep a save that lies in a game's own folder first, and skip a game that runs, as Delete Download does. Save states in that folder that were made outside IceBreaker, for both.
+  - A game RomM no longer has, or lists under a new number, loses its entry when it is not downloaded (`RomMLibrarySyncService`), and with it the way to its kept and waiting versions. Carry the versions over to the new number.
+  - Without a known emulator `keepSaveIn` does not check the folder. Refusing for files that are not the game's own would need a record of every unpacked file, which does not exist; it would block ordinary games.
+  - Save states in a game's own folder that were made outside IceBreaker are deleted with the folder.
+  - A download into a folder that still exists overwrites files of the same name. The save there is looked up by the game's path, which a game that is not downloaded does not have, so `keepSaveIn` does not find it.
   - Tell the player when a session is dropped after three failed attempts, and don't let the start of another game overwrite a waiting session's record.
   - Keep saves through the larger deletions and attach them again when the game is back, or offer to save them to a folder first if that is simpler.
   - The clean-up of old states spares those never uploaded, with a limit that still holds.

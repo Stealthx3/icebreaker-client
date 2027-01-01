@@ -1158,4 +1158,5 @@
         <item quantity="one">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob dieser %d Spielstand oder Savestate auch dort ist. Er wird endgültig gelöscht.</item>
         <item quantity="other">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob diese %d Spielstände und Savestates auch dort sind. Sie werden endgültig gelöscht.</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">Diese Spielstände ließen sich nicht kopieren und gehen verloren: %1$s</string>
 </resources>

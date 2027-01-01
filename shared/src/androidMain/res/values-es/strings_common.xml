@@ -1202,4 +1202,5 @@
         <item quantity="many">No se puede contactar con RomM o no puede confirmar sus copias, así que IceBreaker no sabe si estas %d partidas y estados guardados también están allí. Se eliminarán para siempre.</item>
         <item quantity="other">No se puede contactar con RomM o no puede confirmar sus copias, así que IceBreaker no sabe si estas %d partidas y estados guardados también están allí. Se eliminarán para siempre.</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">Estas partidas no se pudieron copiar y se perderán: %1$s</string>
 </resources>

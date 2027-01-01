@@ -1090,4 +1090,5 @@
     <plurals name="ui_save_loss_unknown">
         <item quantity="other">无法连接RomM，或RomM无法确认其副本，因此IceBreaker无法判断这%d个存档和即时存档是否也在那里。它们将被永久删除。</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">这些存档无法复制，将会丢失：%1$s</string>
 </resources>

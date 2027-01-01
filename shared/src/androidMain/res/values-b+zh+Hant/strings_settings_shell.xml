@@ -525,6 +525,8 @@
     <plurals name="settings_shell_vm_files_removed_subtitle">
         <item quantity="other">已從%2$s移除%1$d個檔案</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">部分遊戲未移除</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s：仍在執行，或者存檔尚未歸入存檔位或無法複製。已移除遊戲：%2$d。</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS已複製</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="other">已複製%1$d個檔案</item>

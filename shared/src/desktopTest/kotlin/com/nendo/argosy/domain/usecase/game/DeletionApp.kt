@@ -2,6 +2,7 @@ package com.nendo.argosy.domain.usecase.game
 
 import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.data.emulator.SessionHold
+import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.PendingSyncQueueEntity
 import com.nendo.argosy.data.local.entity.SaveCacheEntity
 import com.nendo.argosy.data.local.entity.SyncPriority
@@ -36,6 +37,7 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
     var platformFolder = File("/nowhere")
     var hold: SessionHold? = null
     var pathCleared: suspend () -> Unit = {}
+    var beforeRemoval: (GameEntity) -> Unit = {}
 
     fun parts(): Assembly = Assembly(
         server.client, bench.db, bench.db.stateCacheDao(), codec,
@@ -43,6 +45,14 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
         mockk<OpenSessionGuard> { coEvery { holdOn(any()) } answers { hold } },
         mockk<GameRepository>(relaxed = true) {
             coEvery { getDownloadDirForPlatformId(any()) } answers { platformFolder }
+            coEvery { downloadedGames(any()) } coAnswers { games.getDownloadedByPlatform(firstArg()) }
+            coEvery { deleteLocalFile(any()) } coAnswers {
+                val game = firstArg<GameEntity>()
+                beforeRemoval(game)
+                File(checkNotNull(game.localPath)).deleteRecursively()
+                games.clearLocalPath(game.id)
+                true
+            }
             coEvery { clearLocalPath(any()) } coAnswers {
                 games.clearLocalPath(firstArg())
                 pathCleared()
@@ -50,7 +60,7 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
         },
         mockk<SaveOwnershipTracker>(relaxed = true) { coEvery { claim(any(), any()) } returns SaveClaim.Mine },
         mockk<SavePathResolver>(relaxed = true) {
-            coEvery { holdsTwinnedCard(any<com.nendo.argosy.data.local.entity.GameEntity>(), any()) } returns false
+            coEvery { holdsTwinnedCard(any<GameEntity>(), any()) } returns false
             coEvery { constructSavePath(any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers { bench.disk.path }
             coEvery { discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
                 if (bench.disk.exists()) SaveLookup.Found(bench.disk.path) else SaveLookup.Absent
@@ -64,6 +74,9 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
     }
 
     suspend fun delete() = parts().build<DeleteGameUseCase>()(GAME)
+
+    suspend fun removeFilesOfPlatform() =
+        parts().build<DeleteGameUseCase>().removeLocalFiles(checkNotNull(games.getById(GAME)).platformId)
 
     suspend fun rom() = File(checkNotNull(games.getById(GAME)?.localPath))
 

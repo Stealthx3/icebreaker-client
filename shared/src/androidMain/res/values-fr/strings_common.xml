@@ -1213,4 +1213,5 @@
         <item quantity="many">RomM est injoignable ou ne peut pas confirmer ses copies, IceBreaker ne sait donc pas si ces %d sauvegardes et états s\'y trouvent aussi. Ils seront supprimés définitivement.</item>
         <item quantity="other">RomM est injoignable ou ne peut pas confirmer ses copies, IceBreaker ne sait donc pas si ces %d sauvegardes et états s\'y trouvent aussi. Ils seront supprimés définitivement.</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">Ces sauvegardes n\'ont pas pu être copiées et seront perdues : %1$s</string>
 </resources>

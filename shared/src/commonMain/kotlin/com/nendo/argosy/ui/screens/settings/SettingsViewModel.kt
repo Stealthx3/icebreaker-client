@@ -370,7 +370,7 @@ class SettingsViewModel @Inject constructor(
     fun requestFactoryReset() = resetDelegate.requestFactoryReset(viewModelScope)
 
     fun confirmFactoryReset() = saveLossDelegate.ask(
-        viewModelScope, SavesAtStake.All,
+        viewModelScope, SavesAtStake.AllWithGameFiles,
         isStillWanted = { resetDelegate.dialog.value == ResetDialog.FACTORY_CONFIRM },
         cancel = resetDelegate::dismiss
     ) { resetDelegate.confirmFactoryReset(viewModelScope, storageDelegate::hardResetBlockerMessage) }
@@ -2164,7 +2164,7 @@ class SettingsViewModel @Inject constructor(
     fun confirmHardReset() {
         hapticManager.vibrate(HapticPattern.ERROR)
         saveLossDelegate.ask(
-            viewModelScope, SavesAtStake.All,
+            viewModelScope, SavesAtStake.AllWithGameFiles,
             isStillWanted = { storageDelegate.state.value.showHardResetModal },
             cancel = storageDelegate::cancelHardReset
         ) { storageDelegate.confirmHardReset(viewModelScope) }
@@ -2391,19 +2391,7 @@ class SettingsViewModel @Inject constructor(
         val platformIndex = _uiState.value.platformDetail.platformIndex
         val config = _uiState.value.emulators.platforms.getOrNull(platformIndex) ?: return
         viewModelScope.launch {
-            val deleted = gameRepository.deleteLocalFilesForPlatform(platformId)
-            if (deleted > 0) {
-                notificationManager.show(
-                    title = NotificationText.Res(R.string.settings_shell_vm_files_removed_title),
-                    subtitle = NotificationText.Plural(
-                        R.plurals.settings_shell_vm_files_removed_subtitle,
-                        deleted,
-                        listOf(deleted, config.platform.name)
-                    ),
-                    type = com.nendo.argosy.core.notification.NotificationType.SUCCESS,
-                    duration = com.nendo.argosy.core.notification.NotificationDuration.MEDIUM
-                )
-            }
+            storagePlatformGamesDelegate.removeLocalFiles(platformId, config.platform.name)
             loadPlatformDetailStats(platformIndex)
         }
     }

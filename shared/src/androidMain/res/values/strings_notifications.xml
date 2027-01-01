@@ -33,6 +33,8 @@
     <!-- Subtitle summarizing migration results. %1$d moved, %2$d missing on disk,
          %3$d failed to copy. -->
     <string name="notif_storage_migrate_complete_subtitle">Moved %1$d, %2$d missing, %3$d failed</string>
+    <!-- Same summary when folders at the new place were renamed. %4$s is their paths, one per line. -->
+    <string name="notif_storage_migrate_kept_folders">Moved %1$d, %2$d missing, %3$d failed. Folders with the same name were already there. They were kept as:\n%4$s</string>
     <!-- Title when the global ROM folder migration stopped on an error. The reason follows
          as the subtitle. -->
     <string name="notif_storage_migrate_failed_title">Migration failed</string>

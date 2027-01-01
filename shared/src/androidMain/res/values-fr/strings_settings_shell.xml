@@ -555,6 +555,8 @@
         <item quantity="many">%1$d fichiers supprimés de %2$s</item>
         <item quantity="other">%1$d fichiers supprimés de %2$s</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">Certains jeux n\'ont pas été supprimés</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s : encore en cours, ou la sauvegarde n\'est pas encore classée ou n\'a pas pu être copiée. Jeux supprimés : %2$d.</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS copié</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="one">%1$d fichier copié</item>

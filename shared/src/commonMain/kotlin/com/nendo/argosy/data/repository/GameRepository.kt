@@ -756,30 +756,29 @@ class GameRepository @Inject constructor(
         invalidated
     }
 
-    suspend fun deleteLocalFilesForPlatform(platformId: Long): Int = withContext(Dispatchers.IO) {
-        val games = gameDao.getDownloadedByPlatform(platformId)
-        val platformDir = getDownloadDirForPlatformId(platformId)
-        var deleted = 0
-        for (game in games) {
-            val path = game.localPath ?: continue
-            try {
-                val file = java.io.File(path)
-                if (file.isDirectory && FileNames.isWithin(platformDir, file)) {
-                    Log.w(TAG, "Refusing to delete folder $path: it holds the platform folder ${platformDir.path}")
-                    continue
-                }
-                if (file.exists()) {
-                    if (file.isDirectory) file.deleteRecursively() else file.delete()
-                }
-                gameDao.clearLocalPath(game.id)
-                deleted++
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to delete ${game.title}: ${e.message}")
+    suspend fun downloadedGames(platformId: Long): List<GameEntity> = gameDao.getDownloadedByPlatform(platformId)
+
+    /**
+     * Deletes what [game] was launched from, a file or its folder, and nothing beside it. True when
+     * the game counts as not downloaded afterwards.
+     */
+    suspend fun deleteLocalFile(game: GameEntity): Boolean = withContext(Dispatchers.IO) {
+        val path = game.localPath ?: return@withContext false
+        val platformDir = getDownloadDirForPlatformId(game.platformId)
+        try {
+            val file = java.io.File(path)
+            if (file.isDirectory && FileNames.isWithin(platformDir, file)) {
+                Log.w(TAG, "Refusing to delete folder $path: it holds the platform folder ${platformDir.path}")
+                return@withContext false
             }
+            if (file.isDirectory) file.deleteRecursively() else file.delete()
+            gameDao.clearLocalPath(game.id)
+            attributionRepository.markDirty(StorageCategory.GAMES)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to delete ${game.title}: ${e.message}")
+            false
         }
-        Log.i(TAG, "Deleted $deleted local files for platform $platformId")
-        attributionRepository.markDirty(StorageCategory.GAMES)
-        deleted
     }
 
     suspend fun discoverLocalFilesForPlatform(platformId: Long): Int = withContext(Dispatchers.IO) {

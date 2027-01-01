@@ -570,6 +570,8 @@
         <item quantity="many">%1$d файлов удалено из %2$s</item>
         <item quantity="other">%1$d файла удалено из %2$s</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">Некоторые игры не удалены</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s: ещё запущена, либо сохранение ещё не записано или его не удалось скопировать. Удалено игр: %2$d.</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS скопирован</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="one">%1$d файл скопирован</item>

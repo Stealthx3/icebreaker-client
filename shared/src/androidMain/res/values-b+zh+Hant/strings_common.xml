@@ -1114,4 +1114,5 @@
     <plurals name="ui_save_loss_unknown">
         <item quantity="other">無法連線至RomM，或RomM無法確認其副本，因此IceBreaker無法判斷這%d個存檔與即時存檔是否也在那裡。它們將被永久刪除。</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">這些存檔無法複製，將會遺失：%1$s</string>
 </resources>

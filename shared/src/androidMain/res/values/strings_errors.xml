@@ -51,7 +51,7 @@
     <!-- Refusal in the save slot menu while the game runs. "Filed" below: kept in its save slot. -->
     <string name="error_save_slots_game_running">Close the game first. Nothing was changed.</string>
     <string name="error_save_slots_session_not_filed">The save of the last session is not filed yet. Nothing was changed. Try again in a moment. If this stays, restart the app.</string>
-    <string name="error_save_beside_rom_not_kept">The save in the game\'s folder couldn\'t be kept as a copy, so nothing was deleted.</string>
+    <string name="error_save_beside_rom_not_kept">The save in the game\'s folder couldn\'t be kept as a copy, so nothing was deleted. Move the save out of that folder and try again.</string>
 
     <!-- DownloadGameUseCase / DownloadGameFailureReason -->
     <string name="error_download_game_not_found">Game not found</string>

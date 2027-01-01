@@ -48,6 +48,7 @@ class MigratePlatformStorageUseCase @Inject constructor(
         var migrated = 0
         var failed = 0
         var skipped = 0
+        val keptFolders = mutableListOf<String>()
 
         Log.d(TAG, "Migration: starting for $platformId, oldPath=$oldPath, newPath=$newPath, games=$totalGames")
 
@@ -64,7 +65,7 @@ class MigratePlatformStorageUseCase @Inject constructor(
                     return@forEachIndexed
                 }
 
-                val outcome = relocator.relocate(current, oldRoot, newRoot) { file ->
+                val outcome = relocator.relocate(current, oldRoot, newRoot, { keptFolders += it.path }) { file ->
                     GameFileRelocator.mapped(file, oldRoot, newRoot, oldRoot, newRoot)
                 }
                 when (outcome) {
@@ -89,6 +90,6 @@ class MigratePlatformStorageUseCase @Inject constructor(
         platformDao.updateCustomRomPath(platformId, if (isResetToGlobal) null else newPath)
 
         attributionRepository.markDirty(StorageCategory.GAMES)
-        MigrationResult(migrated, skipped, failed)
+        MigrationResult(migrated, skipped, failed, keptFolders)
     }
 }

@@ -2,14 +2,18 @@ package com.nendo.argosy.domain.usecase.game
 
 import androidx.room.useWriterConnection
 import com.nendo.argosy.data.emulator.SessionHold
+import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.SaveCacheEntity
+import com.nendo.argosy.data.model.FileOrigin
 import com.nendo.argosy.data.preferences.SyncPreferences
 import com.nendo.argosy.data.preferences.SyncPreferencesRepository
 import com.nendo.argosy.data.remote.romm.ConnectionState
 import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
+import com.nendo.argosy.data.repository.SaveLossReader
 import com.nendo.argosy.data.repository.SaveSyncOrchestrator
 import com.nendo.argosy.data.repository.SaveSyncResult
+import com.nendo.argosy.data.repository.SavesAtStake
 import com.nendo.argosy.data.sync.Assembly
 import com.nendo.argosy.data.sync.SlotBench
 import com.nendo.argosy.data.sync.SlotBench.Companion.EMULATOR
@@ -228,6 +232,123 @@ class DeleteDownloadOrderTest {
 
         assertTrue(rom.exists())
         assertTrue(bench.disk.exists())
+    }
+
+    private suspend fun gameIsItsFolder(content: String): File {
+        val folder = bench.disk.parentFile
+        deletion.platformFolder = folder.parentFile
+        bench.db.gameDao().update(checkNotNull(bench.db.gameDao().getById(GAME)).copy(localPath = folder.path, fileOrigin = FileOrigin.ROMM_DOWNLOAD))
+        bench.disk.writeText(content)
+        return folder
+    }
+
+    @Test
+    fun `Remove Local Files keeps a save inside the game's folder as a version`() = runBlocking {
+        val folder = gameIsItsFolder("played elsewhere")
+
+        assertEquals(RemovedFiles(1, emptyList()), deletion.removeFilesOfPlatform())
+
+        assertFalse(folder.exists())
+        assertTrue("played elsewhere" in bench.versions().values.flatten())
+    }
+
+    @Test
+    fun `Remove Local Files leaves and names a game whose save cannot be kept`() = runBlocking {
+        val folder = gameIsItsFolder("played elsewhere")
+        bench.disk.setReadable(false)
+        val title = checkNotNull(bench.db.gameDao().getById(GAME)).title
+
+        assertEquals(RemovedFiles(0, listOf(title)), deletion.removeFilesOfPlatform())
+
+        assertTrue(folder.exists())
+        assertTrue(bench.disk.exists())
+    }
+
+    @Test
+    fun `Remove Local Files leaves and names a game that runs or whose save is not filed`() = runBlocking {
+        val title = checkNotNull(bench.db.gameDao().getById(GAME)).title
+        for (hold in SessionHold.entries) {
+            deletion.hold = hold
+            assertEquals(RemovedFiles(0, listOf(title)), deletion.removeFilesOfPlatform())
+            assertTrue(deletion.rom().exists())
+        }
+    }
+
+    @Test
+    fun `Remove Local Files marks a waiting save and leaves every version`() = runBlocking {
+        val unsent = deletion.playedOffline("Second", pinned = false)
+        val before = bench.versions()
+
+        deletion.removeFilesOfPlatform()
+
+        assertTrue(deletion.isWaiting(unsent))
+        assertEquals(0, deletion.queued())
+        assertEquals(before, bench.versions())
+    }
+
+    @Test
+    fun `a reset that deletes the games counts a save inside a game's folder`() = runBlocking {
+        gameIsItsFolder("played elsewhere")
+        val reader = deletion.parts().build<SaveLossReader>()
+        val withoutFiles = reader.read(SavesAtStake.All).count
+
+        assertEquals(withoutFiles + 1, reader.read(SavesAtStake.AllWithGameFiles).count)
+        assertEquals(withoutFiles + 1, reader.read(SavesAtStake.AllWithGameFiles).count)
+    }
+
+    @Test
+    fun `a reset names a save inside a game's folder that cannot be copied`() = runBlocking {
+        gameIsItsFolder("played elsewhere")
+        bench.disk.setReadable(false)
+        val title = checkNotNull(bench.db.gameDao().getById(GAME)).title
+        val reader = deletion.parts().build<SaveLossReader>()
+        val withoutFiles = reader.read(SavesAtStake.All)
+
+        val loss = reader.read(SavesAtStake.AllWithGameFiles)
+
+        assertEquals(mapOf(GAME to title), loss.uncopied)
+        assertEquals(withoutFiles.count + 1, loss.count)
+        assertTrue(title in loss.gameTitles)
+        assertTrue(loss.isMoreThan(withoutFiles))
+        assertFalse(loss.isMoreThan(loss))
+    }
+
+    private suspend fun secondGame(): GameEntity {
+        val games = bench.db.gameDao()
+        val rom = File(bench.disk.parentFile, "Lantern.sfc").apply { writeText("game") }
+        val game = checkNotNull(games.getById(GAME)).copy(id = 77, rommId = 177, title = "Lantern", sortTitle = "lantern", localPath = rom.path)
+        games.insert(game)
+        return game
+    }
+
+    @Test
+    fun `one game that cannot be removed does not stop the others`() = runBlocking {
+        val other = secondGame()
+        val title = checkNotNull(bench.db.gameDao().getById(GAME)).title
+        deletion.beforeRemoval = { if (it.id == GAME) throw java.io.IOException("read-only") }
+
+        assertEquals(RemovedFiles(1, listOf(title)), deletion.removeFilesOfPlatform())
+
+        assertTrue(deletion.rom().exists())
+        assertFalse(File(checkNotNull(other.localPath)).exists())
+    }
+
+    @Test
+    fun `stopped in the middle of a platform, every game is either removed or untouched`() = runBlocking {
+        val unsent = deletion.playedOffline("Second", pinned = true)
+        val before = bench.versions()
+        val other = secondGame()
+        var seen = 0
+        deletion.beforeRemoval = { if (++seen == 2) throw CancellationException("the app was closed") }
+
+        assertFailsWith<CancellationException> { deletion.removeFilesOfPlatform() }
+
+        val games = bench.db.gameDao()
+        val left = listOf(GAME, other.id).mapNotNull { games.getById(it)?.localPath }
+        assertEquals(1, left.size)
+        assertTrue(left.all { File(it).exists() })
+        assertEquals(before, bench.versions())
+        assertTrue(deletion.isWaiting(unsent) || deletion.queued() == 1)
     }
 
     private suspend fun active(): SaveCacheEntity? = bench.slots.getActiveRow(GAME)

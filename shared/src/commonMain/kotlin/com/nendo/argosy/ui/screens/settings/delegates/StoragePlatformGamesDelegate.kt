@@ -1,7 +1,9 @@
 package com.nendo.argosy.ui.screens.settings.delegates
 
+import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
+import com.nendo.argosy.core.notification.NotificationType
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBreakdownUseCase
@@ -128,6 +130,33 @@ class StoragePlatformGamesDelegate @Inject constructor(
         }
     }
 
+    /**
+     * Removes the files of a platform's games and reports how many, and which games were left.
+     */
+    suspend fun removeLocalFiles(platformId: Long, platformName: String) {
+        val result = gameActions.removeLocalFiles(platformId)
+        if (result.left.isNotEmpty()) {
+            val titles = result.left.take(TITLES_SHOWN).joinToString() + if (result.left.size > TITLES_SHOWN) " …" else ""
+            notificationManager.show(
+                title = NotificationText.Res(R.string.settings_shell_vm_files_left_title),
+                subtitle = NotificationText.Res(R.string.settings_shell_vm_files_left_subtitle, listOf(titles, result.removed)),
+                type = NotificationType.INFO,
+                duration = NotificationDuration.LONG
+            )
+        } else if (result.removed > 0) {
+            notificationManager.show(
+                title = NotificationText.Res(R.string.settings_shell_vm_files_removed_title),
+                subtitle = NotificationText.Plural(
+                    R.plurals.settings_shell_vm_files_removed_subtitle,
+                    result.removed,
+                    listOf(result.removed, platformName)
+                ),
+                type = NotificationType.SUCCESS,
+                duration = NotificationDuration.MEDIUM
+            )
+        }
+    }
+
     fun deleteCategory(gameId: Long, bucket: GameStorageBucket, scope: CoroutineScope, onPlatformEmpty: () -> Unit) {
         if (bucket == GameStorageBucket.BASE) return
         val current = _state.value
@@ -143,5 +172,9 @@ class StoragePlatformGamesDelegate @Inject constructor(
             }
             reload(scope, onPlatformEmpty)
         }
+    }
+
+    private companion object {
+        const val TITLES_SHOWN = 5
     }
 }

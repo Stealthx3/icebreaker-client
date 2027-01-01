@@ -30,7 +30,7 @@
     <string name="error_restore_cached_save_still_sending">Una partida anterior aún se está transfiriendo. No se cambió nada. Inténtalo de nuevo en un momento.</string>
     <string name="error_save_slots_game_running">Cierra primero el juego. No se cambió nada.</string>
     <string name="error_save_slots_session_not_filed">La partida de la última sesión aún no está archivada. No se cambió nada. Inténtalo de nuevo en un momento. Si sigue igual, reinicia la aplicación.</string>
-    <string name="error_save_beside_rom_not_kept">No se pudo guardar una copia de la partida que está en la carpeta del juego, así que no se borró nada.</string>
+    <string name="error_save_beside_rom_not_kept">No se pudo guardar una copia de la partida que está en la carpeta del juego, así que no se borró nada. Mueve la partida fuera de esa carpeta e inténtalo de nuevo.</string>
 
     <string name="error_download_game_not_found">Juego no encontrado</string>
     <string name="error_download_game_not_synced">El juego no está sincronizado desde RomM</string>

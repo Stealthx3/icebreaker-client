@@ -32,6 +32,7 @@ import com.nendo.argosy.data.sync.SyncPayloadCodec
 import com.nendo.argosy.util.DiscSheets
 import com.nendo.argosy.util.FileNames
 import com.nendo.argosy.util.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -39,6 +40,11 @@ import java.io.File
 import javax.inject.Inject
 
 private const val TAG = "DeleteGameUseCase"
+
+/**
+ * How many games lost their files, and the titles of those left as they were.
+ */
+data class RemovedFiles(val removed: Int, val left: List<String>)
 
 class DeleteGameUseCase @Inject constructor(
     private val gameDao: GameDao,
@@ -73,12 +79,8 @@ class DeleteGameUseCase @Inject constructor(
         val path = game.localPath ?: return null
         val platformFolder = gameRepository.getDownloadDirForPlatformId(game.platformId)
 
-        openSessions.holdOn(gameId)?.let { return KeptVersions(refusal = it.asRefusal()) }
         val gameFolder = withContext(Dispatchers.IO) { folderDeletedWith(File(path), platformFolder) }
-        if (gameFolder != null && !saveSync.get().keepSaveIn(gameFolder, gameId)) {
-            Logger.warn(TAG, "The save of game $gameId lies in $gameFolder and cannot be kept, deleting nothing")
-            return KeptVersions(refusal = DeletionRefusal.SAVE_NOT_KEPT)
-        }
+        refusalFor(gameId, gameFolder)?.let { return KeptVersions(refusal = it) }
 
         withContext(NonCancellable) { deleteFiles(game, path, gameFolder, platformFolder) }
 
@@ -99,6 +101,45 @@ class DeleteGameUseCase @Inject constructor(
         attributionRepository.markDirty(StorageCategory.SAVE_STATE_CACHE)
         Logger.debug(TAG, "Deleted local file and confirmed saves and states for game $gameId")
         return kept
+    }
+
+    /**
+     * Deletes the files the games of a platform are launched from and leaves every version and
+     * everything beside the files. A game that runs, or whose save would go without a copy, is left.
+     */
+    suspend fun removeLocalFiles(platformId: Long): RemovedFiles {
+        var removed = 0
+        val left = mutableListOf<String>()
+        for (game in gameRepository.downloadedGames(platformId)) {
+            val path = game.localPath ?: continue
+            val isRemoved = try {
+                removeLocalFile(game, File(path))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.error(TAG, "Could not remove the files of game ${game.id}", e)
+                false
+            }
+            if (isRemoved) removed++ else left += game.title
+        }
+        Logger.info(TAG, "Removed the files of $removed games on platform $platformId, left ${left.size}")
+        return RemovedFiles(removed, left)
+    }
+
+    private suspend fun removeLocalFile(game: GameEntity, file: File): Boolean {
+        val folder = withContext(Dispatchers.IO) { file.takeIf { it.isDirectory } }
+        if (refusalFor(game.id, folder) != null) return false
+        return withContext(NonCancellable) {
+            handBackWaitingUploads(game.id)
+            gameRepository.deleteLocalFile(game)
+        }
+    }
+
+    private suspend fun refusalFor(gameId: Long, deletedFolder: File?): DeletionRefusal? {
+        openSessions.holdOn(gameId)?.let { return it.asRefusal() }
+        if (deletedFolder == null || saveSync.get().keepSaveIn(deletedFolder, gameId)) return null
+        Logger.warn(TAG, "The save of game $gameId lies in $deletedFolder and cannot be kept, deleting nothing")
+        return DeletionRefusal.SAVE_NOT_KEPT
     }
 
     private suspend fun deleteFiles(game: GameEntity, path: String, gameFolder: File?, platformFolder: File) {

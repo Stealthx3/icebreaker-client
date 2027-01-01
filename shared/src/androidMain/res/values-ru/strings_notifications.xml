@@ -9,6 +9,7 @@
     <string name="notif_storage_migrate_persistent_subtitle_progress">%1$d/%2$d: %3$s</string>
     <string name="notif_storage_migrate_complete_title">Перенос завершён</string>
     <string name="notif_storage_migrate_complete_subtitle">Перемещено %1$d, отсутствует %2$d, ошибок %3$d</string>
+    <string name="notif_storage_migrate_kept_folders">Перемещено %1$d, отсутствует %2$d, ошибок %3$d. Папки с такими же именами уже были там. Они сохранены как:\n%4$s</string>
 
     <string name="notif_storage_migrate_platform_persistent_title">Перемещение ROM %1$s</string>
     <string name="notif_storage_migrate_platform_persistent_subtitle_initial">0 / %1$d</string>

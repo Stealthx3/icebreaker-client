@@ -3,31 +3,42 @@ package com.nendo.argosy.data.repository
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.SaveCacheDao
 import com.nendo.argosy.data.local.dao.StateCacheDao
+import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.sync.SyncCoordinator
+import com.nendo.argosy.util.Logger
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * What a larger deletion covers. [AllWithGameFiles] deletes the downloaded games from disk too.
+ */
 sealed interface SavesAtStake {
     data object All : SavesAtStake
+    data object AllWithGameFiles : SavesAtStake
     data class OnPlatform(val platformId: Long) : SavesAtStake
     data class OfAccount(val accountId: Long) : SavesAtStake
     data object OfSignedInAccount : SavesAtStake
 }
 
 /**
- * The saves and states a deletion would take for good, and the games they belong to.
+ * The saves and states a deletion would take for good, and the games they belong to. [uncopied] holds
+ * the games, by id, with a save in their folder that could not be copied.
  */
 data class SaveLoss(
     val saveIds: Set<Long>,
     val stateIds: Set<Long>,
     val gameTitles: List<String>,
-    val serverAnswered: Boolean
+    val serverAnswered: Boolean,
+    val uncopied: Map<Long, String> = emptyMap()
 ) {
-    val count: Int get() = saveIds.size + stateIds.size
+    val count: Int get() = saveIds.size + stateIds.size + uncopied.size
 
-    fun isMoreThan(other: SaveLoss): Boolean = (saveIds - other.saveIds).isNotEmpty() || (stateIds - other.stateIds).isNotEmpty()
+    fun isMoreThan(other: SaveLoss): Boolean = (saveIds - other.saveIds).isNotEmpty() ||
+        (stateIds - other.stateIds).isNotEmpty() || (uncopied.keys - other.uncopied.keys).isNotEmpty()
 }
 
 /**
@@ -43,6 +54,7 @@ class SaveLossReader @Inject constructor(
     private val stateCacheManager: StateCacheManager,
     private val serverInventory: ServerInventoryReader,
     private val accounts: RomMAccountRepository,
+    private val saveSync: dagger.Lazy<SaveSyncOrchestrator>,
     private val syncCoordinator: dagger.Lazy<SyncCoordinator>
 ) {
     suspend fun read(stake: SavesAtStake): SaveLoss = withContext(Dispatchers.IO) {
@@ -53,6 +65,7 @@ class SaveLossReader @Inject constructor(
         }
         val byAccount = stake is SavesAtStake.OfAccount || stake is SavesAtStake.OfSignedInAccount
         if (byAccount) syncCoordinator.get().processQueue()
+        val uncopied = if (stake == SavesAtStake.AllWithGameFiles) keepSavesInGameFolders() else emptyMap()
         val saves = saveCacheDao.getAll().filter { !byAccount || it.ownerUserId == account?.rommUserId }.groupBy { it.gameId }
         val states = stateCacheDao.getAll().filter { !byAccount || it.ownerUserId == account?.rommUserId }.groupBy { it.gameId }
         val games = (saves.keys + states.keys).chunked(MAX_IDS).flatMap { gameDao.getByIds(it) }.associateBy { it.id }
@@ -72,10 +85,29 @@ class SaveLossReader @Inject constructor(
             games[gameId]?.let { titles += it.title }
             answered = answered && onServer.isComplete
         }
-        SaveLoss(lostSaves, lostStates, titles.sortedWith(String.CASE_INSENSITIVE_ORDER), answered)
+        val named = (titles + uncopied.values).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        SaveLoss(lostSaves, lostStates, named, answered, uncopied)
+    }
+
+    private suspend fun keepSavesInGameFolders(): Map<Long, String> {
+        val uncopied = mutableMapOf<Long, String>()
+        for (game in gameDao.getDownloadedBySources(GameSource.entries).filter { it.fileOrigin.deletedOnReset }) {
+            val folder = game.localPath?.let(::File)?.takeIf { it.isDirectory } ?: continue
+            val isKept = try {
+                saveSync.get().keepSaveIn(folder, game.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.error(TAG, "The save of game ${game.id} in its folder could not be copied", e)
+                false
+            }
+            if (!isKept) uncopied[game.id] = game.title
+        }
+        return uncopied
     }
 
     private companion object {
+        const val TAG = "SaveLossReader"
         const val MAX_IDS = 500
     }
 }

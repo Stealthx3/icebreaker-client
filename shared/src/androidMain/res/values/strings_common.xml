@@ -2305,4 +2305,6 @@
         <item quantity="one">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether this %d save or save state is also there. It will be deleted for good.</item>
         <item quantity="other">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether these %d saves and save states are also there. They will be deleted for good.</item>
     </plurals>
+    <!-- Added to the question before a reset. %1$s is the titles of games whose save lies in the game's own folder. -->
+    <string name="ui_save_loss_uncopied">These saves couldn\'t be copied and will be lost: %1$s</string>
 </resources>

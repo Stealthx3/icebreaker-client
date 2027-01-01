@@ -9,6 +9,7 @@
     <string name="notif_storage_migrate_persistent_subtitle_progress">%1$d/%2$d：%3$s</string>
     <string name="notif_storage_migrate_complete_title">遷移完成</string>
     <string name="notif_storage_migrate_complete_subtitle">已移動%1$d個，遺失%2$d個，失敗%3$d個</string>
+    <string name="notif_storage_migrate_kept_folders">已移動%1$d個，遺失%2$d個，失敗%3$d個。該位置已有同名資料夾。它們已保留為：\n%4$s</string>
 
     <string name="notif_storage_migrate_platform_persistent_title">正在移動%1$sROM</string>
     <string name="notif_storage_migrate_platform_persistent_subtitle_initial">0/%1$d</string>

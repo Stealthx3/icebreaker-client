@@ -36,7 +36,7 @@
     <string name="error_restore_cached_save_still_sending">एक पिछला सेव अभी ट्रांसफ़र हो रहा है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="error_save_slots_game_running">पहले गेम बंद करें। कुछ भी नहीं बदला गया।</string>
     <string name="error_save_slots_session_not_filed">पिछले सत्र का सेव अभी दर्ज नहीं हुआ है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर कोशिश करें। यदि ऐसा ही रहे, तो ऐप को फिर से शुरू करें।</string>
-    <string name="error_save_beside_rom_not_kept">गेम के फ़ोल्डर में मौजूद सेव की कॉपी नहीं रखी जा सकी, इसलिए कुछ भी डिलीट नहीं किया गया।</string>
+    <string name="error_save_beside_rom_not_kept">गेम के फ़ोल्डर में मौजूद सेव की कॉपी नहीं रखी जा सकी, इसलिए कुछ भी डिलीट नहीं किया गया। सेव को उस फ़ोल्डर से बाहर ले जाएँ और फिर कोशिश करें।</string>
 
     <!-- DownloadGameUseCase / DownloadGameFailureReason -->
     <string name="error_download_game_not_found">गेम नहीं मिला</string>

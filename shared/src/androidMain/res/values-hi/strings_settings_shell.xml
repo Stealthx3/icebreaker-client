@@ -533,6 +533,8 @@
         <item quantity="one">%2$s से %1$d फ़ाइल हटाई गई</item>
         <item quantity="other">%2$s से %1$d फ़ाइलें हटाई गईं</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">कुछ गेम हटाए नहीं गए</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s: अभी चल रहा है, या सेव अभी दर्ज नहीं हुआ है या उसकी कॉपी नहीं बन सकी। हटाए गए गेम: %2$d।</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS कॉपी किया गया</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="one">%1$d फ़ाइल कॉपी की गई</item>

@@ -38,5 +38,8 @@ private fun saveLossMessage(loss: SaveLoss): String {
     } else {
         stringResource(R.string.ui_save_loss_games, shown)
     }
-    return "$sentence\n\n$games"
+    if (loss.uncopied.isEmpty()) return "$sentence\n\n$games"
+    val names = loss.uncopied.values.sortedWith(String.CASE_INSENSITIVE_ORDER)
+    val uncopied = names.take(MAX_TITLES).joinToString(", ") + if (names.size > MAX_TITLES) " …" else ""
+    return "$sentence\n\n$games\n\n${stringResource(R.string.ui_save_loss_uncopied, uncopied)}"
 }

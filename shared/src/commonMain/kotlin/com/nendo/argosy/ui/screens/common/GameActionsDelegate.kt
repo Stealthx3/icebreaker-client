@@ -14,6 +14,7 @@ import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBreakdownUseCase
 import com.nendo.argosy.ui.common.GameConfirm
 import com.nendo.argosy.domain.usecase.game.DeleteGameUseCase
+import com.nendo.argosy.domain.usecase.game.RemovedFiles
 import com.nendo.argosy.domain.usecase.game.RemoveServerRemovedGameUseCase
 import com.nendo.argosy.ui.input.SoundFeedbackManager
 import com.nendo.argosy.core.input.SoundType
@@ -61,6 +62,8 @@ class GameActionsDelegate @Inject constructor(
     suspend fun unhideGame(gameId: Long) {
         gameRepository.updateHidden(gameId, false)
     }
+
+    suspend fun removeLocalFiles(platformId: Long): RemovedFiles = deleteGameUseCase.removeLocalFiles(platformId)
 
     suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean): KeptVersions {
         val kept = deleteGameUseCase(gameId) ?: KeptVersions()

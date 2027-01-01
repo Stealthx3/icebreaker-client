@@ -30,7 +30,7 @@
     <string name="error_restore_cached_save_still_sending">Une sauvegarde précédente est encore en cours de transfert. Rien n\'a été modifié. Réessayez dans un instant.</string>
     <string name="error_save_slots_game_running">Fermez d\'abord le jeu. Rien n\'a été modifié.</string>
     <string name="error_save_slots_session_not_filed">La sauvegarde de la dernière session n\'est pas encore classée. Rien n\'a été modifié. Réessayez dans un instant. Si cela persiste, redémarrez l\'application.</string>
-    <string name="error_save_beside_rom_not_kept">La sauvegarde placée dans le dossier du jeu n\'a pas pu être copiée. Rien n\'a été supprimé.</string>
+    <string name="error_save_beside_rom_not_kept">La sauvegarde placée dans le dossier du jeu n\'a pas pu être copiée. Rien n\'a été supprimé. Déplacez la sauvegarde hors de ce dossier, puis réessayez.</string>
 
     <string name="error_download_game_not_found">Jeu introuvable</string>
     <string name="error_download_game_not_synced">Le jeu n\'est pas synchronisé depuis RomM</string>

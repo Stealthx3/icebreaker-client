@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.local.dao.GameFileDao
 import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.GameFileEntity
@@ -31,6 +33,7 @@ class MigrateStorageUseCaseTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val openSessions = mockk<OpenSessionGuard> { coEvery { holdOn(any()) } returns null }
     private lateinit var gameRepository: GameRepository
     private lateinit var platformRepository: PlatformRepository
     private lateinit var customDir: File
@@ -79,8 +82,59 @@ class MigrateStorageUseCaseTest {
             platformRepository,
             preferencesRepository,
             mockk(relaxed = true),
-            GameFileRelocator(gameFileDao, music, pathRewriter)
+            GameFileRelocator(gameFileDao, music, pathRewriter, openSessions)
         )
+    }
+
+    @Test
+    fun `a folder already at the new place is kept under another name`() = runTest {
+        val m3u = write("psx/Harbor/Harbor.m3u")
+        write("psx/Harbor/Harbor.srm", "played here")
+        File(newDir, "psx/Harbor").mkdirs()
+        File(newDir, "psx/Harbor/Harbor.srm").writeText("played earlier")
+        add(createGameEntity(localPath = m3u.absolutePath, platformSlug = "psx"))
+
+        val result = useCase(oldDir.absolutePath, newDir.absolutePath)
+
+        assertEquals(listOf(newPath("psx/Harbor.kept-1")), result.keptFolders)
+        assertEquals("played here", File(newPath("psx/Harbor/Harbor.srm")).readText())
+        assertEquals("played earlier", File(newPath("psx/Harbor.kept-1/Harbor.srm")).readText())
+    }
+
+    @Test
+    fun `nothing is deleted when the copy breaks off`() = runTest {
+        val m3u = write("psx/Harbor/Harbor.m3u")
+        val save = write("psx/Harbor/Harbor.srm", "played here")
+        val broken = write("psx/Harbor/Disc 1.chd")
+        broken.setReadable(false)
+        File(newDir, "psx/Harbor").mkdirs()
+        File(newDir, "psx/Harbor/Harbor.srm").writeText("played earlier")
+        add(createGameEntity(localPath = m3u.absolutePath, platformSlug = "psx"))
+
+        val result = useCase(oldDir.absolutePath, newDir.absolutePath)
+
+        assertEquals(1, result.failed)
+        assertEquals(emptyList<String>(), result.keptFolders)
+        assertEquals("played here", save.readText())
+        assertTrue(broken.exists())
+        assertEquals("played earlier", File(newPath("psx/Harbor/Harbor.srm")).readText())
+        assertTrue(rewrites.isEmpty())
+    }
+
+    @Test
+    fun `a game that runs stays where it is and the others move`() = runTest {
+        val running = write("psx/running.chd")
+        val other = write("psx/other.chd")
+        add(createGameEntity(id = 1, localPath = running.absolutePath))
+        add(createGameEntity(id = 2, localPath = other.absolutePath))
+        coEvery { openSessions.holdOn(1) } returns SessionHold.PLAYING
+
+        val result = useCase(oldDir.absolutePath, newDir.absolutePath)
+
+        assertEquals(1, result.migrated)
+        assertEquals(1, result.failed)
+        assertTrue(running.exists())
+        assertFalse(other.exists())
     }
 
     private fun write(relative: String, text: String = "x") =

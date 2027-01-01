@@ -1160,4 +1160,5 @@
         <item quantity="many">O RomM está inacessível ou não consegue confirmar suas cópias, então o IceBreaker não sabe se estes %d saves e save states também estão lá. Eles serão excluídos para sempre.</item>
         <item quantity="other">O RomM está inacessível ou não consegue confirmar suas cópias, então o IceBreaker não sabe se estes %d saves e save states também estão lá. Eles serão excluídos para sempre.</item>
     </plurals>
+    <string name="ui_save_loss_uncopied">Estes saves não puderam ser copiados e serão perdidos: %1$s</string>
 </resources>

@@ -30,7 +30,7 @@
     <string name="error_restore_cached_save_still_sending">Предыдущее сохранение ещё передаётся. Ничего не изменено. Повторите попытку чуть позже.</string>
     <string name="error_save_slots_game_running">Сначала закройте игру. Ничего не изменено.</string>
     <string name="error_save_slots_session_not_filed">Сохранение последнего сеанса ещё не записано в слот. Ничего не изменено. Повторите попытку чуть позже. Если это не пройдёт, перезапустите приложение.</string>
-    <string name="error_save_beside_rom_not_kept">Не удалось сохранить копию сохранения из папки игры, поэтому ничего не удалено.</string>
+    <string name="error_save_beside_rom_not_kept">Не удалось сохранить копию сохранения из папки игры, поэтому ничего не удалено. Переместите сохранение из этой папки и повторите попытку.</string>
 
     <string name="error_download_game_not_found">Игра не найдена</string>
     <string name="error_download_game_not_synced">Игра не синхронизирована из RomM</string>
