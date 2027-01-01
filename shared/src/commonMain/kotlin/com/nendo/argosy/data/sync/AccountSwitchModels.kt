@@ -39,6 +39,7 @@ sealed interface AccountSwitchProgress {
     data object Finishing : AccountSwitchProgress
     data class Blocked(val blocker: AccountSwitchBlocker) : AccountSwitchProgress
     data class Failed(val message: String) : AccountSwitchProgress
+    data object ResumeHeldByTransfer : AccountSwitchProgress
     data class Completed(val outcome: AccountSwitchOutcome) : AccountSwitchProgress
 }
 

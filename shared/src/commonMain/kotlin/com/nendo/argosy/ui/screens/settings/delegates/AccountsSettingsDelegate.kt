@@ -304,6 +304,11 @@ class AccountsSettingsDelegate @Inject constructor(
                     switchProgressLabel = null,
                     switchBlocker = blockerMessage(progress.blocker)
                 )
+                AccountSwitchProgress.ResumeHeldByTransfer -> current.copy(
+                    switchInProgress = false,
+                    switchProgressLabel = null,
+                    switchFailure = blockerMessage(AccountSwitchBlocker.SaveTransferRunning)
+                )
                 is AccountSwitchProgress.Failed -> current.copy(
                     switchInProgress = false,
                     switchProgressLabel = null,

@@ -14,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountSwitchCoordinatorTest {
@@ -76,7 +75,7 @@ class AccountSwitchCoordinatorTest {
 
         val outcome = switchDuringATransfer { coordinator.resumeIfInterrupted() }
 
-        assertTrue(outcome is AccountSwitchProgress.Failed)
+        assertEquals(AccountSwitchProgress.ResumeHeldByTransfer, outcome)
         coVerify(exactly = 0) { states.outgoingRows(any()) }
         verify(exactly = 0) { markers.clear() }
     }

@@ -248,7 +248,7 @@ class AccountSwitchCoordinator @Inject constructor(
 
     private suspend fun stopForTransfer(isResumed: Boolean): AccountSwitchProgress {
         Logger.warn(TAG, "A save is still being transferred; nothing switched | resumed=$isResumed")
-        if (isResumed) return AccountSwitchProgress.Failed("A save is still being transferred.").also { _progress.value = it }
+        if (isResumed) return AccountSwitchProgress.ResumeHeldByTransfer.also { _progress.value = it }
         socialRepository.get().resumeAfterAccountSwitch()
         markerStore.clear()
         return AccountSwitchProgress.Blocked(AccountSwitchBlocker.SaveTransferRunning).also { _progress.value = it }
