@@ -804,6 +804,20 @@ class SaveCacheManager @Inject constructor(
         saveCacheDao.getAllByGameAndHash(gameId, syncPreferencesRepository.getRommUserId(), contentHash).firstOrNull { isRestorable(it) }
     }
 
+    /**
+     * True when a version of the game has the content of [file]. A file that cannot be read counts
+     * as not held.
+     */
+    suspend fun holdsContentOf(file: File, gameId: Long): Boolean = withContext(Dispatchers.IO) {
+        val hashes = try {
+            singleFileHashes(file) + saveArchiver.calculateContentHash(file)
+        } catch (e: java.io.IOException) {
+            Logger.warn(TAG, "${file.name} beside game $gameId cannot be read: ${e.message}")
+            return@withContext false
+        }
+        hashes.any { keptVersionOf(gameId, it) != null }
+    }
+
     suspend fun findCachedByHash(gameId: Long, contentHash: String): com.nendo.argosy.data.local.entity.SaveCacheEntity? =
         withContext(Dispatchers.IO) { saveCacheDao.getByGameAndHash(gameId, syncPreferencesRepository.getRommUserId(), contentHash) }
 

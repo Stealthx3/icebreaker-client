@@ -14,6 +14,7 @@ import com.nendo.argosy.data.repository.SaveLossReader
 import com.nendo.argosy.data.repository.SaveSyncOrchestrator
 import com.nendo.argosy.data.repository.SaveSyncResult
 import com.nendo.argosy.data.repository.SavesAtStake
+import com.nendo.argosy.data.repository.UncopiedSave
 import com.nendo.argosy.data.sync.Assembly
 import com.nendo.argosy.data.sync.SlotBench
 import com.nendo.argosy.data.sync.SlotBench.Companion.EMULATOR
@@ -258,7 +259,7 @@ class DeleteDownloadOrderTest {
         bench.disk.setReadable(false)
         val title = checkNotNull(bench.db.gameDao().getById(GAME)).title
 
-        assertEquals(RemovedFiles(0, listOf(title)), deletion.removeFilesOfPlatform())
+        assertEquals(RemovedFiles(0, listOf("$title (Harbor.srm)")), deletion.removeFilesOfPlatform())
 
         assertTrue(folder.exists())
         assertTrue(bench.disk.exists())
@@ -306,7 +307,7 @@ class DeleteDownloadOrderTest {
 
         val loss = reader.read(SavesAtStake.AllWithGameFiles)
 
-        assertEquals(mapOf(GAME to title), loss.uncopied)
+        assertEquals(mapOf(GAME to UncopiedSave(title, listOf("Harbor.srm"))), loss.uncopied)
         assertEquals(withoutFiles.count + 1, loss.count)
         assertTrue(title in loss.gameTitles)
         assertTrue(loss.isMoreThan(withoutFiles))

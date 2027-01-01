@@ -22,7 +22,7 @@ private val DeletionRefusal.textRes: Int
  * was deleted.
  */
 fun NotificationManager.showDeleted(done: NotificationText, kept: KeptVersions) {
-    kept.refusal?.let { return showError(NotificationText.Res(it.textRes)) }
+    kept.refusal?.let { return showError(NotificationText.Res(it.textRes, listOfNotNull(kept.uncopied?.fileNames))) }
     if (kept.isEmpty) return showSuccess(done)
     showKept(done, kept, if (kept.serverAnswered) R.plurals.ui_kept_after_delete else R.plurals.ui_kept_after_delete_unasked)
 }

@@ -36,6 +36,7 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
     private val games = bench.db.gameDao()
     var platformFolder = File("/nowhere")
     var hold: SessionHold? = null
+    var savePaths: SavePathResolver? = null
     var pathCleared: suspend () -> Unit = {}
     var beforeRemoval: (GameEntity) -> Unit = {}
 
@@ -59,7 +60,7 @@ class DeletionApp(private val bench: SlotBench, private val server: SlotServer) 
             }
         },
         mockk<SaveOwnershipTracker>(relaxed = true) { coEvery { claim(any(), any()) } returns SaveClaim.Mine },
-        mockk<SavePathResolver>(relaxed = true) {
+        savePaths ?: mockk<SavePathResolver>(relaxed = true) {
             coEvery { holdsTwinnedCard(any<GameEntity>(), any()) } returns false
             coEvery { constructSavePath(any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers { bench.disk.path }
             coEvery { discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } answers {

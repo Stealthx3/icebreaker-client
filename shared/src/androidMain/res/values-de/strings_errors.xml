@@ -30,7 +30,7 @@
     <string name="error_restore_cached_save_still_sending">Ein früherer Spielstand wird noch übertragen. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.</string>
     <string name="error_save_slots_game_running">Schließen Sie zuerst das Spiel. Es wurde nichts geändert.</string>
     <string name="error_save_slots_session_not_filed">Der Spielstand der letzten Sitzung ist noch nicht abgelegt. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal. Wenn das so bleibt, starten Sie die App neu.</string>
-    <string name="error_save_beside_rom_not_kept">Der Spielstand im Ordner des Spiels konnte nicht als Kopie gesichert werden. Es wurde nichts gelöscht. Verschieben Sie den Spielstand aus diesem Ordner und versuchen Sie es noch einmal.</string>
+    <string name="error_save_beside_rom_not_kept">Es wurde nichts gelöscht. IceBreaker hat keine Kopie dieser Spielstände im Ordner des Spiels: %1$s. Verschieben Sie sie aus diesem Ordner und versuchen Sie es noch einmal.</string>
 
     <string name="error_download_game_not_found">Spiel nicht gefunden</string>
     <string name="error_download_game_not_synced">Spiel ist nicht mit RomM synchronisiert</string>

@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.repository
 
+import com.nendo.argosy.data.emulator.SavePathRegistry
 import com.nendo.argosy.data.sync.movedAndDiffers
 import com.nendo.argosy.data.sync.putBack
 import com.nendo.argosy.data.emulator.EmulatorResolver
@@ -991,20 +992,30 @@ class SaveSyncOrchestrator @Inject constructor(
     }
 
     /**
-     * Keeps the game's save as a version if it lies in [folder] and no version holds it. False when
-     * it is there and cannot be kept.
+     * Keeps the game's save as a version if it lies in [folder]. Returns the saves in there that no
+     * version holds afterwards: one that cannot be kept, and files outside the emulator's known places.
      */
-    suspend fun keepSaveIn(folder: File, gameId: Long): Boolean = withContext(Dispatchers.IO) {
-        val game = gameDao.getById(gameId) ?: return@withContext true
-        val emulatorId = apiClient.get().resolveEmulatorForGame(game) ?: return@withContext true
+    suspend fun uncopiedSavesIn(folder: File, gameId: Long): List<File> = withContext(Dispatchers.IO) {
+        val game = gameDao.getById(gameId) ?: return@withContext strayFiles(folder, gameId, emptyList())
+        val emulatorId = apiClient.get().resolveEmulatorForGame(game)
+            ?: return@withContext strayFiles(folder, gameId, emptyList())
         val path = when (val lookup = lookupSystemSave(game, emulatorId)) {
             is SaveLookup.Found -> lookup.path
-            SaveLookup.Absent -> return@withContext true
-            is SaveLookup.Unreadable -> return@withContext !FileNames.isWithin(File(lookup.dirPath), folder)
+            SaveLookup.Absent -> return@withContext strayFiles(folder, gameId, emptyList())
+            is SaveLookup.Unreadable -> {
+                val unreadable = File(lookup.dirPath).takeIf { FileNames.isWithin(it, folder) }
+                return@withContext listOfNotNull(unreadable) + strayFiles(folder, gameId, emptyList())
+            }
         }
-        if (!FileNames.isWithin(File(path), folder)) return@withContext true
+        if (!FileNames.isWithin(File(path), folder)) return@withContext strayFiles(folder, gameId, emptyList())
+        val found = (saveCacheManager.get().unitMemberPaths(gameId, emulatorId, path) + path).map(::File)
+        val uncopied = if (isKeptAsVersion(path, gameId, emulatorId)) emptyList() else listOf(File(path))
+        uncopied + strayFiles(folder, gameId, found)
+    }
+
+    private suspend fun isKeptAsVersion(path: String, gameId: Long, emulatorId: String): Boolean {
         val versions = saveCacheManager.get()
-        when (val probe = versions.probeLocalSave(path, gameId, emulatorId)) {
+        return when (val probe = versions.probeLocalSave(path, gameId, emulatorId)) {
             SaveCacheManager.LocalSaveProbe.Absent -> true
             SaveCacheManager.LocalSaveProbe.Unreadable -> false
             is SaveCacheManager.LocalSaveProbe.Present ->
@@ -1012,6 +1023,14 @@ class SaveSyncOrchestrator @Inject constructor(
                     versions.cacheAsRollback(gameId, emulatorId, path) !is SaveCacheManager.CacheResult.Failed
         }
     }
+
+    private suspend fun strayFiles(folder: File, gameId: Long, found: List<File>): List<File> =
+        folder.walkTopDown()
+            .filter { it.isFile && it.length() > 0 && SavePathRegistry.looksLikeSave(it.name) }
+            .filterNot { file -> found.any { FileNames.isWithin(file, it) } }
+            .sortedBy { it.path }
+            .toList()
+            .filterNot { saveCacheManager.get().holdsContentOf(it, gameId) }
 
     private suspend fun unknownSaveOnDisk(game: GameEntity, emulatorId: String, serverSaves: List<com.nendo.argosy.data.remote.romm.RomMSave>): String? {
         if (!asksBeforeReplacing) return null

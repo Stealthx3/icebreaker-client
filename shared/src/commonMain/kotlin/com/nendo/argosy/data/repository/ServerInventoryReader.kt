@@ -37,7 +37,8 @@ data class KeptVersions(
     val saves: Int = 0,
     val states: Int = 0,
     val serverAnswered: Boolean = true,
-    val refusal: DeletionRefusal? = null
+    val refusal: DeletionRefusal? = null,
+    val uncopied: UncopiedSave? = null
 ) {
     val isEmpty: Boolean get() = saves + states == 0
 

@@ -24,6 +24,7 @@ import com.nendo.argosy.data.repository.SaveSyncOrchestrator
 import com.nendo.argosy.data.repository.ServerInventoryReader
 import com.nendo.argosy.data.repository.SteamRepository
 import com.nendo.argosy.data.repository.SteamResult
+import com.nendo.argosy.data.repository.UncopiedSave
 import com.nendo.argosy.data.storage.StorageAttributionRepository
 import com.nendo.argosy.data.storage.StorageCategory
 import com.nendo.argosy.data.sync.Gated
@@ -42,7 +43,7 @@ import javax.inject.Inject
 private const val TAG = "DeleteGameUseCase"
 
 /**
- * How many games lost their files, and the titles of those left as they were.
+ * How many games lost their files, and the names of those left as they were.
  */
 data class RemovedFiles(val removed: Int, val left: List<String>)
 
@@ -80,7 +81,7 @@ class DeleteGameUseCase @Inject constructor(
         val platformFolder = gameRepository.getDownloadDirForPlatformId(game.platformId)
 
         val gameFolder = withContext(Dispatchers.IO) { folderDeletedWith(File(path), platformFolder) }
-        refusalFor(gameId, gameFolder)?.let { return KeptVersions(refusal = it) }
+        refusalFor(game, gameFolder)?.let { return it }
 
         withContext(NonCancellable) { deleteFiles(game, path, gameFolder, platformFolder) }
 
@@ -112,34 +113,36 @@ class DeleteGameUseCase @Inject constructor(
         val left = mutableListOf<String>()
         for (game in gameRepository.downloadedGames(platformId)) {
             val path = game.localPath ?: continue
-            val isRemoved = try {
+            val leftAs = try {
                 removeLocalFile(game, File(path))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logger.error(TAG, "Could not remove the files of game ${game.id}", e)
-                false
+                game.title
             }
-            if (isRemoved) removed++ else left += game.title
+            if (leftAs == null) removed++ else left += leftAs
         }
         Logger.info(TAG, "Removed the files of $removed games on platform $platformId, left ${left.size}")
         return RemovedFiles(removed, left)
     }
 
-    private suspend fun removeLocalFile(game: GameEntity, file: File): Boolean {
+    private suspend fun removeLocalFile(game: GameEntity, file: File): String? {
         val folder = withContext(Dispatchers.IO) { file.takeIf { it.isDirectory } }
-        if (refusalFor(game.id, folder) != null) return false
+        refusalFor(game, folder)?.let { return it.uncopied?.label ?: game.title }
         return withContext(NonCancellable) {
             handBackWaitingUploads(game.id)
-            gameRepository.deleteLocalFile(game)
+            if (gameRepository.deleteLocalFile(game)) null else game.title
         }
     }
 
-    private suspend fun refusalFor(gameId: Long, deletedFolder: File?): DeletionRefusal? {
-        openSessions.holdOn(gameId)?.let { return it.asRefusal() }
-        if (deletedFolder == null || saveSync.get().keepSaveIn(deletedFolder, gameId)) return null
-        Logger.warn(TAG, "The save of game $gameId lies in $deletedFolder and cannot be kept, deleting nothing")
-        return DeletionRefusal.SAVE_NOT_KEPT
+    private suspend fun refusalFor(game: GameEntity, deletedFolder: File?): KeptVersions? {
+        openSessions.holdOn(game.id)?.let { return KeptVersions(refusal = it.asRefusal()) }
+        if (deletedFolder == null) return null
+        val files = saveSync.get().uncopiedSavesIn(deletedFolder, game.id)
+        if (files.isEmpty()) return null
+        Logger.warn(TAG, "Saves of game ${game.id} in $deletedFolder have no copy, deleting nothing: ${files.joinToString { it.name }}")
+        return KeptVersions(refusal = DeletionRefusal.SAVE_NOT_KEPT, uncopied = UncopiedSave(game.title, files.map { it.name }))
     }
 
     private suspend fun deleteFiles(game: GameEntity, path: String, gameFolder: File?, platformFolder: File) {

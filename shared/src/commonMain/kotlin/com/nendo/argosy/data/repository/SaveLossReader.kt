@@ -33,12 +33,12 @@ data class SaveLoss(
     val stateIds: Set<Long>,
     val gameTitles: List<String>,
     val serverAnswered: Boolean,
-    val uncopied: Map<Long, String> = emptyMap()
+    val uncopied: Map<Long, UncopiedSave> = emptyMap()
 ) {
     val count: Int get() = saveIds.size + stateIds.size + uncopied.size
 
     fun isMoreThan(other: SaveLoss): Boolean = (saveIds - other.saveIds).isNotEmpty() ||
-        (stateIds - other.stateIds).isNotEmpty() || (uncopied.keys - other.uncopied.keys).isNotEmpty()
+        (stateIds - other.stateIds).isNotEmpty() || (uncopied.entries - other.uncopied.entries).isNotEmpty()
 }
 
 /**
@@ -85,23 +85,23 @@ class SaveLossReader @Inject constructor(
             games[gameId]?.let { titles += it.title }
             answered = answered && onServer.isComplete
         }
-        val named = (titles + uncopied.values).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        val named = (titles + uncopied.values.map { it.title }).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         SaveLoss(lostSaves, lostStates, named, answered, uncopied)
     }
 
-    private suspend fun keepSavesInGameFolders(): Map<Long, String> {
-        val uncopied = mutableMapOf<Long, String>()
+    private suspend fun keepSavesInGameFolders(): Map<Long, UncopiedSave> {
+        val uncopied = mutableMapOf<Long, UncopiedSave>()
         for (game in gameDao.getDownloadedBySources(GameSource.entries).filter { it.fileOrigin.deletedOnReset }) {
             val folder = game.localPath?.let(::File)?.takeIf { it.isDirectory } ?: continue
-            val isKept = try {
-                saveSync.get().keepSaveIn(folder, game.id)
+            val files = try {
+                saveSync.get().uncopiedSavesIn(folder, game.id).map { it.name }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logger.error(TAG, "The save of game ${game.id} in its folder could not be copied", e)
-                false
+                listOf(folder.name)
             }
-            if (!isKept) uncopied[game.id] = game.title
+            if (files.isNotEmpty()) uncopied[game.id] = UncopiedSave(game.title, files)
         }
         return uncopied
     }

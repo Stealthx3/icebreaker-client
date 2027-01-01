@@ -2318,13 +2318,20 @@ Replayed on RomM 5.1. B: the state was made with the released 1.0.1 (good save i
   - *Delete no save in a game's folder:* Reset Library, sign-out and account removal (records and versions only), games RomM no longer has (only without files), failed downloads (their own partial files), the file picker (files RomM lists), Combine Content (a folder with anything else in it stays), platform removal (no way in; files only).
 - **Checks after the third reading:** 303 desktop and 5,775 app tests, 0 failures. On the code before, 14 of the new tests fail.
 - **Checks after the other deletions:** 311 desktop and 5,778 app tests, 0 failures. The new tests call functions the code before does not have, so they were not run against it.
+- **Saves the search does not find (2027-01-01, fifth reading).** A zipped DS game gets a folder of its own, and standalone melonDS saves beside the ROM. The search for saves knows only its phone folders and answered "absent", which counted as nothing to keep, so Delete Download deleted the save with the folder. `uncopiedSavesIn` now also looks through the folder for files that end like a save of any emulator in `SavePathRegistry` and whose content no version holds. Such a file stops Delete Download and Remove Local Files, and the resets name it before the yes.
+  - It is not stored as a version: IceBreaker has no place to restore it to. The message names the files and says to move them.
+  - The endings "bin" and "pak" are left out, since games use them for their own files.
+  - A save that came with the download counts as one without a copy. Which files were unpacked, and with what content, is not recorded.
+  - Checks: 320 desktop and 5,778 app tests, 0 failures. On `5480cb5a`, 5 of the 9 new tests fail; there the save is gone.
+  - `StraySaveTest` uses the real search. `DeletionApp` had a stand-in for it, so no earlier test could see this.
 - **Checks after the second reading:** 288 desktop and 5,775 app tests, 0 failures. With the old rules the new tests fail.
 - **For 1.0.4:**
   - The empty default slot holds its place (`ServerSaveGate.holdFor`).
   - A game RomM no longer has, or lists under a new number, loses its entry when it is not downloaded (`RomMLibrarySyncService`), and with it the way to its kept and waiting versions. Carry the versions over to the new number.
-  - Without a known emulator `keepSaveIn` does not check the folder. Refusing for files that are not the game's own would need a record of every unpacked file, which does not exist; it would block ordinary games.
+  - Find the saves standalone melonDS and mGBA leave beside the ROM, so that they sync. `SavePathRegistry` only has their phone folders.
+  - Moving the library checks only the moved game for a running session, though games can share a folder. A folder renamed at the new place is not reported after a crash in the middle of a move.
   - Save states in a game's own folder that were made outside IceBreaker are deleted with the folder.
-  - A download into a folder that still exists overwrites files of the same name. The save there is looked up by the game's path, which a game that is not downloaded does not have, so `keepSaveIn` does not find it.
+  - A download into a folder that still exists overwrites files of the same name. The save there is looked up by the game's path, which a game that is not downloaded does not have, so `uncopiedSavesIn` does not find it.
   - Tell the player when a session is dropped after three failed attempts, and don't let the start of another game overwrite a waiting session's record.
   - Keep saves through the larger deletions and attach them again when the game is back, or offer to save them to a folder first if that is simpler.
   - The clean-up of old states spares those never uploaded, with a limit that still holds.
