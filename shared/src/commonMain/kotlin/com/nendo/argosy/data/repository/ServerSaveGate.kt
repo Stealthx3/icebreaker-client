@@ -25,10 +25,10 @@ sealed interface ServerSaveHold {
 }
 
 /**
- * Decides whether a server save may replace what is on disk. A save the player restored by hand
- * holds its slot until the next upload, a save for a slot the game is not on stays on the server,
- * also when that slot is still empty, and a save in the active slot that is not newer than the
- * active save is superseded by it. A slot named after the ROM counts as the latest slot.
+ * Decides whether a server save may replace what is on disk. Three are held: any save for a slot
+ * whose version the player restored by hand, until the next upload; a save for another slot than
+ * the one the game is on, which may itself be empty; and one that is not newer than the active
+ * save. A slot named after the ROM counts as the latest slot.
  */
 @Singleton
 class ServerSaveGate @Inject constructor(
