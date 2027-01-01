@@ -11,6 +11,7 @@ import com.nendo.argosy.data.local.dao.SaveCacheDao
 import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.PlatformEntity
 import com.nendo.argosy.data.local.entity.SaveCacheEntity
+import com.nendo.argosy.data.local.entity.SaveSyncEntity
 import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.preferences.AppPreferencesRepository
 import com.nendo.argosy.data.preferences.BuiltinEmulatorPreferencesRepository
@@ -25,6 +26,7 @@ import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
+import com.nendo.argosy.data.repository.SaveSyncApiClient
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.repository.DiscoveredState
 import com.nendo.argosy.data.repository.SaveSyncResult
@@ -192,6 +194,21 @@ class SlotBench {
         chooseSlot(GAME, slot)
         val placed = slots.getActiveRow(GAME)
         if (placed == null) disk.delete() else cacheFile(placed).copyTo(disk, overwrite = true)
+    }
+
+    /**
+     * The version in play came from RomM, which hashes it differently from the save on disk.
+     */
+    suspend fun placedVersionHasServerHash() {
+        val placed = checkNotNull(slots.getActiveRow(GAME))
+        val onDisk = checkNotNull(versionStore.calculateLocalSaveHash(disk.path, GAME, EMULATOR))
+        db.saveCacheDao().update(placed.copy(contentHash = "romm", identityHash = null, rommSaveId = 900))
+        db.saveSyncDao().upsert(
+            SaveSyncEntity(
+                gameId = GAME, rommId = 100, emulatorId = EMULATOR, channelName = SaveSyncApiClient.syncKeyOf(placed.channelName ?: "autosave"),
+                rommSaveId = 900, localContentHash = onDisk, syncStatus = SaveSyncEntity.STATUS_SYNCED
+            )
+        )
     }
 
     suspend fun newSlot(name: String) {

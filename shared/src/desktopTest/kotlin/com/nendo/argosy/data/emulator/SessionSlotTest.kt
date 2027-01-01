@@ -120,6 +120,20 @@ class SessionSlotTest {
     }
 
     @Test
+    fun `another slot's save is recognised when its version holds RomM's hash`() = runBlocking {
+        secondSlotWithSave()
+        val tracker = bench.startApp()
+        bench.startGame(tracker)
+
+        bench.switchTo("autosave")
+        bench.placedVersionHasServerHash()
+        tracker.endSession()
+
+        assertEquals(mapOf("autosave" to listOf("default 1"), "Second" to listOf("second 1")), bench.versions())
+        assertEquals(emptyList(), bench.sent)
+    }
+
+    @Test
     fun `a session the app lost in a crash goes to the slot it started on`() = runBlocking {
         secondSlotWithSave()
         bench.startGame(bench.startApp())
@@ -150,8 +164,24 @@ class SessionSlotTest {
     )
 
     @Test
-    fun `a session 1_0_2 recorded without a slot goes to the default one and leaves the slot in play alone`() = runBlocking {
+    fun `a session 1_0_2 recorded without a slot goes to the slot in play`() = runBlocking {
         secondSlotWithSave()
+        recordedByOneZeroTwo()
+        bench.disk.writeText("played on 1.0.2")
+
+        bench.startApp().checkOrphanedSession()
+
+        assertEquals(mapOf("autosave" to listOf("default 1"), "Second" to listOf("second 1", "played on 1.0.2")), bench.versions())
+        assertEquals(listOf(Sent("Second", "played on 1.0.2")), bench.sent)
+        assertEquals(listOf<String?>("Second"), bench.stateSlots)
+        assertEquals("Second", bench.slots.getActiveChannel(GAME))
+        assertEquals(null, bench.preferences.getPersistedSession())
+    }
+
+    @Test
+    fun `a session 1_0_2 recorded on the default slot stays there`() = runBlocking {
+        secondSlotWithSave()
+        bench.switchTo("autosave")
         recordedByOneZeroTwo()
         bench.disk.writeText("played on 1.0.2")
 
@@ -159,7 +189,19 @@ class SessionSlotTest {
 
         assertEquals(mapOf("autosave" to listOf("default 1", "played on 1.0.2"), "Second" to listOf("second 1")), bench.versions())
         assertEquals(listOf(Sent("autosave", "played on 1.0.2")), bench.sent)
-        assertEquals(listOf<String?>("Second"), bench.stateSlots)
+    }
+
+    @Test
+    fun `a session 1_0_2 recorded files nothing when the disk holds another slot's save`() = runBlocking {
+        secondSlotWithSave()
+        recordedByOneZeroTwo()
+        bench.disk.writeText("default 1")
+
+        bench.startApp().checkOrphanedSession()
+
+        assertEquals(mapOf("autosave" to listOf("default 1"), "Second" to listOf("second 1")), bench.versions())
+        assertEquals(emptyList(), bench.sent)
+        assertEquals("Second", bench.slots.getActiveChannel(GAME))
     }
 
     @Test

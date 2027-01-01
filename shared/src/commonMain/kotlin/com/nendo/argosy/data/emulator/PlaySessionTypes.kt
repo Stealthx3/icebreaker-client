@@ -4,9 +4,14 @@ import java.time.Instant
 
 /**
  * Whether a session knows the save slot it started on. [NOT_RECORDED] is a session stored by a
- * version that kept no slot; its save belongs to the default one.
+ * version that kept no slot, [UNREAD] one whose slot was unreadable at the start. [READ_LATE] names
+ * the slot in play at the end of the session.
  */
-enum class SessionSlotState { NOT_RECORDED, READ, UNREAD }
+enum class SessionSlotState {
+    NOT_RECORDED, READ, UNREAD, READ_LATE;
+
+    val isKnown: Boolean get() = this == READ || this == READ_LATE
+}
 
 /**
  * The save slot a session started on; null is the default one.

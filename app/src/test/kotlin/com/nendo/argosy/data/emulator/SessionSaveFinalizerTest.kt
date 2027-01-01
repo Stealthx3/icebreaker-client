@@ -50,6 +50,7 @@ class SessionSaveFinalizerTest {
         saveCacheDao = saveCacheDao,
         pendingSyncQueueDao = pendingSyncQueueDao,
         pendingConflictDao = pendingConflictDao,
+        saveSyncDao = mockk(relaxed = true),
         activeSaveRepository = activeSaveRepository,
         emulatorResolver = emulatorResolver,
         saveAccessNotices = mockk(relaxed = true),

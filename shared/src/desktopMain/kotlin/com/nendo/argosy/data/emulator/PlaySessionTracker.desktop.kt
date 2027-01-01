@@ -238,7 +238,7 @@ actual class PlaySessionTracker @Inject constructor(
     private suspend fun readSlotLate(gameId: Long, isHardcore: Boolean): SessionSlot? {
         val slot = readSlot(gameId, isHardcore)
         if (slot != null) {
-            Logger.warn(TAG, "[SaveSync] SESSION gameId=$gameId | Slot read at the end of the session, it was unreadable at the start | slot=${slot.channelName}")
+            Logger.warn(TAG, "[SaveSync] SESSION gameId=$gameId | Slot read at the end of the session, the start gave none | slot=${slot.channelName}")
         } else {
             Logger.error(TAG, "[SaveSync] SESSION gameId=$gameId | Slot still unreadable; nothing filed, the session is kept for the next attempt")
         }
@@ -246,13 +246,13 @@ actual class PlaySessionTracker @Inject constructor(
     }
 
     private suspend fun ActiveSession.withSlot(): ActiveSession? {
-        if (slotState != SessionSlotState.UNREAD) return this
-        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ) }
+        if (slotState == SessionSlotState.READ || variantFileId != null) return this
+        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ_LATE) }
     }
 
     private suspend fun PersistedSession.withSlot(): PersistedSession? {
-        if (slotState != SessionSlotState.UNREAD) return this
-        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ) }
+        if (slotState == SessionSlotState.READ || variantFileId != null) return this
+        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ_LATE) }
     }
 
     actual fun updateSessionHardcore(gameId: Long, isHardcore: Boolean) {
@@ -536,9 +536,9 @@ actual class PlaySessionTracker @Inject constructor(
     actual val sessionEnding: StateFlow<Boolean> = saveRecoveryGate.sessionEnding
 }
 
-private fun ActiveSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState == SessionSlotState.READ }
+private fun ActiveSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState.isKnown }
 
-private fun PersistedSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState == SessionSlotState.READ }
+private fun PersistedSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState.isKnown }
 
 private fun ActiveSession.toSaveInput() = SessionSaveInput(
     gameId = gameId,
@@ -548,7 +548,8 @@ private fun ActiveSession.toSaveInput() = SessionSaveInput(
     channelName = channelName,
     startTime = startTime,
     variantFileId = variantFileId,
-    isNetplayGuest = isNetplayGuest
+    isNetplayGuest = isNetplayGuest,
+    slotReadLate = slotState == SessionSlotState.READ_LATE
 )
 
 private fun PersistedSession.toSaveInput() = SessionSaveInput(
@@ -559,5 +560,6 @@ private fun PersistedSession.toSaveInput() = SessionSaveInput(
     channelName = channelName,
     startTime = startTime,
     variantFileId = variantFileId,
-    isNetplayGuest = isNetplayGuest
+    isNetplayGuest = isNetplayGuest,
+    slotReadLate = slotState == SessionSlotState.READ_LATE
 )
