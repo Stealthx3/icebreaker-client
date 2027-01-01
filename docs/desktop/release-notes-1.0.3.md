@@ -10,6 +10,7 @@
 - **You pressed Sync on a game page while IceBreaker still had a question open about two saves.** It could upload the older one and stop asking.
 - **You updated from 1.0.1 and had saves still waiting to upload.** An old one could be uploaded over the save you had just chosen to keep, or a good copy could be removed because a damaged one looked the same.
 - **You played on a second save slot.** When you quit, IceBreaker stored that save in the default slot instead, on this computer and on RomM, and put the game back on the default slot. Every version with save sync had this fault, from 0.3.0 to 1.0.2. See "If you used a second slot" below.
+- **You used "Delete Download" or "Reset Save Cache".** IceBreaker also deleted saves on this computer that RomM had once stored but has cleaned up since. Those were then gone for good. The same could happen when you removed a platform or an account, or reset the library or the app.
 - **You play GameCube games with Dolphin's GCI folder.** If a game had two different files for the same save, putting a save in place or restoring one could delete a file for good. IceBreaker could also create the second file itself. Switching to another RomM account could also lose such files: a save that had not been backed up could be replaced by the other account's.
 - **Many programs were running.** IceBreaker could crash at every start. This had nothing to do with your saves.
 
@@ -23,7 +24,10 @@
 - **Restoring an older version, or switching to another slot, sticks.** An upload that was still waiting is no longer sent over it later.
 - **What you just played is sent last.** If an older save is still uploading when you quit a game, the new one waits its turn.
 - **IceBreaker no longer replaces a save in the background once you have started the game or chosen to keep yours.**
-- **What you play on a slot stays in that slot.** IceBreaker notes the slot when the game starts. The save goes there when you quit, also if you change the slot while you play or IceBreaker stops before the game ends. If it can't tell the slot, it stores nothing until it can, and your save stays where the game wrote it.
+- **What you play on a slot stays in that slot.** IceBreaker notes the slot when the game starts. The save goes there when you quit, also if IceBreaker stops before the game ends. If it can't tell the slot, it stores nothing until it can, and your save stays where the game wrote it.
+- **While a game runs, its save slots stay as they are.** You can't switch, restore, create, copy, rename or delete a slot of that game until you have closed it and its save is stored. IceBreaker tells you so.
+- **"Delete Download" keeps what RomM doesn't have.** IceBreaker now asks RomM at that moment which saves it still holds, and only deletes those with the same content. Everything else stays, also if RomM can't be reached, and IceBreaker tells you how many. Locked and archived versions always stay. The kept saves are there again when you download the game again. "Reset Save Cache" and clearing the save states follow the same rule.
+- **Larger deletions ask first.** If you remove a platform or a RomM account, or reset the library or the app, IceBreaker checks which saves are only on this computer. If there are any, it tells you how many and for which games, and only deletes them after you say yes again.
 - **Starting a game keeps it on the slot you chose.** IceBreaker now syncs that slot when the game starts. Before, it always synced the default one, and could switch you back to it. A new slot that is still empty stays chosen too, also when you open the game's page or RomM gets a newer save for another slot.
 - **An upload that waited takes the save of its own slot.** Before, if you changed slots while an upload was waiting, the save of the one slot could end up in the other on RomM.
 - **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account. If a save is still being transferred after ten seconds, IceBreaker does not switch and tells you; try again a little later.
@@ -48,9 +52,9 @@ A GameCube file that 1.0.2 or earlier already deleted cannot be brought back by 
 
 The saves from your second slot are in the default slot, under the time you quit the game. 1.0.3 does not move them by itself, because it can't tell which ones belong where. RomM keeps only the ten newest saves of a slot, so after about ten such sessions your own default save is gone from RomM. IceBreaker still has it on the computer you played on, marked **[Local]**.
 
-**Don't use "Delete Download" for the game before you have done this.** It also removes saves on this computer that RomM no longer has.
+**Don't use "Delete Download" and don't remove IceBreaker's data until you have updated and sorted the saves.** Up to 1.0.2, "Delete Download" also removes saves on this computer that RomM no longer has.
 
-1. Update to 1.0.3. With an older version, every further session on the second slot adds another save to the default one.
+1. Update to 1.0.3. With an older version, every further session on the second slot adds another save to the default one. If the game is running, close it first.
 2. Open the game's details, then **Options > Manage Cached Saves**, and choose the default slot (**autosave**).
 3. Pick the version with the time of your last game on the second slot. Choose **Copy to Slot** and then the second slot. The game is now on that slot, with that save.
 4. To get your own default save back, go to the default slot again and pick the last version from before you began the second slot. Choose **Restore**. The game is now on the default slot.
@@ -66,6 +70,7 @@ The saves from your second slot are in the default slot, under the time you quit
 ## Known problems
 
 - If you switch to the default slot while it is still empty, a newer save from another slot on RomM can still switch the game to that slot. No save is lost; choose the slot you want again.
+- IceBreaker keeps a limited number of save states for each game and removes the oldest unlocked ones without asking, also those that were never uploaded. Lock a state you want to keep.
 - If you play two slots of the same game offline, the second one is uploaded first. The other follows at a later sync.
 - If IceBreaker or the connection stops during an upload, RomM may still store that older save as its newest. Your other saves stay on RomM as older versions.
 - Only choose "The Game Is Closed" when the game really is closed. If it still runs, a half-written save can be uploaded.
