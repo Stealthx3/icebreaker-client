@@ -9,6 +9,7 @@ import io.mockk.mockk
 internal fun noHoldGate(): ServerSaveGate {
     val activeSaves = mockk<ActiveSaveRepository>()
     coEvery { activeSaves.getActiveRow(any()) } returns null
+    coEvery { activeSaves.getActiveChannel(any()) } returns null
     return ServerSaveGate(activeSaves, unpinnedSaveSyncDao(), mockk(relaxed = true))
 }
 

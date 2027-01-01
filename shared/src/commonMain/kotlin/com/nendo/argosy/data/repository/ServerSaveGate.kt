@@ -27,8 +27,8 @@ sealed interface ServerSaveHold {
 /**
  * Decides whether a server save may replace what is on disk. A save the player restored by hand
  * holds its slot until the next upload, a save for a slot the game is not on stays on the server,
- * and a save in the active slot that is not newer than the active save is superseded by it. A slot
- * named after the ROM counts as the latest slot.
+ * also when that slot is still empty, and a save in the active slot that is not newer than the
+ * active save is superseded by it. A slot named after the ROM counts as the latest slot.
  */
 @Singleton
 class ServerSaveGate @Inject constructor(
@@ -43,11 +43,12 @@ class ServerSaveGate @Inject constructor(
             .firstOrNull { it.userSelectedRestorePoint && SaveSyncApiClient.slotBucketOf(it.channelName, romBaseName) == bucket }
             ?.let { return ServerSaveHold.PinnedRestorePoint(it.channelName) }
 
-        val active = activeSaveRepository.getActiveRow(gameId) ?: return null
-        if (bucket != SaveSyncApiClient.slotBucketOf(active.channelName, romBaseName)) {
-            return ServerSaveHold.InactiveSlot(active.channelName)
+        val active = activeSaveRepository.getActiveRow(gameId)
+        val slotInPlay = if (active != null) active.channelName else activeSaveRepository.getActiveChannel(gameId) ?: return null
+        if (bucket != SaveSyncApiClient.slotBucketOf(slotInPlay, romBaseName)) {
+            return ServerSaveHold.InactiveSlot(slotInPlay)
         }
-        serverTime ?: return null
+        if (active == null || serverTime == null) return null
         if (serverTime.isAfter(active.cachedAt)) return null
         return ServerSaveHold.Superseded(serverTime, active.id, active.cachedAt)
     }

@@ -33,8 +33,9 @@ class ServerSaveGatePinTest {
         userSelectedRestorePoint = pinned
     )
 
-    private fun given(rows: List<SaveSyncEntity>, activeAt: Instant? = null) {
+    private fun given(rows: List<SaveSyncEntity>, activeAt: Instant? = null, emptySlot: String? = null) {
         coEvery { prefs.getRommUserId() } returns 1L
+        coEvery { activeSaves.getActiveChannel(gameId) } returns emptySlot
         coEvery { saveSyncDao.getByGame(gameId, 1L) } returns rows
         coEvery { activeSaves.getActiveRow(gameId) } returns activeAt?.let {
             SaveCacheEntity(id = 7L, gameId = gameId, emulatorId = "argosy", cachedAt = it, saveSize = 1, cachePath = "x", channelName = "autosave")
@@ -69,6 +70,31 @@ class ServerSaveGatePinTest {
         given(listOf(row("autosave", pinned = false)), activeAt = Instant.parse("2026-10-27T01:42:39Z"))
 
         assertNull(gate.holdFor(gameId, romPath, "autosave", Instant.parse("2026-11-01T00:00:00Z")))
+    }
+
+    @Test
+    fun `a new empty slot holds a newer server save of the default slot, under each of its names`() = runBlocking {
+        given(emptyList(), emptySlot = "Second")
+        val newer = Instant.parse("2026-11-01T00:00:00Z")
+
+        assertEquals(ServerSaveHold.InactiveSlot("Second"), gate.holdFor(gameId, romPath, "autosave", newer))
+        assertEquals(ServerSaveHold.InactiveSlot("Second"), gate.holdFor(gameId, romPath, null, newer))
+        assertEquals(ServerSaveHold.InactiveSlot("Second"), gate.holdFor(gameId, romPath, romChannel, null))
+    }
+
+    @Test
+    fun `an empty slot lets its own server save through`() = runBlocking {
+        given(emptyList(), emptySlot = "Second")
+
+        assertNull(gate.holdFor(gameId, romPath, "Second", Instant.parse("2026-11-01T00:00:00Z")))
+    }
+
+    @Test
+    fun `a game without a save or a slot takes any server save`() = runBlocking {
+        given(emptyList())
+
+        assertNull(gate.holdFor(gameId, romPath, "autosave", Instant.parse("2026-11-01T00:00:00Z")))
+        assertNull(gate.holdFor(gameId, romPath, "Second", Instant.parse("2026-11-01T00:00:00Z")))
     }
 
     private suspend fun inPlay(channel: String?, activeChannel: String?, registered: String? = null): Boolean {

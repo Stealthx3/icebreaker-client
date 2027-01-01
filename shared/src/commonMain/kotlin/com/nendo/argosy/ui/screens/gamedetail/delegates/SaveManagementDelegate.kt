@@ -87,7 +87,8 @@ class SaveManagementDelegate @Inject constructor(
         val newestCached = if (namedChannel != null) {
             saveCacheManager.getMostRecentInChannel(gameId, namedChannel)
         } else {
-            saveCacheManager.getMostRecentSave(gameId)
+            com.nendo.argosy.data.repository.SaveSyncApiClient
+                .newestKeptOf(saveCacheManager.getCachesForGameOnce(gameId), null, ownerUserId)
         }
         val cacheTimestamp = newestCached?.cachedAt
 
