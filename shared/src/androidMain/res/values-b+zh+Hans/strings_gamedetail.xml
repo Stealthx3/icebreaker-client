@@ -407,7 +407,7 @@
     <string name="gamedetail_notice_save_uploaded">本地存档已上传</string>
     <string name="gamedetail_notice_save_downloaded">服务器存档已下载</string>
     <string name="gamedetail_notice_sync_skipped">已跳过同步</string>
-    <string name="gamedetail_notice_sync_still_sending">较早的存档仍在上传。未更改任何内容。请稍后重试。</string>
+    <string name="gamedetail_notice_sync_still_sending">一个较早的存档仍在传输。未更改任何内容。请稍后重试。</string>
     <string name="gamedetail_notice_sync_not_connected">未连接到RomM</string>
     <string name="gamedetail_notice_variant_local_only">无法下载仅本地存在的变体</string>
     <string name="gamedetail_notice_downloading_variant">正在下载%1$s</string>

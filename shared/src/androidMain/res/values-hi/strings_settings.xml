@@ -2506,6 +2506,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">एक एमुलेटर डाउनलोड अभी भी चल रहा है। इसे पूरा होने दें या रद्द करें।</string>
     <string name="settings_accounts_delegate_blocker_media_download">एक फ़िल्म या एपिसोड अभी भी डाउनलोड हो रहा है। इसे पूरा होने दें या रद्द करें।</string>
     <string name="settings_accounts_delegate_blocker_library_sync">एक लाइब्रेरी सिंक चल रही है। इसे पूरा होने दें, फिर फिर से कोशिश करें।</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">एक सेव अभी ट्रांसफ़र हो रहा है। इसे पूरा होने दें, फिर दोबारा कोशिश करें।</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">एक नेटप्ले सेशन खुला है। इसे छोड़ें, फिर फिर से कोशिश करें।</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">पुष्टि करें कि Argosy के बाहर लॉन्च किया गया कोई भी गेम पूरी तरह बंद है।</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">वह अकाउंट अब इस डिवाइस पर नहीं है।</string>

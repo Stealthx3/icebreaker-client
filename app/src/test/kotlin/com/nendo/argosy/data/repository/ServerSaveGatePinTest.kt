@@ -70,4 +70,25 @@ class ServerSaveGatePinTest {
 
         assertNull(gate.holdFor(gameId, romPath, "autosave", Instant.parse("2026-11-01T00:00:00Z")))
     }
+
+    private suspend fun inPlay(channel: String?, activeChannel: String?, registered: String? = null): Boolean {
+        val caches = mockk<com.nendo.argosy.data.local.dao.SaveCacheDao>()
+        val channels = mockk<com.nendo.argosy.data.local.dao.SaveChannelDao>()
+        coEvery { caches.getActive(any(), any()) } returns com.nendo.argosy.data.local.entity.SaveCacheEntity(
+            id = 1L, gameId = 1L, emulatorId = "mgba", cachedAt = java.time.Instant.EPOCH, saveSize = 1L, cachePath = "a", channelName = activeChannel
+        )
+        coEvery { channels.getActiveChannel(any(), any()) } returns registered
+        return ActiveSaveRepository(caches, channels, mockk(relaxed = true)).isInPlay(1L, channel, "/roms/Harbor.gba")
+    }
+
+    @Test
+    fun `a slot is in play under each of its names and no other slot is`() = runBlocking {
+        assertEquals(true, inPlay(null, "autosave"))
+        assertEquals(true, inPlay("autosave", "Harbor"))
+        assertEquals(true, inPlay("Harbor", "autosave"))
+        assertEquals(true, inPlay("Second", "Second"))
+        assertEquals(true, inPlay("autosave", null, registered = "Second"))
+        assertEquals(false, inPlay("autosave", "Second"))
+        assertEquals(false, inPlay("Second", "autosave"))
+    }
 }

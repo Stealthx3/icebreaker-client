@@ -2447,6 +2447,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">模拟器下载仍在进行。请等待完成或取消下载。</string>
     <string name="settings_accounts_delegate_blocker_media_download">有影片或剧集仍在下载。请等待完成或取消下载。</string>
     <string name="settings_accounts_delegate_blocker_library_sync">库同步正在进行。请等待其完成后再试。</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">一个存档仍在传输。请等待其完成后再试。</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">联机对战会话处于打开状态。请退出后再试。</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">请确认所有在Argosy之外启动的游戏均已完全关闭。</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">该账户已不在此设备上。</string>

@@ -925,7 +925,7 @@ class SaveSyncRepository @Inject constructor(
      */
     suspend fun describeChoice(gameId: Long, choice: PreLaunchSyncResult.LocalModified): Pair<SaveChoiceDetails, SaveChoiceDetails>? =
         withContext(Dispatchers.IO) {
-            if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || choice.restoreFailed) return@withContext null
+            if (!asksBeforeReplacing || choice.restoreFailed) return@withContext null
             val file = java.io.File(choice.localSavePath).takeIf { it.exists() } ?: return@withContext null
             val files = file.walkTopDown().filter { it.isFile }.toList()
             val local = SaveChoiceDetails(
@@ -986,6 +986,7 @@ class SaveSyncRepository @Inject constructor(
             SyncAnalysis.InSync -> ForceSyncResult.AlreadyInSync
             is SyncAnalysis.LocalNewer -> whenNothingIsSending(gameId) {
                 uploadAndMap(gameId, emulatorId, channelName, forceOverwrite = true)
+                    .also { if (it is ForceSyncResult.Uploaded) takeBackWaiting(gameId, channelName) }
             }
             is SyncAnalysis.ServerNewer -> whenNothingIsSending(gameId) {
                 downloadAndMap(gameId, emulatorId, analysis.channelName, analysis.serverSaveId)

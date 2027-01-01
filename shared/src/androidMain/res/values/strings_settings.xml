@@ -4780,6 +4780,8 @@
     <string name="settings_accounts_delegate_blocker_media_download">A movie or episode is still downloading. Let it finish or cancel it.</string>
     <!-- Switch-blocked reason: a library sync is in progress. -->
     <string name="settings_accounts_delegate_blocker_library_sync">A library sync is running. Let it finish, then try again.</string>
+    <!-- "Save" is a saved-game file. -->
+    <string name="settings_accounts_delegate_blocker_save_transfer">A save is still being transferred. Let it finish, then try again.</string>
     <!-- Switch-blocked reason: a netplay session is open. -->
     <string name="settings_accounts_delegate_blocker_netplay_session">A netplay session is open. Leave it, then try again.</string>
     <!-- Switch-blocked reason: the user has not yet confirmed closing an externally launched

@@ -28,6 +28,8 @@ class SaveChannelSavesDelegateTest {
     private lateinit var restoreCachedSaveUseCase: RestoreCachedSaveUseCase
     private val restoresPoint = mockk<com.nendo.argosy.domain.usecase.savechannel.RestoreSaveChannelPointUseCase>(relaxed = true)
 
+    private val createsSlot = mockk<com.nendo.argosy.domain.usecase.savechannel.CreateSaveChannelUseCase>(relaxed = true)
+
     @Before
     fun setup() {
         holder = SaveChannelStateHolder()
@@ -43,7 +45,7 @@ class SaveChannelSavesDelegateTest {
             restoreCachedSaveUseCase = restoreCachedSaveUseCase,
             activateSaveChannelUseCase = mockk(relaxed = true),
             restoreSaveChannelPointUseCase = restoresPoint,
-            createSaveChannelUseCase = mockk(relaxed = true),
+            createSaveChannelUseCase = createsSlot,
             copySaveChannelUseCase = mockk(relaxed = true),
             renameSaveChannelUseCase = mockk(relaxed = true),
             deleteSaveChannelUseCase = mockk(relaxed = true),
@@ -423,5 +425,21 @@ class SaveChannelSavesDelegateTest {
         restoresAVersion()
         coVerify(exactly = 1) { restoresPoint(any(), any(), any(), any()) }
         coVerify(exactly = 1) { restoreCachedSaveUseCase(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a new empty slot waits until no save is being transferred`() = runTest {
+        coEvery { saveCacheManager.channelExists(any(), any()) } returns false
+        holder.state.value = holder.state.value.copy(renameMode = RenameMode.NEW_SLOT, renameText = "flip4")
+
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(holder.currentGameId) {
+            delegate.confirmRename(this)
+            advanceUntilIdle()
+        }
+        coVerify(exactly = 0) { createsSlot(any(), any(), any()) }
+
+        delegate.confirmRename(this)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { createsSlot(any(), "flip4", any()) }
     }
 }

@@ -2315,6 +2315,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">模擬器下載仍在進行中，請等待完成或取消下載。</string>
     <string name="settings_accounts_delegate_blocker_media_download">電影或影集仍在下載中，請等待完成或取消下載。</string>
     <string name="settings_accounts_delegate_blocker_library_sync">收藏庫同步仍在進行中，請等待完成後再試一次。</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">一個存檔仍在傳輸，請等待完成後再試一次。</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">Netplay工作階段仍開啟中，請離開後再試一次。</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">請確認任何在Argosy之外啟動的遊戲皆已完全關閉。</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">該帳號已不在此裝置上。</string>

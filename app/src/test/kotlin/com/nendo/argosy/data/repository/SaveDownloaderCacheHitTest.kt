@@ -57,7 +57,6 @@ class SaveDownloaderCacheHitTest {
         switchSaveHandler = mockk(relaxed = true),
         gciSaveHandler = mockk(relaxed = true),
         apiClient = dagger.Lazy { apiClient },
-        saveUploader = dagger.Lazy { mockk(relaxed = true) },
         emulatorSaveConfigRepository = mockk(relaxed = true),
         unitSaveHandler = mockk(relaxed = true),
         saveUnitResolver = mockk(relaxed = true),

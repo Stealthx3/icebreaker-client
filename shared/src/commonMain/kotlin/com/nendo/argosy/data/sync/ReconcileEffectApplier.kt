@@ -45,7 +45,8 @@ class ReconcileEffectApplier @Inject constructor(
     private val saveCacheManager: Lazy<com.nendo.argosy.data.repository.SaveCacheManager>,
     private val payloadCodec: SyncPayloadCodec,
     private val syncPreferencesRepository: SyncPreferencesRepository,
-    private val serverSaveGate: com.nendo.argosy.data.repository.ServerSaveGate
+    private val serverSaveGate: com.nendo.argosy.data.repository.ServerSaveGate,
+    private val saveCacheDao: com.nendo.argosy.data.local.dao.SaveCacheDao
 ) {
 
     suspend fun apply(op: ReconcileOperation, sessionId: Long?): ReconcileEffectOutcome {
@@ -157,6 +158,7 @@ class ReconcileEffectApplier @Inject constructor(
                     return false
                 }
         }
+        saveCacheDao.lockWaitingInOtherSlots(game.id, ownerUserId, op.slot)
         pendingSyncQueueDao.deleteByGameAndType(game.id, SyncType.SAVE_FILE, ownerUserId)
         pendingSyncQueueDao.insert(
             PendingSyncQueueEntity(

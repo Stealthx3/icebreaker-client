@@ -564,8 +564,9 @@ class GameLaunchDelegate @Inject constructor(
             shownPath = info.localSavePath
         )
         if (own == null) return LaunchAnswer.Settled(useOfferedSave(game, emulatorId, info))
+        val uploadedAt = com.nendo.argosy.data.repository.SaveSyncApiClient.parseTimestamp(own.updatedAt)
         return LaunchAnswer.AskAgain(
-            info.copy(ownUploadShownAt = com.nendo.argosy.data.repository.SaveSyncApiClient.parseTimestamp(own.updatedAt))
+            info.copy(ownUploadShownAt = uploadedAt, localSave = info.localSave?.copy(savedAt = uploadedAt))
         )
     }
 

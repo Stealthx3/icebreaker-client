@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,6 +35,18 @@ class ActiveSaveRepository @Inject constructor(
     suspend fun getActiveChannel(gameId: Long): String? =
         getActiveRow(gameId)?.channelName
             ?: saveChannelDao.getActiveChannel(gameId, activeOwnerId())
+
+    /**
+     * Whether the save on disk belongs to the slot [channelName]. A slot named after the ROM at
+     * [romPath] counts as the latest slot.
+     */
+    suspend fun isInPlay(gameId: Long, channelName: String?, romPath: String?): Boolean {
+        val romBaseName = romPath?.let { File(it).nameWithoutExtension }
+        val slot = SaveSyncApiClient.slotBucketOf(channelName, romBaseName)
+        val active = getActiveRow(gameId)
+        return active != null && SaveSyncApiClient.slotBucketOf(active.channelName, romBaseName) == slot ||
+            SaveSyncApiClient.slotBucketOf(getActiveChannel(gameId), romBaseName) == slot
+    }
 
     suspend fun getActiveTimestamp(gameId: Long): Long? =
         getActiveRow(gameId)?.cachedAt?.toEpochMilli()

@@ -29,6 +29,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -101,7 +102,8 @@ class SyncCoordinatorProcessQueueTest {
             saveCacheManager = Lazy { saveCacheManager },
             payloadCodec = payloadCodec,
             syncPreferencesRepository = syncPreferencesRepository,
-            serverSaveGate = noHoldGate()
+            serverSaveGate = noHoldGate(),
+            saveCacheDao = mockk(relaxed = true)
         )
         val screenshotUploads = ScreenshotUploadQueue(
             context = mockk(relaxed = true) { every { filesDir } returns tempFilesDir },
@@ -117,7 +119,7 @@ class SyncCoordinatorProcessQueueTest {
             saveSyncDao = saveSyncDao,
             emulatorSaveConfigDao = emulatorSaveConfigDao,
             gameDao = gameDao,
-            activeSaveRepository = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>(relaxed = true),
+            activeSaveRepository = slotInPlay(),
             romMRepository = Lazy { romMRepository },
             saveSyncRepository = Lazy { saveSyncRepository },
             saveCacheManager = Lazy { saveCacheManager },
@@ -678,5 +680,28 @@ class SyncCoordinatorProcessQueueTest {
         coVerify(exactly = 1) { saveSyncRepository.checkForConflict(any(), any(), "autosave") }
         coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { saveSyncRepository.downloadPendingServerSaves() }
+    }
+
+    @Test
+    fun `a newer waiting version is not sent ahead of an older one skipped during a transfer`() = runTest {
+        val cacheFile = File(tempFilesDir, "save.srm").apply { writeText("old") }
+        coEvery { saveCacheDao.getNeedingRemoteSync() } returns listOf(waitingVersion(65L, "autosave"), waitingVersion(66L, "autosave"))
+        every { saveCacheManager.getCacheFile(any()) } returns cacheFile
+        val landed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val transfer = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { SaveSendGate.ifFree(1L) { landed.await() } }
+        var checks = 0
+        coEvery { saveSyncRepository.checkForConflict(any(), any(), any()) } coAnswers {
+            if (++checks == 2) {
+                landed.complete(Unit)
+                transfer.join()
+            }
+            null
+        }
+        coEvery { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        coordinator.processQueue()
+        landed.complete(Unit)
+
+        coVerify(exactly = 0) { saveSyncRepository.uploadCacheEntry(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 }

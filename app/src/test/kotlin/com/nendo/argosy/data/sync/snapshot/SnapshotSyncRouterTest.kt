@@ -12,7 +12,10 @@ class SnapshotSyncRouterTest {
 
     private val engine = mockk<SnapshotSyncEngine>()
     private val activeSaves = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>()
-    private val router = SnapshotSyncRouter(engine, activeSaves)
+    private val gameDao = mockk<com.nendo.argosy.data.local.dao.GameDao> {
+        coEvery { getById(5) } returns mockk(relaxed = true) { io.mockk.every { localPath } returns "/roms/Harbor.gba" }
+    }
+    private val router = SnapshotSyncRouter(engine, activeSaves, gameDao)
 
     @Test
     fun `a launch with no channel asked for syncs the active channel on a snapshot server`() = runBlocking {
@@ -34,10 +37,16 @@ class SnapshotSyncRouterTest {
     }
 
     @Test
-    fun `a launch on an older server keeps syncing autosave`() = runBlocking {
+    fun `a launch on an older server syncs the slot in play, the latest slot as autosave under each of its names`() = runBlocking {
         coEvery { engine.isEligible(5) } returns false
 
-        org.junit.Assert.assertEquals(null, router.launchChannel(5, null))
+        listOf(null, "autosave", "Autosave", "Harbor").forEach { latest ->
+            coEvery { activeSaves.getActiveChannel(5) } returns latest
+            org.junit.Assert.assertEquals(null, router.launchChannel(5, null))
+        }
+        coEvery { activeSaves.getActiveChannel(5) } returns "speedrun"
+        org.junit.Assert.assertEquals("speedrun", router.launchChannel(5, null))
+        org.junit.Assert.assertEquals("slot1", router.launchChannel(5, "slot1"))
     }
 
     @Test

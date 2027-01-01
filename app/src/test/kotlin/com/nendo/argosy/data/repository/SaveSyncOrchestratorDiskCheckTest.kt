@@ -144,6 +144,24 @@ class SaveSyncOrchestratorDiskCheckTest {
     }
 
     @Test
+    fun `a save found on disk is filed under the slot the game is on`() = runTest {
+        coEvery { activeSaveRepository.getActiveRow(gameId) } returns active.copy(channelName = "Second")
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Adopted, orchestrator.checkDiskAgainstActive(gameId, emulatorId, "Second", false, owner))
+
+        coEvery { activeSaveRepository.getActiveRow(gameId) } returns null
+        listOf(true, false).forEach { secureSaves ->
+            assertEquals(SaveSyncOrchestrator.DiskCheck.Adopted, orchestrator.checkDiskAgainstActive(gameId, emulatorId, "Second", secureSaves, owner))
+        }
+
+        coVerify(exactly = 3) {
+            saveCacheManager.cacheCurrentSave(gameId, emulatorId, savePath, "Second", any(), any(), any(), any(), any(), true, any(), any())
+        }
+        coVerify(exactly = 3) {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
     fun `Secure Saves off adopts a differing disk as a new dirty version`() = runTest {
         assertEquals(SaveSyncOrchestrator.DiskCheck.Adopted, check(secureSaves = false))
         coVerify {

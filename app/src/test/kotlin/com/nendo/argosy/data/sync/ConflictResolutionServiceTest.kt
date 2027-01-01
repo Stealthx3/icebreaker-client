@@ -17,7 +17,10 @@ class ConflictResolutionServiceTest {
     private val gameDao: com.nendo.argosy.data.local.dao.GameDao = mockk(relaxed = true)
     private val saveCacheManager: com.nendo.argosy.data.repository.SaveCacheManager = mockk(relaxed = true)
     private val guard: MisplacedSaveGuard = mockk(relaxed = true)
-    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard })
+    private val activeSaves = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>(relaxed = true) {
+        coEvery { isInPlay(any(), any(), any()) } returns true
+    }
+    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard }, activeSaves)
 
     init {
         coEvery { saveSyncRepository.ownUploadUnshown(any(), any(), any(), any(), any(), any(), any()) } returns null
@@ -262,5 +265,16 @@ class ConflictResolutionServiceTest {
         service.resolve(conflict.copy(rommSaveId = null), ConflictResolution.KEEP_SERVER)
 
         coVerify(exactly = 1) { saveSyncRepository.settleChosenServer(conflict.gameId, conflict.slot, any(), 72L) }
+    }
+
+    @Test
+    fun `keep local for the default slot sends its kept version while the game is on another slot`() = runTest {
+        givenSlot(version(30L, 1, "a", channel = "autosave"))
+        coEvery { activeSaves.isInPlay(1L, "autosave", any()) } returns false
+
+        assertTrue(service.resolve(conflict.copy(slot = "autosave"), ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Resolved)
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadCacheEntry(1L, 100L, "retroarch", "autosave", java.io.File("/cache/30"), "a", true, 30L, any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
     }
 }

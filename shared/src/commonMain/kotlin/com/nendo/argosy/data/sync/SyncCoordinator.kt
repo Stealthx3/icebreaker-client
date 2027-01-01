@@ -291,6 +291,11 @@ class SyncCoordinator @Inject constructor(
             val saveSyncEnabled = prefs.saveSyncEnabled
             val signedInUserId = prefs.rommUserId
 
+            val reopened = pendingSyncQueueDao.resetInProgress()
+            if (reopened > 0) {
+                Logger.info(TAG, "processQueue: Returned $reopened interrupted rows to the queue")
+            }
+
             val promoted = pendingSyncQueueDao.promoteEligibleFailedToPending()
             if (promoted > 0) {
                 Logger.debug(TAG, "processQueue: Promoted $promoted FAILED rows back to PENDING")
@@ -485,13 +490,6 @@ class SyncCoordinator @Inject constructor(
         }
     }
 
-    /**
-     * Drains one queued save upload under the account that enqueued it.
-     *
-     * A row carrying a cache id is uploaded from those pinned bytes; the live save path is only
-     * re-resolved for rows with nothing pinned, and never for a row owned by an account other
-     * than the signed-in one, because the bytes on that path are then not the owner's.
-     */
     private suspend fun processSaveFile(item: PendingSyncQueueEntity, signedInUserId: Long?): ItemOutcome {
         if (pendingSyncQueueDao.wasDropped(item.id)) {
             Logger.info(TAG, "processSaveFile: row ${item.id} gameId=${item.gameId} was taken back during this run, sending nothing")
@@ -523,10 +521,10 @@ class SyncCoordinator @Inject constructor(
             return ItemOutcome.Failed("No client for owner ${route.ownerUserId}")
         }
         val ownerApi = (route as? OwnerRoute.Delegated)?.account
-        val pinnedCache = item.cacheId?.let { saveCacheDao.getById(it) }
+        val pinnedByRow = item.cacheId?.let { saveCacheDao.getById(it) }
             ?.takeUnless { ownerApi == null && com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(saveCacheManager.get().getCacheFile(it)) }
 
-        if (pinnedCache == null && ownerApi != null) {
+        if (pinnedByRow == null && ownerApi != null) {
             Logger.warn(
                 TAG,
                 "processSaveFile: queue row for gameId=${item.gameId} belongs to user ${item.ownerUserId} but pins no cache row; refusing to upload live-path bytes"
@@ -535,12 +533,19 @@ class SyncCoordinator @Inject constructor(
         }
 
         val namedChannel = SaveSyncApiClient.namedChannelOrNull(channel)
-        if (pinnedCache == null && namedChannel != null) {
+        if (pinnedByRow == null && namedChannel != null) {
             Logger.warn(
                 TAG,
                 "processSaveFile: queue row for gameId=${item.gameId} channel=$namedChannel pins no cache row (cacheId=${item.cacheId}); refusing to upload live-path bytes under a named channel"
             )
             return ItemOutcome.Failed("Named channel $namedChannel pins no cache row")
+        }
+
+        val sendsDisk = pinnedByRow == null && activeSaveRepository.isInPlay(item.gameId, channel, game.localPath)
+        val pinnedCache = pinnedByRow ?: if (sendsDisk) null else newestKept(item.gameId, item.ownerUserId ?: signedInUserId, channel)
+        if (pinnedCache == null && !sendsDisk) {
+            Logger.info(TAG, "processSaveFile: gameId=${item.gameId} is not on the slot of row ${item.id} and no version of it is kept, dropping the row")
+            return ItemOutcome.Done
         }
 
         syncQueueManager.addOperation(
@@ -606,6 +611,9 @@ class SyncCoordinator @Inject constructor(
         }
     }
 
+    private suspend fun newestKept(gameId: Long, ownerUserId: Long?, channel: String?): SaveCacheEntity? =
+        SaveSyncApiClient.newestKeptOf(saveCacheManager.get().getCachesForGameOnce(gameId), channel, ownerUserId)
+
     private suspend fun uploadPinnedCache(
         item: PendingSyncQueueEntity,
         rommId: Long?,
@@ -620,16 +628,11 @@ class SyncCoordinator @Inject constructor(
             Logger.warn(TAG, "uploadPinnedCache: pinned cache ${cache.id} missing on disk for gameId=${item.gameId}")
             return SaveSyncResult.NoSaveFound
         }
-        val channelName = cache.channelName
-        if (channelName == null) {
-            Logger.warn(TAG, "uploadPinnedCache: pinned cache ${cache.id} has no channel; cannot address a server slot")
-            return SaveSyncResult.NotConfigured
-        }
         return saveSyncRepository.get().uploadCacheEntry(
             gameId = item.gameId,
             rommId = targetRommId,
             emulatorId = cache.emulatorId.takeIf { it.isNotBlank() && it != "default" } ?: payloadEmulatorId,
-            channelName = channelName,
+            channelName = cache.channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME,
             cacheFile = cacheFile,
             contentHash = cache.contentHash,
             overwrite = overwrite,
@@ -789,12 +792,13 @@ class SyncCoordinator @Inject constructor(
         }
     }
 
-    private suspend fun sendUnlessTakenBack(cache: SaveCacheEntity, signedInUserId: Long?, send: suspend () -> SaveSyncResult): SaveSyncResult? {
-        val sent = SaveSendGate.ifFree(cache.gameId) {
+    private suspend fun sendUnlessTakenBack(cache: SaveCacheEntity, signedInUserId: Long?, send: suspend () -> SaveSyncResult): Gated<SaveSyncResult?> =
+        SaveSendGate.ifFree(cache.gameId) {
             if (accountChanged(signedInUserId) || saveCacheDao.wasTakenOffUploadList(cache.id)) null else send()
         }
-        return (sent as? Gated.Done)?.value
-    }
+
+    private suspend fun isOnDisk(cache: SaveCacheEntity): Boolean =
+        activeSaveRepository.isInPlay(cache.gameId, cache.channelName, gameDao.getById(cache.gameId)?.localPath)
 
     private suspend fun clearChainDirtyFlags(cache: SaveCacheEntity) {
         val channel = cache.channelName
@@ -830,7 +834,7 @@ class SyncCoordinator @Inject constructor(
 
         val snapshotGames = affectedGameIds.filter { snapshotRouter.get().handles(it) }.toSet()
         val (channelCaches, nonChannelCaches) = dirtySaves
-            .partition { it.channelName != null || it.gameId in snapshotGames }
+            .partition { it.channelName != null || it.gameId in snapshotGames || routes[it.ownerUserId] is OwnerRoute.Live && !isOnDisk(it) }
             .let { (channel, live) -> channel.sortedBy { it.cachedAt } to live }
 
         val conflicts = mutableMapOf<Long, Pair<SaveCacheEntity, ConflictInfo>>()
@@ -938,7 +942,7 @@ class SyncCoordinator @Inject constructor(
                 status = SyncStatus.IN_PROGRESS
             ))
 
-            val result = sendUnlessTakenBack(cache, signedInUserId) {
+            val sent = sendUnlessTakenBack(cache, signedInUserId) {
                 saveSyncRepository.get().uploadCacheEntry(
                     gameId = cache.gameId,
                     rommId = game.rommId,
@@ -950,8 +954,9 @@ class SyncCoordinator @Inject constructor(
                     ownerApi = ownerApi
                 )
             }
+            if (sent !is Gated.Done) conflictedChains += chain
 
-            when (result) {
+            when (val result = (sent as? Gated.Done)?.value) {
                 is SaveSyncResult.Success -> {
                     saveCacheDao.markSynced(cache.id, Instant.now())
                     if (result.rommSaveId != null) {
@@ -1078,7 +1083,7 @@ class SyncCoordinator @Inject constructor(
             syncQueueManager.updateOperation(cache.gameId) { it.copy(status = SyncStatus.IN_PROGRESS) }
 
             val forceOverwrite = resolution == ConflictResolution.KEEP_LOCAL
-            val result = sendUnlessTakenBack(cache, signedInUserId) {
+            val sent = sendUnlessTakenBack(cache, signedInUserId) {
                 saveSyncRepository.get().uploadSave(
                     gameId = cache.gameId,
                     emulatorId = cache.emulatorId,
@@ -1089,7 +1094,7 @@ class SyncCoordinator @Inject constructor(
                 ).also { if (forceOverwrite && it is SaveSyncResult.Success) saveSyncRepository.get().takeBackWaiting(cache.gameId, null) }
             }
 
-            when (result) {
+            when (val result = (sent as? Gated.Done)?.value) {
                 is SaveSyncResult.Success -> {
                     saveCacheDao.markSynced(cache.id, Instant.now())
                     if (result.rommSaveId != null) {

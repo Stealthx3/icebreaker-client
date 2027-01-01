@@ -62,7 +62,8 @@ class SaveSyncApiClient @Inject constructor(
     private val saveUploader: dagger.Lazy<SaveUploader>,
     private val saveDownloader: dagger.Lazy<SaveDownloader>,
     private val syncPreferencesRepository: com.nendo.argosy.data.preferences.SyncPreferencesRepository,
-    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>
+    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
+    private val activeSaveRepository: ActiveSaveRepository
 ) {
     private var api: RomMApi? = null
     private var deviceId: String? = null
@@ -395,6 +396,16 @@ class SaveSyncApiClient @Inject constructor(
         return savePathResolver.holdsBackSync(game, known)
     }
 
+    private suspend fun diskHoldsAnotherSlot(gameId: Long, channelName: String?): Boolean {
+        val game = gameDao.getById(gameId) ?: return false
+        if (activeSaveRepository.isInPlay(gameId, channelName, game.localPath)) return false
+        Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId channel=$channelName | The save on disk belongs to another slot, uploading nothing")
+        return true
+    }
+
+    /**
+     * Uploads the save on disk under [channelName]. Uploads nothing for a slot the game is not on.
+     */
     suspend fun uploadSave(
         gameId: Long,
         emulatorId: String,
@@ -404,6 +415,7 @@ class SaveSyncApiClient @Inject constructor(
         uploadedCacheId: Long? = null,
         savePath: String? = null
     ): SaveSyncResult = SaveSyncResult.NotConfigured.takeIf { waitsForPlayer(gameId, emulatorId) }
+        ?: SaveSyncResult.NoSaveFound.takeIf { diskHoldsAnotherSlot(gameId, channelName) }
         ?: snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
         ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
 
@@ -681,6 +693,15 @@ class SaveSyncApiClient @Inject constructor(
         fun isLatestBucket(channelName: String?, romBaseName: String?): Boolean =
             syncKeyOf(channelName) == AUTOSAVE_SLOT_NAME ||
                 romBaseName != null && channelName.equals(romBaseName, ignoreCase = true)
+
+        fun newestKeptOf(versions: List<com.nendo.argosy.data.local.entity.SaveCacheEntity>, channelName: String?, ownerUserId: Long?) =
+            versions
+                .filter { (it.ownerUserId == null || it.ownerUserId == ownerUserId) && !it.isRollback }
+                .filter { syncKeyOf(it.channelName) == syncKeyOf(channelName) }
+                .maxByOrNull { it.cachedAt }
+
+        fun slotBucketOf(channelName: String?, romBaseName: String?): String =
+            if (isLatestBucket(channelName, romBaseName)) AUTOSAVE_SLOT_NAME else channelName.orEmpty()
 
         fun syncKeyOf(channelName: String?): String = when {
             channelName == null -> AUTOSAVE_SLOT_NAME

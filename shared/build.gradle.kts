@@ -508,6 +508,7 @@ kotlin {
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.mockk)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
         }

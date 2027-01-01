@@ -1191,7 +1191,7 @@
     <!-- Brief message after the user chose not to sync. Past tense statement about the sync. -->
     <string name="gamedetail_notice_sync_skipped">Sync skipped</string>
     <!-- "Save" is a saved-game file throughout. -->
-    <string name="gamedetail_notice_sync_still_sending">An earlier save is still uploading. Nothing was changed. Try again in a moment.</string>
+    <string name="gamedetail_notice_sync_still_sending">An earlier save is still being transferred. Nothing was changed. Try again in a moment.</string>
     <!-- Error after pressing Sync on a game page while RomM does not answer. -->
     <string name="gamedetail_notice_sync_not_connected">Not connected to RomM</string>
     <!-- Brief message when an edition of the game exists only on this device, so there is nothing

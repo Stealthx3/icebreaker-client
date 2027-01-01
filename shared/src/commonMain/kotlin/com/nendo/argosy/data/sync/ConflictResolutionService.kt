@@ -29,7 +29,8 @@ class ConflictResolutionService @Inject constructor(
     private val saveSyncRepository: SaveSyncRepository,
     private val gameDao: GameDao,
     private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
-    private val misplacedSaveGuard: dagger.Lazy<MisplacedSaveGuard>
+    private val misplacedSaveGuard: dagger.Lazy<MisplacedSaveGuard>,
+    private val activeSaveRepository: com.nendo.argosy.data.repository.ActiveSaveRepository
 ) {
     fun observeOpenConflicts(rommUserId: Long?): Flow<List<PendingConflictEntity>> =
         pendingConflictDao.observeOpenConflicts(PendingConflictEntity.ownerScope(rommUserId))
@@ -132,12 +133,16 @@ class ConflictResolutionService @Inject constructor(
 
     private suspend fun uploadLocal(conflict: PendingConflictEntity, emulatorId: String): SaveSyncResult {
         val slot = SaveSyncApiClient.namedChannelOrNull(conflict.slot)
-            ?: return saveSyncRepository.uploadSave(
+        val isOnDisk = slot == null &&
+            activeSaveRepository.isInPlay(conflict.gameId, conflict.slot, gameDao.getById(conflict.gameId)?.localPath)
+        if (isOnDisk) {
+            return saveSyncRepository.uploadSave(
                 gameId = conflict.gameId,
                 emulatorId = emulatorId,
                 channelName = conflict.slot,
                 forceOverwrite = true
             )
+        }
         return uploadChain(conflict, emulatorId, slot, approveHardcoreDowngrade = false)
     }
 

@@ -826,29 +826,31 @@ class SaveChannelSavesDelegate @Inject constructor(
     }
 
     private fun confirmCreateNewSlot(scope: CoroutineScope, name: String) {
-        scope.launch {
-            createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)
+        scope.launch { whenNothingIsSending { createNewSlotNow(name) } }
+    }
 
-            _state.update {
-                it.copy(
-                    showRenameDialog = false,
-                    renameEntry = null,
-                    renameText = "",
-                    activeChannel = name,
-                    activeSaveTimestamp = null,
-                    activeSaveCacheId = null,
-                    activeSaveServerId = null
-                )
-            }
-            refreshEntries()
-            holder.pendingSaveStatusChanged?.invoke(
-                SaveStatusEvent(channelName = name, timestamp = null)
-            )
-            holder.pendingSaveStatusChanged = null
-            notificationManager.showSuccess(
-                NotificationText.Res(R.string.ui_save_channel_notice_new_slot_created, listOf(name))
+    private suspend fun createNewSlotNow(name: String) {
+        createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)
+
+        _state.update {
+            it.copy(
+                showRenameDialog = false,
+                renameEntry = null,
+                renameText = "",
+                activeChannel = name,
+                activeSaveTimestamp = null,
+                activeSaveCacheId = null,
+                activeSaveServerId = null
             )
         }
+        refreshEntries()
+        holder.pendingSaveStatusChanged?.invoke(
+            SaveStatusEvent(channelName = name, timestamp = null)
+        )
+        holder.pendingSaveStatusChanged = null
+        notificationManager.showSuccess(
+            NotificationText.Res(R.string.ui_save_channel_notice_new_slot_created, listOf(name))
+        )
     }
 
     private fun confirmCreateChannel(

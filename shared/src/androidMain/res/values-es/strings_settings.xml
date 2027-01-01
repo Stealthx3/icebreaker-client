@@ -2578,6 +2578,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">Todavía hay una descarga de emulador en curso. Espera a que termine o cancélala.</string>
     <string name="settings_accounts_delegate_blocker_media_download">Todavía se está descargando una película o episodio. Espera a que termine o cancélala.</string>
     <string name="settings_accounts_delegate_blocker_library_sync">Hay una sincronización de biblioteca en curso. Espera a que termine e inténtalo de nuevo.</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">Una partida aún se está transfiriendo. Espera a que termine e inténtalo de nuevo.</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">Hay una sesión de netplay abierta. Sal de ella e inténtalo de nuevo.</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">Confirma que cualquier juego iniciado fuera de Argosy esté completamente cerrado.</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">Esa cuenta ya no está en este dispositivo.</string>

@@ -74,13 +74,9 @@ class SaveSyncOrchestrator @Inject constructor(
     private data class SystemSaveScan(val newestMillis: Long, val wholePath: Boolean)
 
     /**
-     * Defers a save upload under the signed-in account.
-     *
-     * When a channel is known the bytes are captured into the save cache now and the queue row is
-     * pinned to that cache id, so the drain uploads what was on disk at enqueue time rather than
-     * re-reading a live path that may by then hold another account's progress. A null channel (a
-     * game with no active channel, or hardcore on a server without snapshots) is left unpinned and
-     * drains through the live path, because the cache-pinned upload addresses a named server slot.
+     * Queues a save upload under the signed-in account. For the slot in play it pins a copy of the
+     * save on disk; a null channel stays unpinned and reads the disk when it is sent. For a slot the
+     * game is not on, that slot's newest kept version is queued, or nothing.
      */
     suspend fun queueUpload(
         gameId: Long,
@@ -91,9 +87,19 @@ class SaveSyncOrchestrator @Inject constructor(
         val game = gameDao.getById(gameId) ?: return
         val rommId = game.rommId ?: return
         val ownerUserId = syncPreferencesRepository.getRommUserId()
-        val cacheId = channelName?.let { pinCacheForQueuedUpload(gameId, emulatorId, localPath, it) }
+        val cacheId = if (activeSaveRepository.isInPlay(gameId, channelName, game.localPath)) {
+            channelName?.let { pinCacheForQueuedUpload(gameId, emulatorId, localPath, it) }
+        } else {
+            val kept = SaveSyncApiClient.newestKeptOf(saveCacheManager.get().getCachesForGameOnce(gameId), channelName, ownerUserId)
+            if (kept == null) {
+                Logger.info(TAG, "[SaveSync] QUEUE gameId=$gameId channel=$channelName | The game is on another slot and no version of this one is kept, queueing nothing")
+                return
+            }
+            kept.id
+        }
 
         val payload = SaveFilePayload(emulatorId = emulatorId, channelName = channelName)
+        saveCacheDao.lockWaitingInOtherSlots(gameId, ownerUserId, channelName)
         pendingSyncQueueDao.deleteByGameAndType(gameId, SyncType.SAVE_FILE, ownerUserId)
         pendingSyncQueueDao.insert(
             PendingSyncQueueEntity(
@@ -906,16 +912,24 @@ class SaveSyncOrchestrator @Inject constructor(
         val slotOf = serverSaves.associateWith { save ->
             SaveSyncApiClient.syncKeyOf(SaveSyncApiClient.resolveServerChannelName(save, romBaseName))
         }
-        val head = serverSaves
-            .filter { slotOf[it] == SaveSyncApiClient.AUTOSAVE_SLOT_NAME }
-            .maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
-            ?: serverSaves.maxByOrNull { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
-            ?: return@withContext
+        val newestFirst = serverSaves.sortedByDescending { SaveSyncApiClient.parseTimestamp(it.updatedAt) }
+        val slotInPlay = activeSaveRepository.getActiveChannel(gameId)
+            .takeUnless { SaveSyncApiClient.isLatestBucket(it, romBaseName) }
+            ?.let { SaveSyncApiClient.syncKeyOf(it) }
+        val head = if (slotInPlay != null) {
+            newestFirst.firstOrNull { SaveSyncApiClient.equalsNormalized(slotOf.getValue(it), slotInPlay) }
+        } else {
+            newestFirst.firstOrNull { slotOf[it] == SaveSyncApiClient.AUTOSAVE_SLOT_NAME } ?: newestFirst.first()
+        }
 
         var cached = 0
-        for (serverSave in serverSaves.sortedBy { SaveSyncApiClient.parseTimestamp(it.updatedAt) }) {
-            if (serverSave.id == head.id) continue
+        for (serverSave in newestFirst.asReversed()) {
+            if (serverSave.id == head?.id) continue
             if (client.downloadToCache(serverSave.id, gameId, slotOf[serverSave]) != null) cached++
+        }
+        if (head == null) {
+            Logger.info(TAG, "syncSavesForNewDownload: gameId=$gameId | the game is on slot=$slotInPlay, which the server does not have; cached=$cached, placing nothing")
+            return@withContext
         }
 
         val headSlot = slotOf[head]

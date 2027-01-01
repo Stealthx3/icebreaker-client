@@ -18,6 +18,7 @@ sealed interface AccountSwitchBlocker {
     data object EmulatorDownload : AccountSwitchBlocker
     data object MediaDownload : AccountSwitchBlocker
     data object LibrarySyncRunning : AccountSwitchBlocker
+    data object SaveTransferRunning : AccountSwitchBlocker
     data object NetplaySession : AccountSwitchBlocker
 
     /**

@@ -83,7 +83,6 @@ class SaveDownloader @Inject constructor(
     private val switchSaveHandler: SwitchSaveHandler,
     private val gciSaveHandler: GciSaveHandler,
     private val apiClient: dagger.Lazy<SaveSyncApiClient>,
-    private val saveUploader: dagger.Lazy<SaveUploader>,
     private val emulatorSaveConfigRepository: EmulatorSaveConfigRepository,
     private val unitSaveHandler: UnitSaveHandler,
     private val saveUnitResolver: SaveUnitResolver,
@@ -395,17 +394,20 @@ class SaveDownloader @Inject constructor(
         }
 
         var diskBefore: DiskBefore? = null
+        suspend fun mayWrite(): Boolean {
+            if (stillWanted?.invoke() != false) return true
+            Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The game started or the save was decided on during this download, writing nothing")
+            return false
+        }
         suspend fun backUp(path: String): Boolean {
-            if (stillWanted?.invoke() == false) {
-                Logger.info(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | The game started or the save was decided on during this download, writing nothing")
-                return false
-            }
+            if (!mayWrite()) return false
             if (skipBackup) return true
             if (putsBack && diskBefore == null) {
                 diskBefore = saveCacheManager.get().calculateLocalSaveHash(path, gameId, resolvedEmulatorId)?.let { DiskBefore(path, it) }
             }
             return saveCacheManager.get().protectBeforeOverwrite(gameId, resolvedEmulatorId, path)
         }
+        suspend fun backUpMembers(paths: List<String>): Boolean = mayWrite() && paths.all { backUp(it) }
         suspend fun putBackIfReplaced() {
             diskBefore?.let { saveCacheManager.get().putBack(client, game, resolvedEmulatorId, it.path, it.hash) }
         }
@@ -616,7 +618,7 @@ class SaveDownloader @Inject constructor(
                         putBackIfReplaced()
                         Logger.warn(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Server zip corrupt - auto-recovering by uploading local save | timestamp=$serverFingerprint")
                         val recoveryResult = try {
-                            saveUploader.get().uploadSave(
+                            client.uploadSave(
                                 gameId = gameId,
                                 emulatorId = resolvedEmulatorId,
                                 channelName = channelName,
@@ -716,7 +718,7 @@ class SaveDownloader @Inject constructor(
                             serverSaveId = saveId
                         )
                     }
-                    if (!listOfNotNull(existingMember, storedMember).distinct().all { backUp(it) }) {
+                    if (!backUpMembers(listOfNotNull(existingMember, storedMember).distinct())) {
                         Logger.error(TAG, "[SaveSync] DOWNLOAD gameId=$gameId | Backup failed, aborting GCI download to prevent data loss")
                         return@withContext SaveSyncResult.Error("Failed to backup existing save before overwrite")
                     }

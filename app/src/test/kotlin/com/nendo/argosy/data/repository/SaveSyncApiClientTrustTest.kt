@@ -27,10 +27,11 @@ class SaveSyncApiClientTrustTest {
     private val savePathResolver = mockk<com.nendo.argosy.data.sync.SavePathResolver>(relaxed = true)
     private val uploader = mockk<SaveUploader>(relaxed = true)
     private val snapshots = mockk<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>(relaxed = true)
+    private val activeSaves = mockk<ActiveSaveRepository>(relaxed = true) { coEvery { isInPlay(any(), any(), any()) } returns true }
     private val client = SaveSyncApiClient(
         saveSyncDao, mockk(relaxed = true), emulatorResolver, mockk(relaxed = true), gameDao, savePathResolver,
         mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), { uploader }, { mockk() }, mockk(relaxed = true), { snapshots }
+        mockk(relaxed = true), { uploader }, { mockk() }, mockk(relaxed = true), { snapshots }, activeSaves
     ).also {
         it.setApi(api)
         it.setDeviceId("this")
@@ -102,5 +103,20 @@ class SaveSyncApiClientTrustTest {
         coEvery { savePathResolver.holdsBackSync(any(), "dolphin") } returns false
         assertTrue(client.uploadSave(1L, "dolphin", "autosave") is SaveSyncResult.Success)
         assertTrue(client.uploadCacheEntry(1L, 100L, "dolphin", "autosave", kept, null) is SaveSyncResult.Success)
+    }
+
+    @Test
+    fun `the save on disk is never uploaded under a slot the game is not on`() = runTest {
+        coEvery { gameDao.getById(1L) } returns mockk(relaxed = true)
+        coEvery { savePathResolver.holdsBackSync(any(), any()) } returns false
+        coEvery { snapshots.upload(any(), any(), any(), any(), any()) } returns null
+        coEvery { uploader.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        coEvery { activeSaves.isInPlay(1L, "autosave", any()) } returns false
+
+        assertEquals(SaveSyncResult.NoSaveFound, client.uploadSave(1L, "dolphin", "autosave", forceOverwrite = true))
+        coVerify(exactly = 0) { snapshots.upload(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { uploader.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+
+        assertTrue(client.uploadSave(1L, "dolphin", "Second") is SaveSyncResult.Success)
     }
 }

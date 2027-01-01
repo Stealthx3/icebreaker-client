@@ -136,13 +136,13 @@ class SaveSendGateTest {
         val landed = CompletableDeferred<Unit>()
         val transfer = transferOf(game, landed)
         launch { kotlinx.coroutines.delay(3_000L); landed.complete(Unit) }
-        SaveSendGate.awaitIdle()
+        assertTrue(SaveSendGate.awaitIdle())
         val switchedAt = currentTime
         assertTrue(switchedAt in 3_000L..3_100L)
         transfer.join()
 
         val hanging = transferOf(otherGame, CompletableDeferred())
-        SaveSendGate.awaitIdle()
+        assertEquals(false, SaveSendGate.awaitIdle())
         assertEquals(switchedAt + SaveSendGate.ANSWER_WAIT_MS, currentTime)
         hanging.cancelAndJoin()
     }

@@ -44,14 +44,16 @@ object SaveSendGate {
     }
 
     /**
-     * Waits up to [ANSWER_WAIT_MS] until no save of any game is being sent or fetched.
+     * Waits up to [ANSWER_WAIT_MS] until no save of any game is being sent or fetched; false when
+     * one still is.
      */
-    suspend fun awaitIdle() {
+    suspend fun awaitIdle(): Boolean {
         var waited = 0L
         while (transfers.values.any { it.isLocked } && waited < ANSWER_WAIT_MS) {
             delay(POLL_MS)
             waited += POLL_MS
         }
+        return transfers.values.none { it.isLocked }
     }
 
     suspend fun <T> onQuestion(gameId: Long, block: suspend () -> T): T =

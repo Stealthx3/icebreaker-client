@@ -803,14 +803,16 @@ class GameLaunchDelegateTest {
     fun `the server's save does not replace a newer upload of this device until the player says so again`() = runTest {
         coEvery { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) } returns
             com.nendo.argosy.data.repository.SaveSyncResult.Success()
-        coEvery { saveSync.ownUploadUnshown(gameId, 100L, any(), "autosave", 60L, null, "/saves/game.srm") } returns
+        coEvery { saveSync.ownUploadUnshown(gameId, 100L, any(), "autosave", 60L, java.time.Instant.parse("2026-10-01T00:00:00Z"), "/saves/game.srm") } returns
             com.nendo.argosy.data.remote.romm.RomMSave(id = 71L, romId = 100L, userId = 1L, fileName = "game.srm", updatedAt = "2026-10-06T00:00:00Z")
 
-        launchChoosingTheServerSave()
+        val earlier = com.nendo.argosy.domain.model.SaveChoiceDetails(savedAt = java.time.Instant.parse("2026-10-01T00:00:00Z"), sizeBytes = 8L)
+        launchChoosingTheServerSave(SyncProgress.LocalModified(gameId, "/saves/game.srm", "autosave", 60L, localSave = earlier))
 
         coVerify(exactly = 0) { saveSync.downloadSave(any(), any(), any(), any(), any(), any()) }
         val again = (launchTracker?.progress?.value?.step as? LaunchStep.Prompt)?.conflict as? SyncProgress.LocalModified
         assertEquals(java.time.Instant.parse("2026-10-06T00:00:00Z"), again?.ownUploadShownAt)
+        assertEquals(java.time.Instant.parse("2026-10-06T00:00:00Z"), again?.localSave?.savedAt)
         assertEquals(60L, again?.serverSaveId)
 
         launchTracker?.answer(com.nendo.argosy.domain.model.LaunchPromptOption.RESTORE_SERVER)

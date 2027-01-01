@@ -200,6 +200,12 @@ interface PendingSyncQueueDao {
     suspend fun adoptUnowned(ownerUserId: Long)
 
     /**
+     * Returns every abandoned row to the queue, whoever owns it.
+     */
+    @Query("UPDATE pending_sync_queue SET status = 'PENDING', updatedAt = :now WHERE status = 'IN_PROGRESS'")
+    suspend fun resetInProgress(now: Instant = Instant.now()): Int
+
+    /**
      * Returns an owner's abandoned rows to the queue. Nothing else moves a row out of IN_PROGRESS,
      * so a drain interrupted by an account switch would otherwise leave it unreachable.
      */

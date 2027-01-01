@@ -90,7 +90,8 @@ class SyncCoordinatorUploadCacheIdTest {
             saveCacheManager = Lazy { saveCacheManager },
             payloadCodec = payloadCodec,
             syncPreferencesRepository = syncPreferencesRepository,
-            serverSaveGate = noHoldGate()
+            serverSaveGate = noHoldGate(),
+            saveCacheDao = mockk(relaxed = true)
         )
         coordinator = SyncCoordinator(
             pendingSyncQueueDao = pendingSyncQueueDao,
@@ -98,7 +99,7 @@ class SyncCoordinatorUploadCacheIdTest {
             saveSyncDao = saveSyncDao,
             emulatorSaveConfigDao = emulatorSaveConfigDao,
             gameDao = gameDao,
-            activeSaveRepository = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>(relaxed = true),
+            activeSaveRepository = slotInPlay(),
             romMRepository = Lazy { romMRepository },
             saveSyncRepository = Lazy { saveSyncRepository },
             saveCacheManager = Lazy { saveCacheManager },

@@ -1714,12 +1714,12 @@
     <!-- Button that closes the monthly recap card. -->
     <string name="ui_monthly_recap_done">Done</string>
     <!-- "Save" is a saved-game file throughout. -->
-    <string name="ui_sync_overlay_still_sending_title">Earlier Save Still Uploading</string>
-    <string name="ui_sync_overlay_still_sending_message">An earlier save for \"%1$s\" is still on its way to RomM. Your choice has not been carried out and nothing was changed.</string>
+    <string name="ui_sync_overlay_still_sending_title">Earlier Save Still Being Transferred</string>
+    <string name="ui_sync_overlay_still_sending_message">An earlier save for \"%1$s\" is still being transferred. Your choice has not been carried out and nothing was changed.</string>
     <string name="ui_sync_overlay_still_sending_retry">Try Again</string>
     <string name="ui_sync_overlay_still_sending_retry_subtitle">Wait a little longer, then carry out your choice.</string>
     <string name="ui_sync_overlay_still_sending_launch">Play Now</string>
-    <string name="ui_sync_overlay_still_sending_launch_subtitle">Play with the save on this computer. Sync waits for this game, and you will be asked again.</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Play with the save on this computer. Your choice is not carried out.</string>
     <!-- Heading of the prompt shown before a game launches when its save data could not be put
          back in place. "Save" is the noun: the game's save data, not the verb. -->
     <string name="ui_sync_overlay_restore_failed_title">Save Couldn\'t Be Restored</string>
@@ -2254,9 +2254,9 @@
     <string name="notif_save_elsewhere_message">%1$s saved in a folder IceBreaker does not sync. Nothing was uploaded, and your earlier save is kept.</string>
     <!-- "Save" is a saved-game file throughout. -->
     <string name="notif_save_still_sending_title">Choice not carried out</string>
-    <string name="notif_save_still_sending_message">%1$s: an earlier save is still on its way to RomM. Nothing was changed. Choose again in a moment.</string>
-    <string name="notif_save_newer_here_title">Newer save on this computer</string>
-    <string name="notif_save_newer_here_message">%1$s: this computer has sent RomM a newer save than the one the question showed. Nothing was changed. Check the dates and choose again.</string>
+    <string name="notif_save_still_sending_message">%1$s: an earlier save is still being transferred. Nothing was changed. Choose again in a moment.</string>
+    <string name="notif_save_newer_here_title">Newer save from this computer</string>
+    <string name="notif_save_newer_here_message">%1$s: RomM already has a newer save from this computer than the one you chose. Nothing was changed. Check the dates and choose again.</string>
     <!-- The launch stopped because the chosen save could not be downloaded. -->
     <string name="notif_save_not_fetched_title">Game not started</string>
     <!-- %1$s is the game title. -->

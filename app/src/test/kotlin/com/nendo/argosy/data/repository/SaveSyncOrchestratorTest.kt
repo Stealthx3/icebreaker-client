@@ -87,6 +87,7 @@ class SaveSyncOrchestratorTest {
         saveOwnershipTracker = mockk(relaxed = true)
         activeSaveRepository = mockk(relaxed = true)
         coEvery { activeSaveRepository.getActiveRow(any()) } returns null
+        coEvery { activeSaveRepository.getActiveChannel(any()) } returns null
         coEvery {
             savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveLookup.Absent
@@ -196,6 +197,24 @@ class SaveSyncOrchestratorTest {
         orchestrator.syncSavesForNewDownload(1L, 200L, "yuzu")
 
         coVerify { mockApiClient.downloadToCache(1L, 1L, "autosave") }
+    }
+
+    @Test
+    fun `a game downloaded again gets the save of the slot it is on, and none of another slot`() = runTest {
+        coEvery { activeSaveRepository.getActiveChannel(1L) } returns "checkpoint"
+        val autosave = makeServerSave(id = 2L, fileName = "Pok\u00e9mon Violet.srm", updatedAt = "2025-02-01T00:00:00Z")
+        val checkpoint = makeServerSave(id = 3L, fileName = "checkpoint.srm", updatedAt = "2025-01-01T00:00:00Z")
+        coEvery { mockApiClient.checkSavesForGame(1L, 200L) } returns listOf(autosave, checkpoint)
+        coEvery { mockApiClient.downloadToCache(any(), any(), any()) } returns 10L
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        orchestrator.syncSavesForNewDownload(1L, 200L, "yuzu")
+        coVerify(exactly = 1) { mockApiClient.downloadSave(1L, "yuzu", "checkpoint", false, 3L) }
+
+        coEvery { mockApiClient.checkSavesForGame(1L, 200L) } returns listOf(autosave)
+        orchestrator.syncSavesForNewDownload(1L, 200L, "yuzu")
+        coVerify(exactly = 1) { mockApiClient.downloadSave(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 2) { mockApiClient.downloadToCache(2L, 1L, "autosave") }
     }
 
     @Test

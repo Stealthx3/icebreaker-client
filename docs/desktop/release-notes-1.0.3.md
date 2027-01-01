@@ -21,7 +21,9 @@
 - **Restoring an older version, or switching to another slot, sticks.** An upload that was still waiting is no longer sent over it later.
 - **What you just played is sent last.** If an older save is still uploading when you quit a game, the new one waits its turn.
 - **IceBreaker no longer replaces a save in the background once you have started the game or chosen to keep yours.**
-- **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account.
+- **Starting a game keeps it on the slot you chose.** If you play on a second slot, IceBreaker now syncs that slot when the game starts. Before, it always synced the default one, and could switch you back to it.
+- **Each slot uploads its own save.** Before, if you changed slots while an upload was waiting, the save of the one slot could end up in the other on RomM.
+- **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account. If a save is still being transferred after ten seconds, IceBreaker does not switch and tells you; try again a little later.
 - **If an earlier save of the game is still uploading when you choose, IceBreaker waits up to ten seconds for it.** If that is not enough, nothing is changed and it tells you. When you start a game you can try again, or play right away with the save on this computer; sync then waits for that game and asks you again.
 - **A good copy is only removed as a duplicate if the other one is checked and can be restored.**
 - **IceBreaker leaves a GameCube card alone if two different files on it hold the same save.** It can't tell which one your game uses. It shows you both files with their dates and folder, and sync is off for that game until you have moved one of them away. If you restore a version meanwhile, IceBreaker puts it in a folder of its own next to the card instead of replacing anything.
@@ -47,6 +49,7 @@ A GameCube file that 1.0.2 or earlier already deleted cannot be brought back by 
 
 ## Known problems
 
+- If you play two slots of the same game offline, the second one is uploaded first. The other follows at a later sync.
 - If IceBreaker or the connection stops during an upload, RomM may still store that older save as its newest. Your other saves stay on RomM as older versions.
 - Only choose "The Game Is Closed" when the game really is closed. If it still runs, a half-written save can be uploaded.
 - If you move one of two different GameCube files away, IceBreaker may still ask about that game once, saying a save could not be restored. Both answers work.

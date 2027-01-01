@@ -466,7 +466,7 @@
     <string name="gamedetail_notice_save_uploaded">Sauvegarde locale envoyée</string>
     <string name="gamedetail_notice_save_downloaded">Sauvegarde du serveur téléchargée</string>
     <string name="gamedetail_notice_sync_skipped">Synchronisation ignorée</string>
-    <string name="gamedetail_notice_sync_still_sending">Une sauvegarde précédente est encore en cours d\'envoi. Rien n\'a été modifié. Réessayez dans un instant.</string>
+    <string name="gamedetail_notice_sync_still_sending">Une sauvegarde précédente est encore en cours de transfert. Rien n\'a été modifié. Réessayez dans un instant.</string>
     <string name="gamedetail_notice_sync_not_connected">Non connecté à RomM</string>
     <string name="gamedetail_notice_variant_local_only">Impossible de télécharger une variante locale uniquement</string>
     <string name="gamedetail_notice_downloading_variant">Téléchargement de %1$s</string>

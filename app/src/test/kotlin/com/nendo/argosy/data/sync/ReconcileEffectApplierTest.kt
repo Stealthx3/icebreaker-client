@@ -67,7 +67,8 @@ class ReconcileEffectApplierTest {
             saveCacheManager = dagger.Lazy { saveCacheManager },
             payloadCodec = SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build()),
             syncPreferencesRepository = mockk(relaxed = true),
-            serverSaveGate = noHoldGate()
+            serverSaveGate = noHoldGate(),
+            saveCacheDao = mockk(relaxed = true)
         )
     }
 
@@ -108,7 +109,8 @@ class ReconcileEffectApplierTest {
         saveCacheManager = dagger.Lazy { saveCacheManager },
         payloadCodec = SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build()),
         syncPreferencesRepository = mockk(relaxed = true),
-        serverSaveGate = gate
+        serverSaveGate = gate,
+        saveCacheDao = mockk(relaxed = true)
     )
 
     @Test

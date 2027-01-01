@@ -433,6 +433,16 @@ interface SaveCacheDao {
     """)
     suspend fun lockInsteadOfUploading(gameId: Long, ownerUserId: Long?, channelName: String?, exceptId: Long = -1)
 
+    @Query("""
+        UPDATE save_cache
+        SET isLocked = 1
+        WHERE channelName IS NOT :channelName AND id IN (
+            SELECT cacheId FROM pending_sync_queue
+            WHERE gameId = :gameId AND syncType = 'SAVE_FILE' AND ownerUserId IS :ownerUserId
+        )
+    """)
+    suspend fun lockWaitingInOtherSlots(gameId: Long, ownerUserId: Long?, channelName: String?)
+
     @Query("UPDATE save_cache SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)
 

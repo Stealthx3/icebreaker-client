@@ -7,11 +7,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountSwitchCoordinatorTest {
@@ -45,5 +48,36 @@ class AccountSwitchCoordinatorTest {
         transfer.join()
         switching.join()
         coVerify(exactly = 1) { states.outgoingRows(7L) }
+    }
+
+    private fun switchDuringATransfer(switch: suspend () -> AccountSwitchProgress): AccountSwitchProgress {
+        var outcome: AccountSwitchProgress = AccountSwitchProgress.Idle
+        runBlocking {
+            val transfer = launch(start = CoroutineStart.UNDISPATCHED) { SaveSendGate.ifFree(4712L) { CompletableDeferred<Unit>().await() } }
+            outcome = switch()
+            transfer.cancel()
+        }
+        return outcome
+    }
+
+    @Test
+    fun `a switch stops with a reason when a transfer outlasts the wait, and blocks nothing afterwards`() {
+        val outcome = switchDuringATransfer { coordinator.switchTo(2L, confirmedExternalGamesClosed = true) }
+
+        assertEquals(AccountSwitchProgress.Blocked(AccountSwitchBlocker.SaveTransferRunning), outcome)
+        coVerify(exactly = 0) { states.outgoingRows(any()) }
+        verify(exactly = 1) { markers.clear() }
+        coVerify(exactly = 1) { social.resumeAfterAccountSwitch() }
+    }
+
+    @Test
+    fun `a switch cut off earlier keeps its marker when a transfer outlasts the wait`() {
+        every { markers.current() } returns mockk(relaxed = true) { every { toUserId } returns 8L; every { fromUserId } returns 7L }
+
+        val outcome = switchDuringATransfer { coordinator.resumeIfInterrupted() }
+
+        assertTrue(outcome is AccountSwitchProgress.Failed)
+        coVerify(exactly = 0) { states.outgoingRows(any()) }
+        verify(exactly = 0) { markers.clear() }
     }
 }
