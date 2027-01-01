@@ -10,6 +10,7 @@
 - **You pressed Sync on a game page while IceBreaker still had a question open about two saves.** It could upload the older one and stop asking.
 - **You updated from 1.0.1 and had saves still waiting to upload.** An old one could be uploaded over the save you had just chosen to keep, or a good copy could be removed because a damaged one looked the same.
 - **You play GameCube games with Dolphin's GCI folder.** If a game had two different files for the same save, putting a save in place or restoring one could delete a file for good. IceBreaker could also create the second file itself. Switching to another RomM account could also lose such files: a save that had not been backed up could be replaced by the other account's.
+- **Many programs were running.** IceBreaker could crash at every start. This had nothing to do with your saves.
 
 ## What changed
 
@@ -21,12 +22,13 @@
 - **Restoring an older version, or switching to another slot, sticks.** An upload that was still waiting is no longer sent over it later.
 - **What you just played is sent last.** If an older save is still uploading when you quit a game, the new one waits its turn.
 - **IceBreaker no longer replaces a save in the background once you have started the game or chosen to keep yours.**
-- **Starting a game keeps it on the slot you chose.** If you play on a second slot, IceBreaker now syncs that slot when the game starts. Before, it always synced the default one, and could switch you back to it.
+- **Starting a game keeps it on the slot you chose.** If you play on a second slot, IceBreaker now syncs that slot when the game starts. Before, it always synced the default one, and could switch you back to it. A slot that is still empty now stays chosen too, also when RomM gets a newer save for another one.
 - **Each slot uploads its own save.** Before, if you changed slots while an upload was waiting, the save of the one slot could end up in the other on RomM.
 - **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account. If a save is still being transferred after ten seconds, IceBreaker does not switch and tells you; try again a little later.
 - **If an earlier save of the game is still uploading when you choose, IceBreaker waits up to ten seconds for it.** If that is not enough, nothing is changed and it tells you. When you start a game you can try again, or play right away with the save on this computer; sync then waits for that game and asks you again.
 - **A good copy is only removed as a duplicate if the other one is checked and can be restored.**
 - **IceBreaker leaves a GameCube card alone if two different files on it hold the same save.** It can't tell which one your game uses. It shows you both files with their dates and folder, and sync is off for that game until you have moved one of them away. If you restore a version meanwhile, IceBreaker puts it in a folder of its own next to the card instead of replacing anything.
+- **IceBreaker starts when many programs are running.**
 - **You can tell IceBreaker that a game is closed.** If a program that belongs to the game is still open, or IceBreaker can't tell, it asks. The save is synced once the game counts as closed.
 
 ## If a save looks wrong
