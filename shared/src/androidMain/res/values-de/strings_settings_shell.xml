@@ -226,8 +226,8 @@
     <string name="settings_shell_modal_reset_library_confirm">Zurücksetzen</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d nicht synchronisierter Spielstand geht verloren.</item>
-        <item quantity="other">%d nicht synchronisierte Spielstände gehen verloren.</item>
+        <item quantity="one">%d nicht synchronisierter Spielstand bleibt auf diesem Computer.</item>
+        <item quantity="other">%d nicht synchronisierte Spielstände bleiben auf diesem Computer.</item>
     </plurals>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">%1$s löschen?</string>
@@ -253,7 +253,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">Verwerfen und abmelden</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">Spielstand-Cache zurücksetzen?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">Dadurch werden alle lokal zwischengespeicherten Spielstand-Schnappschüsse und ausstehenden Sync-Vorgänge gelöscht. Ihre eigentlichen Spielstanddateien und Server-Spielstände sind davon nicht betroffen.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">Dadurch werden die lokal zwischengespeicherten Spielstände und Savestates gelöscht, die auch RomM hat. Was nur auf diesem Computer ist, bleibt. Ihre eigentlichen Spielstanddateien und Server-Spielstände sind davon nicht betroffen.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Zurücksetzen</string>
 
     <string name="settings_shell_modal_remove_frame_title">Rahmen entfernen?</string>
@@ -269,7 +269,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">Deaktivieren</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">Savestate-Cache leeren?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">Dadurch werden alle lokal zwischengespeicherten Savestate-Schnappschüsse und deren ausstehende Sync-Vorgänge gelöscht. Spielstanddateien und Server-Kopien sind davon nicht betroffen.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">Dadurch werden die lokal zwischengespeicherten Savestates gelöscht, die auch RomM hat. Was nur auf diesem Computer ist, bleibt. Spielstanddateien und Server-Kopien sind davon nicht betroffen.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Leeren</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">Leeren</string>

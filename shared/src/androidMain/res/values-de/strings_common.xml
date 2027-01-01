@@ -1121,4 +1121,22 @@
     <string name="common_game_confirm_save_question_title">Zwei Spielstände für %1$s</string>
     <string name="common_game_confirm_save_question_message">Die Synchronisierung ist angehalten, weil dieses Spiel zwei verschiedene Spielstände hat. Starte das Spiel, um auszuwählen, welchen du behältst.</string>
     <string name="common_game_confirm_save_question_confirm">Starten und auswählen</string>
+
+    <string name="ui_kept_after_reset_title">Einige Spielstände wurden behalten</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wurde behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM war nicht erreichbar, daher wurde %d Spielstand oder Savestate behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="other">RomM war nicht erreichbar, daher wurden %d Spielstände und Savestates behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wurde behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM war nicht erreichbar, daher wurde %d Spielstand oder Savestate behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="other">RomM war nicht erreichbar, daher wurden %d Spielstände und Savestates behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+    </plurals>
 </resources>

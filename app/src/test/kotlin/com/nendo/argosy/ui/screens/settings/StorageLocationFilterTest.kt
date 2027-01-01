@@ -50,7 +50,8 @@ class StorageLocationFilterTest {
     fun `the triggers wrap around the tabs in both directions`() {
         val delegate = com.nendo.argosy.ui.screens.settings.delegates.StoragePlatformGamesDelegate(
             io.mockk.mockk(relaxed = true), io.mockk.mockk(relaxed = true),
-            io.mockk.mockk(relaxed = true), io.mockk.mockk(relaxed = true)
+            io.mockk.mockk(relaxed = true), io.mockk.mockk(relaxed = true),
+            io.mockk.mockk(relaxed = true)
         )
         delegate.cycleLocationFilter(-1)
         assertEquals(StorageLocationFilter.UNKNOWN, delegate.state.value.locationFilter)

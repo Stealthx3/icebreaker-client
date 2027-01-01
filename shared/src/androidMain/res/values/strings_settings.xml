@@ -2185,6 +2185,7 @@
     <string name="settings_storage_platform_games_play_time">%1$s played</string>
     <!-- Warning tag on a game's storage card: saves on the device RomM does not have yet, lost
          if the game is deleted. -->
+    <string name="settings_storage_notice_download_deleted">Download deleted</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d unsynced save</item>
         <item quantity="other">%d unsynced saves</item>

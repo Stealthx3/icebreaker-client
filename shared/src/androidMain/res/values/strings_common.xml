@@ -2266,4 +2266,23 @@
     <string name="common_game_confirm_save_question_title">Two saves for %1$s</string>
     <string name="common_game_confirm_save_question_message">Sync is paused because this game has two different saves. Start the game to choose which one to keep.</string>
     <string name="common_game_confirm_save_question_confirm">Start and Choose</string>
+
+    <!-- Notices after deleting a download or resetting the save cache. Kept: stayed on this computer. %d counts saves and save states. -->
+    <string name="ui_kept_after_reset_title">Some saves were kept</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d save or save state is only on this computer and was kept. It is there again when you download the game again.</item>
+        <item quantity="other">%d saves and save states are only on this computer and were kept. They are there again when you download the game again.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM could not be asked, so %d save or save state was kept. It is there again when you download the game again.</item>
+        <item quantity="other">RomM could not be asked, so %d saves and save states were kept. They are there again when you download the game again.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d save or save state is only on this computer and was kept. You find it in the game\'s options under Manage Cached Saves.</item>
+        <item quantity="other">%d saves and save states are only on this computer and were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM could not be asked, so %d save or save state was kept. You find it in the game\'s options under Manage Cached Saves.</item>
+        <item quantity="other">RomM could not be asked, so %d saves and save states were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+    </plurals>
 </resources>

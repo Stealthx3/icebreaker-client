@@ -53,8 +53,6 @@ import com.nendo.argosy.data.remote.romm.RomMDeleteSavesRequest
 import com.nendo.argosy.data.remote.romm.RomMDeleteStatesRequest
 import com.nendo.argosy.data.remote.romm.RomMSave
 import com.nendo.argosy.data.remote.romm.RomMState
-import com.nendo.argosy.data.storage.StorageAttributionRepository
-import com.nendo.argosy.data.storage.StorageCategory
 import com.nendo.argosy.util.AppPaths
 import com.nendo.argosy.di.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +99,6 @@ class StateCacheManager @Inject constructor(
     private val libretroStatePathResolver: com.nendo.argosy.data.emulator.LibretroStatePathResolver,
     private val saveSyncApiClient: SaveSyncApiClient,
     private val payloadCodec: com.nendo.argosy.data.sync.SyncPayloadCodec,
-    private val attributionRepository: StorageAttributionRepository,
     private val stateOwnershipTracker: com.nendo.argosy.data.sync.StateOwnershipTracker
 ) {
     companion object {
@@ -122,7 +119,6 @@ class StateCacheManager @Inject constructor(
     private val cacheBaseDir: File
         get() = AppPaths.stateCacheDir(context.filesDir)
 
-    private val sessionStateStore by lazy { com.nendo.argosy.data.preferences.SessionStateStore(context) }
 
     @Volatile
     private var legacyCacheCleared = false
@@ -731,23 +727,29 @@ class StateCacheManager @Inject constructor(
     }
 
     /**
-     * Deletes the cached states the server also holds and keeps every state that exists only on
-     * this device. Returns the number of states kept.
+     * Removes the states of a game that [stateSizes], RomM's list of state numbers and file sizes,
+     * confirms, and keeps locked ones and every other one. Returns the number of states kept without
+     * a confirmed copy; a null list confirms nothing.
      */
-    suspend fun deleteServerHeldStatesForGame(gameId: Long): Int = withContext(Dispatchers.IO) {
-        val (localOnly, serverHeld) = stateCacheDao.getAllByGameForTeardown(gameId)
-            .partition { it.rommSaveId == null || it.syncStatus in LOCAL_ONLY_STATUSES }
-        for (cache in serverHeld) {
+    suspend fun deleteStatesOnServer(gameId: Long, stateSizes: Map<Long, Long>?): Int = withContext(Dispatchers.IO) {
+        val (confirmed, unconfirmed) = stateCacheDao.getAllByGameForTeardown(gameId).partition { state ->
+            val file = File(cacheBaseDir, state.cachePath)
+            state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES &&
+                (!file.exists() || stateSizes?.get(state.rommSaveId) == file.length())
+        }
+        val (locked, removable) = confirmed.partition { it.isLocked }
+        for (cache in removable) {
             val cacheFile = File(cacheBaseDir, cache.cachePath)
             val parentDir = cacheFile.parentFile
             cacheFile.delete()
+            cache.screenshotPath?.let { File(cacheBaseDir, it).delete() }
             if (parentDir?.listFiles()?.isEmpty() == true) {
                 parentDir.delete()
             }
         }
-        stateCacheDao.deleteByIds(serverHeld.map { it.id })
+        stateCacheDao.deleteByIds(removable.map { it.id })
 
-        if (localOnly.isEmpty()) {
+        if (unconfirmed.isEmpty() && locked.isEmpty()) {
             stateOwnershipTracker.clearForGame(gameId)
             stateTombstoneDao.deleteByGame(gameId)
             val gameDir = File(cacheBaseDir, gameId.toString())
@@ -756,8 +758,8 @@ class StateCacheManager @Inject constructor(
             }
         }
 
-        Log.d(TAG, "Deleted ${serverHeld.size} server-held cached states for game $gameId, kept ${localOnly.size} local-only")
-        localOnly.size
+        Log.d(TAG, "Deleted ${removable.size} states of game $gameId that RomM holds, kept ${unconfirmed.size + locked.size}")
+        unconfirmed.size
     }
 
     suspend fun buildStateTargetPath(
@@ -1005,24 +1007,6 @@ class StateCacheManager @Inject constructor(
         return statePaths.map(::File).filter { it.exists() }.flatMap { stateDir ->
             fileNames.map { File(stateDir, it) }.filter { it.exists() }
         }
-    }
-
-    /** Deletes all state cache rows AND files; returns false when blocked by an active session. */
-    suspend fun clearAllCache(): Boolean = withContext(Dispatchers.IO) {
-        if (sessionStateStore.hasActiveSession()) {
-            Log.w(TAG, "clearAllCache blocked: active game session")
-            return@withContext false
-        }
-        pendingSyncQueueDao.deleteBySyncType(SyncType.SAVE_STATE)
-        stateCacheDao.deleteAll()
-        stateTombstoneDao.deleteAll()
-        if (cacheBaseDir.exists()) {
-            cacheBaseDir.deleteRecursively()
-            cacheBaseDir.mkdirs()
-        }
-        Log.d(TAG, "Cleared all state cache")
-        attributionRepository.markDirty(StorageCategory.SAVE_STATE_CACHE)
-        true
     }
 
     sealed class StateCloudResult {

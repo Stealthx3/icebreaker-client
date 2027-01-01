@@ -265,7 +265,7 @@
     <string name="settings_shell_romm_signout_blocked_cancel">Permanecer conectado</string>
     <string name="settings_shell_romm_signout_blocked_confirm">Descartar e sair</string>
     <string name="settings_shell_modal_reset_save_cache_title">Redefinir o cache de saves?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">Isso excluirá todos os instantâneos de save em cache local e as operações de sincronização pendentes. Seus arquivos de save e os saves no servidor não serão afetados.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">Isso excluirá os saves e save states em cache local que o RomM também tem. Os que estão só neste computador ficam. Seus arquivos de save e os saves no servidor não serão afetados.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Redefinir</string>
     <string name="settings_shell_modal_remove_frame_title">Remover moldura?</string>
     <string name="settings_shell_modal_remove_frame_message">Esta moldura importada será excluída. As plataformas que a utilizam voltarão ao padrão.</string>
@@ -277,7 +277,7 @@
     <string name="settings_shell_modal_secure_saves_off_message">Isso desativa o modo Hardcore do RetroAchievements. Os jogos iniciarão no modo casual até que os Saves Seguros sejam reativados.</string>
     <string name="settings_shell_modal_secure_saves_off_confirm">Desativar</string>
     <string name="settings_shell_modal_clear_state_cache_title">Limpar o cache de states?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">Isso excluirá todos os snapshots de save state em cache local e suas operações de sincronização pendentes. Os arquivos de save e as cópias no servidor não serão afetados.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">Isso excluirá os save states em cache local que o RomM também tem. Os que estão só neste computador ficam. Os arquivos de save e as cópias no servidor não serão afetados.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Limpar</string>
     <string name="settings_shell_modal_caches_clear_confirm">Limpar</string>
     <string name="settings_shell_modal_delete_core_title">Excluir core?</string>
@@ -401,9 +401,9 @@
         <item quantity="other">%d cores falharam ao atualizar</item>
     </plurals>
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d save não sincronizado será perdido.</item>
-        <item quantity="many">%d saves não sincronizados serão perdidos.</item>
-        <item quantity="other">%d saves não sincronizados serão perdidos.</item>
+        <item quantity="one">%d save não sincronizado fica neste computador.</item>
+        <item quantity="many">%d saves não sincronizados ficam neste computador.</item>
+        <item quantity="other">%d saves não sincronizados ficam neste computador.</item>
     </plurals>
     <plurals name="settings_shell_romm_signout_pending_message">
         <item quantity="one">%1$d save será carregado primeiro. Depois que tudo estiver no seu servidor, os saves, os states e as configurações em cache desta conta serão removidos deste dispositivo. Seus jogos baixados permanecerão.</item>

@@ -1214,6 +1214,7 @@
     <string name="settings_storage_platform_games_last_played">Последний запуск: %1$s</string>
     <string name="settings_storage_platform_games_never_played">Ни разу не запускалась</string>
     <string name="settings_storage_platform_games_play_time">Сыграно %1$s</string>
+    <string name="settings_storage_notice_download_deleted">Загрузка удалена</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d несинхронизированное сохранение</item>
         <item quantity="few">%d несинхронизированных сохранения</item>

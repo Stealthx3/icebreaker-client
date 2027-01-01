@@ -1121,4 +1121,22 @@
     <string name="common_game_confirm_save_question_title">%1$s के लिए दो सेव</string>
     <string name="common_game_confirm_save_question_message">सिंक रुका हुआ है क्योंकि इस गेम के दो अलग-अलग सेव हैं। कौन सा रखना है, यह चुनने के लिए गेम शुरू करें।</string>
     <string name="common_game_confirm_save_question_confirm">शुरू करें और चुनें</string>
+
+    <string name="ui_kept_after_reset_title">कुछ सेव रखे गए</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM से पूछा नहीं जा सका, इसलिए %d सेव या सेव स्टेट रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
+        <item quantity="other">RomM से पूछा नहीं जा सका, इसलिए %d सेव और सेव स्टेट रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM से पूछा नहीं जा सका, इसलिए %d सेव या सेव स्टेट रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
+        <item quantity="other">RomM से पूछा नहीं जा सका, इसलिए %d सेव और सेव स्टेट रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+    </plurals>
 </resources>

@@ -230,10 +230,10 @@
     <string name="settings_shell_modal_reset_library_confirm">Сбросить</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d несинхронизированное сохранение будет потеряно.</item>
-        <item quantity="few">%d несинхронизированных сохранения будут потеряны.</item>
-        <item quantity="many">%d несинхронизированных сохранений будет потеряно.</item>
-        <item quantity="other">%d несинхронизированного сохранения будет потеряно.</item>
+        <item quantity="one">%d несинхронизированное сохранение останется на этом компьютере.</item>
+        <item quantity="few">%d несинхронизированных сохранения останутся на этом компьютере.</item>
+        <item quantity="many">%d несинхронизированных сохранений останется на этом компьютере.</item>
+        <item quantity="other">%d несинхронизированного сохранения останется на этом компьютере.</item>
     </plurals>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">Удалить %1$s?</string>
@@ -261,7 +261,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">Удалить и выйти</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">Сбросить кэш сохранений?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">Это удалит все локально кэшированные снимки сохранений и незавершённые операции синхронизации. Сами файлы сохранений и сохранения на сервере не затрагиваются.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">Это удалит локально кэшированные сохранения и состояния, которые есть и в RomM. Те, что есть только на этом компьютере, останутся. Сами файлы сохранений и сохранения на сервере не затрагиваются.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Сбросить</string>
 
     <string name="settings_shell_modal_remove_frame_title">Удалить рамку?</string>
@@ -277,7 +277,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">Отключить</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">Очистить кэш состояний?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">Это удалит все локально кэшированные снимки состояний и незавершённые операции их синхронизации. Файлы сохранений и копии на сервере не затрагиваются.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">Это удалит локально кэшированные состояния, которые есть и в RomM. Те, что есть только на этом компьютере, останутся. Файлы сохранений и копии на сервере не затрагиваются.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Очистить</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">Очистить</string>

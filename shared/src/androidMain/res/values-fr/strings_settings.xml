@@ -1186,6 +1186,7 @@
     <string name="settings_storage_platform_games_last_played">Dernière partie : %1$s</string>
     <string name="settings_storage_platform_games_never_played">Jamais joué</string>
     <string name="settings_storage_platform_games_play_time">%1$s de jeu</string>
+    <string name="settings_storage_notice_download_deleted">Téléchargement supprimé</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d sauvegarde non synchronisée</item>
         <item quantity="many">%d sauvegardes non synchronisées</item>

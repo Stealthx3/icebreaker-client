@@ -1076,6 +1076,7 @@
     <string name="settings_storage_platform_games_last_played">上次遊玩：%1$s</string>
     <string name="settings_storage_platform_games_never_played">從未遊玩</string>
     <string name="settings_storage_platform_games_play_time">已玩 %1$s</string>
+    <string name="settings_storage_notice_download_deleted">下載已刪除</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="other">%d 個存檔未同步</item>
     </plurals>

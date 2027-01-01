@@ -1116,4 +1116,26 @@
     <string name="common_game_confirm_save_question_title">Dois saves de %1$s</string>
     <string name="common_game_confirm_save_question_message">A sincronização está pausada porque este jogo tem dois saves diferentes. Inicie o jogo para escolher qual manter.</string>
     <string name="common_game_confirm_save_question_confirm">Iniciar e Escolher</string>
+
+    <string name="ui_kept_after_reset_title">Alguns saves foram mantidos</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d save ou save state está só neste computador e foi mantido. Ele volta a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="many">%d saves e save states estão só neste computador e foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="other">%d saves e save states estão só neste computador e foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">Não foi possível consultar o RomM, então %d save ou save state foi mantido. Ele volta a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="many">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="other">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d save ou save state está só neste computador e foi mantido. Você o encontra nas opções do jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="many">%d saves e save states estão só neste computador e foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="other">%d saves e save states estão só neste computador e foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">Não foi possível consultar o RomM, então %d save ou save state foi mantido. Você o encontra nas opções do jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="many">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="other">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+    </plurals>
 </resources>

@@ -8,14 +8,8 @@ import com.nendo.argosy.domain.usecase.state.RestoreCachedStatesUseCase
 import javax.inject.Inject
 
 /**
- * Opens an empty save slot and makes the game start from nothing.
- *
- * An empty slot has to be empty of states too. Clearing the save alone leaves the previous
- * channel's states loaded, and the first session in the new slot then caches them as if they had
- * always belonged to it. Restoring the new channel is what empties the directory: it has nothing
- * cached, so the restore clears what is there and puts nothing back.
- *
- * A game whose session is open gets no new slot; the returned [SessionHold] says why.
+ * Opens an empty save slot and makes the game start from nothing, without the previous slot's
+ * states. A game whose session is open gets no new slot; the returned [SessionHold] says why.
  */
 class CreateSaveChannelUseCase @Inject constructor(
     private val activeSaveRepository: ActiveSaveRepository,

@@ -228,9 +228,9 @@
     <string name="settings_shell_modal_reset_library_confirm">Restablecer</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d partida guardada sin sincronizar se perderá.</item>
-        <item quantity="many">%d partidas guardadas sin sincronizar se perderán.</item>
-        <item quantity="other">%d partidas guardadas sin sincronizar se perderán.</item>
+        <item quantity="one">%d partida guardada sin sincronizar se queda en este ordenador.</item>
+        <item quantity="many">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
+        <item quantity="other">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
     </plurals>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">¿Eliminar %1$s?</string>
@@ -257,7 +257,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">Descartar y cerrar sesión</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">¿Restablecer caché de guardados?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">Esto eliminará todas las instantáneas de guardado en caché local y las operaciones de sincronización pendientes. Tus archivos de guardado reales y los guardados del servidor no se ven afectados.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">Esto eliminará las partidas y los estados guardados en caché local que RomM también tiene. Los que están solo en este ordenador se quedan. Tus archivos de guardado reales y los guardados del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Restablecer</string>
 
     <string name="settings_shell_modal_remove_frame_title">¿Quitar marco?</string>
@@ -273,7 +273,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">Desactivar</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">¿Vaciar caché de estados?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">Esto eliminará todas las instantáneas de estado en caché local y sus operaciones de sincronización pendientes. Los archivos de guardado y las copias del servidor no se ven afectados.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">Esto eliminará los estados guardados en caché local que RomM también tiene. Los que están solo en este ordenador se quedan. Los archivos de guardado y las copias del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Vaciar</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">Vaciar</string>

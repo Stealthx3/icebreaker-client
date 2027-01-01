@@ -255,6 +255,9 @@ interface StateCacheDao {
      * tolerant read paths: an account switch places what this account owns, and an unattributed
      * legacy row belongs to nobody in particular.
      */
+    @Query("SELECT DISTINCT gameId FROM state_cache")
+    suspend fun getAllGameIds(): List<Long>
+
     @Query("SELECT DISTINCT gameId FROM state_cache WHERE ownerUserId = :ownerUserId")
     suspend fun getGameIdsForOwner(ownerUserId: Long): List<Long>
 

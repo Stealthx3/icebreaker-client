@@ -1169,4 +1169,26 @@
     <string name="common_game_confirm_save_question_title">Deux sauvegardes pour %1$s</string>
     <string name="common_game_confirm_save_question_message">La synchronisation est en pause car ce jeu a deux sauvegardes différentes. Lance le jeu pour choisir laquelle garder.</string>
     <string name="common_game_confirm_save_question_confirm">Lancer et choisir</string>
+
+    <string name="ui_kept_after_reset_title">Certaines sauvegardes ont été conservées</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d sauvegarde ou état n\'existe que sur cet ordinateur et a été conservé. Vous le retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="many">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="other">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM n\'a pas pu être interrogé, %d sauvegarde ou état a donc été conservé. Vous le retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="many">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="other">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d sauvegarde ou état n\'existe que sur cet ordinateur et a été conservé. Vous le trouverez dans les options du jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="many">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="other">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM n\'a pas pu être interrogé, %d sauvegarde ou état a donc été conservé. Vous le trouverez dans les options du jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="many">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="other">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+    </plurals>
 </resources>

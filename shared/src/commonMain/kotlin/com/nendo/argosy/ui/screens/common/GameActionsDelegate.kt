@@ -7,6 +7,7 @@ import com.nendo.argosy.data.remote.playstore.PlayStoreService
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.remote.romm.RomMResult
+import com.nendo.argosy.data.repository.KeptVersions
 import com.nendo.argosy.domain.usecase.download.DownloadGameUseCase
 import com.nendo.argosy.domain.usecase.download.DownloadResult
 import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
@@ -61,9 +62,10 @@ class GameActionsDelegate @Inject constructor(
         gameRepository.updateHidden(gameId, false)
     }
 
-    suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean) {
-        deleteGameUseCase(gameId)
+    suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean): KeptVersions {
+        val kept = deleteGameUseCase(gameId)
         if (withSoundtrack) filePickerFlowUseCase.purgeSoundtrack(gameId)
+        return kept ?: KeptVersions()
     }
 
     suspend fun deleteDownloadConfirm(gameId: Long): GameConfirm.DeleteDownload? =

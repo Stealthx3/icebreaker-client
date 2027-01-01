@@ -1155,6 +1155,7 @@
     <string name="settings_storage_platform_games_last_played">आख़िरी बार खेला: %1$s</string>
     <string name="settings_storage_platform_games_never_played">कभी नहीं खेला</string>
     <string name="settings_storage_platform_games_play_time">%1$s खेला</string>
+    <string name="settings_storage_notice_download_deleted">डाउनलोड हटाया गया</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d सेव सिंक नहीं हुआ</item>
         <item quantity="other">%d सेव सिंक नहीं हुए</item>

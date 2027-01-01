@@ -1427,29 +1427,48 @@ class SaveCacheManager @Inject constructor(
     }
 
     /**
-     * Deletes the cached versions the server also holds and keeps every version that exists only
-     * on this device. Returns the number of versions kept.
+     * Removes the versions of a game that [saveHashes], RomM's list of save numbers and content
+     * hashes, confirms. Everything else stays, locked and archived versions always. Returns the
+     * number of versions kept without a confirmed copy; a null list confirms nothing.
      */
-    suspend fun deleteServerHeldCachesForGame(gameId: Long): Int = withContext(Dispatchers.IO) {
-        val (localOnly, serverHeld) = saveCacheDao.getByGame(gameId)
-            .partition { it.rommSaveId == null || it.needsRemoteSync }
-        dropVersions(serverHeld)
+    suspend fun deleteVersionsOnServer(gameId: Long, saveHashes: Map<Long, String>?): Int = withContext(Dispatchers.IO) {
+        val versions = saveCacheDao.getByGame(gameId)
+        val withoutFile = versions.filter { it.rommSaveId != null && !it.needsRemoteSync && !getCacheFile(it).exists() }
+        val confirmed = (versions - withoutFile.toSet()).filter { isOnServer(it, saveHashes.orEmpty()) }
+        val (pinned, removable) = confirmed.partition { it.isLocked || it.isRollback || (it.channelName == null && !it.isHardcore) }
+        dropVersions(withoutFile + removable)
+        val kept = versions.size - withoutFile.size - removable.size
+        if (kept == 0) deleteEmptyGameFolders(gameId)
 
-        if (localOnly.isEmpty()) {
-            val gameDirs = listOf(File(cacheBaseDir, gameId.toString())) +
-                (cacheBaseDir.listFiles { f ->
-                    f.isDirectory && com.nendo.argosy.util.AppPaths.isOwnerCacheDir(f.name)
-                }?.map { File(it, gameId.toString()) } ?: emptyList())
-            for (gameDir in gameDirs) {
-                val folder = "${gameDir.relativeTo(cacheBaseDir).invariantSeparatorsPath}/"
-                if (gameDir.isDirectory && saveCacheDao.countInCacheFolder(folder) == 0) {
-                    gameDir.deleteRecursively()
-                }
+        Log.d(TAG, "Deleted ${removable.size} saves of game $gameId that RomM holds, kept $kept (${pinned.size} of them also on RomM)")
+        kept - pinned.size
+    }
+
+    private fun isOnServer(version: SaveCacheEntity, saveHashes: Map<Long, String>): Boolean {
+        if (version.needsRemoteSync) return false
+        val onServer = version.rommSaveId?.let { saveHashes[it] } ?: return false
+        return try {
+            onServer in contentHashesOf(getCacheFile(version))
+        } catch (e: java.io.IOException) {
+            Logger.warn(TAG, "Version ${version.id} cannot be read, so it stays: ${e.message}")
+            false
+        }
+    }
+
+    private fun contentHashesOf(file: File): Set<String> =
+        if (file.name.endsWith(".zip")) setOf(saveArchiver.calculateZipHash(file)) else singleFileHashes(file)
+
+    private suspend fun deleteEmptyGameFolders(gameId: Long) {
+        val gameDirs = listOf(File(cacheBaseDir, gameId.toString())) +
+            (cacheBaseDir.listFiles { f ->
+                f.isDirectory && com.nendo.argosy.util.AppPaths.isOwnerCacheDir(f.name)
+            }?.map { File(it, gameId.toString()) } ?: emptyList())
+        for (gameDir in gameDirs) {
+            val folder = "${gameDir.relativeTo(cacheBaseDir).invariantSeparatorsPath}/"
+            if (gameDir.isDirectory && saveCacheDao.countInCacheFolder(folder) == 0) {
+                gameDir.deleteRecursively()
             }
         }
-
-        Log.d(TAG, "Deleted ${serverHeld.size} server-held cached saves for game $gameId, kept ${localOnly.size} local-only")
-        localOnly.size
     }
 
     fun getCacheFile(entity: SaveCacheEntity): File = File(cacheBaseDir, entity.cachePath)
@@ -1469,7 +1488,7 @@ class SaveCacheManager @Inject constructor(
         val file = getCacheFile(entity)
         if (!file.exists() || file.length() == 0L) return@withContext false
         try {
-            val actual = if (file.name.endsWith(".zip")) setOf(saveArchiver.calculateZipHash(file)) else singleFileHashes(file)
+            val actual = contentHashesOf(file)
             val match = expected in actual
             if (!match) {
                 Logger.error(TAG,"Archive verify failed for cache $cacheId: expected=$expected, actual=$actual")

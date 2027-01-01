@@ -1,10 +1,14 @@
 package com.nendo.argosy.ui.screens.settings.delegates
 
+import com.nendo.argosy.core.notification.NotificationManager
+import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBreakdownUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBucket
+import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.common.GameConfirm
+import com.nendo.argosy.ui.common.showDeleted
 import com.nendo.argosy.ui.screens.common.GameActionsDelegate
 import com.nendo.argosy.ui.screens.settings.GameStorageCategoryDeleteConfirm
 import com.nendo.argosy.ui.screens.settings.StorageLocationFilter
@@ -21,7 +25,8 @@ class StoragePlatformGamesDelegate @Inject constructor(
     private val breakdownUseCase: GameStorageBreakdownUseCase,
     private val gameActions: GameActionsDelegate,
     private val filePickerFlowUseCase: FilePickerFlowUseCase,
-    private val gameRepository: GameRepository
+    private val gameRepository: GameRepository,
+    private val notificationManager: NotificationManager
 ) {
     private val _state = MutableStateFlow(StoragePlatformGamesState())
     val state: StateFlow<StoragePlatformGamesState> = _state.asStateFlow()
@@ -117,7 +122,8 @@ class StoragePlatformGamesDelegate @Inject constructor(
     fun confirmDeleteGame(gameId: Long, withSoundtrack: Boolean, scope: CoroutineScope, onPlatformEmpty: () -> Unit) {
         _state.update { it.copy(deleteConfirm = null) }
         scope.launch {
-            gameActions.deleteLocalFile(gameId, withSoundtrack)
+            val kept = gameActions.deleteLocalFile(gameId, withSoundtrack)
+            notificationManager.showDeleted(NotificationText.Res(R.string.settings_storage_notice_download_deleted), kept)
             reload(scope, onPlatformEmpty)
         }
     }

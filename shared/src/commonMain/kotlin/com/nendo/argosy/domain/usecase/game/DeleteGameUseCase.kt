@@ -14,7 +14,9 @@ import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.music.MusicDirectoryManager
 import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.data.repository.GameRepository
+import com.nendo.argosy.data.repository.KeptVersions
 import com.nendo.argosy.data.repository.SaveCacheManager
+import com.nendo.argosy.data.repository.ServerInventoryReader
 import com.nendo.argosy.data.repository.SteamRepository
 import com.nendo.argosy.data.repository.SteamResult
 import com.nendo.argosy.data.storage.StorageAttributionRepository
@@ -44,16 +46,20 @@ class DeleteGameUseCase @Inject constructor(
     private val steamRepository: SteamRepository,
     private val payloadCodec: SyncPayloadCodec,
     private val musicDirectoryManager: MusicDirectoryManager,
-    private val attributionRepository: StorageAttributionRepository
+    private val attributionRepository: StorageAttributionRepository,
+    private val serverInventory: ServerInventoryReader
 ) {
-    suspend operator fun invoke(gameId: Long): Boolean {
-        val game = gameDao.getById(gameId) ?: return false
+    /**
+     * Returns the saves and states that stay on this computer, or null when nothing was deleted.
+     */
+    suspend operator fun invoke(gameId: Long): KeptVersions? {
+        val game = gameDao.getById(gameId) ?: return null
 
         if (game.source == GameSource.STEAM) {
-            return deleteSteamGame(game.steamAppId)
+            return KeptVersions().takeIf { deleteSteamGame(game.steamAppId) }
         }
 
-        val path = game.localPath ?: return false
+        val path = game.localPath ?: return null
         val platformFolder = gameRepository.getDownloadDirForPlatformId(game.platformId)
 
         gameRepository.clearLocalPath(gameId)
@@ -68,13 +74,17 @@ class DeleteGameUseCase @Inject constructor(
             disc.localPath?.also { gameDiscDao.clearLocalPath(disc.id) }
         }
 
-        val keptSaves = saveCacheManager.deleteServerHeldCachesForGame(gameId)
-        val keptStates = stateCacheManager.deleteServerHeldStatesForGame(gameId)
+        val onServer = serverInventory.read(gameId)
+        val kept = KeptVersions(
+            saves = saveCacheManager.deleteVersionsOnServer(gameId, onServer.saveHashes),
+            states = stateCacheManager.deleteStatesOnServer(gameId, onServer.stateSizes),
+            serverAnswered = onServer.isComplete
+        )
         saveSyncDao.deleteByGame(gameId)
         deleteQueuedScreenshotFiles(gameId)
         pendingSyncQueueDao.deleteByGameId(gameId)
-        if (keptSaves + keptStates > 0) {
-            Logger.info(TAG, "Kept $keptSaves saves and $keptStates states with no server copy for game $gameId")
+        if (!kept.isEmpty) {
+            Logger.info(TAG, "Kept ${kept.saves} saves and ${kept.states} states without a confirmed copy on RomM for game $gameId | answered=${kept.serverAnswered}")
         }
 
         withContext(Dispatchers.IO) {
@@ -113,8 +123,8 @@ class DeleteGameUseCase @Inject constructor(
 
         attributionRepository.markDirty(StorageCategory.GAMES)
         attributionRepository.markDirty(StorageCategory.SAVE_STATE_CACHE)
-        Logger.debug(TAG, "Deleted local file and server-held saves and states for game $gameId")
-        return true
+        Logger.debug(TAG, "Deleted local file and confirmed saves and states for game $gameId")
+        return kept
     }
 
     private fun deleteRecordedFiles(paths: List<String>, platformFolder: File) {

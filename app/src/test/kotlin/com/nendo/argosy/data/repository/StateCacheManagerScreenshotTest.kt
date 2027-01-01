@@ -34,7 +34,6 @@ class StateCacheManagerScreenshotTest {
         libretroStatePathResolver = mockk(relaxed = true),
         saveSyncApiClient = mockk(relaxed = true),
         payloadCodec = mockk(relaxed = true),
-        attributionRepository = mockk(relaxed = true),
         stateOwnershipTracker = mockk(relaxed = true)
     )
 

@@ -47,7 +47,6 @@ class StateCacheManagerServerTagTest {
             libretroStatePathResolver = mockk(relaxed = true),
             saveSyncApiClient = saveSyncApiClient,
             payloadCodec = mockk(relaxed = true),
-            attributionRepository = mockk(relaxed = true),
             stateOwnershipTracker = mockk(relaxed = true)
         )
     }

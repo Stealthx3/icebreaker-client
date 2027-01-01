@@ -169,7 +169,7 @@ class SaveCacheManagerCachingTest {
     fun `deleting a download keeps versions the server does not hold and removes the rest`() = runTest {
         fun row(id: Long, rommSaveId: Long?, dirty: Boolean) = SaveCacheEntity(
             id = id, gameId = 7L, emulatorId = "retroarch", cachedAt = Instant.parse("2026-10-01T00:00:00Z"),
-            saveSize = 3, cachePath = "7/v$id/save.srm", rommSaveId = rommSaveId, needsRemoteSync = dirty
+            saveSize = 3, cachePath = "7/v$id/save.srm", rommSaveId = rommSaveId, needsRemoteSync = dirty, channelName = "autosave"
         )
         val held = row(1L, rommSaveId = 40L, dirty = false)
         val localOnly = row(2L, rommSaveId = null, dirty = false)
@@ -178,7 +178,7 @@ class SaveCacheManagerCachingTest {
         listOf(held, localOnly, unsent).forEach { File(cacheRoot, it.cachePath).apply { parentFile?.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) } }
         coEvery { saveCacheDao.getByGame(7L) } returns listOf(held, localOnly, unsent)
 
-        assertEquals(2, manager.deleteServerHeldCachesForGame(7L))
+        assertEquals(2, manager.deleteVersionsOnServer(7L, mapOf(40L to md5(byteArrayOf(1, 2, 3)), 41L to md5(byteArrayOf(1, 2, 3)))))
         coVerify { saveCacheDao.deleteByIds(listOf(1L)) }
         assertFalse(File(cacheRoot, held.cachePath).exists())
         assertTrue(File(cacheRoot, localOnly.cachePath).exists())
@@ -707,8 +707,11 @@ class SaveCacheManagerCachingTest {
 
     private fun version(id: Long, path: String, text: String) = SaveCacheEntity(
         id = id, gameId = 1L, emulatorId = "retroarch", cachedAt = Instant.ofEpochSecond(id), saveSize = 4L, cachePath = path,
-        contentHash = java.security.MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        contentHash = md5(text.toByteArray())
     )
+
+    private fun md5(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun keepsRows(vararg rows: SaveCacheEntity): MutableList<SaveCacheEntity> {
         val held = rows.toMutableList()
@@ -755,7 +758,7 @@ class SaveCacheManagerCachingTest {
         assertTrue(file.exists())
 
         keepsRows(version(1L, path, "mine"), server)
-        manager.deleteServerHeldCachesForGame(1L)
+        manager.deleteVersionsOnServer(1L, mapOf(9L to md5("server".toByteArray())))
         assertTrue(file.exists())
 
         keepsRows(server)
@@ -770,7 +773,7 @@ class SaveCacheManagerCachingTest {
         keptFile("1/own/game.srm", "own")
         coEvery { saveCacheDao.countInCacheFolder("1/") } returns 1
 
-        manager.deleteServerHeldCachesForGame(1L)
+        manager.deleteVersionsOnServer(1L, mapOf(9L to md5("own".toByteArray())))
 
         assertTrue(held.isEmpty())
         assertTrue(moved.exists())

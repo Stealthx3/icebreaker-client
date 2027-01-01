@@ -1158,4 +1158,26 @@
     <string name="common_game_confirm_save_question_title">Dos partidas guardadas de %1$s</string>
     <string name="common_game_confirm_save_question_message">La sincronización está en pausa porque este juego tiene dos partidas guardadas distintas. Inicia el juego para elegir cuál conservar.</string>
     <string name="common_game_confirm_save_question_confirm">Iniciar y elegir</string>
+
+    <string name="ui_kept_after_reset_title">Se conservaron algunas partidas</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d partida o estado guardado está solo en este ordenador y se conservó. Volverá a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="many">%d partidas y estados guardados están solo en este ordenador y se conservaron. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="other">%d partidas y estados guardados están solo en este ordenador y se conservaron. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">No se pudo consultar a RomM, así que se conservó %d partida o estado guardado. Volverá a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="many">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="other">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d partida o estado guardado está solo en este ordenador y se conservó. Lo encontrarás en las opciones del juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="many">%d partidas y estados guardados están solo en este ordenador y se conservaron. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="other">%d partidas y estados guardados están solo en este ordenador y se conservaron. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">No se pudo consultar a RomM, así que se conservó %d partida o estado guardado. Lo encontrarás en las opciones del juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="many">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="other">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+    </plurals>
 </resources>

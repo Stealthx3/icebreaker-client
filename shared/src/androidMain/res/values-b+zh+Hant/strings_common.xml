@@ -1084,4 +1084,18 @@
     <string name="common_game_confirm_save_question_title">%1$s 有兩個存檔</string>
     <string name="common_game_confirm_save_question_message">同步已暫停，因為此遊戲有兩個不同的存檔。啟動遊戲以選擇保留哪一個。</string>
     <string name="common_game_confirm_save_question_confirm">啟動並選擇</string>
+
+    <string name="ui_kept_after_reset_title">部分存檔已保留</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="other">%d個存檔與即時存檔只在這台電腦上，已保留。重新下載遊戲後即可再次看到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="other">無法詢問RomM，因此保留了%d個存檔與即時存檔。重新下載遊戲後即可再次看到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="other">%d個存檔與即時存檔只在這台電腦上，已保留。可在各遊戲選項的「管理已快取的存檔」中找到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="other">無法詢問RomM，因此保留了%d個存檔與即時存檔。可在各遊戲選項的「管理已快取的存檔」中找到。</item>
+    </plurals>
 </resources>
