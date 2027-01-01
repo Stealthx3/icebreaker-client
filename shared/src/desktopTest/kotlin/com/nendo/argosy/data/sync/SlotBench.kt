@@ -2,6 +2,7 @@ package com.nendo.argosy.data.sync
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.nendo.argosy.data.emulator.EmulatorResolver
+import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.data.emulator.PlaySessionTracker
 import com.nendo.argosy.data.emulator.SessionEmulator
 import com.nendo.argosy.data.emulator.SessionSaveFinalizer
@@ -100,8 +101,9 @@ class SlotBench {
     private val slotContext = mockk<SaveChannelContextResolver> {
         coEvery { resolve(any(), any()) } returns SaveChannelContext(GAME, null, null, null, null, null, supportsStates = false)
     }
-    val chooseSlot = ActivateSaveChannelUseCase(slots, mockk(), slotContext)
-    private val createSlot = CreateSaveChannelUseCase(slots, mockk(), mockk(), slotContext)
+    private val noSession = mockk<OpenSessionGuard> { coEvery { holdOn(any()) } returns null }
+    val chooseSlot = ActivateSaveChannelUseCase(slots, mockk(), slotContext, noSession)
+    private val createSlot = CreateSaveChannelUseCase(slots, mockk(), mockk(), slotContext, noSession)
     val emulators = mockk<EmulatorResolver>(relaxed = true) {
         coEvery { resolveSessionEmulator(any(), any(), any(), any()) } returns SessionEmulator(PACKAGE, EMULATOR)
         coEvery { getEmulatorIdForGame(any(), any(), any()) } returns EMULATOR
@@ -142,6 +144,7 @@ class SlotBench {
     private val versionStore: SaveCacheManager
 
     init {
+        parts.add(slotContext)
         parts.build<DesktopFileAccessLayer>()
         parts.build<SaveArchiver>()
         versionStore = parts.build()
@@ -178,6 +181,11 @@ class SlotBench {
         parts.copyTo(fresh)
         fresh.build()
     }
+
+    /**
+     * The parts of a running app around [tracker], open-session check included.
+     */
+    fun appAround(tracker: PlaySessionTracker): Assembly = Assembly(tracker).also(parts::copyTo)
 
     suspend fun startGame(tracker: PlaySessionTracker) {
         tracker.startSession(GAME, PACKAGE)

@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.repository.StateCacheManager
 import com.nendo.argosy.domain.usecase.state.RestoreCachedStatesUseCase
 import javax.inject.Inject
@@ -10,20 +12,24 @@ import javax.inject.Inject
  * Restoring a point that is not the newest one has to drop the auto-resume state as well as skip
  * it. The auto-state describes where play stopped, which is ahead of the point being restored, so
  * leaving it on disk means the next launch resumes past the moment the user just chose.
+ *
+ * A game whose session is open is left alone; the returned [SessionHold] says why.
  */
 class RestoreSaveChannelPointUseCase @Inject constructor(
     private val restoreCachedStatesUseCase: RestoreCachedStatesUseCase,
     private val stateCacheManager: StateCacheManager,
-    private val contextResolver: SaveChannelContextResolver
+    private val contextResolver: SaveChannelContextResolver,
+    private val openSessions: OpenSessionGuard
 ) {
     suspend operator fun invoke(
         gameId: Long,
         channelName: String?,
         isLatest: Boolean,
         coreId: String? = null
-    ) {
+    ): SessionHold? {
+        openSessions.holdOn(gameId)?.let { return it }
         val context = contextResolver.resolve(gameId, coreId)
-        if (!context.movesStates) return
+        if (!context.movesStates) return null
 
         restoreCachedStatesUseCase(
             gameId = gameId,
@@ -33,10 +39,10 @@ class RestoreSaveChannelPointUseCase @Inject constructor(
             skipAutoState = !isLatest
         )
 
-        if (isLatest) return
-        val romPath = context.romPath ?: return
-        val emulatorId = context.emulatorId ?: return
-        val platformSlug = context.platformSlug ?: return
+        if (isLatest) return null
+        val romPath = context.romPath ?: return null
+        val emulatorId = context.emulatorId ?: return null
+        val platformSlug = context.platformSlug ?: return null
         stateCacheManager.deleteAutoResumeStatesFromDisk(
             emulatorId = emulatorId,
             romPath = romPath,
@@ -45,5 +51,6 @@ class RestoreSaveChannelPointUseCase @Inject constructor(
             coreId = context.coreId,
             gameId = gameId
         )
+        return null
     }
 }

@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.common.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -74,7 +76,8 @@ class SaveChannelSavesDelegate @Inject constructor(
     private val activeSaveRepository: ActiveSaveRepository,
     private val notificationManager: NotificationManager,
     private val titleIdDownloadObserver: TitleIdDownloadObserver,
-    private val syncCoordinator: SyncCoordinator
+    private val syncCoordinator: SyncCoordinator,
+    private val openSessions: OpenSessionGuard
 ) {
     private val _state get() = holder.state
     private val currentGameId get() = holder.currentGameId
@@ -386,6 +389,30 @@ class SaveChannelSavesDelegate @Inject constructor(
         _state.update { it.copy(showRestoreConfirmation = false) }
     }
 
+    private suspend fun isHeld(): Boolean = openSessions.holdOn(currentGameId)?.also(::refuse) != null
+
+    private fun refuse(hold: SessionHold) {
+        notificationManager.showError(hold.toNotificationText())
+        holder.pendingSaveStatusChanged = null
+        _state.update {
+            it.copy(
+                showRestoreConfirmation = false,
+                showRenameDialog = false,
+                renameEntry = null,
+                renameText = "",
+                showSlotPicker = false,
+                slotPickerEntry = null,
+                slotPickerItems = emptyList(),
+                showDeleteConfirmation = false,
+                deleteTarget = null,
+                showMigrateConfirmation = false,
+                migrateChannelName = null,
+                showDeleteLegacyConfirmation = false,
+                deleteLegacyChannelName = null
+            )
+        }
+    }
+
     private suspend fun activateSlotNow(
         state: SaveChannelState,
         channelName: String?,
@@ -393,7 +420,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         onSaveStatusChanged: (SaveStatusEvent) -> Unit,
         onRestored: () -> Unit
     ) {
-        activateSaveChannelUseCase(currentGameId, channelName, state.currentCoreId)
+        activateSaveChannelUseCase(currentGameId, channelName, state.currentCoreId)?.let { return refuse(it) }
         _state.update {
             it.copy(activeChannel = channelName, activeSaveTimestamp = null, activeSaveCacheId = null, activeSaveServerId = null)
         }
@@ -519,7 +546,7 @@ class SaveChannelSavesDelegate @Inject constructor(
                     channelName = targetChannel,
                     isLatest = isRestoringLatest,
                     coreId = state.currentCoreId
-                )
+                )?.let { return@whenNothingIsSending refuse(it) }
 
                 val restored = _state.updateAndGet {
                     it.copy(
@@ -692,6 +719,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val target = item.channelName ?: return
         dismissSlotPicker()
         scope.launch {
+            if (isHeld()) return@launch
             val copied = copySaveChannelUseCase(
                 gameId = currentGameId,
                 targetChannel = target,
@@ -830,7 +858,7 @@ class SaveChannelSavesDelegate @Inject constructor(
     }
 
     private suspend fun createNewSlotNow(name: String) {
-        createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)
+        createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)?.let { return refuse(it) }
 
         _state.update {
             it.copy(
@@ -860,6 +888,7 @@ class SaveChannelSavesDelegate @Inject constructor(
     ) {
         val state = _state.value
         scope.launch {
+            if (isHeld()) return@launch
             val success = copySaveChannelUseCase(
                 gameId = currentGameId,
                 targetChannel = newName,
@@ -916,7 +945,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val oldName = entry.channelName ?: return
 
         scope.launch {
-            renameSaveChannelUseCase(currentGameId, oldName, newName)
+            renameSaveChannelUseCase(currentGameId, oldName, newName)?.let { return@launch refuse(it) }
 
             if (state.activeChannel == oldName) {
                 _state.update { it.copy(activeChannel = newName) }
@@ -1028,6 +1057,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val state = _state.value
         scope.launch {
             val result = deleteSaveChannelUseCase(currentGameId, channelName)
+            if (result is DeleteSaveChannelUseCase.Result.SessionOpen) return@launch refuse(result.hold)
 
             if (state.activeChannel == channelName) {
                 _state.update {
@@ -1052,6 +1082,7 @@ class SaveChannelSavesDelegate @Inject constructor(
                 DeleteSaveChannelUseCase.Result.Deleted -> notificationManager.showSuccess(
                     NotificationText.Res(R.string.ui_save_channel_notice_slot_deleted, listOf(channelName))
                 )
+                is DeleteSaveChannelUseCase.Result.SessionOpen -> Unit
                 DeleteSaveChannelUseCase.Result.ServerDeleteFailed -> notificationManager.showError(
                     NotificationText.Res(R.string.ui_save_channel_notice_slot_deleted_server_failed, listOf(channelName))
                 )
@@ -1078,6 +1109,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val channelName = state.migrateChannelName ?: return
 
         scope.launch {
+            if (isHeld()) return@launch
             val entries = holder.rawEntries.filter { it.channelName == channelName }
             var migrated = false
 
@@ -1163,6 +1195,7 @@ class SaveChannelSavesDelegate @Inject constructor(
 
         scope.launch {
             val result = deleteSaveChannelUseCase(currentGameId, channelName)
+            if (result is DeleteSaveChannelUseCase.Result.SessionOpen) return@launch refuse(result.hold)
 
             refreshEntries()
             _state.update {
@@ -1178,6 +1211,7 @@ class SaveChannelSavesDelegate @Inject constructor(
                 DeleteSaveChannelUseCase.Result.Deleted -> notificationManager.showSuccess(
                     NotificationText.Res(R.string.ui_save_channel_notice_legacy_deleted, listOf(channelName))
                 )
+                is DeleteSaveChannelUseCase.Result.SessionOpen -> Unit
                 DeleteSaveChannelUseCase.Result.ServerDeleteFailed -> notificationManager.showError(
                     NotificationText.Res(R.string.ui_save_channel_notice_legacy_deleted_server_failed, listOf(channelName))
                 )

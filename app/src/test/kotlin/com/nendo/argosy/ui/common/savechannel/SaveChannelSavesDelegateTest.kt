@@ -4,6 +4,7 @@ import android.content.Context
 import com.nendo.argosy.R
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncApiClient
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.model.UnifiedSaveEntry
 import com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase
 import com.nendo.argosy.ui.screens.gamedetail.components.SaveStatusEvent
@@ -26,9 +27,13 @@ class SaveChannelSavesDelegateTest {
     private lateinit var saveCacheManager: SaveCacheManager
     private lateinit var delegate: SaveChannelSavesDelegate
     private lateinit var restoreCachedSaveUseCase: RestoreCachedSaveUseCase
-    private val restoresPoint = mockk<com.nendo.argosy.domain.usecase.savechannel.RestoreSaveChannelPointUseCase>(relaxed = true)
+    private val restoresPoint = mockk<com.nendo.argosy.domain.usecase.savechannel.RestoreSaveChannelPointUseCase> {
+        coEvery { this@mockk(any(), any(), any(), any()) } returns null
+    }
 
-    private val createsSlot = mockk<com.nendo.argosy.domain.usecase.savechannel.CreateSaveChannelUseCase>(relaxed = true)
+    private val createsSlot = mockk<com.nendo.argosy.domain.usecase.savechannel.CreateSaveChannelUseCase> {
+        coEvery { this@mockk(any(), any(), any()) } returns null
+    }
 
     @Before
     fun setup() {
@@ -43,11 +48,11 @@ class SaveChannelSavesDelegateTest {
             holder = holder,
             getUnifiedSavesUseCase = mockk(relaxed = true),
             restoreCachedSaveUseCase = restoreCachedSaveUseCase,
-            activateSaveChannelUseCase = mockk(relaxed = true),
+            activateSaveChannelUseCase = mockk { coEvery { this@mockk(any(), any(), any()) } returns null },
             restoreSaveChannelPointUseCase = restoresPoint,
             createSaveChannelUseCase = createsSlot,
             copySaveChannelUseCase = mockk(relaxed = true),
-            renameSaveChannelUseCase = mockk(relaxed = true),
+            renameSaveChannelUseCase = mockk { coEvery { this@mockk(any(), any(), any()) } returns null },
             deleteSaveChannelUseCase = mockk(relaxed = true),
             saveCacheManager = saveCacheManager,
             saveSyncRepository = mockk(relaxed = true),
@@ -55,7 +60,8 @@ class SaveChannelSavesDelegateTest {
             activeSaveRepository = mockk(relaxed = true),
             notificationManager = mockk(relaxed = true),
             titleIdDownloadObserver = mockk(relaxed = true),
-            syncCoordinator = mockk(relaxed = true)
+            syncCoordinator = mockk(relaxed = true),
+            openSessions = noOpenSession()
         )
     }
 

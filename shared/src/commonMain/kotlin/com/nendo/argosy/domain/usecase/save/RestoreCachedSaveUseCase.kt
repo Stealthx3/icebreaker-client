@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase.save
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.util.PlatformLog as Log
 import com.nendo.argosy.data.emulator.EmulatorResolver
 import com.nendo.argosy.data.local.dao.GameDao
@@ -21,6 +23,7 @@ sealed class RestoreCachedSaveFailureReason {
     data object NoServerSaveId : RestoreCachedSaveFailureReason()
     data object RestoreFailed : RestoreCachedSaveFailureReason()
     data object StillSending : RestoreCachedSaveFailureReason()
+    data class SessionOpen(val hold: SessionHold) : RestoreCachedSaveFailureReason()
     data class TwoFilesOnCard(val folder: String) : RestoreCachedSaveFailureReason()
 }
 
@@ -29,7 +32,8 @@ class RestoreCachedSaveUseCase @Inject constructor(
     private val saveSyncRepository: SaveSyncRepository,
     private val gameDao: GameDao,
     private val activeSaveRepository: com.nendo.argosy.data.repository.ActiveSaveRepository,
-    private val emulatorResolver: EmulatorResolver
+    private val emulatorResolver: EmulatorResolver,
+    private val openSessions: OpenSessionGuard
 ) {
     private val TAG = "RestoreCachedSaveUseCase"
 
@@ -45,6 +49,7 @@ class RestoreCachedSaveUseCase @Inject constructor(
         emulatorId: String,
         syncToServer: Boolean
     ): Result {
+        openSessions.holdOn(gameId)?.let { return Result.Error(RestoreCachedSaveFailureReason.SessionOpen(it)) }
         val restored = com.nendo.argosy.data.sync.SaveSendGate.answer(gameId) { restore(entry, gameId, emulatorId, syncToServer) }
         return if (restored is com.nendo.argosy.data.sync.Gated.Done) restored.value else Result.Error(RestoreCachedSaveFailureReason.StillSending)
     }

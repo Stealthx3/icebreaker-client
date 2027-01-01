@@ -28,6 +28,8 @@
     <string name="error_restore_cached_save_restore_failed">無法還原存檔</string>
     <string name="error_restore_cached_save_two_files">記憶卡中有兩個檔案對應同一個存檔，因此未取代任何內容。您選擇的版本位於此資料夾：%1$s</string>
     <string name="error_restore_cached_save_still_sending">一個較早的存檔仍在傳輸。未變更任何內容。請稍後再試。</string>
+    <string name="error_save_slots_game_running">請先關閉遊戲。未變更任何內容。</string>
+    <string name="error_save_slots_session_not_filed">上次遊戲的存檔尚未歸入存檔位。未變更任何內容。請稍後再試。如果仍然如此，請重新啟動應用程式。</string>
 
     <string name="error_download_game_not_found">找不到遊戲</string>
     <string name="error_download_game_not_synced">遊戲尚未從RomM同步</string>

@@ -4,6 +4,7 @@ import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.repository.StateCacheManager
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.usecase.save.GetUnifiedSavesUseCase
 import com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase
 import com.nendo.argosy.domain.usecase.state.RestoreCachedStatesUseCase
@@ -56,7 +57,7 @@ class SaveChannelStateParityTest {
     fun `activating a channel restores that channel's states`() = runTest {
         stubContext()
         val useCase = ActivateSaveChannelUseCase(
-            activeSaveRepository, restoreCachedStates, contextResolver
+            activeSaveRepository, restoreCachedStates, contextResolver, noOpenSession()
         )
 
         useCase(GAME_ID, "speedrun")
@@ -71,7 +72,7 @@ class SaveChannelStateParityTest {
     fun `a platform without state support moves the save alone`() = runTest {
         stubContext(supportsStates = false)
         val useCase = ActivateSaveChannelUseCase(
-            activeSaveRepository, restoreCachedStates, contextResolver
+            activeSaveRepository, restoreCachedStates, contextResolver, noOpenSession()
         )
 
         useCase(GAME_ID, "speedrun")
@@ -84,7 +85,7 @@ class SaveChannelStateParityTest {
     fun `creating a slot clears the previous channel's live states`() = runTest {
         stubContext()
         val useCase = CreateSaveChannelUseCase(
-            activeSaveRepository, restoreCachedSave, restoreCachedStates, contextResolver
+            activeSaveRepository, restoreCachedSave, restoreCachedStates, contextResolver, noOpenSession()
         )
 
         useCase(GAME_ID, "fresh")
@@ -97,7 +98,7 @@ class SaveChannelStateParityTest {
     fun `renaming a channel moves its states to the new name`() = runTest {
         coEvery { activeSaveRepository.getActiveChannel(GAME_ID) } returns "old"
         val useCase = RenameSaveChannelUseCase(
-            saveCacheManager, stateCacheManager, activeSaveRepository
+            saveCacheManager, stateCacheManager, activeSaveRepository, noOpenSession()
         )
 
         useCase(GAME_ID, "old", "new")
@@ -110,7 +111,7 @@ class SaveChannelStateParityTest {
     @Test
     fun `renaming to the same name changes nothing`() = runTest {
         val useCase = RenameSaveChannelUseCase(
-            saveCacheManager, stateCacheManager, activeSaveRepository
+            saveCacheManager, stateCacheManager, activeSaveRepository, noOpenSession()
         )
 
         useCase(GAME_ID, "same", "same")
@@ -208,7 +209,7 @@ class SaveChannelStateParityTest {
             getUnifiedSaves, saveCacheManager, saveSyncRepository,
             stateCacheManager, activeSaveRepository,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            SyncPayloadCodec(Moshi.Builder().build())
+            SyncPayloadCodec(Moshi.Builder().build()), noOpenSession()
         )
 
         useCase(GAME_ID, "doomed")
@@ -223,7 +224,7 @@ class SaveChannelStateParityTest {
         stubContext(supportsStates = false)
         coEvery { activeSaveRepository.getActiveChannel(GAME_ID) } returns null
         val useCase = RenameSaveChannelUseCase(
-            saveCacheManager, stateCacheManager, activeSaveRepository
+            saveCacheManager, stateCacheManager, activeSaveRepository, noOpenSession()
         )
 
         useCase(GAME_ID, "old", "new")
@@ -256,7 +257,7 @@ class SaveChannelStateParityTest {
             getUnifiedSaves, saveCacheManager, saveSyncRepository,
             stateCacheManager, activeSaveRepository,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            SyncPayloadCodec(Moshi.Builder().build())
+            SyncPayloadCodec(Moshi.Builder().build()), noOpenSession()
         )
 
         useCase(GAME_ID, "doomed")
@@ -268,7 +269,7 @@ class SaveChannelStateParityTest {
     fun `restoring an older point drops the auto-resume state`() = runTest {
         stubContext()
         val useCase = RestoreSaveChannelPointUseCase(
-            restoreCachedStates, stateCacheManager, contextResolver
+            restoreCachedStates, stateCacheManager, contextResolver, noOpenSession()
         )
 
         useCase(GAME_ID, "primary", isLatest = false)
@@ -287,7 +288,7 @@ class SaveChannelStateParityTest {
     fun `restoring the latest point keeps the auto-resume state`() = runTest {
         stubContext()
         val useCase = RestoreSaveChannelPointUseCase(
-            restoreCachedStates, stateCacheManager, contextResolver
+            restoreCachedStates, stateCacheManager, contextResolver, noOpenSession()
         )
 
         useCase(GAME_ID, "primary", isLatest = true)

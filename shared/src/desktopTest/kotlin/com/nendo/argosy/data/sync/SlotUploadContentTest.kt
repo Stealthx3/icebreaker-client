@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.sync
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.data.local.ALauncherDatabase
 import com.nendo.argosy.data.local.DesktopDatabaseFactory
 import com.nendo.argosy.data.local.entity.GameEntity
@@ -62,8 +63,9 @@ class SlotUploadContentTest {
     private val slotContext = mockk<SaveChannelContextResolver> {
         coEvery { resolve(any(), any()) } returns SaveChannelContext(GAME, null, null, null, null, null, supportsStates = false)
     }
-    private val switchSlot = ActivateSaveChannelUseCase(activeSaves, mockk(), slotContext)
-    private val newSlot = CreateSaveChannelUseCase(activeSaves, mockk(), mockk(), slotContext)
+    private val noSession = mockk<OpenSessionGuard> { coEvery { holdOn(any()) } returns null }
+    private val switchSlot = ActivateSaveChannelUseCase(activeSaves, mockk(), slotContext, noSession)
+    private val newSlot = CreateSaveChannelUseCase(activeSaves, mockk(), mockk(), slotContext, noSession)
     private val cacheManager = mockk<SaveCacheManager>(relaxed = true) {
         coEvery { cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } coAnswers {
             SaveCacheManager.CacheResult.Created(0L, keep(arg(3)))

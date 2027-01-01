@@ -1,5 +1,6 @@
 package com.nendo.argosy.domain.usecase.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.data.remote.romm.RomMChannel
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.sync.snapshot.SnapshotActionResult
@@ -14,7 +15,8 @@ class UseSnapshotChannelOnDeviceUseCase @Inject constructor(
     private val activeSaveRepository: ActiveSaveRepository,
     private val activateSaveChannel: ActivateSaveChannelUseCase,
     private val channelService: SnapshotChannelService,
-    private val engine: SnapshotSyncEngine
+    private val engine: SnapshotSyncEngine,
+    private val openSessions: OpenSessionGuard
 ) {
     suspend operator fun invoke(
         gameId: Long,
@@ -23,6 +25,7 @@ class UseSnapshotChannelOnDeviceUseCase @Inject constructor(
         channel: RomMChannel,
         snapshotId: Long? = null
     ): SnapshotActionResult {
+        openSessions.holdOn(gameId)?.let { return SnapshotActionResult.SessionOpen(it) }
         val previous = activeSaveRepository.getActiveChannel(gameId)
         when (val synced = engine.sync(gameId, emulatorId, previous)) {
             is SnapshotSyncResult.Conflict -> return SnapshotActionResult.Stale

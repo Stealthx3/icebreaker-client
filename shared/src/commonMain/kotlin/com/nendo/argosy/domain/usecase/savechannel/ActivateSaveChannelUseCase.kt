@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.domain.usecase.state.RestoreCachedStatesUseCase
 import javax.inject.Inject
@@ -12,18 +14,22 @@ import javax.inject.Inject
  * states loaded; the next session then caches them under the channel now active and the two
  * channels bleed into each other. [RestoreCachedStatesUseCase] clears that directory before it
  * restores, so a channel with nothing cached still ends up clean rather than inheriting.
+ *
+ * A game whose session is open keeps its channel; the returned [SessionHold] says why.
  */
 class ActivateSaveChannelUseCase @Inject constructor(
     private val activeSaveRepository: ActiveSaveRepository,
     private val restoreCachedStatesUseCase: RestoreCachedStatesUseCase,
-    private val contextResolver: SaveChannelContextResolver
+    private val contextResolver: SaveChannelContextResolver,
+    private val openSessions: OpenSessionGuard
 ) {
     suspend operator fun invoke(
         gameId: Long,
         channelName: String?,
         coreId: String? = null
-    ): Boolean {
-        val activated = activeSaveRepository.activateChannel(gameId, channelName)
+    ): SessionHold? {
+        openSessions.holdOn(gameId)?.let { return it }
+        activeSaveRepository.activateChannel(gameId, channelName)
         val context = contextResolver.resolve(gameId, coreId)
         if (context.movesStates) {
             restoreCachedStatesUseCase(
@@ -33,6 +39,6 @@ class ActivateSaveChannelUseCase @Inject constructor(
                 coreId = context.coreId
             )
         }
-        return activated
+        return null
     }
 }

@@ -7,6 +7,7 @@ import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.model.UnifiedSaveEntry
 import com.nendo.argosy.domain.model.UnifiedSaveEntry.Source
 import io.mockk.coEvery
@@ -72,7 +73,8 @@ class RestoreCachedSaveServerCachingTest {
             saveSyncRepository,
             gameDao,
             activeSaveRepository,
-            emulatorResolver
+            emulatorResolver,
+            noOpenSession()
         )
 
         coEvery { gameDao.getById(gameId) } returns game

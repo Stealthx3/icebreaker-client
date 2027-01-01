@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.local.dao.PendingConflictDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveOwnershipDao
@@ -37,18 +39,22 @@ class DeleteSaveChannelUseCase @Inject constructor(
     private val pendingSyncQueueDao: PendingSyncQueueDao,
     private val pendingConflictDao: PendingConflictDao,
     private val saveOwnershipDao: SaveOwnershipDao,
-    private val payloadCodec: SyncPayloadCodec
+    private val payloadCodec: SyncPayloadCodec,
+    private val openSessions: OpenSessionGuard
 ) {
     /**
      * [ServerDeleteFailed] means the local slot is gone but the server still holds its saves, so
      * the next sync lists them again and the user has to delete once more when connected.
+     * [SessionOpen] means nothing was deleted.
      */
     sealed interface Result {
         data object Deleted : Result
         data object ServerDeleteFailed : Result
+        data class SessionOpen(val hold: SessionHold) : Result
     }
 
     suspend operator fun invoke(gameId: Long, channelName: String): Result {
+        openSessions.holdOn(gameId)?.let { return Result.SessionOpen(it) }
         val ownerUserId = activeSaveRepository.activeOwnerId()
         val wasActive = activeSaveRepository.getActiveChannel(gameId) == channelName
         val entries = getUnifiedSavesUseCase(gameId, expandHistory = true)

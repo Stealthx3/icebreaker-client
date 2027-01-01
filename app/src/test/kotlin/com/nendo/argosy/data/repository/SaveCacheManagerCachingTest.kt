@@ -8,6 +8,7 @@ import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.storage.AndroidDataAccessor
 import com.nendo.argosy.data.sync.SaveArchiver
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.data.sync.fixtures.realFsFal
 import com.nendo.argosy.data.sync.platform.GciSaveHandler
 import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
@@ -819,7 +820,7 @@ class SaveCacheManagerCachingTest {
             manager.putBack(client, firstArg(), secondArg(), thirdArg(), arg(3))
         }
         return com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase(
-            manager, repository, gameDao, mockk(relaxed = true), mockk(relaxed = true)
+            manager, repository, gameDao, mockk(relaxed = true), mockk(relaxed = true), noOpenSession()
         )
     }
 
