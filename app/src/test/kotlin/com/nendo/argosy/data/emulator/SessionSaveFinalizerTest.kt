@@ -93,6 +93,7 @@ class SessionSaveFinalizerTest {
             saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveCacheManager.CacheResult.Created(timestamp = 1L, cacheId = cacheId)
         coEvery { activeSaveRepository.activeOwnerId() } returns owner
+        coEvery { activeSaveRepository.isInPlay(any(), any(), any()) } returns true
         coEvery { guard.find(any(), any(), any(), any(), any()) } returns null
     }
 

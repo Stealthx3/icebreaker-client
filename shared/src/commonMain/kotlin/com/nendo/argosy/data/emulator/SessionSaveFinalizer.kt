@@ -96,6 +96,10 @@ class SessionSaveFinalizer @Inject constructor(
         }
 
         val activeChannel = snapshotRouter.get().sessionChannel(input.gameId, input.isHardcore, input.channelName)
+        if (!input.isHardcore && holdsAnotherSlotsSave(game, emulatorId, activeChannel, savePath)) {
+            Logger.warn(TAG, "[SaveSync] SESSION gameId=${input.gameId} | The save on disk is another slot's, put there during the game; nothing kept for slot=$activeChannel")
+            return SessionSaveOutcome.NothingToSave
+        }
         misplacedSaveGuard.find(game, emulatorId, activeChannel, savePath, input.startTime)?.let { misplaced ->
             settleMisplaced(game, emulatorId, activeChannel, misplaced)?.let { return it }
         }
@@ -123,6 +127,13 @@ class SessionSaveFinalizer @Inject constructor(
 
         val sent = com.nendo.argosy.data.sync.SaveSendGate.answer(input.gameId) { syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = true) }
         return if (sent is com.nendo.argosy.data.sync.Gated.Done) sent.value else syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = false)
+    }
+
+    private suspend fun holdsAnotherSlotsSave(game: GameEntity, emulatorId: String, channelName: String?, savePath: String): Boolean {
+        if (activeSaveRepository.isInPlay(game.id, channelName, game.localPath)) return false
+        val placed = activeSaveRepository.getActiveRow(game.id) ?: return false
+        val onDisk = saveCacheManager.get().calculateLocalSaveHash(savePath, game.id, emulatorId) ?: return false
+        return onDisk == placed.contentHash || onDisk == placed.identityHash
     }
 
     private suspend fun syncAndRecord(

@@ -15,9 +15,11 @@ import com.nendo.argosy.data.preferences.SessionStateStore
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.social.uploader.PlaySessionBackfill
+import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.GameUserOverlayWriter
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.sync.SaveRecoveryGate
+import com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter
 import com.nendo.argosy.domain.usecase.achievement.ReconcileAchievementsOnSessionEndUseCase
 import com.nendo.argosy.domain.usecase.save.SyncSaveOnSessionEndUseCase
 import com.nendo.argosy.domain.usecase.state.StateSyncResult
@@ -50,8 +52,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Play sessions for games run by a host emulator process ([HostGameProcess]). A session records
@@ -74,7 +78,9 @@ actual class PlaySessionTracker @Inject constructor(
     private val sessionSaveFinalizer: SessionSaveFinalizer,
     private val syncStatesOnSessionEndUseCase: dagger.Lazy<SyncStatesOnSessionEndUseCase>,
     private val notificationManager: NotificationManager,
-    private val gameArtDao: GameArtDao
+    private val gameArtDao: GameArtDao,
+    private val activeSaveRepository: ActiveSaveRepository,
+    private val snapshotRouter: dagger.Lazy<SnapshotSyncRouter>
 ) {
     actual companion object {
         private const val TAG = "PlaySessionTracker"
@@ -85,6 +91,7 @@ actual class PlaySessionTracker @Inject constructor(
     private val scope = SafeCoroutineScope(Dispatchers.IO, "PlaySessionTracker")
     private val sessionStateStore by lazy { SessionStateStore(application) }
     private val saveObserved = AtomicBoolean(false)
+    private val sessionStart = AtomicReference<Job?>(null)
 
     private val _activeSession = MutableStateFlow<ActiveSession?>(null)
     actual val activeSession: StateFlow<ActiveSession?> = _activeSession.asStateFlow()
@@ -127,10 +134,15 @@ actual class PlaySessionTracker @Inject constructor(
         val orphaned = preferencesRepository.getPersistedSession() ?: return false
         if (HostGameProcess.running.value != null) return false
         Logger.warn(TAG, "[SaveSync] ORPHAN gameId=${orphaned.gameId} | Session from ${orphaned.startTime} outlived its process; its end time is unknown, so no play time is recorded")
-        if (orphaned.variantFileId == null && !orphaned.isNetplayGuest) {
-            syncStateDataLogged(orphaned.gameId, orphaned.emulatorPackage, "ORPHAN")
+        val session = orphaned.withSlot()
+        if (session == null) {
+            releaseSession(keepRecord = true)
+            return true
         }
-        val saved = recoverOrphanedSave(orphaned)
+        if (session.variantFileId == null && !session.isNetplayGuest) {
+            syncStateDataLogged(session.gameId, session.emulatorPackage, session.slot(), "ORPHAN")
+        }
+        val saved = recoverOrphanedSave(session)
         releaseSession(keepRecord = !saved.isSettled)
         return true
     }
@@ -191,20 +203,56 @@ actual class PlaySessionTracker @Inject constructor(
             origin = origin
         )
         Logger.debug(TAG, "[SaveSync] SESSION gameId=$gameId | Session started | emulator=$emulatorPackage, core=$coreName, origin=$origin")
-        scope.launch {
+        sessionStart.set(scope.launch {
+            val slot = if (variantFileId != null) SessionSlot(null) else readSlot(gameId, isHardcore)
+            val slotState = if (slot != null) SessionSlotState.READ else SessionSlotState.UNREAD
+            Logger.info(TAG, "[SaveSync] SESSION gameId=$gameId | Slot at the start | slot=${slot?.channelName}, state=$slotState")
+            _activeSession.update { current ->
+                if (current?.startTime == startTime) current.copy(channelName = slot?.channelName, slotState = slotState) else current
+            }
             preferencesRepository.persistActiveSession(
                 gameId = gameId,
                 emulatorPackage = emulatorPackage,
                 startTime = startTime,
                 coreName = coreName,
                 isHardcore = isHardcore,
-                channelName = null,
+                channelName = slot?.channelName,
                 variantFileId = variantFileId,
                 origin = origin,
-                isNetplayGuest = isNetplayGuest
+                isNetplayGuest = isNetplayGuest,
+                slotState = slotState
             )
-            sessionStateStore.setActiveSession(gameId, null, isHardcore, startTime.toEpochMilli(), emulatorPackage)
+            sessionStateStore.setActiveSession(gameId, slot?.channelName, isHardcore, startTime.toEpochMilli(), emulatorPackage)
+        })
+    }
+
+    private suspend fun readSlot(gameId: Long, isHardcore: Boolean): SessionSlot? = try {
+        SessionSlot(snapshotRouter.get().sessionChannel(gameId, isHardcore, activeSaveRepository.getActiveChannel(gameId)))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.error(TAG, "[SaveSync] SESSION gameId=$gameId | The save slot in play cannot be read", e)
+        null
+    }
+
+    private suspend fun readSlotLate(gameId: Long, isHardcore: Boolean): SessionSlot? {
+        val slot = readSlot(gameId, isHardcore)
+        if (slot != null) {
+            Logger.warn(TAG, "[SaveSync] SESSION gameId=$gameId | Slot read at the end of the session, it was unreadable at the start | slot=${slot.channelName}")
+        } else {
+            Logger.error(TAG, "[SaveSync] SESSION gameId=$gameId | Slot still unreadable; nothing filed, the session is kept for the next attempt")
         }
+        return slot
+    }
+
+    private suspend fun ActiveSession.withSlot(): ActiveSession? {
+        if (slotState != SessionSlotState.UNREAD) return this
+        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ) }
+    }
+
+    private suspend fun PersistedSession.withSlot(): PersistedSession? {
+        if (slotState != SessionSlotState.UNREAD) return this
+        return readSlotLate(gameId, isHardcore)?.let { copy(channelName = it.channelName, slotState = SessionSlotState.READ) }
     }
 
     actual fun updateSessionHardcore(gameId: Long, isHardcore: Boolean) {
@@ -217,6 +265,7 @@ actual class PlaySessionTracker @Inject constructor(
             return SessionEndResult.Skipped
         }
         try {
+            sessionStart.get()?.join()
             val session = _activeSession.value ?: run {
                 if (!recoverOrphanedSession()) releaseSession(keepRecord = false)
                 return SessionEndResult.Skipped
@@ -240,12 +289,7 @@ actual class PlaySessionTracker @Inject constructor(
                     async {
                         recordPlayTime(session, sessionDuration)
                         markGameIncompleteIfNeeded(session, sessionDuration)
-                        if (effectiveSkipSaveSync) {
-                            SessionSaveOutcome.Exempt
-                        } else {
-                            syncStateDataLogged(session.gameId, session.emulatorPackage, "SESSION")
-                            finalizeSave(session.toSaveInput())
-                        }
+                        if (effectiveSkipSaveSync) SessionSaveOutcome.Exempt else keepStatesAndSave(session)
                     }.await()
                 }
 
@@ -342,6 +386,12 @@ actual class PlaySessionTracker @Inject constructor(
         }
     }
 
+    private suspend fun keepStatesAndSave(started: ActiveSession): SessionSaveOutcome {
+        val session = started.withSlot() ?: return SessionSaveOutcome.CacheFailed
+        syncStateDataLogged(session.gameId, session.emulatorPackage, session.slot(), "SESSION")
+        return finalizeSave(session.toSaveInput())
+    }
+
     private suspend fun finalizeSave(input: SessionSaveInput): SessionSaveOutcome {
         val outcome = sessionSaveFinalizer.finalize(input)
         if (outcome is SessionSaveOutcome.Synced) {
@@ -412,9 +462,9 @@ actual class PlaySessionTracker @Inject constructor(
 
     private suspend fun coverPathFor(gameId: Long): String? = gameArtDao.resolved(gameId).coverPath
 
-    private suspend fun syncStateDataLogged(gameId: Long, emulatorPackage: String, phase: String) {
+    private suspend fun syncStateDataLogged(gameId: Long, emulatorPackage: String, slot: SessionSlot?, phase: String) {
         try {
-            when (val result = syncStatesOnSessionEndUseCase.get()(gameId, emulatorPackage)) {
+            when (val result = syncStatesOnSessionEndUseCase.get()(gameId, emulatorPackage, slot = slot)) {
                 is StateSyncResult.Cached -> Logger.debug(TAG, "Cached ${result.count} states for game $gameId")
                 is StateSyncResult.Error -> Logger.error(TAG, "State sync error: ${result.reason}")
                 else -> Logger.debug(TAG, "[StateSync] $phase gameId=$gameId | ${result::class.simpleName}")
@@ -452,10 +502,12 @@ actual class PlaySessionTracker @Inject constructor(
     actual fun cancelSession() {
         val session = _activeSession.value ?: return
         if (!saveRecoveryGate.tryClaimSessionEnd()) return
+        val starting = sessionStart.get()
         _activeSession.value = null
         Logger.debug(TAG, "[SaveSync] SESSION gameId=${session.gameId} | Cancelled (no save backup)")
         scope.launch {
             try {
+                starting?.join()
                 releaseSession(keepRecord = false)
                 _externalSessionClosed.tryEmit(session.emulatorPackage)
             } finally {
@@ -483,6 +535,10 @@ actual class PlaySessionTracker @Inject constructor(
 
     actual val sessionEnding: StateFlow<Boolean> = saveRecoveryGate.sessionEnding
 }
+
+private fun ActiveSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState == SessionSlotState.READ }
+
+private fun PersistedSession.slot(): SessionSlot? = SessionSlot(channelName).takeIf { slotState == SessionSlotState.READ }
 
 private fun ActiveSession.toSaveInput() = SessionSaveInput(
     gameId = gameId,
