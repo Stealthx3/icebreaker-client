@@ -2322,12 +2322,15 @@ Replayed on RomM 5.1. B: the state was made with the released 1.0.1 (good save i
   - It is not stored as a version: IceBreaker has no place to restore it to. The message names the files and says to move them.
   - The endings "bin" and "pak" are left out, since games use them for their own files.
   - A save that came with the download counts as one without a copy. Which files were unpacked, and with what content, is not recorded.
-  - Checks: 320 desktop and 5,778 app tests, 0 failures. On `5480cb5a`, 5 of the 9 new tests fail; there the save is gone.
+  - Checks: 320 desktop and 5,779 app tests, 0 failures. On `5480cb5a`, 5 of the 9 new tests fail; there the save is gone.
   - `StraySaveTest` uses the real search. `DeletionApp` had a stand-in for it, so no earlier test could see this.
 - **Checks after the second reading:** 288 desktop and 5,775 app tests, 0 failures. With the old rules the new tests fail.
 - **For 1.0.4:**
   - The empty default slot holds its place (`ServerSaveGate.holdFor`).
   - A game RomM no longer has, or lists under a new number, loses its entry when it is not downloaded (`RomMLibrarySyncService`), and with it the way to its kept and waiting versions. Carry the versions over to the new number.
+  - First: recognize files in a game's folder that changed since the download. DOS games save there under any name, which no list of endings can catch. 1.0.3 only says so in the question before Delete Download. Remove Local Files has no such line: it deletes the file the game starts from and leaves the folder, except for a game stored as its folder.
+  - Show the folder's path when a deletion is refused, for longer than six seconds.
+  - If the search for saves returns a folder, everything in it counts as handled, even if the version holds only a part (`SaveSyncOrchestrator.uncopiedSavesIn`).
   - Find the saves standalone melonDS and mGBA leave beside the ROM, so that they sync. `SavePathRegistry` only has their phone folders.
   - Moving the library checks only the moved game for a running session, though games can share a folder. A folder renamed at the new place is not reported after a crash in the middle of a move.
   - Save states in a game's own folder that were made outside IceBreaker are deleted with the folder.

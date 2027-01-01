@@ -94,7 +94,8 @@ class StoragePlatformGamesDelegate @Inject constructor(
                     gameId = gameId,
                     title = game.title,
                     hasSoundtrack = game.hasSoundtrack,
-                    unsyncedSaves = game.unsyncedSaves
+                    unsyncedSaves = game.unsyncedSaves,
+                    platformSlug = game.platformSlug
                 )
             )
         }

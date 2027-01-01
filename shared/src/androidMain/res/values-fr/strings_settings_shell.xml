@@ -232,6 +232,7 @@
         <item quantity="many">%d sauvegardes non synchronisées restent sur cet ordinateur.</item>
         <item quantity="other">%d sauvegardes non synchronisées restent sur cet ordinateur.</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">Les jeux DOS sauvegardent souvent dans leur propre dossier. Ces sauvegardes sont supprimées avec lui.</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">Supprimer %1$s ?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Supprime tous les fichiers téléchargés pour ce jeu.%1$s Choisissez si vous voulez aussi supprimer sa bande originale.</string>

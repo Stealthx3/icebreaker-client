@@ -219,6 +219,7 @@
     <plurals name="settings_shell_unsynced_saves_warning">
         <item quantity="other">%d个未同步的存档会留在这台电脑上。</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">DOS 游戏通常将存档保存在自己的文件夹中。这些存档会随文件夹一起删除。</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">删除%1$s？</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">将删除此游戏的所有已下载文件。%1$s请选择是否同时删除其原声带。</string>

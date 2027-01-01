@@ -56,4 +56,11 @@ class GameConfirmControllerTest {
         assertNull(confirm.pending.value)
         assertEquals(false, ran)
     }
+
+    @Test
+    fun `only a DOS game warns about saves in its folder`() {
+        fun confirm(slug: String?) = GameConfirm.DeleteDownload(7L, "Harbor", false, 0, slug)
+
+        assertEquals(listOf(true, true, false, false), listOf("dos", "ms-dos", "nds", null).map { confirm(it).savesInGameFolder })
+    }
 }

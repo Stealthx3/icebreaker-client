@@ -232,6 +232,7 @@
         <item quantity="many">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
         <item quantity="other">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">Los juegos de DOS suelen guardar en su propia carpeta. Esas partidas se borran con ella.</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">¿Eliminar %1$s?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Elimina todos los archivos descargados para este juego.%1$s Elige si también quieres eliminar su banda sonora.</string>

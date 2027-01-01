@@ -222,6 +222,7 @@
         <item quantity="one">%d सिंक न हुआ सेव इस कंप्यूटर पर रहेगा।</item>
         <item quantity="other">%d सिंक न हुए सेव इस कंप्यूटर पर रहेंगे।</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">DOS गेम अक्सर अपने ही फ़ोल्डर में सेव करते हैं। वे सेव उसके साथ डिलीट हो जाते हैं।</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">%1$s हटाएँ?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">यह गेम के लिए डाउनलोड की गई सभी फ़ाइलें हटा देगा।%1$s इसका साउंडट्रैक भी हटाना है या नहीं, चुनें।</string>

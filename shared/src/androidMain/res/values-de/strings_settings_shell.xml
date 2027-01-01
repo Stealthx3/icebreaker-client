@@ -229,6 +229,7 @@
         <item quantity="one">%d nicht synchronisierter Spielstand bleibt auf diesem Computer.</item>
         <item quantity="other">%d nicht synchronisierte Spielstände bleiben auf diesem Computer.</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">DOS-Spiele speichern oft in ihrem eigenen Ordner. Diese Spielstände werden mit gelöscht.</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">%1$s löschen?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Entfernt alle heruntergeladenen Dateien für dieses Spiel.%1$s Wählen Sie, ob auch der Soundtrack gelöscht werden soll.</string>

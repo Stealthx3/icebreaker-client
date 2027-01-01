@@ -3,6 +3,7 @@ package com.nendo.argosy.ui.common
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.nendo.argosy.data.platform.PlatformDefinitions
 import com.nendo.argosy.res.pluralStringResource
 import com.nendo.argosy.res.stringResource
 import com.nendo.argosy.res.ArgosyR as R
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+private const val DOS = "dos"
+
 sealed interface GameConfirm {
     val gameId: Long
     val title: String
@@ -21,8 +24,11 @@ sealed interface GameConfirm {
         override val gameId: Long,
         override val title: String,
         val hasSoundtrack: Boolean,
-        val unsyncedSaves: Int
-    ) : GameConfirm
+        val unsyncedSaves: Int,
+        val platformSlug: String? = null
+    ) : GameConfirm {
+        val savesInGameFolder: Boolean get() = platformSlug?.let(PlatformDefinitions::getCanonicalSlug) == DOS
+    }
 
     data class Hide(
         override val gameId: Long,
@@ -120,11 +126,17 @@ fun GameConfirmModal(
             } else {
                 ""
             }
+            val folderWarning = if (confirm.savesInGameFolder) {
+                " " + stringResource(R.string.settings_shell_dos_saves_warning)
+            } else {
+                ""
+            }
+            val warnings = saveWarning + folderWarning
             if (confirm.hasSoundtrack) {
                 ArgosyConfirmModalHost(
                     visible = true,
                     title = stringResource(R.string.settings_shell_modal_delete_game_soundtrack_title, confirm.title),
-                    message = stringResource(R.string.settings_shell_modal_delete_game_soundtrack_message, saveWarning),
+                    message = stringResource(R.string.settings_shell_modal_delete_game_soundtrack_message, warnings),
                     cancelLabel = stringResource(R.string.settings_shell_modal_delete_game_cancel),
                     neutralLabel = stringResource(R.string.settings_shell_modal_delete_game_only),
                     onNeutral = { onConfirm(false) },
@@ -137,7 +149,7 @@ fun GameConfirmModal(
                 ArgosyConfirmModalHost(
                     visible = true,
                     title = stringResource(R.string.settings_shell_modal_delete_game_plain_title, confirm.title),
-                    message = stringResource(R.string.settings_shell_modal_delete_game_plain_message, saveWarning),
+                    message = stringResource(R.string.settings_shell_modal_delete_game_plain_message, warnings),
                     confirmLabel = stringResource(R.string.settings_shell_modal_delete_game_plain_confirm),
                     destructive = true,
                     onConfirm = { onConfirm(false) },

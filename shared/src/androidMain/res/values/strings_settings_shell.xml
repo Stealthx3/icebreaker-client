@@ -308,6 +308,8 @@
         <item quantity="one">%d unsynced save stays on this computer.</item>
         <item quantity="other">%d unsynced saves stay on this computer.</item>
     </plurals>
+    <!-- Added to the message that asks before a DOS game is deleted. The separating space is added by the code. -->
+    <string name="settings_shell_dos_saves_warning">DOS games often save in their own folder. Those saves are deleted with it.</string>
 
     <!-- %1$s is the game's title. -->
     <string name="settings_shell_modal_delete_game_soundtrack_title">Delete %1$s?</string>

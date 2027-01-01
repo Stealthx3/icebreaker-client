@@ -86,6 +86,7 @@ data class GameStorageBreakdown(
     val unsyncedSaves: Int,
     val files: List<GameStorageFile> = emptyList(),
     val platformName: String? = null,
+    val platformSlug: String? = null,
     val lastPlayed: Instant? = null,
     val playTimeMinutes: Int = 0
 ) {
@@ -109,7 +110,8 @@ data class GameStorageBreakdown(
 data class GameDeleteSummary(
     val title: String,
     val hasSoundtrack: Boolean,
-    val unsyncedSaves: Int
+    val unsyncedSaves: Int,
+    val platformSlug: String? = null
 )
 
 private val BUCKET_ORDER = listOf(
@@ -152,7 +154,8 @@ class GameStorageBreakdownUseCase @Inject constructor(
         GameDeleteSummary(
             title = game.title,
             hasSoundtrack = breakdown?.hasSoundtrack == true,
-            unsyncedSaves = saveCacheDao.countNeedingRemoteSyncForGame(gameId)
+            unsyncedSaves = saveCacheDao.countNeedingRemoteSyncForGame(gameId),
+            platformSlug = game.platformSlug
         )
     }
 
@@ -242,6 +245,7 @@ class GameStorageBreakdownUseCase @Inject constructor(
             buckets = rows,
             totalBytes = rows.sumOf { it.totalBytes },
             unsyncedSaves = saveCacheDao.countNeedingRemoteSyncForGame(gameId),
+            platformSlug = game.platformSlug,
             files = entries,
             lastPlayed = game.lastPlayed,
             playTimeMinutes = game.playTimeMinutes

@@ -235,6 +235,7 @@
         <item quantity="many">%d несинхронизированных сохранений останется на этом компьютере.</item>
         <item quantity="other">%d несинхронизированного сохранения останется на этом компьютере.</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">Игры для DOS часто хранят сохранения в своей папке. Они удаляются вместе с ней.</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">Удалить %1$s?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Удаляет все скачанные файлы этой игры.%1$s Выберите, удалять ли также её саундтрек.</string>
