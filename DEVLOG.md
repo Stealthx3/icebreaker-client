@@ -2299,11 +2299,27 @@ Replayed on RomM 5.1. B: the state was made with the released 1.0.1 (good save i
   - *Waiting uploads.* Delete Download empties the queue; the version a queued upload was for is now marked for upload, which also keeps it out of the clean-up. It is sent after the game is downloaded again, as sync skips games that are not here. Only that version: marking every one without a number would send old saves over newer ones.
   - *States.* Besides number and size, the file must have the hash of what was sent or received, and RomM's state must not have changed since (`StateOnServerTest`).
   - *A long check before a large deletion*, for example while a question about two saves is open, now turns down another deletion with a notice. Before, it was ignored without a word.
+- **Lab on `326eaa44a` (2027-01-01, RomM 5.5.2).**
+  - *Found and fixed:* Delete Download cleared the game's path, then asked RomM, then deleted the files. The library's search found the file in between and listed the game as downloaded, with a "Play" button and no file. The new order is under "Third reading".
+  - *As described:* a slot known only from RomM through Reset Save Cache and the next session; the second question for Reset Library, Hard Reset, Factory Reset and sign-out, online and offline (Hard Reset), including the repeated question when one more save could not be confirmed; switching, renaming and deleting a slot during a game.
+  - *Platform removal* has no way in: nothing opens the dialog with that button. "Remove Local Files" on a platform's page deletes ROM files only and leaves every save outside the games' own folders.
+  - *RetroArch itself crashed* in one of ten 1.0.2 sessions, 1.8 s after its start (core dump in the guest); four such crashes that day before it. There was no session to file, and the save on disk was the one placed at launch. A game that closes early is filed if its save is one no version holds (`HostSaveWatcher.leftNewSave`, also in 1.0.2).
+- **Third reading: the order of Delete Download (2027-01-01).** Each point with a failing test first (`DeleteDownloadOrderTest`, `SlotAfterDeletionTest`).
+  - *Order:* (1) refuse while the game runs or its save is not filed; (2) a save in the game's own folder that no version holds becomes a rollback version, or nothing is deleted; (3) in one transaction, mark the versions of the waiting uploads and take exactly those rows out of the queue; (4) files; (5) paths, also if a file could not be deleted; (6) ask RomM; (7) remove what it confirms, unless the game was downloaded again meanwhile. Steps 3 to 5 run to the end when the page is left.
+  - *Queue:* a row for a game that is not downloaded was dropped; its version is marked now. That also covers "Remove Local Files" and files deleted by hand.
+  - *New download:* with a version waiting to be sent, in play or in the slot RomM's save is for, none of RomM's saves is placed; they are kept as versions. Without a save on disk the version in play is put back. Before, RomM's older save was placed and the mark was cleared.
+  - *Registry:* dropping a default version in play clears the slot registry, so that a slot used before does not take over.
+  - *New Game* (built-in emulator only, so not on the desktop) turned a slot known only from RomM into the default one. It keeps the slot now, also on the page.
+  - *Crash after a few seconds, on 1.0.2 in the lab:* RetroArch was ended with SIGSEGV two seconds after its start. Without a new save nothing was filed and the disk kept the placed one. With a new save it was filed and uploaded (to the default slot, the known fault), and the next start left it in place.
+- **Checks after the third reading:** 303 desktop and 5,775 app tests, 0 failures. On the code before, 14 of the new tests fail.
 - **Checks after the second reading:** 288 desktop and 5,775 app tests, 0 failures. With the old rules the new tests fail.
 - **For 1.0.4:**
   - The empty default slot holds its place (`ServerSaveGate.holdFor`).
+  - "Remove Local Files": keep a save that lies in a game's own folder first, and skip a game that runs, as Delete Download does. Save states in that folder that were made outside IceBreaker, for both.
   - Tell the player when a session is dropped after three failed attempts, and don't let the start of another game overwrite a waiting session's record.
   - Keep saves through the larger deletions and attach them again when the game is back, or offer to save them to a folder first if that is simpler.
   - The clean-up of old states spares those never uploaded, with a limit that still holds.
   - A session under 30 s whose save equals one in another slot is filed.
+  - About and Settings show Argosy's version (2.31.0) where IceBreaker's belongs.
+  - A platform taken out and added again: a save left on the disk has no known slot any more and may count as the default one's (read in the code only).
   - Small points from the lab: the emulator's helper program is asked to close too; the slot row is missing while a question is open; the restore notice cuts off the folder; the notice about two files has both "Cancel" and "OK"; a version never uploaded shows "[Synced]"; IceBreaker ignores the keyboard while a game runs.

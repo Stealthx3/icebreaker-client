@@ -10,7 +10,7 @@
 - **You pressed Sync on a game page while IceBreaker still had a question open about two saves.** It could upload the older one and stop asking.
 - **You updated from 1.0.1 and had saves still waiting to upload.** An old one could be uploaded over the save you had just chosen to keep, or a good copy could be removed because a damaged one looked the same.
 - **You played on a second save slot.** When you quit, IceBreaker stored that save in the default slot instead, on this computer and on RomM, and put the game back on the default slot. Every version with save sync had this fault, from 0.3.0 to 1.0.2. See "If you used a second slot" below.
-- **You used "Delete Download" or "Reset Save Cache".** IceBreaker also deleted saves on this computer that RomM had once stored but has cleaned up since. Those were then gone for good. The same could happen when you removed a platform or an account, or reset the library or the app.
+- **You used "Delete Download" or "Reset Save Cache".** IceBreaker also deleted saves on this computer that RomM had once stored but has cleaned up since. Those were then gone for good. The same could happen when you removed an account or signed out of one, or reset the library or the app.
 - **You play GameCube games with Dolphin's GCI folder.** If a game had two different files for the same save, putting a save in place or restoring one could delete a file for good. IceBreaker could also create the second file itself. Switching to another RomM account could also lose such files: a save that had not been backed up could be replaced by the other account's.
 - **Many programs were running.** IceBreaker could crash at every start. This had nothing to do with your saves.
 
@@ -26,8 +26,8 @@
 - **IceBreaker no longer replaces a save in the background once you have started the game or chosen to keep yours.**
 - **What you play on a slot stays in that slot.** IceBreaker notes the slot when the game starts. The save goes there when you quit, also if IceBreaker stops before the game ends. If it can't tell the slot, it stores nothing until it can, and your save stays where the game wrote it.
 - **While a game runs, its save slots stay as they are.** You can't switch, restore, create, copy, rename or delete a slot of that game until you have closed it and its save is stored. IceBreaker tells you so.
-- **"Delete Download" keeps what RomM doesn't have.** IceBreaker now asks RomM at that moment which saves it still holds, and only deletes those with the same content. Everything else stays, also if RomM can't be reached, and IceBreaker tells you how many. The save in play and locked and archived versions always stay, and the game stays on its slot. The kept saves are there again when you download the game again. A save that was still waiting to upload is sent then. "Reset Save Cache" and clearing the save states follow the same rule.
-- **Larger deletions ask first.** If you remove a platform or a RomM account, or reset the library or the app, IceBreaker checks which saves are only on this computer. If there are any, it tells you how many and for which games, and only deletes them after you say yes again. They are then gone for good: 1.0.3 can't keep saves through such a reset and attach them to their games again. That is planned for 1.0.4.
+- **"Delete Download" keeps what RomM doesn't have.** IceBreaker now asks RomM at that moment which saves it still holds, and only deletes those with the same content. Everything else stays, also if RomM can't be reached, and IceBreaker tells you how many. The save in play and locked and archived versions always stay, and the game stays on its slot. The kept saves are there again when you download the game again. A save that was still waiting to upload is put back in place and sent then; an older one from RomM no longer takes its place. If a save lies in the folder of the game itself and IceBreaker has no copy yet, it is kept as a **Rollback** version first. While the game runs, or until its save is stored, nothing is deleted. "Reset Save Cache" and clearing the save states follow the same rule.
+- **Larger deletions ask first.** If you remove a RomM account or sign out of it, or reset the library or the app, IceBreaker checks which saves are only on this computer. If there are any, it tells you how many and for which games, and only deletes them after you say yes again. They are then gone for good: 1.0.3 can't keep saves through such a reset and attach them to their games again. That is planned for 1.0.4.
 - **Starting a game keeps it on the slot you chose.** IceBreaker now syncs that slot when the game starts. Before, it always synced the default one, and could switch you back to it. A new slot that is still empty stays chosen too, also when you open the game's page or RomM gets a newer save for another slot.
 - **An upload that waited takes the save of its own slot.** Before, if you changed slots while an upload was waiting, the save of the one slot could end up in the other on RomM.
 - **Switching to another RomM account stops the uploads of the first one,** so they can't end up in the wrong account. If a save is still being transferred after ten seconds, IceBreaker does not switch and tells you; try again a little later.
@@ -54,7 +54,7 @@ The saves from your second slot are in the default slot, under the time you quit
 
 **Don't use "Delete Download" or "Reset Save Cache" and don't remove IceBreaker's data until you have updated and sorted the saves.** Up to 1.0.2, both also remove saves on this computer that RomM no longer has.
 
-1. Update to 1.0.3. With an older version, every further session on the second slot adds another save to the default one. If the game is running, close it first.
+1. Update to 1.0.3 on every computer you play on. With an older version, every further session on the second slot adds another save to the default one. If the game is running, close it first.
 2. Open the game's details, then **Options > Manage Cached Saves**, and choose the default slot (**autosave**).
 3. Pick the version with the time of your last game on the second slot. Choose **Copy to Slot** and then the second slot. The game is now on that slot, with that save.
 4. To get your own default save back, go to the default slot again and pick the last version from before you began the second slot. Choose **Restore**. The game is now on the default slot.
@@ -62,7 +62,7 @@ The saves from your second slot are in the default slot, under the time you quit
 
 ## Good to know
 
-- Tested with: _to be filled in after the lab run (RomM 5.1.0 and 5.5.2)_.
+- Tested with: _to be filled in after the lab run (RomM 5.1.0 and 5.5.2)_. Not tried in a running app: removing a RomM account, as the test server has only one.
 - If IceBreaker is stopped while it puts a GameCube save with several files in place, some files can be new and some old. IceBreaker then asks which save to use before it syncs that game again. The complete earlier card is under **Manage Cached Saves** as a **Rollback** version. If you switch accounts first, the half-placed card is only kept as a **Rollback** version and is never uploaded.
 - Restoring a GameCube version replaces all of that game's files on the card, also if the version holds only one. The card as it was before is kept as a **Rollback** version.
 - If a GameCube card holds identical copies of a save, IceBreaker may ask once which save to use after this update. Both answers are safe.

@@ -1283,11 +1283,11 @@ class GameDetailViewModel @Inject constructor(
         if (gameLaunchDelegate.isSessionEndBusy) return
         if (launchMode == com.nendo.argosy.libretro.LaunchMode.NEW_CASUAL ||
             launchMode == com.nendo.argosy.libretro.LaunchMode.NEW_HARDCORE) {
-            activeSaveRepository.clearActive(currentGameId)
+            val slot = activeSaveRepository.startFresh(currentGameId)
             _uiState.update { state ->
                 state.copy(
-                    saveChannel = state.saveChannel.copy(activeChannel = null),
-                    saveStatusInfo = state.saveStatusInfo?.copy(channelName = null, activeSaveTimestamp = null)
+                    saveChannel = state.saveChannel.copy(activeChannel = slot),
+                    saveStatusInfo = state.saveStatusInfo?.copy(channelName = slot, activeSaveTimestamp = null)
                 )
             }
         }

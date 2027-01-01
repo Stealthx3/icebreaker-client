@@ -107,6 +107,17 @@ class ActiveSaveRepository @Inject constructor(
         saveChannelDao.delete(gameId, channelName, activeOwnerId())
     }
 
+    /**
+     * Leaves the game without a version, on the slot it is on. Returns that slot, null for the
+     * default one.
+     */
+    suspend fun startFresh(gameId: Long): String? {
+        val slot = getActiveChannel(gameId)?.takeIf { SaveSyncApiClient.syncKeyOf(it) != SaveSyncApiClient.AUTOSAVE_SLOT_NAME }
+        if (slot != null) registerChannel(gameId, slot) else saveChannelDao.setActive(gameId, null, activeOwnerId())
+        clearActive(gameId)
+        return slot
+    }
+
     suspend fun clearActive(gameId: Long) {
         saveCacheDao.clearActive(gameId, activeOwnerId())
     }

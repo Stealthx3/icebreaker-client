@@ -149,7 +149,7 @@ class GameDetailPlayOptionsSessionEndTest {
             viewModel.handlePlayOption(PlayOptionAction.NewCasual)
             advanceUntilIdle()
 
-            coVerify(exactly = 0) { activeSaveRepository.clearActive(any()) }
+            coVerify(exactly = 0) { activeSaveRepository.startFresh(any()) }
             verify(exactly = 0) {
                 gameLaunchDelegate.launchSimple(
                     any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
@@ -166,7 +166,7 @@ class GameDetailPlayOptionsSessionEndTest {
             viewModel.handlePlayOption(PlayOptionAction.NewCasual)
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { activeSaveRepository.clearActive(any()) }
+            coVerify(exactly = 1) { activeSaveRepository.startFresh(any()) }
             verify(exactly = 1) {
                 gameLaunchDelegate.launchSimple(
                     any(), any(), any(), any(), any(), any(), any(), LaunchMode.NEW_CASUAL, any(), any()

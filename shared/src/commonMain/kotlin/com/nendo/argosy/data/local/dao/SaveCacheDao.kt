@@ -292,12 +292,6 @@ interface SaveCacheDao {
     suspend fun getLatestNeedingSync(gameId: Long): SaveCacheEntity?
 
     /**
-     * Puts [id] on the upload list, unless RomM has given it a number.
-     */
-    @Query("UPDATE save_cache SET needsRemoteSync = 1 WHERE id = :id AND rommSaveId IS NULL AND isRollback = 0")
-    suspend fun markUnsent(id: Long)
-
-    /**
      * Stops one entry asking to be uploaded, keeping the row and its file. For a cache whose
      * archive can never be accepted, so that it stops being retried on every sync without the
      * user losing the restore point it still represents.

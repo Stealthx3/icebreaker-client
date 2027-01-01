@@ -1,17 +1,10 @@
 package com.nendo.argosy.domain.usecase.game
 
-import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.data.repository.KeptVersions
 import com.nendo.argosy.data.repository.SaveCacheRepository
-import com.nendo.argosy.data.repository.ServerInventoryReader
-import com.nendo.argosy.data.repository.SteamRepository
-import com.nendo.argosy.data.sync.Assembly
 import com.nendo.argosy.data.sync.SlotBench
 import com.nendo.argosy.data.sync.SlotBench.Companion.GAME
 import com.nendo.argosy.data.sync.SlotServer
-import io.mockk.coEvery
-import io.mockk.mockk
-import java.io.File
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -36,16 +29,9 @@ class DeleteDownloadSavesTest {
     @AfterTest
     fun tearDown() = bench.close()
 
-    private fun app(): Assembly = Assembly(
-        server.client, bench.db, bench.db.stateCacheDao(),
-        mockk<GameRepository>(relaxed = true) { coEvery { getDownloadDirForPlatformId(any()) } returns File("/nowhere") },
-        mockk<SteamRepository>(relaxed = true)
-    ).also {
-        bench.parts.copyTo(it)
-        it.build<ServerInventoryReader>()
-    }
+    private val deletion = DeletionApp(bench, server)
 
-    private suspend fun deleteDownload(): KeptVersions? = app().build<DeleteGameUseCase>()(GAME)
+    private suspend fun deleteDownload(): KeptVersions? = deletion.delete()
 
     private val everything = mapOf("autosave" to listOf("default 1"), "Second" to List(SESSIONS) { "second ${it + 1}" })
 
@@ -108,7 +94,7 @@ class DeleteDownloadSavesTest {
     fun `resetting the save cache follows the same rule`() = runBlocking {
         server.gone = setOf(102, 103)
 
-        val kept = app().build<SaveCacheRepository>().resetSaveCache()
+        val kept = deletion.parts().build<SaveCacheRepository>().resetSaveCache()
 
         assertEquals(2, kept?.saves)
         assertEquals(mapOf("Second" to listOf("second 1", "second 2", "second 12")), bench.versions())

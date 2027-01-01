@@ -28,7 +28,17 @@ data class ServerState(val size: Long, val updatedAt: Instant?) {
  */
 data class ServerInventory(val saveHashes: Map<Long, String>, val states: Map<Long, ServerState>, val isComplete: Boolean)
 
-data class KeptVersions(val saves: Int = 0, val states: Int = 0, val serverAnswered: Boolean = true) {
+/**
+ * Why nothing was deleted.
+ */
+enum class DeletionRefusal { GAME_RUNNING, SAVE_NOT_FILED, SAVE_NOT_KEPT }
+
+data class KeptVersions(
+    val saves: Int = 0,
+    val states: Int = 0,
+    val serverAnswered: Boolean = true,
+    val refusal: DeletionRefusal? = null
+) {
     val isEmpty: Boolean get() = saves + states == 0
 
     operator fun plus(other: KeptVersions) =

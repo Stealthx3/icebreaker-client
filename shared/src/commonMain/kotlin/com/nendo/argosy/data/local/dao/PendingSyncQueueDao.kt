@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.nendo.argosy.data.local.entity.PendingSyncQueueEntity
 import com.nendo.argosy.data.local.entity.SyncStatus
@@ -143,6 +144,25 @@ interface PendingSyncQueueDao {
 
     @Query("DELETE FROM pending_sync_queue WHERE gameId = :gameId")
     suspend fun deleteByGameId(gameId: Long)
+
+    @Query("DELETE FROM pending_sync_queue WHERE gameId = :gameId AND syncType != :syncType")
+    suspend fun deleteAllButType(gameId: Long, syncType: SyncType)
+
+    @Query("DELETE FROM pending_sync_queue WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    @Query("UPDATE save_cache SET needsRemoteSync = 1 WHERE id IN (:versionIds) AND rommSaveId IS NULL AND isRollback = 0")
+    suspend fun markVersionsUnsent(versionIds: List<Long>)
+
+    /**
+     * Takes the uploads [ids] out of the queue and marks [versionIds], the versions they were for,
+     * to be sent later, unless RomM has given them a number. One step: a save is queued or marked.
+     */
+    @Transaction
+    suspend fun handBackToVersions(ids: List<Long>, versionIds: List<Long>) {
+        markVersionsUnsent(versionIds)
+        deleteByIds(ids)
+    }
 
     @Query("UPDATE pending_sync_queue SET rommId = :newRommId WHERE gameId = :gameId AND rommId = :oldRommId")
     suspend fun realignRommId(gameId: Long, oldRommId: Long, newRommId: Long): Int

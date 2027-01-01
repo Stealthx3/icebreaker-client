@@ -1,6 +1,8 @@
 package com.nendo.argosy.domain.usecase.game
 
 import com.nendo.argosy.data.download.ZipExtractor
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.local.dao.DownloadQueueDao
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.GameDiscDao
@@ -8,24 +10,30 @@ import com.nendo.argosy.data.local.dao.GameFileDao
 import com.nendo.argosy.data.local.dao.OrphanedFileDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveSyncDao
+import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.OrphanedFileEntity
 import com.nendo.argosy.data.local.entity.SyncType
 import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.music.MusicDirectoryManager
 import com.nendo.argosy.data.platform.PlatformDefinitions
+import com.nendo.argosy.data.repository.DeletionRefusal
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.data.repository.KeptVersions
 import com.nendo.argosy.data.repository.SaveCacheManager
+import com.nendo.argosy.data.repository.SaveSyncOrchestrator
 import com.nendo.argosy.data.repository.ServerInventoryReader
 import com.nendo.argosy.data.repository.SteamRepository
 import com.nendo.argosy.data.repository.SteamResult
 import com.nendo.argosy.data.storage.StorageAttributionRepository
 import com.nendo.argosy.data.storage.StorageCategory
+import com.nendo.argosy.data.sync.Gated
+import com.nendo.argosy.data.sync.SaveSendGate
 import com.nendo.argosy.data.sync.SyncPayloadCodec
 import com.nendo.argosy.util.DiscSheets
 import com.nendo.argosy.util.FileNames
 import com.nendo.argosy.util.Logger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -47,10 +55,13 @@ class DeleteGameUseCase @Inject constructor(
     private val payloadCodec: SyncPayloadCodec,
     private val musicDirectoryManager: MusicDirectoryManager,
     private val attributionRepository: StorageAttributionRepository,
-    private val serverInventory: ServerInventoryReader
+    private val serverInventory: ServerInventoryReader,
+    private val openSessions: OpenSessionGuard,
+    private val saveSync: dagger.Lazy<SaveSyncOrchestrator>
 ) {
     /**
-     * Returns the saves and states that stay on this computer, or null when nothing was deleted.
+     * Returns the saves and states that stay on this computer, or null when there was nothing to
+     * delete. With [KeptVersions.refusal] set, nothing was touched.
      */
     suspend operator fun invoke(gameId: Long): KeptVersions? {
         val game = gameDao.getById(gameId) ?: return null
@@ -62,35 +73,47 @@ class DeleteGameUseCase @Inject constructor(
         val path = game.localPath ?: return null
         val platformFolder = gameRepository.getDownloadDirForPlatformId(game.platformId)
 
-        gameRepository.clearLocalPath(gameId)
-        downloadQueueDao.deleteByGameId(gameId)
-        val musicDirPrefix = musicDirectoryManager.resolveMusicDir().absolutePath + File.separator
-        val sharedAddonPaths = gameFileDao.getFilesForGame(gameId)
-            .mapNotNull { it.localPath }
-            .filterNot { it.startsWith(musicDirPrefix) }
-            .filter { File(it).parentFile?.name?.lowercase() == ZipExtractor.EXTCONTENT_FOLDER }
-        gameFileDao.clearLocalPathsByGameIdExcludingPrefix(gameId, musicDirPrefix)
-        val discPaths = gameDiscDao.getDiscsForGame(gameId).mapNotNull { disc ->
-            disc.localPath?.also { gameDiscDao.clearLocalPath(disc.id) }
+        openSessions.holdOn(gameId)?.let { return KeptVersions(refusal = it.asRefusal()) }
+        val gameFolder = withContext(Dispatchers.IO) { folderDeletedWith(File(path), platformFolder) }
+        if (gameFolder != null && !saveSync.get().keepSaveIn(gameFolder, gameId)) {
+            Logger.warn(TAG, "The save of game $gameId lies in $gameFolder and cannot be kept, deleting nothing")
+            return KeptVersions(refusal = DeletionRefusal.SAVE_NOT_KEPT)
         }
 
-        keepWaitingUploads(gameId)
+        withContext(NonCancellable) { deleteFiles(game, path, gameFolder, platformFolder) }
+
         val onServer = serverInventory.read(gameId)
+        if (gameDao.getById(gameId)?.localPath != null) {
+            Logger.info(TAG, "Game $gameId was downloaded again meanwhile, its saves and states stay as they are")
+            return KeptVersions()
+        }
         val kept = KeptVersions(
             saves = saveCacheManager.deleteVersionsOnServer(gameId, onServer.saveHashes),
             states = stateCacheManager.deleteStatesOnServer(gameId, onServer.states),
             serverAnswered = onServer.isComplete
         )
-        saveSyncDao.deleteByGame(gameId)
-        deleteQueuedScreenshotFiles(gameId)
-        pendingSyncQueueDao.deleteByGameId(gameId)
         if (!kept.isEmpty) {
             Logger.info(TAG, "Kept ${kept.saves} saves and ${kept.states} states without a confirmed copy on RomM for game $gameId | answered=${kept.serverAnswered}")
         }
 
+        attributionRepository.markDirty(StorageCategory.SAVE_STATE_CACHE)
+        Logger.debug(TAG, "Deleted local file and confirmed saves and states for game $gameId")
+        return kept
+    }
+
+    private suspend fun deleteFiles(game: GameEntity, path: String, gameFolder: File?, platformFolder: File) {
+        handBackWaitingUploads(game.id)
+        downloadQueueDao.deleteByGameId(game.id)
+        val musicDirPrefix = musicDirectoryManager.resolveMusicDir().absolutePath + File.separator
+        val sharedAddonPaths = gameFileDao.getFilesForGame(game.id)
+            .mapNotNull { it.localPath }
+            .filterNot { it.startsWith(musicDirPrefix) }
+            .filter { File(it).parentFile?.name?.lowercase() == ZipExtractor.EXTCONTENT_FOLDER }
+        val discs = gameDiscDao.getDiscsForGame(game.id).filter { it.localPath != null }
+
         withContext(Dispatchers.IO) {
             deleteRecordedFiles(sharedAddonPaths, platformFolder)
-            deleteRecordedFiles(discPaths, platformFolder)
+            deleteRecordedFiles(discs.mapNotNull { it.localPath }, platformFolder)
             try {
                 val file = File(path)
                 if (!file.exists()) return@withContext
@@ -103,9 +126,8 @@ class DeleteGameUseCase @Inject constructor(
                         false
                     }
                 } else {
-                    val parent = file.parentFile
-                    if (parent != null && FileNames.isInside(parent, platformFolder)) {
-                        parent.deleteRecursively()
+                    if (gameFolder != null) {
+                        gameFolder.deleteRecursively()
                     } else {
                         deleteDiscCompanions(file, game.platformSlug)
                         file.delete()
@@ -122,10 +144,13 @@ class DeleteGameUseCase @Inject constructor(
             }
         }
 
+        gameRepository.clearLocalPath(game.id)
+        gameFileDao.clearLocalPathsByGameIdExcludingPrefix(game.id, musicDirPrefix)
+        discs.forEach { gameDiscDao.clearLocalPath(it.id) }
+        saveSyncDao.deleteByGame(game.id)
+        deleteQueuedScreenshotFiles(game.id)
+        pendingSyncQueueDao.deleteAllButType(game.id, SyncType.SAVE_FILE)
         attributionRepository.markDirty(StorageCategory.GAMES)
-        attributionRepository.markDirty(StorageCategory.SAVE_STATE_CACHE)
-        Logger.debug(TAG, "Deleted local file and confirmed saves and states for game $gameId")
-        return kept
     }
 
     private fun deleteRecordedFiles(paths: List<String>, platformFolder: File) {
@@ -151,12 +176,29 @@ class DeleteGameUseCase @Inject constructor(
         }
     }
 
-    private suspend fun keepWaitingUploads(gameId: Long) {
-        for (row in pendingSyncQueueDao.getByGameId(gameId).filter { it.syncType == SyncType.SAVE_FILE }) {
-            val payload = payloadCodec.decodeSaveFile(row.payloadJson)
-            if (row.cacheId == null && payload == null) continue
-            saveCacheManager.markUnsent(gameId, row.cacheId, payload?.channelName, row.ownerUserId)
+    private fun folderDeletedWith(file: File, platformFolder: File): File? =
+        if (file.isDirectory) {
+            file.takeUnless { FileNames.isWithin(platformFolder, it) }
+        } else {
+            file.parentFile?.takeIf { FileNames.isInside(it, platformFolder) }
         }
+
+    private suspend fun handBackWaitingUploads(gameId: Long) {
+        val handBack = suspend {
+            val rows = pendingSyncQueueDao.getByGameId(gameId).filter { it.syncType == SyncType.SAVE_FILE }
+            val versions = rows.mapNotNull { row ->
+                val payload = payloadCodec.decodeSaveFile(row.payloadJson)
+                if (row.cacheId == null && payload == null) return@mapNotNull null
+                saveCacheManager.versionToSend(gameId, row.cacheId, payload?.channelName, row.ownerUserId)
+            }
+            pendingSyncQueueDao.handBackToVersions(rows.map { it.id }, versions)
+        }
+        if (SaveSendGate.answer(gameId, block = handBack) is Gated.Busy) handBack()
+    }
+
+    private fun SessionHold.asRefusal(): DeletionRefusal = when (this) {
+        SessionHold.PLAYING -> DeletionRefusal.GAME_RUNNING
+        SessionHold.SAVE_NOT_FILED -> DeletionRefusal.SAVE_NOT_FILED
     }
 
     private suspend fun deleteQueuedScreenshotFiles(gameId: Long) {

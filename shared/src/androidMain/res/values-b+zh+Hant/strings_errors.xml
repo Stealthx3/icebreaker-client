@@ -30,6 +30,7 @@
     <string name="error_restore_cached_save_still_sending">一個較早的存檔仍在傳輸。未變更任何內容。請稍後再試。</string>
     <string name="error_save_slots_game_running">請先關閉遊戲。未變更任何內容。</string>
     <string name="error_save_slots_session_not_filed">上次遊戲的存檔尚未歸入存檔位。未變更任何內容。請稍後再試。如果仍然如此，請重新啟動應用程式。</string>
+    <string name="error_save_beside_rom_not_kept">無法為遊戲資料夾中的存檔保留副本，因此未刪除任何內容。</string>
 
     <string name="error_download_game_not_found">找不到遊戲</string>
     <string name="error_download_game_not_synced">遊戲尚未從RomM同步</string>

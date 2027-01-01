@@ -31,6 +31,7 @@ import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
 import com.nendo.argosy.data.sync.SyncOperation
 import com.nendo.argosy.data.sync.SyncQueueManager
 import com.nendo.argosy.data.sync.SyncStatus
+import com.nendo.argosy.util.FileNames
 import com.nendo.argosy.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -943,6 +944,12 @@ class SaveSyncOrchestrator @Inject constructor(
         }
 
         val headSlot = slotOf[head]
+        if (holdsUnsentVersion(gameId, headSlot)) {
+            client.downloadToCache(head.id, gameId, headSlot)
+            putBackWithoutSaveOnDisk(game, canonicalEmulatorId, slotInPlay)
+            Logger.info(TAG, "syncSavesForNewDownload: gameId=$gameId | a save of this computer still waits to be sent, placing none of RomM's over it")
+            return@withContext
+        }
         unknownSaveOnDisk(game, canonicalEmulatorId, serverSaves)?.let { path ->
             val owner = syncPreferencesRepository.getRommUserId()
             val existing = saveSyncDao.getByGameEmulatorAndChannel(gameId, canonicalEmulatorId, SaveSyncApiClient.syncKeyOf(headSlot), owner)
@@ -970,6 +977,39 @@ class SaveSyncOrchestrator @Inject constructor(
         Logger.info(TAG, "syncSavesForNewDownload: gameId=$gameId | history cached=$cached of ${serverSaves.size - 1}, head saveId=${head.id} slot=$headSlot placed=${result::class.simpleName}")
         if (result is SaveSyncResult.Error) {
             Logger.error(TAG, "syncSavesForNewDownload: failed to place head '${head.fileName}': ${result.message}")
+        }
+    }
+
+    private suspend fun holdsUnsentVersion(gameId: Long, slot: String?): Boolean =
+        saveCacheDao.getByGameAndOwner(gameId, syncPreferencesRepository.getRommUserId()).any {
+            it.needsRemoteSync && (it.isActive || SaveSyncApiClient.syncKeyOf(it.channelName) == SaveSyncApiClient.syncKeyOf(slot))
+        }
+
+    private suspend fun putBackWithoutSaveOnDisk(game: GameEntity, emulatorId: String, slot: String?) {
+        if (lookupSystemSave(game, emulatorId) !is SaveLookup.Absent) return
+        checkDiskAgainstActive(game, emulatorId, slot, secureSaves = true, syncPreferencesRepository.getRommUserId())
+    }
+
+    /**
+     * Keeps the game's save as a version if it lies in [folder] and no version holds it. False when
+     * it is there and cannot be kept.
+     */
+    suspend fun keepSaveIn(folder: File, gameId: Long): Boolean = withContext(Dispatchers.IO) {
+        val game = gameDao.getById(gameId) ?: return@withContext true
+        val emulatorId = apiClient.get().resolveEmulatorForGame(game) ?: return@withContext true
+        val path = when (val lookup = lookupSystemSave(game, emulatorId)) {
+            is SaveLookup.Found -> lookup.path
+            SaveLookup.Absent -> return@withContext true
+            is SaveLookup.Unreadable -> return@withContext !FileNames.isWithin(File(lookup.dirPath), folder)
+        }
+        if (!FileNames.isWithin(File(path), folder)) return@withContext true
+        val versions = saveCacheManager.get()
+        when (val probe = versions.probeLocalSave(path, gameId, emulatorId)) {
+            SaveCacheManager.LocalSaveProbe.Absent -> true
+            SaveCacheManager.LocalSaveProbe.Unreadable -> false
+            is SaveCacheManager.LocalSaveProbe.Present ->
+                versions.keptVersionOf(gameId, probe.contentHash) != null ||
+                    versions.cacheAsRollback(gameId, emulatorId, path) !is SaveCacheManager.CacheResult.Failed
         }
     }
 

@@ -497,7 +497,11 @@ class SyncCoordinator @Inject constructor(
         }
         val game = gameDao.getById(item.gameId) ?: return ItemOutcome.Failed("Game ${item.gameId} not found")
         if (game.localPath == null) {
-            Logger.debug(TAG, "processSaveFile: dropping queue item for non-local game gameId=${item.gameId}")
+            Logger.info(TAG, "processSaveFile: gameId=${item.gameId} is not downloaded, its save waits for the next download")
+            val queued = payloadCodec.decodeSaveFile(item.payloadJson)
+            val version = if (item.cacheId == null && queued == null) null else
+                saveCacheManager.get().versionToSend(item.gameId, item.cacheId, queued?.channelName, item.ownerUserId)
+            pendingSyncQueueDao.handBackToVersions(listOf(item.id), listOfNotNull(version))
             return ItemOutcome.Done
         }
         if (!item.targetsRomOf(game)) {

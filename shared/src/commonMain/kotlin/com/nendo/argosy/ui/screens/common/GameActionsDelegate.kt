@@ -63,9 +63,9 @@ class GameActionsDelegate @Inject constructor(
     }
 
     suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean): KeptVersions {
-        val kept = deleteGameUseCase(gameId)
-        if (withSoundtrack) filePickerFlowUseCase.purgeSoundtrack(gameId)
-        return kept ?: KeptVersions()
+        val kept = deleteGameUseCase(gameId) ?: KeptVersions()
+        if (withSoundtrack && kept.refusal == null) filePickerFlowUseCase.purgeSoundtrack(gameId)
+        return kept
     }
 
     suspend fun deleteDownloadConfirm(gameId: Long): GameConfirm.DeleteDownload? =

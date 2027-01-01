@@ -1,38 +1,18 @@
 package com.nendo.argosy.domain.usecase.game
 
-import com.nendo.argosy.data.local.entity.PendingSyncQueueEntity
-import com.nendo.argosy.data.local.entity.SaveCacheEntity
-import com.nendo.argosy.data.local.entity.SyncPriority
-import com.nendo.argosy.data.local.entity.SyncType
-import com.nendo.argosy.data.repository.ActiveSaveDiskJudge
-import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveCacheRepository
 import com.nendo.argosy.data.repository.SaveSyncApiClient
 import com.nendo.argosy.data.repository.SaveSyncOrchestrator
-import com.nendo.argosy.data.repository.ServerInventoryReader
-import com.nendo.argosy.data.sync.Assembly
-import com.nendo.argosy.data.sync.SaveClaim
-import com.nendo.argosy.data.sync.SaveFilePayload
-import com.nendo.argosy.data.sync.SaveLookup
-import com.nendo.argosy.data.sync.SaveOwnershipTracker
-import com.nendo.argosy.data.sync.SavePathResolver
 import com.nendo.argosy.data.sync.SlotBench
 import com.nendo.argosy.data.sync.SlotBench.Companion.EMULATOR
 import com.nendo.argosy.data.sync.SlotBench.Companion.GAME
 import com.nendo.argosy.data.sync.SlotServer
-import com.nendo.argosy.data.sync.SyncPayloadCodec
 import com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter
-import com.squareup.moshi.Moshi
-import io.mockk.coEvery
-import io.mockk.mockk
-import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -41,7 +21,6 @@ import kotlinx.coroutines.runBlocking
 class SlotAfterDeletionTest {
     private val bench = SlotBench()
     private val server = SlotServer(bench)
-    private val codec = SyncPayloadCodec(Moshi.Builder().build())
     private val versions get() = bench.db.saveCacheDao()
 
     @BeforeTest
@@ -56,20 +35,9 @@ class SlotAfterDeletionTest {
     @AfterTest
     fun tearDown() = bench.close()
 
-    private fun app(): Assembly = Assembly(
-        server.client, bench.db, bench.db.stateCacheDao(), codec,
-        mockk<GameRepository>(relaxed = true) { coEvery { getDownloadDirForPlatformId(any()) } returns File("/nowhere") },
-        mockk<SaveOwnershipTracker>(relaxed = true) { coEvery { claim(any(), any()) } returns SaveClaim.Mine },
-        mockk<SavePathResolver>(relaxed = true) {
-            coEvery { discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-                if (bench.disk.exists()) SaveLookup.Found(bench.disk.path) else SaveLookup.Absent
-            }
-        }
-    ).also {
-        bench.parts.copyTo(it)
-        it.build<ServerInventoryReader>()
-        it.build<ActiveSaveDiskJudge>()
-    }
+    private val deletion = DeletionApp(bench, server)
+
+    private fun app() = deletion.parts()
 
     private suspend fun launch() {
         val app = app()
@@ -91,9 +59,9 @@ class SlotAfterDeletionTest {
 
     @Test
     fun `after Delete Download and a new download the save on disk still belongs to its slot`() = runBlocking {
-        val path = bench.db.gameDao().getById(GAME)?.localPath
-        app().build<DeleteGameUseCase>()(GAME)
-        bench.db.gameDao().update(checkNotNull(bench.db.gameDao().getById(GAME)).copy(localPath = path))
+        val rom = deletion.rom()
+        deletion.delete()
+        deletion.downloadAgain(rom)
 
         launch()
 
@@ -111,47 +79,32 @@ class SlotAfterDeletionTest {
         assertEquals(listOf("default 1"), defaultSlot())
     }
 
-    private suspend fun playedOffline(channel: String?, pinned: Boolean): SaveCacheEntity {
-        val unsent = checkNotNull(bench.slots.getActiveRow(GAME)).copy(rommSaveId = null)
-        versions.update(unsent)
-        bench.db.pendingSyncQueueDao().insert(
-            PendingSyncQueueEntity(
-                gameId = GAME, rommId = 100, syncType = SyncType.SAVE_FILE, priority = SyncPriority.SAVE_FILE,
-                payloadJson = codec.encode(SaveFilePayload(emulatorId = EMULATOR, channelName = channel)),
-                cacheId = unsent.id.takeIf { pinned }
-            )
-        )
-        return unsent
-    }
-
-    private suspend fun isWaiting(version: SaveCacheEntity) = checkNotNull(versions.getById(version.id)).needsRemoteSync
-
     @Test
-    fun `a save waiting to be sent still waits after Delete Download`() = runBlocking {
-        val unsent = playedOffline("Second", pinned = true)
+    fun `a default version in play that is dropped leaves no older slot in play`() = runBlocking {
+        bench.db.saveChannelDao().registerAndActivate(GAME, "Second", null)
+        val default = versions.getByGame(GAME).first { it.channelName == SaveSyncApiClient.AUTOSAVE_SLOT_NAME }
+        bench.slots.activateCache(GAME, default.id)
 
-        app().build<DeleteGameUseCase>()(GAME)
+        app().build<SaveCacheManager>().deleteSave(default.id)
 
-        assertTrue(isWaiting(unsent))
-        assertEquals(1, versions.getNeedingRemoteSync().size)
+        assertEquals(null, bench.slots.getActiveChannel(GAME))
     }
 
     @Test
-    fun `a waiting upload without a version of its own marks the newest of its slot`() = runBlocking {
-        val unsent = playedOffline("Second", pinned = false)
+    fun `a new game stays on a slot known only from its versions`() = runBlocking {
+        bench.slots.startFresh(GAME)
 
-        app().build<DeleteGameUseCase>()(GAME)
-
-        assertTrue(isWaiting(unsent))
+        assertEquals(null, bench.slots.getActiveRow(GAME))
+        assertEquals("Second", bench.slots.getActiveChannel(GAME))
     }
 
     @Test
-    fun `a save RomM already has is not sent again`() = runBlocking {
-        val sent = playedOffline("Second", pinned = true).copy(rommSaveId = 104)
-        versions.update(sent)
+    fun `a new game on the default slot does not move to a slot used before`() = runBlocking {
+        bench.db.saveChannelDao().registerAndActivate(GAME, "Second", null)
+        bench.slots.activateCache(GAME, versions.getByGame(GAME).first { it.channelName == SaveSyncApiClient.AUTOSAVE_SLOT_NAME }.id)
 
-        app().build<DeleteGameUseCase>()(GAME)
+        bench.slots.startFresh(GAME)
 
-        assertFalse(isWaiting(sent))
+        assertEquals(null, bench.slots.getActiveChannel(GAME))
     }
 }

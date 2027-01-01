@@ -236,6 +236,8 @@ class SlotBench {
     suspend fun versions(): Map<String, List<String>> = db.saveCacheDao().getByGame(GAME).sortedBy { it.id }
         .groupBy({ it.channelName ?: "no slot" }, { cacheFile(it).readText() })
 
+    fun contentOf(version: SaveCacheEntity): String = cacheFile(version).readText()
+
     fun storedSlot(): String? = SessionStateStore(application).getChannelName()
 
     private fun cacheFile(version: SaveCacheEntity) = File(application.platformFilesDir, "save_cache/${version.cachePath}")

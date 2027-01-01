@@ -162,8 +162,12 @@ class SaveCacheManager @Inject constructor(
 
     private suspend fun keepSlotInPlay(leaving: List<SaveCacheEntity>) {
         for (version in leaving.filter { it.isActive }) {
-            val slot = version.channelName?.takeIf { SaveSyncApiClient.syncKeyOf(it) != SaveSyncApiClient.AUTOSAVE_SLOT_NAME } ?: continue
-            saveChannelDao.registerAndActivate(version.gameId, slot, version.ownerUserId)
+            val slot = version.channelName ?: continue
+            if (SaveSyncApiClient.syncKeyOf(slot) == SaveSyncApiClient.AUTOSAVE_SLOT_NAME) {
+                saveChannelDao.setActive(version.gameId, null, version.ownerUserId)
+            } else {
+                saveChannelDao.registerAndActivate(version.gameId, slot, version.ownerUserId)
+            }
         }
     }
 
@@ -1455,13 +1459,11 @@ class SaveCacheManager @Inject constructor(
     }
 
     /**
-     * Puts the version of a waiting upload on the upload list, unless RomM already has it: [cacheId],
-     * or without one the newest version in the slot [channelName].
+     * The version a waiting upload is for: [cacheId], or without one the newest version in the slot
+     * [channelName].
      */
-    suspend fun markUnsent(gameId: Long, cacheId: Long?, channelName: String?, ownerUserId: Long?) = withContext(Dispatchers.IO) {
-        val id = cacheId ?: SaveSyncApiClient.newestKeptOf(saveCacheDao.getByGame(gameId), channelName, ownerUserId)?.id
-        id?.let { saveCacheDao.markUnsent(it) }
-    }
+    suspend fun versionToSend(gameId: Long, cacheId: Long?, channelName: String?, ownerUserId: Long?): Long? =
+        cacheId ?: SaveSyncApiClient.newestKeptOf(saveCacheDao.getByGame(gameId), channelName, ownerUserId)?.id
 
     /**
      * Whether [version] has a file and no copy among [saveHashes], RomM's numbers and hashes.
