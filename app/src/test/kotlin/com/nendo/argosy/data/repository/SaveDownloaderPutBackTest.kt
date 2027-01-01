@@ -75,7 +75,7 @@ class SaveDownloaderPutBackTest {
         coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } answers { kept.filter { it.contentHash == thirdArg<String>() } }
         coEvery { saveCacheDao.getAllByGameChannelAndHash(any(), any(), any(), any()) } returns emptyList()
         val manager = SaveCacheManager(
-            context = context, saveCacheDao = saveCacheDao, saveSyncDao = saveSyncDao, pendingSyncQueueDao = mockk(relaxed = true),
+            context = context, saveCacheDao = saveCacheDao, saveChannelDao = mockk(relaxed = true), saveSyncDao = saveSyncDao, pendingSyncQueueDao = mockk(relaxed = true),
             gameDao = gameDao, preferencesRepository = mockk(relaxed = true), syncPreferencesRepository = syncPreferences,
             savePathResolver = mockk(relaxed = true), saveArchiver = archiver, fal = fal, saveHandlerRegistry = registry,
             saveOwnershipTracker = mockk(relaxed = true), saveOwnershipDao = mockk(relaxed = true),

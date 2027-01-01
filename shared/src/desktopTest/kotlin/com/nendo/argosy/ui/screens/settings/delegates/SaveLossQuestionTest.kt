@@ -1,6 +1,7 @@
 package com.nendo.argosy.ui.screens.settings.delegates
 
 import com.nendo.argosy.core.notification.NotificationManager
+import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.data.local.entity.RomMAccountEntity
 import com.nendo.argosy.data.remote.romm.AccountApi
 import com.nendo.argosy.data.remote.romm.RomMApi
@@ -14,7 +15,9 @@ import com.nendo.argosy.data.sync.Assembly
 import com.nendo.argosy.data.sync.SlotBench
 import com.nendo.argosy.data.sync.SlotBench.Companion.GAME
 import com.nendo.argosy.data.sync.SlotServer
+import com.nendo.argosy.res.ArgosyR as R
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
 import java.time.Instant
@@ -28,6 +31,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import retrofit2.Response
 
@@ -44,6 +49,7 @@ class SaveLossQuestionTest {
     private val apis = mockk<RomMApiProvider> {
         coEvery { forRommUser(SIBLING) } returns AccountApi(2, SIBLING, otherAccount, null, "http://romm.test")
     }
+    private val notices = mockk<NotificationManager>(relaxed = true)
     private lateinit var saveLoss: SaveLossDelegate
     private var isOpen = true
     private var deleted = 0
@@ -58,7 +64,7 @@ class SaveLossQuestionTest {
         bench.play("default 1")
         bench.newSlot("Second")
         repeat(3) { bench.play("second ${it + 1}") }
-        val app = Assembly(server.client, bench.db, bench.db.stateCacheDao(), accounts, apis, mockk<NotificationManager>(relaxed = true))
+        val app = Assembly(server.client, bench.db, bench.db.stateCacheDao(), accounts, apis, notices)
         bench.parts.copyTo(app)
         app.build<ServerInventoryReader>()
         app.build<SaveLossReader>()
@@ -189,6 +195,25 @@ class SaveLossQuestionTest {
         ask(SavesAtStake.OnPlatform(1))
         assertEquals(1, assertNotNull(saveLoss.question.value).loss.count)
         assertEquals(4, bench.db.saveCacheDao().getByGame(GAME).size)
+    }
+
+    @Test
+    fun `another deletion asked for during a long check is turned down with a notice`() = runBlocking {
+        server.answer = {
+            Thread.sleep(2_000)
+            Response.success(emptyList())
+        }
+
+        during { scope ->
+            saveLoss.ask(scope, SavesAtStake.All, isStillWanted = { isOpen }, cancel = {}) { deleted++ }
+            scope.launch {
+                delay(1_400)
+                saveLoss.ask(scope, SavesAtStake.OnPlatform(1), isStillWanted = { isOpen }, cancel = {}) { deleted++ }
+            }
+        }
+
+        coVerify(exactly = 1) { notices.show(NotificationText.Res(R.string.ui_save_loss_still_checking)) }
+        assertEquals(0, deleted)
     }
 
     private companion object {

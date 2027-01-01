@@ -1143,6 +1143,7 @@
     <string name="ui_save_loss_title">ये सेव हमेशा के लिए हटाएँ?</string>
     <string name="ui_save_loss_confirm">हटाएँ</string>
     <string name="ui_save_loss_checking">जाँच हो रही है कि RomM पर कौन से सेव हैं</string>
+    <string name="ui_save_loss_still_checking">पिछला डिलीट अभी जाँचा जा रहा है। अगर IceBreaker पूछे कि कौन सा सेव रखना है, तो पहले उसका जवाब दें।</string>
     <string name="ui_save_loss_check_failed">आपके सेव की जाँच नहीं हो सकी। कुछ भी नहीं हटाया गया।</string>
     <string name="ui_save_loss_games">गेम: %1$s</string>
     <plurals name="ui_save_loss_games_more">

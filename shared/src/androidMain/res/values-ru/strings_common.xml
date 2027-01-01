@@ -1201,6 +1201,7 @@
     <string name="ui_save_loss_title">Удалить эти сохранения навсегда?</string>
     <string name="ui_save_loss_confirm">Удалить</string>
     <string name="ui_save_loss_checking">Проверяем, какие сохранения есть в RomM</string>
+    <string name="ui_save_loss_still_checking">Предыдущее удаление ещё проверяется. Если IceBreaker спросит, какое сохранение оставить, сначала ответьте на это.</string>
     <string name="ui_save_loss_check_failed">Не удалось проверить ваши сохранения. Ничего не удалено.</string>
     <string name="ui_save_loss_games">Игры: %1$s</string>
     <plurals name="ui_save_loss_games_more">

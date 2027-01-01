@@ -33,13 +33,18 @@ class SaveLossDelegate @Inject constructor(
     val question: StateFlow<SaveLossQuestion?> = _question.asStateFlow()
 
     private var deletion: Deletion? = null
+    private var isSlow = false
 
     /**
      * Calls [delete] when nothing would be lost for good, and after a second yes in every other case.
-     * [isStillWanted] tells whether the first question is still open once RomM has answered.
+     * [isStillWanted] tells whether the first question is still open once RomM has answered. Another
+     * deletion asked for meanwhile is turned down with a notice.
      */
     fun ask(scope: CoroutineScope, stake: SavesAtStake, isStillWanted: () -> Boolean, cancel: () -> Unit, delete: () -> Unit) {
-        if (deletion != null) return
+        if (deletion != null) {
+            if (isSlow) notificationManager.show(NotificationText.Res(R.string.ui_save_loss_still_checking))
+            return
+        }
         check(scope, Deletion(stake, isStillWanted, cancel, delete).also { deletion = it }, agreedTo = null)
     }
 
@@ -64,6 +69,7 @@ class SaveLossDelegate @Inject constructor(
         scope.launch {
             val notice = launch {
                 delay(NOTICE_AFTER_MS)
+                isSlow = true
                 notificationManager.show(NotificationText.Res(R.string.ui_save_loss_checking))
             }
             val loss = try {
@@ -76,6 +82,7 @@ class SaveLossDelegate @Inject constructor(
                 null
             } finally {
                 notice.cancel()
+                isSlow = false
             }
             when {
                 loss == null -> {

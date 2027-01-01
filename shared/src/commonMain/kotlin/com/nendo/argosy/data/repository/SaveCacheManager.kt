@@ -32,6 +32,7 @@ import com.nendo.argosy.data.emulator.SavePathRegistry
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.local.dao.SaveChannelDao
 import com.nendo.argosy.data.local.dao.SaveOwnershipDao
 import com.nendo.argosy.data.local.dao.SaveSyncDao
 import com.nendo.argosy.data.local.entity.GameEntity
@@ -74,6 +75,7 @@ import javax.inject.Singleton
 class SaveCacheManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val saveCacheDao: SaveCacheDao,
+    private val saveChannelDao: SaveChannelDao,
     private val saveSyncDao: SaveSyncDao,
     private val pendingSyncQueueDao: PendingSyncQueueDao,
     private val gameDao: GameDao,
@@ -158,12 +160,20 @@ class SaveCacheManager @Inject constructor(
 
     private suspend fun countsAsKept(entity: SaveCacheEntity): Boolean = !checksKeptFiles || isRestorable(entity)
 
+    private suspend fun keepSlotInPlay(leaving: List<SaveCacheEntity>) {
+        for (version in leaving.filter { it.isActive }) {
+            val slot = version.channelName?.takeIf { SaveSyncApiClient.syncKeyOf(it) != SaveSyncApiClient.AUTOSAVE_SLOT_NAME } ?: continue
+            saveChannelDao.registerAndActivate(version.gameId, slot, version.ownerUserId)
+        }
+    }
+
     /**
      * Removes [versions], and those of their files no other version uses: before 1.0.2 two versions
      * made within a second could share one.
      */
     private suspend fun dropVersions(versions: List<SaveCacheEntity>) {
         if (versions.isEmpty()) return
+        keepSlotInPlay(versions)
         saveCacheDao.deleteByIds(versions.map { it.id })
         for (path in versions.map { it.cachePath }.distinct()) {
             if (saveCacheDao.countByCachePath(path) > 0) continue
@@ -1428,20 +1438,29 @@ class SaveCacheManager @Inject constructor(
 
     /**
      * Removes the versions of a game that [saveHashes], RomM's list of save numbers and content
-     * hashes, confirms. Everything else stays, locked and archived versions always. Returns the
+     * hashes, confirms. Everything else stays; the version in play, locked and archived ones always. Returns the
      * number of versions kept without a confirmed copy.
      */
     suspend fun deleteVersionsOnServer(gameId: Long, saveHashes: Map<Long, String>): Int = withContext(Dispatchers.IO) {
         val versions = saveCacheDao.getByGame(gameId)
         val withoutFile = versions.filter { it.rommSaveId != null && !it.needsRemoteSync && !getCacheFile(it).exists() }
         val confirmed = (versions - withoutFile.toSet()).filter { isOnServer(it, saveHashes) }
-        val (pinned, removable) = confirmed.partition { it.isLocked || it.isRollback || (it.channelName == null && !it.isHardcore) }
+        val (pinned, removable) = confirmed.partition { it.isActive || it.isLocked || it.isRollback || (it.channelName == null && !it.isHardcore) }
         dropVersions(withoutFile + removable)
         val kept = versions.size - withoutFile.size - removable.size
         if (kept == 0) deleteEmptyGameFolders(gameId)
 
         Log.d(TAG, "Deleted ${removable.size} saves of game $gameId that RomM holds, kept $kept (${pinned.size} of them also on RomM)")
         kept - pinned.size
+    }
+
+    /**
+     * Puts the version of a waiting upload on the upload list, unless RomM already has it: [cacheId],
+     * or without one the newest version in the slot [channelName].
+     */
+    suspend fun markUnsent(gameId: Long, cacheId: Long?, channelName: String?, ownerUserId: Long?) = withContext(Dispatchers.IO) {
+        val id = cacheId ?: SaveSyncApiClient.newestKeptOf(saveCacheDao.getByGame(gameId), channelName, ownerUserId)?.id
+        id?.let { saveCacheDao.markUnsent(it) }
     }
 
     /**

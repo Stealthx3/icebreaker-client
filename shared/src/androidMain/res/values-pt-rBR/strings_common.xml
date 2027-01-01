@@ -1142,6 +1142,7 @@
     <string name="ui_save_loss_title">Excluir estes saves para sempre?</string>
     <string name="ui_save_loss_confirm">Excluir</string>
     <string name="ui_save_loss_checking">Verificando quais saves o RomM tem</string>
+    <string name="ui_save_loss_still_checking">A exclusão anterior ainda está sendo verificada. Se o IceBreaker perguntar qual save manter, responda isso primeiro.</string>
     <string name="ui_save_loss_check_failed">Não foi possível verificar seus saves. Nada foi excluído.</string>
     <string name="ui_save_loss_games">Jogos: %1$s</string>
     <plurals name="ui_save_loss_games_more">

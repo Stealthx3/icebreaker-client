@@ -1195,6 +1195,7 @@
     <string name="ui_save_loss_title">Supprimer ces sauvegardes définitivement ?</string>
     <string name="ui_save_loss_confirm">Supprimer</string>
     <string name="ui_save_loss_checking">Vérification des sauvegardes présentes sur RomM</string>
+    <string name="ui_save_loss_still_checking">La suppression précédente est encore en cours de vérification. Si IceBreaker demande quelle sauvegarde garder, répondez-y d’abord.</string>
     <string name="ui_save_loss_check_failed">Vos sauvegardes n\'ont pas pu être vérifiées. Rien n\'a été supprimé.</string>
     <string name="ui_save_loss_games">Jeux : %1$s</string>
     <plurals name="ui_save_loss_games_more">

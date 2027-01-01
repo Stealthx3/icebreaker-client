@@ -74,10 +74,11 @@ class DeleteGameUseCase @Inject constructor(
             disc.localPath?.also { gameDiscDao.clearLocalPath(disc.id) }
         }
 
+        keepWaitingUploads(gameId)
         val onServer = serverInventory.read(gameId)
         val kept = KeptVersions(
             saves = saveCacheManager.deleteVersionsOnServer(gameId, onServer.saveHashes),
-            states = stateCacheManager.deleteStatesOnServer(gameId, onServer.stateSizes),
+            states = stateCacheManager.deleteStatesOnServer(gameId, onServer.states),
             serverAnswered = onServer.isComplete
         )
         saveSyncDao.deleteByGame(gameId)
@@ -147,6 +148,14 @@ class DeleteGameUseCase @Inject constructor(
                 Logger.warn(TAG, "Failed to delete disc track ${companion.name}, adding to orphan index")
                 orphanedFileDao.insert(OrphanedFileEntity(path = companion.absolutePath))
             }
+        }
+    }
+
+    private suspend fun keepWaitingUploads(gameId: Long) {
+        for (row in pendingSyncQueueDao.getByGameId(gameId).filter { it.syncType == SyncType.SAVE_FILE }) {
+            val payload = payloadCodec.decodeSaveFile(row.payloadJson)
+            if (row.cacheId == null && payload == null) continue
+            saveCacheManager.markUnsent(gameId, row.cacheId, payload?.channelName, row.ownerUserId)
         }
     }
 

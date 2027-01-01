@@ -118,7 +118,7 @@ class SaveCacheRepository @Inject constructor(
             val onServer = serverInventory.read(gameId, silent)
             kept += KeptVersions(
                 saves = removeSaves(gameId, onServer),
-                states = stateCacheManager.deleteStatesOnServer(gameId, onServer.stateSizes),
+                states = stateCacheManager.deleteStatesOnServer(gameId, onServer.states),
                 serverAnswered = onServer.isComplete
             )
         }

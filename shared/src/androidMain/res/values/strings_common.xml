@@ -2290,6 +2290,7 @@
     <string name="ui_save_loss_title">Delete these saves for good?</string>
     <string name="ui_save_loss_confirm">Delete</string>
     <string name="ui_save_loss_checking">Checking which saves RomM has</string>
+    <string name="ui_save_loss_still_checking">The last deletion is still being checked. If IceBreaker asks which save to keep, answer that first.</string>
     <string name="ui_save_loss_check_failed">Your saves could not be checked. Nothing was deleted.</string>
     <string name="ui_save_loss_games">Games: %1$s</string>
     <plurals name="ui_save_loss_games_more">

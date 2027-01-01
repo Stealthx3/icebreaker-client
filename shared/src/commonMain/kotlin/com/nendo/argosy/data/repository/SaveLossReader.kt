@@ -65,7 +65,7 @@ class SaveLossReader @Inject constructor(
             if (stake is SavesAtStake.OnPlatform && games[gameId]?.platformId != stake.platformId) continue
             val onServer = serverInventory.read(gameId, silent)
             val gameSaves = saves[gameId].orEmpty().filter { saveCacheManager.isOnlyHere(it, onServer.saveHashes) }
-            val gameStates = states[gameId].orEmpty().filter { stateCacheManager.isOnlyHere(it, onServer.stateSizes) }
+            val gameStates = states[gameId].orEmpty().filter { stateCacheManager.isOnlyHere(it, onServer.states) }
             if (gameSaves.isEmpty() && gameStates.isEmpty()) continue
             lostSaves += gameSaves.map { it.id }
             lostStates += gameStates.map { it.id }

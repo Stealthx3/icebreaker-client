@@ -1078,6 +1078,7 @@
     <string name="ui_save_loss_title">永久删除这些存档？</string>
     <string name="ui_save_loss_confirm">删除</string>
     <string name="ui_save_loss_checking">正在检查RomM上有哪些存档</string>
+    <string name="ui_save_loss_still_checking">上一次删除仍在检查中。如果IceBreaker询问保留哪个存档，请先回答。</string>
     <string name="ui_save_loss_check_failed">无法检查你的存档。未删除任何内容。</string>
     <string name="ui_save_loss_games">游戏：%1$s</string>
     <plurals name="ui_save_loss_games_more">

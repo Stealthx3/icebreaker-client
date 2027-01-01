@@ -47,6 +47,7 @@ class SaveCacheManagerRestoreTest {
         manager = SaveCacheManager(
             context = context,
             saveCacheDao = saveCacheDao,
+            saveChannelDao = mockk(relaxed = true),
             saveSyncDao = saveSyncDao,
             pendingSyncQueueDao = mockk(relaxed = true),
             gameDao = gameDao,

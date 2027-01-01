@@ -1143,6 +1143,7 @@
     <string name="ui_save_loss_title">Diese Spielstände endgültig löschen?</string>
     <string name="ui_save_loss_confirm">Löschen</string>
     <string name="ui_save_loss_checking">Es wird geprüft, welche Spielstände RomM hat</string>
+    <string name="ui_save_loss_still_checking">Das vorige Löschen wird noch geprüft. Wenn IceBreaker fragt, welcher Spielstand bleiben soll, beantworte das zuerst.</string>
     <string name="ui_save_loss_check_failed">Ihre Spielstände konnten nicht geprüft werden. Es wurde nichts gelöscht.</string>
     <string name="ui_save_loss_games">Spiele: %1$s</string>
     <plurals name="ui_save_loss_games_more">

@@ -62,6 +62,7 @@ class SaveCacheFormatTest {
         manager = SaveCacheManager(
             context = context,
             saveCacheDao = saveCacheDao,
+            saveChannelDao = mockk(relaxed = true),
             saveSyncDao = mockk(relaxed = true),
             pendingSyncQueueDao = mockk(relaxed = true),
             gameDao = mockk(relaxed = true),

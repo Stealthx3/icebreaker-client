@@ -727,14 +727,14 @@ class StateCacheManager @Inject constructor(
     }
 
     /**
-     * Removes the states of a game that [stateSizes], RomM's list of state numbers and file sizes,
+     * Removes the states of a game that [onServer], RomM's states by number,
      * confirms, and keeps locked ones and every other one. Returns the number of states kept without
      * a confirmed copy.
      */
-    suspend fun deleteStatesOnServer(gameId: Long, stateSizes: Map<Long, Long>): Int = withContext(Dispatchers.IO) {
+    suspend fun deleteStatesOnServer(gameId: Long, onServer: Map<Long, ServerState>): Int = withContext(Dispatchers.IO) {
         val (confirmed, unconfirmed) = stateCacheDao.getAllByGameForTeardown(gameId).partition { state ->
             val withoutFile = state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES && !File(cacheBaseDir, state.cachePath).exists()
-            withoutFile || isOnServer(state, stateSizes)
+            withoutFile || isOnServer(state, onServer)
         }
         val (locked, removable) = confirmed.partition { it.isLocked }
         for (cache in removable) {
@@ -762,14 +762,25 @@ class StateCacheManager @Inject constructor(
     }
 
     /**
-     * Whether [state] has a file and no copy among [stateSizes], RomM's numbers and file sizes.
+     * Whether [state] has a file and no copy among [onServer], RomM's states by number.
      */
-    fun isOnlyHere(state: StateCacheEntity, stateSizes: Map<Long, Long>): Boolean =
-        File(cacheBaseDir, state.cachePath).exists() && !isOnServer(state, stateSizes)
+    fun isOnlyHere(state: StateCacheEntity, onServer: Map<Long, ServerState>): Boolean =
+        File(cacheBaseDir, state.cachePath).exists() && !isOnServer(state, onServer)
 
-    private fun isOnServer(state: StateCacheEntity, stateSizes: Map<Long, Long>): Boolean =
-        state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES &&
-            stateSizes[state.rommSaveId] == File(cacheBaseDir, state.cachePath).length()
+    private fun isOnServer(state: StateCacheEntity, onServer: Map<Long, ServerState>): Boolean {
+        if (state.syncStatus in LOCAL_ONLY_STATUSES) return false
+        val held = state.rommSaveId?.let { onServer[it] } ?: return false
+        val file = File(cacheBaseDir, state.cachePath)
+        return held.size == file.length() && held.isUnchangedSince(state.serverUpdatedAt) && isAsSent(state, file)
+    }
+
+    private fun isAsSent(state: StateCacheEntity, file: File): Boolean =
+        try {
+            state.lastUploadedHash == calculateFileHash(file)
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "State ${state.id} cannot be read, so it stays: ${e.message}")
+            false
+        }
 
     suspend fun buildStateTargetPath(
         config: StatePathConfig,

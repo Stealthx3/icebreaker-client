@@ -50,11 +50,11 @@ class DeleteDownloadSavesTest {
     private val everything = mapOf("autosave" to listOf("default 1"), "Second" to List(SESSIONS) { "second ${it + 1}" })
 
     @Test
-    fun `versions RomM has cleaned up stay and the ones it still has go`() = runBlocking {
+    fun `versions RomM has cleaned up stay and the ones it still has go, but for the one in play`() = runBlocking {
         server.gone = setOf(102, 103)
 
         assertEquals(KeptVersions(saves = 2), deleteDownload())
-        assertEquals(mapOf("Second" to listOf("second 1", "second 2")), bench.versions())
+        assertEquals(mapOf("Second" to listOf("second 1", "second 2", "second 12")), bench.versions())
     }
 
     @Test
@@ -81,7 +81,7 @@ class DeleteDownloadSavesTest {
 
         deleteDownload()
 
-        assertEquals(mapOf("autosave" to listOf("default 1"), "Second" to listOf("second 1")), bench.versions())
+        assertEquals(mapOf("autosave" to listOf("default 1"), "Second" to listOf("second 1", "second 12")), bench.versions())
     }
 
     @Test
@@ -101,7 +101,7 @@ class DeleteDownloadSavesTest {
 
         deleteDownload()
 
-        assertEquals(mapOf("Second" to listOf("second 1"), "no slot" to listOf("second 2")), bench.versions())
+        assertEquals(mapOf("Second" to listOf("second 1", "second 12"), "no slot" to listOf("second 2")), bench.versions())
     }
 
     @Test
@@ -111,7 +111,7 @@ class DeleteDownloadSavesTest {
         val kept = app().build<SaveCacheRepository>().resetSaveCache()
 
         assertEquals(2, kept?.saves)
-        assertEquals(mapOf("Second" to listOf("second 1", "second 2")), bench.versions())
+        assertEquals(mapOf("Second" to listOf("second 1", "second 2", "second 12")), bench.versions())
     }
 
     private companion object {

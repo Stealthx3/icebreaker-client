@@ -1184,6 +1184,7 @@
     <string name="ui_save_loss_title">¿Eliminar estas partidas para siempre?</string>
     <string name="ui_save_loss_confirm">Eliminar</string>
     <string name="ui_save_loss_checking">Comprobando qué partidas tiene RomM</string>
+    <string name="ui_save_loss_still_checking">Aún se está comprobando el borrado anterior. Si IceBreaker pregunta qué partida conservar, responde primero a eso.</string>
     <string name="ui_save_loss_check_failed">No se pudieron comprobar tus partidas. No se eliminó nada.</string>
     <string name="ui_save_loss_games">Juegos: %1$s</string>
     <plurals name="ui_save_loss_games_more">
