@@ -113,8 +113,9 @@ class SaveCacheRepository @Inject constructor(
     ): KeptVersions? = withContext(Dispatchers.IO) {
         if (sessionStateStore.hasActiveSession()) return@withContext null
         var kept = KeptVersions()
+        val silent = mutableSetOf<Long?>()
         for (gameId in gameIds) {
-            val onServer = if (kept.serverAnswered) serverInventory.read(gameId) else ServerInventory.UNKNOWN
+            val onServer = serverInventory.read(gameId, silent)
             kept += KeptVersions(
                 saves = removeSaves(gameId, onServer),
                 states = stateCacheManager.deleteStatesOnServer(gameId, onServer.stateSizes),

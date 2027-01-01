@@ -1166,9 +1166,9 @@
         <item quantity="other">%d partidas y estados guardados están solo en este ordenador y se conservaron. Volverán a aparecer cuando descargues el juego de nuevo.</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">No se pudo consultar a RomM, así que se conservó %d partida o estado guardado. Volverá a aparecer cuando descargues el juego de nuevo.</item>
-        <item quantity="many">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Volverán a aparecer cuando descargues el juego de nuevo.</item>
-        <item quantity="other">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="one">RomM no pudo confirmar que tiene %d partida o estado guardado, así que se conservó. Volverá a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="many">RomM no pudo confirmar que tiene %d partidas y estados guardados, así que se conservaron. Volverán a aparecer cuando descargues el juego de nuevo.</item>
+        <item quantity="other">RomM no pudo confirmar que tiene %d partidas y estados guardados, así que se conservaron. Volverán a aparecer cuando descargues el juego de nuevo.</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d partida o estado guardado está solo en este ordenador y se conservó. Lo encontrarás en las opciones del juego, en «Administrar partidas guardadas en caché».</item>
@@ -1176,8 +1176,29 @@
         <item quantity="other">%d partidas y estados guardados están solo en este ordenador y se conservaron. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">No se pudo consultar a RomM, así que se conservó %d partida o estado guardado. Lo encontrarás en las opciones del juego, en «Administrar partidas guardadas en caché».</item>
-        <item quantity="many">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
-        <item quantity="other">No se pudo consultar a RomM, así que se conservaron %d partidas y estados guardados. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="one">RomM no pudo confirmar que tiene %d partida o estado guardado, así que se conservó. Lo encontrarás en las opciones del juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="many">RomM no pudo confirmar que tiene %d partidas y estados guardados, así que se conservaron. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+        <item quantity="other">RomM no pudo confirmar que tiene %d partidas y estados guardados, así que se conservaron. Los encontrarás en las opciones de cada juego, en «Administrar partidas guardadas en caché».</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">¿Eliminar estas partidas para siempre?</string>
+    <string name="ui_save_loss_confirm">Eliminar</string>
+    <string name="ui_save_loss_checking">Comprobando qué partidas tiene RomM</string>
+    <string name="ui_save_loss_check_failed">No se pudieron comprobar tus partidas. No se eliminó nada.</string>
+    <string name="ui_save_loss_games">Juegos: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Juegos: %2$s y %1$d más</item>
+        <item quantity="many">Juegos: %2$s y %1$d más</item>
+        <item quantity="other">Juegos: %2$s y %1$d más</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d partida o estado guardado está solo en este ordenador y se eliminará para siempre.</item>
+        <item quantity="many">%d partidas y estados guardados están solo en este ordenador y se eliminarán para siempre.</item>
+        <item quantity="other">%d partidas y estados guardados están solo en este ordenador y se eliminarán para siempre.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">No se puede contactar con RomM o no puede confirmar sus copias, así que IceBreaker no sabe si %d partida o estado guardado también está allí. Se eliminará para siempre.</item>
+        <item quantity="many">No se puede contactar con RomM o no puede confirmar sus copias, así que IceBreaker no sabe si estas %d partidas y estados guardados también están allí. Se eliminarán para siempre.</item>
+        <item quantity="other">No se puede contactar con RomM o no puede confirmar sus copias, así que IceBreaker no sabe si estas %d partidas y estados guardados también están allí. Se eliminarán para siempre.</item>
     </plurals>
 </resources>

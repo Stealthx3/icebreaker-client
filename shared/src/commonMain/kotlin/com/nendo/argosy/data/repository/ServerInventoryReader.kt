@@ -1,26 +1,26 @@
 package com.nendo.argosy.data.repository
 
 import com.nendo.argosy.data.local.dao.GameDao
+import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.local.dao.StateCacheDao
+import com.nendo.argosy.data.preferences.SyncPreferencesRepository
 import com.nendo.argosy.data.remote.romm.RomMApi
+import com.nendo.argosy.data.remote.romm.RomMApiProvider
 import com.nendo.argosy.util.Logger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.Response
 
 /**
- * What RomM holds for one game right now: content hash by save number and size by state number.
- * Null where RomM gave no usable answer.
+ * What RomM holds for one game right now: content hash by save number and, as RomM gives no hash
+ * for states, file size by state number. Not [isComplete] when RomM could not say it for every
+ * account with a version of the game.
  */
-data class ServerInventory(val saveHashes: Map<Long, String>?, val stateSizes: Map<Long, Long>?) {
-    val isComplete: Boolean get() = saveHashes != null && stateSizes != null
-
-    companion object {
-        val UNKNOWN = ServerInventory(null, null)
-    }
-}
+data class ServerInventory(val saveHashes: Map<Long, String>, val stateSizes: Map<Long, Long>, val isComplete: Boolean)
 
 data class KeptVersions(val saves: Int = 0, val states: Int = 0, val serverAnswered: Boolean = true) {
     val isEmpty: Boolean get() = saves + states == 0
@@ -35,34 +35,74 @@ data class KeptVersions(val saves: Int = 0, val states: Int = 0, val serverAnswe
 @Singleton
 class ServerInventoryReader @Inject constructor(
     private val apiClient: SaveSyncApiClient,
-    private val gameDao: GameDao
+    private val apiProvider: RomMApiProvider,
+    private val syncPreferences: SyncPreferencesRepository,
+    private val gameDao: GameDao,
+    private val saveCacheDao: SaveCacheDao,
+    private val stateCacheDao: StateCacheDao
 ) {
-    suspend fun read(gameId: Long): ServerInventory = withContext(Dispatchers.IO) {
-        val rommId = gameDao.getById(gameId)?.rommId ?: return@withContext ServerInventory(emptyMap(), emptyMap())
-        val api = apiClient.getApi() ?: return@withContext ServerInventory.UNKNOWN
-        val saves = listOrNull("saves", gameId, api) { getSavesByRom(rommId) } ?: return@withContext ServerInventory.UNKNOWN
-        val states = listOrNull("states", gameId, api) { getStatesByRom(rommId) }
-        val hashes = if (apiClient.getCapabilities().trustsServerHash) {
-            saves.mapNotNull { save -> save.contentHash?.takeIf { it.isNotBlank() }?.let { save.id to it } }.toMap()
-        } else {
-            emptyMap()
-        }
-        ServerInventory(hashes, states?.associate { it.id to it.fileSizeBytes })
+    private sealed interface Answer<out T> {
+        data class Listed<T>(val items: List<T>) : Answer<T>
+        data object Refused : Answer<Nothing>
+        data object Silent : Answer<Nothing>
     }
 
-    private suspend fun <T> listOrNull(what: String, gameId: Long, api: RomMApi, request: suspend RomMApi.() -> Response<List<T>>): List<T>? =
+    /**
+     * Asks for every account with a version of [gameId]. Accounts in [silent] are left out, and one
+     * that cannot be reached is added to it; pass the same set when reading several games.
+     */
+    suspend fun read(gameId: Long, silent: MutableSet<Long?> = mutableSetOf()): ServerInventory = withContext(Dispatchers.IO) {
+        val rommId = gameDao.getById(gameId)?.rommId ?: return@withContext ServerInventory(emptyMap(), emptyMap(), isComplete = true)
+        val signedIn = syncPreferences.getRommUserId()
+        val owners = (saveCacheDao.getByGame(gameId).map { it.ownerUserId } + stateCacheDao.getAllByGameForTeardown(gameId).map { it.ownerUserId })
+            .map { it ?: signedIn }.toSet()
+        val hashesCount = apiClient.getCapabilities().trustsServerHash
+        val hashes = mutableMapOf<Long, String>()
+        val sizes = mutableMapOf<Long, Long>()
+        var complete = hashesCount
+        for (owner in owners) {
+            val api = if (owner == signedIn) apiClient.getApi() else owner?.let { apiProvider.forRommUser(it) }?.api
+            val saves = ask("saves", gameId, owner, api, silent) { getSavesByRom(rommId) }
+            val states = ask("states", gameId, owner, api, silent) { getStatesByRom(rommId) }
+            for (save in saves.orEmpty()) {
+                val hash = save.contentHash
+                if (hash.isNullOrBlank()) complete = false else if (hashesCount) hashes[save.id] = hash
+            }
+            states?.forEach { sizes[it.id] = it.fileSizeBytes }
+            if (saves == null || states == null) complete = false
+        }
+        ServerInventory(hashes, sizes, complete)
+    }
+
+    private suspend fun <T> ask(
+        what: String,
+        gameId: Long,
+        owner: Long?,
+        api: RomMApi?,
+        silent: MutableSet<Long?>,
+        request: suspend RomMApi.() -> Response<List<T>>
+    ): List<T>? {
+        if (api == null || owner in silent) return null
+        val answer = withTimeoutOrNull(ANSWER_LIMIT_MS) { request(api, request) } ?: Answer.Silent
+        if (answer is Answer.Listed) return answer.items
+        Logger.warn(TAG, "RomM's $what of game $gameId for user $owner are unknown: $answer")
+        if (answer is Answer.Silent) silent += owner
+        return null
+    }
+
+    private suspend fun <T> request(api: RomMApi, request: suspend RomMApi.() -> Response<List<T>>): Answer<T> =
         try {
-            val response = api.request()
-            if (!response.isSuccessful) Logger.warn(TAG, "RomM's $what of game $gameId are unknown | status=${response.code()}")
-            response.takeIf { it.isSuccessful }?.body()
+            val items = api.request().takeIf { it.isSuccessful }?.body()
+            if (items == null) Answer.Refused else Answer.Listed(items)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.warn(TAG, "RomM's $what of game $gameId are unknown: ${e.message}")
-            null
+            Logger.warn(TAG, "RomM gave no answer: ${e.message}")
+            Answer.Silent
         }
 
     private companion object {
         const val TAG = "ServerInventoryReader"
+        const val ANSWER_LIMIT_MS = 15_000L
     }
 }

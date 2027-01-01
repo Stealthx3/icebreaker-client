@@ -1429,12 +1429,12 @@ class SaveCacheManager @Inject constructor(
     /**
      * Removes the versions of a game that [saveHashes], RomM's list of save numbers and content
      * hashes, confirms. Everything else stays, locked and archived versions always. Returns the
-     * number of versions kept without a confirmed copy; a null list confirms nothing.
+     * number of versions kept without a confirmed copy.
      */
-    suspend fun deleteVersionsOnServer(gameId: Long, saveHashes: Map<Long, String>?): Int = withContext(Dispatchers.IO) {
+    suspend fun deleteVersionsOnServer(gameId: Long, saveHashes: Map<Long, String>): Int = withContext(Dispatchers.IO) {
         val versions = saveCacheDao.getByGame(gameId)
         val withoutFile = versions.filter { it.rommSaveId != null && !it.needsRemoteSync && !getCacheFile(it).exists() }
-        val confirmed = (versions - withoutFile.toSet()).filter { isOnServer(it, saveHashes.orEmpty()) }
+        val confirmed = (versions - withoutFile.toSet()).filter { isOnServer(it, saveHashes) }
         val (pinned, removable) = confirmed.partition { it.isLocked || it.isRollback || (it.channelName == null && !it.isHardcore) }
         dropVersions(withoutFile + removable)
         val kept = versions.size - withoutFile.size - removable.size
@@ -1443,6 +1443,12 @@ class SaveCacheManager @Inject constructor(
         Log.d(TAG, "Deleted ${removable.size} saves of game $gameId that RomM holds, kept $kept (${pinned.size} of them also on RomM)")
         kept - pinned.size
     }
+
+    /**
+     * Whether [version] has a file and no copy among [saveHashes], RomM's numbers and hashes.
+     */
+    fun isOnlyHere(version: SaveCacheEntity, saveHashes: Map<Long, String>): Boolean =
+        getCacheFile(version).exists() && !isOnServer(version, saveHashes)
 
     private fun isOnServer(version: SaveCacheEntity, saveHashes: Map<Long, String>): Boolean {
         if (version.needsRemoteSync) return false

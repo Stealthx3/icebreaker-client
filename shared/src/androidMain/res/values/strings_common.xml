@@ -2274,15 +2274,34 @@
         <item quantity="other">%d saves and save states are only on this computer and were kept. They are there again when you download the game again.</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">RomM could not be asked, so %d save or save state was kept. It is there again when you download the game again.</item>
-        <item quantity="other">RomM could not be asked, so %d saves and save states were kept. They are there again when you download the game again.</item>
+        <item quantity="one">RomM couldn\'t confirm that it has %d save or save state, so it was kept. It is there again when you download the game again.</item>
+        <item quantity="other">RomM couldn\'t confirm that it has %d saves and save states, so they were kept. They are there again when you download the game again.</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d save or save state is only on this computer and was kept. You find it in the game\'s options under Manage Cached Saves.</item>
         <item quantity="other">%d saves and save states are only on this computer and were kept. You find them in each game\'s options under Manage Cached Saves.</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">RomM could not be asked, so %d save or save state was kept. You find it in the game\'s options under Manage Cached Saves.</item>
-        <item quantity="other">RomM could not be asked, so %d saves and save states were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+        <item quantity="one">RomM couldn\'t confirm that it has %d save or save state, so it was kept. You find it in the game\'s options under Manage Cached Saves.</item>
+        <item quantity="other">RomM couldn\'t confirm that it has %d saves and save states, so they were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+    </plurals>
+
+    <!-- Question before a larger deletion (platform, library, account, reset). %d counts saves and save states. Games: a list of titles. -->
+    <string name="ui_save_loss_title">Delete these saves for good?</string>
+    <string name="ui_save_loss_confirm">Delete</string>
+    <string name="ui_save_loss_checking">Checking which saves RomM has</string>
+    <string name="ui_save_loss_check_failed">Your saves could not be checked. Nothing was deleted.</string>
+    <string name="ui_save_loss_games">Games: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Games: %2$s and %1$d more</item>
+        <item quantity="other">Games: %2$s and %1$d more</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d save or save state is only on this computer and will be deleted for good.</item>
+        <item quantity="other">%d saves and save states are only on this computer and will be deleted for good.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether this %d save or save state is also there. It will be deleted for good.</item>
+        <item quantity="other">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether these %d saves and save states are also there. They will be deleted for good.</item>
     </plurals>
 </resources>

@@ -1066,12 +1066,27 @@
         <item quantity="other">%d个存档和即时存档只在这台电脑上，已保留。重新下载游戏后即可再次看到。</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="other">无法询问RomM，因此保留了%d个存档和即时存档。重新下载游戏后即可再次看到。</item>
+        <item quantity="other">RomM无法确认它有%d个存档和即时存档，因此已保留。重新下载游戏后即可再次看到。</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="other">%d个存档和即时存档只在这台电脑上，已保留。可在各游戏选项的“管理已缓存的存档”中找到。</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="other">无法询问RomM，因此保留了%d个存档和即时存档。可在各游戏选项的“管理已缓存的存档”中找到。</item>
+        <item quantity="other">RomM无法确认它有%d个存档和即时存档，因此已保留。可在各游戏选项的“管理已缓存的存档”中找到。</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">永久删除这些存档？</string>
+    <string name="ui_save_loss_confirm">删除</string>
+    <string name="ui_save_loss_checking">正在检查RomM上有哪些存档</string>
+    <string name="ui_save_loss_check_failed">无法检查你的存档。未删除任何内容。</string>
+    <string name="ui_save_loss_games">游戏：%1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="other">游戏：%2$s，以及另外%1$d个</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="other">%d个存档和即时存档只在这台电脑上，将被永久删除。</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="other">无法连接RomM，或RomM无法确认其副本，因此IceBreaker无法判断这%d个存档和即时存档是否也在那里。它们将被永久删除。</item>
     </plurals>
 </resources>

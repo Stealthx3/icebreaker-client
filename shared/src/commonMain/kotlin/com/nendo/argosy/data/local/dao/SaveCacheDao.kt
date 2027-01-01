@@ -273,6 +273,9 @@ interface SaveCacheDao {
     @Query("DELETE FROM save_cache WHERE channelName LIKE '%state%' OR channelName LIKE 'state_%'")
     suspend fun deleteStaleStateEntries(): Int
 
+    @Query("SELECT * FROM save_cache")
+    suspend fun getAll(): List<SaveCacheEntity>
+
     @Query("SELECT DISTINCT gameId FROM save_cache")
     suspend fun getAllGameIds(): List<Long>
 

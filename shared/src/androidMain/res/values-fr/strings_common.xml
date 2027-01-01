@@ -1177,9 +1177,9 @@
         <item quantity="other">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">RomM n\'a pas pu être interrogé, %d sauvegarde ou état a donc été conservé. Vous le retrouverez en téléchargeant à nouveau le jeu.</item>
-        <item quantity="many">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
-        <item quantity="other">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="one">RomM n\'a pas pu confirmer qu\'il possède %d sauvegarde ou état, qui a donc été conservé. Vous le retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="many">RomM n\'a pas pu confirmer qu\'il possède %d sauvegardes et états, qui ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
+        <item quantity="other">RomM n\'a pas pu confirmer qu\'il possède %d sauvegardes et états, qui ont donc été conservés. Vous les retrouverez en téléchargeant à nouveau le jeu.</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d sauvegarde ou état n\'existe que sur cet ordinateur et a été conservé. Vous le trouverez dans les options du jeu, sous « Gérer les sauvegardes en cache ».</item>
@@ -1187,8 +1187,29 @@
         <item quantity="other">%d sauvegardes et états n\'existent que sur cet ordinateur et ont été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">RomM n\'a pas pu être interrogé, %d sauvegarde ou état a donc été conservé. Vous le trouverez dans les options du jeu, sous « Gérer les sauvegardes en cache ».</item>
-        <item quantity="many">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
-        <item quantity="other">RomM n\'a pas pu être interrogé, %d sauvegardes et états ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="one">RomM n\'a pas pu confirmer qu\'il possède %d sauvegarde ou état, qui a donc été conservé. Vous le trouverez dans les options du jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="many">RomM n\'a pas pu confirmer qu\'il possède %d sauvegardes et états, qui ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+        <item quantity="other">RomM n\'a pas pu confirmer qu\'il possède %d sauvegardes et états, qui ont donc été conservés. Vous les trouverez dans les options de chaque jeu, sous « Gérer les sauvegardes en cache ».</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">Supprimer ces sauvegardes définitivement ?</string>
+    <string name="ui_save_loss_confirm">Supprimer</string>
+    <string name="ui_save_loss_checking">Vérification des sauvegardes présentes sur RomM</string>
+    <string name="ui_save_loss_check_failed">Vos sauvegardes n\'ont pas pu être vérifiées. Rien n\'a été supprimé.</string>
+    <string name="ui_save_loss_games">Jeux : %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Jeux : %2$s et %1$d autre</item>
+        <item quantity="many">Jeux : %2$s et %1$d autres</item>
+        <item quantity="other">Jeux : %2$s et %1$d autres</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d sauvegarde ou état n\'existe que sur cet ordinateur et sera supprimé définitivement.</item>
+        <item quantity="many">%d sauvegardes et états n\'existent que sur cet ordinateur et seront supprimés définitivement.</item>
+        <item quantity="other">%d sauvegardes et états n\'existent que sur cet ordinateur et seront supprimés définitivement.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM est injoignable ou ne peut pas confirmer ses copies, IceBreaker ne sait donc pas si %d sauvegarde ou état s\'y trouve aussi. Cet élément sera supprimé définitivement.</item>
+        <item quantity="many">RomM est injoignable ou ne peut pas confirmer ses copies, IceBreaker ne sait donc pas si ces %d sauvegardes et états s\'y trouvent aussi. Ils seront supprimés définitivement.</item>
+        <item quantity="other">RomM est injoignable ou ne peut pas confirmer ses copies, IceBreaker ne sait donc pas si ces %d sauvegardes et états s\'y trouvent aussi. Ils seront supprimés définitivement.</item>
     </plurals>
 </resources>

@@ -1128,15 +1128,33 @@
         <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">RomM से पूछा नहीं जा सका, इसलिए %d सेव या सेव स्टेट रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
-        <item quantity="other">RomM से पूछा नहीं जा सका, इसलिए %d सेव और सेव स्टेट रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
+        <item quantity="one">RomM %d सेव या सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वह रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
+        <item quantity="other">RomM %d सेव और सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वे रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
         <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">RomM से पूछा नहीं जा सका, इसलिए %d सेव या सेव स्टेट रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
-        <item quantity="other">RomM से पूछा नहीं जा सका, इसलिए %d सेव और सेव स्टेट रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+        <item quantity="one">RomM %d सेव या सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वह रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
+        <item quantity="other">RomM %d सेव और सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वे रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">ये सेव हमेशा के लिए हटाएँ?</string>
+    <string name="ui_save_loss_confirm">हटाएँ</string>
+    <string name="ui_save_loss_checking">जाँच हो रही है कि RomM पर कौन से सेव हैं</string>
+    <string name="ui_save_loss_check_failed">आपके सेव की जाँच नहीं हो सकी। कुछ भी नहीं हटाया गया।</string>
+    <string name="ui_save_loss_games">गेम: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">गेम: %2$s और %1$d अन्य</item>
+        <item quantity="other">गेम: %2$s और %1$d अन्य</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और हमेशा के लिए हट जाएगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और हमेशा के लिए हट जाएँगे।</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM से संपर्क नहीं हो सका या वह अपनी कॉपी की पुष्टि नहीं कर सकता, इसलिए IceBreaker को नहीं पता कि यह %d सेव या सेव स्टेट वहाँ भी है या नहीं। यह हमेशा के लिए हट जाएगा।</item>
+        <item quantity="other">RomM से संपर्क नहीं हो सका या वह अपनी कॉपी की पुष्टि नहीं कर सकता, इसलिए IceBreaker को नहीं पता कि ये %d सेव और सेव स्टेट वहाँ भी हैं या नहीं। ये हमेशा के लिए हट जाएँगे।</item>
     </plurals>
 </resources>

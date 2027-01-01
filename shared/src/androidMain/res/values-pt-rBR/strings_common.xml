@@ -1124,9 +1124,9 @@
         <item quantity="other">%d saves e save states estão só neste computador e foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">Não foi possível consultar o RomM, então %d save ou save state foi mantido. Ele volta a aparecer quando você baixar o jogo de novo.</item>
-        <item quantity="many">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
-        <item quantity="other">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="one">O RomM não conseguiu confirmar que tem %d save ou save state, então ele foi mantido. Ele volta a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="many">O RomM não conseguiu confirmar que tem %d saves e save states, então eles foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
+        <item quantity="other">O RomM não conseguiu confirmar que tem %d saves e save states, então eles foram mantidos. Eles voltam a aparecer quando você baixar o jogo de novo.</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d save ou save state está só neste computador e foi mantido. Você o encontra nas opções do jogo, em “Gerenciar saves em cache”.</item>
@@ -1134,8 +1134,29 @@
         <item quantity="other">%d saves e save states estão só neste computador e foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">Não foi possível consultar o RomM, então %d save ou save state foi mantido. Você o encontra nas opções do jogo, em “Gerenciar saves em cache”.</item>
-        <item quantity="many">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
-        <item quantity="other">Não foi possível consultar o RomM, então %d saves e save states foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="one">O RomM não conseguiu confirmar que tem %d save ou save state, então ele foi mantido. Você o encontra nas opções do jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="many">O RomM não conseguiu confirmar que tem %d saves e save states, então eles foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+        <item quantity="other">O RomM não conseguiu confirmar que tem %d saves e save states, então eles foram mantidos. Você os encontra nas opções de cada jogo, em “Gerenciar saves em cache”.</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">Excluir estes saves para sempre?</string>
+    <string name="ui_save_loss_confirm">Excluir</string>
+    <string name="ui_save_loss_checking">Verificando quais saves o RomM tem</string>
+    <string name="ui_save_loss_check_failed">Não foi possível verificar seus saves. Nada foi excluído.</string>
+    <string name="ui_save_loss_games">Jogos: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Jogos: %2$s e mais %1$d</item>
+        <item quantity="many">Jogos: %2$s e mais %1$d</item>
+        <item quantity="other">Jogos: %2$s e mais %1$d</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d save ou save state está só neste computador e será excluído para sempre.</item>
+        <item quantity="many">%d saves e save states estão só neste computador e serão excluídos para sempre.</item>
+        <item quantity="other">%d saves e save states estão só neste computador e serão excluídos para sempre.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">O RomM está inacessível ou não consegue confirmar suas cópias, então o IceBreaker não sabe se este %d save ou save state também está lá. Ele será excluído para sempre.</item>
+        <item quantity="many">O RomM está inacessível ou não consegue confirmar suas cópias, então o IceBreaker não sabe se estes %d saves e save states também estão lá. Eles serão excluídos para sempre.</item>
+        <item quantity="other">O RomM está inacessível ou não consegue confirmar suas cópias, então o IceBreaker não sabe se estes %d saves e save states também estão lá. Eles serão excluídos para sempre.</item>
     </plurals>
 </resources>

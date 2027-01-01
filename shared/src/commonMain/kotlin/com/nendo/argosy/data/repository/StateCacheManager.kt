@@ -729,13 +729,12 @@ class StateCacheManager @Inject constructor(
     /**
      * Removes the states of a game that [stateSizes], RomM's list of state numbers and file sizes,
      * confirms, and keeps locked ones and every other one. Returns the number of states kept without
-     * a confirmed copy; a null list confirms nothing.
+     * a confirmed copy.
      */
-    suspend fun deleteStatesOnServer(gameId: Long, stateSizes: Map<Long, Long>?): Int = withContext(Dispatchers.IO) {
+    suspend fun deleteStatesOnServer(gameId: Long, stateSizes: Map<Long, Long>): Int = withContext(Dispatchers.IO) {
         val (confirmed, unconfirmed) = stateCacheDao.getAllByGameForTeardown(gameId).partition { state ->
-            val file = File(cacheBaseDir, state.cachePath)
-            state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES &&
-                (!file.exists() || stateSizes?.get(state.rommSaveId) == file.length())
+            val withoutFile = state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES && !File(cacheBaseDir, state.cachePath).exists()
+            withoutFile || isOnServer(state, stateSizes)
         }
         val (locked, removable) = confirmed.partition { it.isLocked }
         for (cache in removable) {
@@ -761,6 +760,16 @@ class StateCacheManager @Inject constructor(
         Log.d(TAG, "Deleted ${removable.size} states of game $gameId that RomM holds, kept ${unconfirmed.size + locked.size}")
         unconfirmed.size
     }
+
+    /**
+     * Whether [state] has a file and no copy among [stateSizes], RomM's numbers and file sizes.
+     */
+    fun isOnlyHere(state: StateCacheEntity, stateSizes: Map<Long, Long>): Boolean =
+        File(cacheBaseDir, state.cachePath).exists() && !isOnServer(state, stateSizes)
+
+    private fun isOnServer(state: StateCacheEntity, stateSizes: Map<Long, Long>): Boolean =
+        state.rommSaveId != null && state.syncStatus !in LOCAL_ONLY_STATUSES &&
+            stateSizes[state.rommSaveId] == File(cacheBaseDir, state.cachePath).length()
 
     suspend fun buildStateTargetPath(
         config: StatePathConfig,

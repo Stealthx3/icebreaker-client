@@ -98,6 +98,7 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.dualscreen.PresentOnCompanion
 import com.nendo.argosy.ui.dualscreen.PresentationSlot
 import com.nendo.argosy.ui.dualscreen.SlotOwner
+import com.nendo.argosy.ui.screens.settings.components.SaveLossModal
 import com.nendo.argosy.ui.theme.Dimens
 import com.nendo.argosy.ui.theme.backdrop.BackdropRole
 import com.nendo.argosy.ui.theme.backdrop.surfaceBackdrop
@@ -897,6 +898,8 @@ fun SettingsScreen(
         )
         null -> ""
     }
+    val saveLoss by viewModel.saveLossDelegate.question.collectAsState()
+    SaveLossModal(saveLoss, onDelete = viewModel::confirmSaveLoss, onDismiss = viewModel::dismissSaveLoss)
     val resetDialog by viewModel.resetDelegate.dialog.collectAsState()
     val pendingSaveUploads by viewModel.resetDelegate.pendingSaveUploads.collectAsState()
     ArgosyConfirmModalHost(
@@ -923,7 +926,7 @@ fun SettingsScreen(
         destructive = true
     )
     ArgosyConfirmModalHost(
-        visible = resetDialog == ResetDialog.FACTORY_CONFIRM,
+        visible = resetDialog == ResetDialog.FACTORY_CONFIRM && saveLoss == null,
         title = stringResource(R.string.settings_factory_reset_confirm_title),
         message = stringResource(R.string.settings_factory_reset_confirm_message),
         confirmLabel = stringResource(R.string.settings_factory_reset_confirm_action),
@@ -1047,7 +1050,7 @@ fun SettingsScreen(
         onDismiss = { viewModel.cancelPurgePlatform() }
     )
     ArgosyConfirmModalHost(
-        visible = uiState.storage.showPurgePlatformConfirm != null && purgePlatformPending == 0,
+        visible = uiState.storage.showPurgePlatformConfirm != null && purgePlatformPending == 0 && saveLoss == null,
         title = if (purgeAfterDisable) {
             stringResource(R.string.settings_shell_modal_purge_disabled_title, purgePlatformName)
         } else {
@@ -1085,7 +1088,7 @@ fun SettingsScreen(
         )
     } else {
         ArgosyConfirmModalHost(
-            visible = uiState.storage.showPurgeAllConfirm,
+            visible = uiState.storage.showPurgeAllConfirm && saveLoss == null,
             title = stringResource(R.string.settings_shell_modal_reset_library_title),
             message = stringResource(R.string.settings_shell_modal_reset_library_message),
             confirmLabel = stringResource(R.string.settings_shell_modal_reset_library_confirm),
@@ -1095,7 +1098,7 @@ fun SettingsScreen(
         )
     }
 
-    if (uiState.storage.showHardResetModal) {
+    if (uiState.storage.showHardResetModal && saveLoss == null) {
         HardResetModal(
             preview = uiState.storage.hardResetPreview,
             pendingUploads = uiState.storage.hardResetPendingUploads,
@@ -1162,10 +1165,10 @@ fun SettingsScreen(
         )
     }
 
-    AccountModals(uiState, viewModel)
+    AccountModals(uiState, viewModel, isAskingAboutSaves = saveLoss != null)
 
     ArgosyConfirmModalHost(
-        visible = uiState.server.showRommSignOutConfirm,
+        visible = uiState.server.showRommSignOutConfirm && saveLoss == null,
         title = stringResource(R.string.settings_shell_modal_romm_signout_title),
         message = if (uiState.server.rommSignOutPendingUploads > 0) {
             pluralStringResource(
@@ -1183,7 +1186,7 @@ fun SettingsScreen(
     )
 
     ArgosyConfirmModalHost(
-        visible = uiState.server.rommSignOutBlockedBy != null,
+        visible = uiState.server.rommSignOutBlockedBy != null && saveLoss == null,
         title = stringResource(R.string.settings_shell_romm_signout_blocked_title),
         message = stringResource(
             R.string.settings_shell_romm_signout_blocked_message,
@@ -1825,7 +1828,7 @@ private fun getFilePathFromUri(context: Context, uri: Uri): String? {
  * as it opens; a rendered-only modal would leave the gamepad driving the list behind it.
  */
 @Composable
-private fun AccountModals(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+private fun AccountModals(uiState: SettingsUiState, viewModel: SettingsViewModel, isAskingAboutSaves: Boolean) {
     val accounts = uiState.accounts
 
     val accountFallbackName = stringResource(R.string.settings_shell_accounts_fallback_name)
@@ -1859,7 +1862,7 @@ private fun AccountModals(uiState: SettingsUiState, viewModel: SettingsViewModel
         append(stringResource(R.string.settings_shell_accounts_removal_revoke_suffix))
     }
     ArgosyConfirmModalHost(
-        visible = accounts.removalAccountId != null && !accounts.isRemoving,
+        visible = accounts.removalAccountId != null && !accounts.isRemoving && !isAskingAboutSaves,
         title = stringResource(R.string.settings_shell_accounts_remove_title, removalAccount?.username ?: removalFallbackName),
         message = removalMessage,
         cancelLabel = stringResource(R.string.settings_shell_accounts_cancel),

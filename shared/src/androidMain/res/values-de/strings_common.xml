@@ -1128,15 +1128,33 @@
         <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
     </plurals>
     <plurals name="ui_kept_after_delete_unasked">
-        <item quantity="one">RomM war nicht erreichbar, daher wurde %d Spielstand oder Savestate behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
-        <item quantity="other">RomM war nicht erreichbar, daher wurden %d Spielstände und Savestates behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="one">RomM konnte %d Spielstand oder Savestate nicht bestätigen, daher wurde er behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="other">RomM konnte %d Spielstände und Savestates nicht bestätigen, daher wurden sie behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
     </plurals>
     <plurals name="ui_kept_after_reset">
         <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wurde behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
         <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
     </plurals>
     <plurals name="ui_kept_after_reset_unasked">
-        <item quantity="one">RomM war nicht erreichbar, daher wurde %d Spielstand oder Savestate behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
-        <item quantity="other">RomM war nicht erreichbar, daher wurden %d Spielstände und Savestates behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="one">RomM konnte %d Spielstand oder Savestate nicht bestätigen, daher wurde er behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="other">RomM konnte %d Spielstände und Savestates nicht bestätigen, daher wurden sie behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">Diese Spielstände endgültig löschen?</string>
+    <string name="ui_save_loss_confirm">Löschen</string>
+    <string name="ui_save_loss_checking">Es wird geprüft, welche Spielstände RomM hat</string>
+    <string name="ui_save_loss_check_failed">Ihre Spielstände konnten nicht geprüft werden. Es wurde nichts gelöscht.</string>
+    <string name="ui_save_loss_games">Spiele: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Spiele: %2$s und %1$d weiteres</item>
+        <item quantity="other">Spiele: %2$s und %1$d weitere</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wird endgültig gelöscht.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und werden endgültig gelöscht.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob dieser %d Spielstand oder Savestate auch dort ist. Er wird endgültig gelöscht.</item>
+        <item quantity="other">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob diese %d Spielstände und Savestates auch dort sind. Sie werden endgültig gelöscht.</item>
     </plurals>
 </resources>
