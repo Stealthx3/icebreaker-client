@@ -747,7 +747,7 @@ class SaveCacheManagerCachingTest {
     fun `deleting, merging or uninstalling keeps a file another version still uses`() = runTest {
         val path = "1/shared/game.srm"
         val file = keptFile(path, "server")
-        val server = version(2L, path, "server").copy(rommSaveId = 9L)
+        val server = version(2L, path, "server").copy(rommSaveId = 9L, channelName = "autosave")
 
         keepsRows(version(1L, path, "mine"), server)
         manager.deleteCachedSave(1L)
@@ -769,7 +769,7 @@ class SaveCacheManagerCachingTest {
     @Test
     fun `uninstalling a game leaves the folder while another game's version is in it`() = runTest {
         val moved = keptFile("1/moved/game.srm", "moved")
-        val held = keepsRows(version(1L, "1/own/game.srm", "own").copy(rommSaveId = 9L))
+        val held = keepsRows(version(1L, "1/own/game.srm", "own").copy(rommSaveId = 9L, channelName = "autosave"))
         keptFile("1/own/game.srm", "own")
         coEvery { saveCacheDao.countInCacheFolder("1/") } returns 1
 
