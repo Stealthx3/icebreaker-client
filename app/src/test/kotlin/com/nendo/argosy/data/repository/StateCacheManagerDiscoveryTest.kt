@@ -70,7 +70,6 @@ class StateCacheManagerDiscoveryTest {
             libretroStatePathResolver = libretroStatePathResolver,
             saveSyncApiClient = mockk(relaxed = true),
             payloadCodec = mockk<SyncPayloadCodec>(relaxed = true),
-            attributionRepository = mockk(relaxed = true),
             stateOwnershipTracker = mockk<StateOwnershipTracker>(relaxed = true)
         )
     }

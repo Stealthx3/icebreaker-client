@@ -2,6 +2,7 @@ package com.nendo.argosy.domain.usecase.savechannel
 
 import com.nendo.argosy.data.remote.romm.RomMChannel
 import com.nendo.argosy.data.repository.ActiveSaveRepository
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.data.sync.snapshot.SnapshotActionResult
 import com.nendo.argosy.data.sync.snapshot.SnapshotChannelService
 import com.nendo.argosy.data.sync.snapshot.SnapshotSyncEngine
@@ -25,7 +26,7 @@ class UseSnapshotChannelOnDeviceUseCaseTest {
     private val activateChannel: ActivateSaveChannelUseCase = mockk(relaxed = true)
     private val channelService: SnapshotChannelService = mockk(relaxed = true)
     private val engine: SnapshotSyncEngine = mockk(relaxed = true)
-    private val useCase = UseSnapshotChannelOnDeviceUseCase(activeSaves, activateChannel, channelService, engine)
+    private val useCase = UseSnapshotChannelOnDeviceUseCase(activeSaves, activateChannel, channelService, engine, noOpenSession())
 
     private val speedrun = RomMChannel(id = "c-speedrun", label = "Speedrun", romFileId = FILE_ID)
 

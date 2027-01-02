@@ -26,6 +26,11 @@
     <string name="error_restore_cached_save_no_local_cache_id">No hay ninguna partida guardada local para restaurar</string>
     <string name="error_restore_cached_save_no_server_save_id">No hay ninguna partida guardada en el servidor para restaurar</string>
     <string name="error_restore_cached_save_restore_failed">Error al restaurar la partida guardada</string>
+    <string name="error_restore_cached_save_two_files">La tarjeta tiene dos archivos para la misma partida guardada, así que no se ha reemplazado nada. La versión elegida está en esta carpeta: %1$s</string>
+    <string name="error_restore_cached_save_still_sending">Una partida anterior aún se está transfiriendo. No se cambió nada. Inténtalo de nuevo en un momento.</string>
+    <string name="error_save_slots_game_running">Cierra primero el juego. No se cambió nada.</string>
+    <string name="error_save_slots_session_not_filed">La partida de la última sesión aún no está archivada. No se cambió nada. Inténtalo de nuevo en un momento. Si sigue igual, reinicia la aplicación.</string>
+    <string name="error_save_beside_rom_not_kept">No se borró nada. IceBreaker no tiene copia de estas partidas de la carpeta del juego: %1$s. Muévelas fuera de esa carpeta e inténtalo de nuevo.</string>
 
     <string name="error_download_game_not_found">Juego no encontrado</string>
     <string name="error_download_game_not_synced">El juego no está sincronizado desde RomM</string>

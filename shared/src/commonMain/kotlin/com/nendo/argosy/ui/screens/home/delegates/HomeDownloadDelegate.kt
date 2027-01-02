@@ -29,6 +29,7 @@ import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.data.download.DownloadManager
 import com.nendo.argosy.data.update.ApkInstallManager
 import com.nendo.argosy.domain.usecase.download.DownloadResult
+import com.nendo.argosy.ui.common.showDeleted
 import com.nendo.argosy.ui.common.toNotificationText
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
@@ -122,10 +123,8 @@ class HomeDownloadDelegate @Inject constructor(
 
     fun deleteLocalFile(scope: CoroutineScope, gameId: Long, withSoundtrack: Boolean, onComplete: suspend () -> Unit) {
         scope.launch {
-            gameActions.deleteLocalFile(gameId, withSoundtrack)
-            notificationManager.showSuccess(
-                NotificationText.Res(R.string.home_notice_download_deleted)
-            )
+            val kept = gameActions.deleteLocalFile(gameId, withSoundtrack)
+            notificationManager.showDeleted(NotificationText.Res(R.string.home_notice_download_deleted), kept)
             onComplete()
         }
     }

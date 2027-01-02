@@ -117,7 +117,7 @@ class AccountSwitchCoordinator @Inject constructor(
                     .also { _progress.value = it }
             }
 
-            execute(target, fromUserId)
+            execute(target, fromUserId, isResumed = false)
         }
     }
 
@@ -141,13 +141,14 @@ class AccountSwitchCoordinator @Inject constructor(
                 return@withContext AccountSwitchProgress.Failed("Target account no longer exists")
             }
             Logger.info(TAG, "Resuming interrupted switch to user ${marker.toUserId}")
-            execute(target, marker.fromUserId)
+            execute(target, marker.fromUserId, isResumed = true)
         }
     }
 
     private suspend fun execute(
         target: RomMAccountEntity,
-        fromUserId: Long?
+        fromUserId: Long?,
+        isResumed: Boolean
     ): AccountSwitchProgress {
         val toUserId = target.rommUserId
         var reclaimed = 0
@@ -162,6 +163,7 @@ class AccountSwitchCoordinator @Inject constructor(
         try {
             _progress.value = AccountSwitchProgress.Preparing
             socialRepository.get().suspendForAccountSwitch()
+            if (!SaveSendGate.awaitIdle()) return stopForTransfer(isResumed)
             bindQueuedWorkToOutgoing(fromUserId)
 
             val outgoing = collectOutgoing(fromUserId)
@@ -242,6 +244,14 @@ class AccountSwitchCoordinator @Inject constructor(
             return AccountSwitchProgress.Failed(e.message ?: "Account switch failed")
                 .also { _progress.value = it }
         }
+    }
+
+    private suspend fun stopForTransfer(isResumed: Boolean): AccountSwitchProgress {
+        Logger.warn(TAG, "A save is still being transferred; nothing switched | resumed=$isResumed")
+        if (isResumed) return AccountSwitchProgress.ResumeHeldByTransfer.also { _progress.value = it }
+        socialRepository.get().resumeAfterAccountSwitch()
+        markerStore.clear()
+        return AccountSwitchProgress.Blocked(AccountSwitchBlocker.SaveTransferRunning).also { _progress.value = it }
     }
 
     /**

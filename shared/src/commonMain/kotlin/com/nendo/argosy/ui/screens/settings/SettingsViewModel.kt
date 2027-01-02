@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.screens.settings
 
+import com.nendo.argosy.data.repository.SavesAtStake
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.startActivity
 import com.nendo.argosy.platform.getApplicationInfo
@@ -93,6 +94,7 @@ import com.nendo.argosy.ui.screens.settings.delegates.EmulatorSettingsDelegate
 import com.nendo.argosy.ui.screens.settings.delegates.JellyfinPasswordSignInRequest
 import com.nendo.argosy.ui.screens.settings.delegates.PermissionsSettingsDelegate
 import com.nendo.argosy.ui.screens.settings.delegates.RASettingsDelegate
+import com.nendo.argosy.ui.screens.settings.delegates.ResetDialog
 import com.nendo.argosy.ui.screens.settings.delegates.ServerSettingsDelegate
 import com.nendo.argosy.ui.screens.settings.delegates.SoundSettingsDelegate
 import com.nendo.argosy.ui.screens.settings.delegates.SteamSettingsDelegate
@@ -173,6 +175,7 @@ class SettingsViewModel @Inject constructor(
     val accountsDelegate: AccountsSettingsDelegate,
     val storageDelegate: StorageSettingsDelegate,
     val resetDelegate: com.nendo.argosy.ui.screens.settings.delegates.ResetSettingsDelegate,
+    val saveLossDelegate: com.nendo.argosy.ui.screens.settings.delegates.SaveLossDelegate,
     val attributionDelegate: StorageAttributionDelegate,
     val storagePlatformGamesDelegate: com.nendo.argosy.ui.screens.settings.delegates.StoragePlatformGamesDelegate,
     val storageCachesDelegate: com.nendo.argosy.ui.screens.settings.delegates.StorageCachesDelegate,
@@ -366,8 +369,14 @@ class SettingsViewModel @Inject constructor(
 
     fun requestFactoryReset() = resetDelegate.requestFactoryReset(viewModelScope)
 
-    fun confirmFactoryReset() =
-        resetDelegate.confirmFactoryReset(viewModelScope, storageDelegate::hardResetBlockerMessage)
+    fun confirmFactoryReset() = saveLossDelegate.ask(
+        viewModelScope, SavesAtStake.AllWithGameFiles,
+        isStillWanted = { resetDelegate.dialog.value == ResetDialog.FACTORY_CONFIRM },
+        cancel = resetDelegate::dismiss
+    ) { resetDelegate.confirmFactoryReset(viewModelScope, storageDelegate::hardResetBlockerMessage) }
+
+    fun confirmSaveLoss() = saveLossDelegate.confirm(viewModelScope)
+    fun dismissSaveLoss() = saveLossDelegate.dismiss()
 
     internal fun loadSettings() = routeLoadSettings(this)
 
@@ -391,8 +400,14 @@ class SettingsViewModel @Inject constructor(
     fun requestAccountRemoval(accountId: Long) =
         accountsDelegate.requestRemoval(viewModelScope, accountId)
     fun cancelAccountRemoval() = accountsDelegate.cancelRemoval()
-    fun confirmAccountRemoval(policy: com.nendo.argosy.data.sync.UnflushedQueuePolicy) =
-        accountsDelegate.confirmRemoval(viewModelScope, policy)
+    fun confirmAccountRemoval(policy: com.nendo.argosy.data.sync.UnflushedQueuePolicy) {
+        val accountId = accountsDelegate.state.value.removalAccountId ?: return
+        saveLossDelegate.ask(
+            viewModelScope, SavesAtStake.OfAccount(accountId),
+            isStillWanted = { accountsDelegate.state.value.removalAccountId == accountId },
+            cancel = accountsDelegate::cancelRemoval
+        ) { accountsDelegate.confirmRemoval(viewModelScope, policy) }
+    }
     fun startAddAccount() = accountsDelegate.requestAddAccount()
     fun retryAddAccountPairing() = accountsDelegate.startPairing(viewModelScope)
     fun cancelAddAccount() = accountsDelegate.cancelPairing()
@@ -2127,17 +2142,32 @@ class SettingsViewModel @Inject constructor(
         routeJumpToPrevSection(this, sections)
 
     fun requestPurgePlatform(platformId: Long) = storageDelegate.requestPurgePlatform(viewModelScope, platformId)
-    fun confirmPurgePlatform() = storageDelegate.confirmPurgePlatform(viewModelScope)
+    fun confirmPurgePlatform() {
+        val platformId = storageDelegate.state.value.showPurgePlatformConfirm ?: return
+        saveLossDelegate.ask(
+            viewModelScope, SavesAtStake.OnPlatform(platformId),
+            isStillWanted = { storageDelegate.state.value.showPurgePlatformConfirm == platformId },
+            cancel = storageDelegate::cancelPurgePlatform
+        ) { storageDelegate.confirmPurgePlatform(viewModelScope) }
+    }
     fun cancelPurgePlatform() = storageDelegate.cancelPurgePlatform()
     fun requestPurgeAll() = storageDelegate.requestPurgeAll(viewModelScope)
-    fun confirmPurgeAll() = storageDelegate.confirmPurgeAll(viewModelScope)
+    fun confirmPurgeAll() = saveLossDelegate.ask(
+        viewModelScope, SavesAtStake.All,
+        isStillWanted = { storageDelegate.state.value.showPurgeAllConfirm },
+        cancel = storageDelegate::cancelPurgeAll
+    ) { storageDelegate.confirmPurgeAll(viewModelScope) }
     fun cancelPurgeAll() = storageDelegate.cancelPurgeAll()
     fun requestHardReset() = storageDelegate.requestHardReset(viewModelScope)
     fun cancelHardReset() = storageDelegate.cancelHardReset()
     fun hardResetHoldStarted() = hapticManager.vibrate(HapticPattern.SELECTION)
     fun confirmHardReset() {
         hapticManager.vibrate(HapticPattern.ERROR)
-        storageDelegate.confirmHardReset(viewModelScope)
+        saveLossDelegate.ask(
+            viewModelScope, SavesAtStake.AllWithGameFiles,
+            isStillWanted = { storageDelegate.state.value.showHardResetModal },
+            cancel = storageDelegate::cancelHardReset
+        ) { storageDelegate.confirmHardReset(viewModelScope) }
     }
     fun confirmPlatformMigration() = storageDelegate.confirmPlatformMigration(viewModelScope)
     fun cancelPlatformMigration() = storageDelegate.cancelPlatformMigration()
@@ -2252,10 +2282,17 @@ class SettingsViewModel @Inject constructor(
     fun requestRommSignOut() =
         serverDelegate.requestRommSignOut(viewModelScope) { syncDelegate.pendingUploadCount() }
     fun cancelRommSignOut() = serverDelegate.cancelRommSignOut()
-    fun confirmRommSignOut() = serverDelegate.confirmRommSignOut(viewModelScope) { loadSettings() }
+    fun confirmRommSignOut() = saveLossDelegate.ask(
+        viewModelScope, SavesAtStake.OfSignedInAccount,
+        isStillWanted = { serverDelegate.state.value.showRommSignOutConfirm },
+        cancel = serverDelegate::cancelRommSignOut
+    ) { serverDelegate.confirmRommSignOut(viewModelScope) { loadSettings() } }
     fun dismissRommSignOutBlocked() = serverDelegate.dismissRommSignOutBlocked()
-    fun forceRommSignOut() =
-        serverDelegate.confirmRommSignOut(viewModelScope, discardUnflushed = true) { loadSettings() }
+    fun forceRommSignOut() = saveLossDelegate.ask(
+        viewModelScope, SavesAtStake.OfSignedInAccount,
+        isStillWanted = { serverDelegate.state.value.rommSignOutBlockedBy != null },
+        cancel = serverDelegate::dismissRommSignOutBlocked
+    ) { serverDelegate.confirmRommSignOut(viewModelScope, discardUnflushed = true) { loadSettings() } }
 
     fun connectToRomm() = routeConnectToRomm(this)
     fun showRALoginForm() = routeShowRALoginForm(this)
@@ -2354,19 +2391,7 @@ class SettingsViewModel @Inject constructor(
         val platformIndex = _uiState.value.platformDetail.platformIndex
         val config = _uiState.value.emulators.platforms.getOrNull(platformIndex) ?: return
         viewModelScope.launch {
-            val deleted = gameRepository.deleteLocalFilesForPlatform(platformId)
-            if (deleted > 0) {
-                notificationManager.show(
-                    title = NotificationText.Res(R.string.settings_shell_vm_files_removed_title),
-                    subtitle = NotificationText.Plural(
-                        R.plurals.settings_shell_vm_files_removed_subtitle,
-                        deleted,
-                        listOf(deleted, config.platform.name)
-                    ),
-                    type = com.nendo.argosy.core.notification.NotificationType.SUCCESS,
-                    duration = com.nendo.argosy.core.notification.NotificationDuration.MEDIUM
-                )
-            }
+            storagePlatformGamesDelegate.removeLocalFiles(platformId, config.platform.name)
             loadPlatformDetailStats(platformIndex)
         }
     }

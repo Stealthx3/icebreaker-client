@@ -33,6 +33,8 @@
     <!-- Subtitle summarizing migration results. %1$d moved, %2$d missing on disk,
          %3$d failed to copy. -->
     <string name="notif_storage_migrate_complete_subtitle">Moved %1$d, %2$d missing, %3$d failed</string>
+    <!-- Same summary when folders at the new place were renamed. %4$s is their paths, one per line. -->
+    <string name="notif_storage_migrate_kept_folders">Moved %1$d, %2$d missing, %3$d failed. Folders with the same name were already there. They were kept as:\n%4$s</string>
     <!-- Title when the global ROM folder migration stopped on an error. The reason follows
          as the subtitle. -->
     <string name="notif_storage_migrate_failed_title">Migration failed</string>
@@ -427,4 +429,7 @@
     <!-- Follows a controller button icon, so it reads as "[X] Set up displays". Keep it short
          enough to sit on one line beside the icon. -->
     <string name="notif_new_display_action">Set up displays</string>
+
+    <!-- Shown on desktop when a new game is started while the previous game's emulator did not close. -->
+    <string name="notif_gamelaunch_close_running_game">A game is still running. Close it before starting another.</string>
 </resources>

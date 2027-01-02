@@ -966,4 +966,45 @@ class SavePathResolverDiscoveryTest {
         localPath = "/roms/botw.nsp", rommId = 100L,
         igdbId = null, source = GameSource.ROMM_SYNCED,
     )
+
+    @Test
+    fun `sync stops for a game with two files for one save and starts again with one left`() = runTest {
+        val card = File(tempDir, "GC/USA/Card A").apply { mkdirs() }
+        fun gci(name: String, code: String, fill: Int) = com.nendo.argosy.data.sync.fixtures.SaveFixtures.gciSave(
+            File(card, name), gameId = code, makerCode = "01", internalFilename = "DATA", payload = ByteArray(64) { fill.toByte() }
+        )
+        fun game(id: Long, code: String) = GameEntity(
+            id = id, title = code, sortTitle = code, platformId = 1L, platformSlug = "ngc", rommId = id, igdbId = null,
+            localPath = com.nendo.argosy.data.sync.fixtures.SaveFixtures.gameCubeRom(File(tempDir, "$code.iso"), gameId = code, makerCode = "01").path,
+            source = GameSource.ROMM_SYNCED
+        )
+        val files = mapOf("GZLE" to listOf(gci("a.gci", "GZLE", 1), gci("b.gci", "GZLE", 2)), "GFZE" to listOf(gci("f.gci", "GFZE", 3)))
+        val real = GciSaveHandler(context, realFsFal(), SaveArchiver(mockk(relaxed = true), realFsFal()))
+        every { gciSaveHandler.discoverAllSavePaths(any(), any(), any()) } answers {
+            files.entries.first { it.key in secondArg<String>() }.value.filter { it.exists() }.map { it.path }
+        }
+        every { gciSaveHandler.twinsAmong(any()) } answers { real.twinsAmong(firstArg()) }
+
+        val twinned = resolver.twinnedCard(game(1L, "GZLE"), "dolphin")
+        assertEquals(listOf("a.gci", "b.gci"), twinned?.files?.map { it.name })
+        assertEquals(card.path, twinned?.folder)
+        assertNull(resolver.twinnedCard(game(2L, "GFZE"), "dolphin"))
+
+        assertTrue(File(card, "b.gci").renameTo(File(tempDir, "b.gci")))
+        assertNull(resolver.twinnedCard(game(1L, "GZLE"), "dolphin"))
+    }
+
+    @Test
+    fun `sync waits while any card of the game carries the marker of a cut off placing`() = runTest {
+        val game = GameEntity(
+            id = 1L, title = "Zelda", sortTitle = "zelda", platformId = 1L, platformSlug = "ngc", rommId = 1L, igdbId = null,
+            localPath = "/roms/z.iso", source = GameSource.ROMM_SYNCED
+        )
+        every { gciSaveHandler.discoverAllSavePaths(any(), any(), any()) } returns listOf("/Card A/a.gci", "/Card B/a.gci")
+        every { gciSaveHandler.twinsAmong(any()) } returns emptyList()
+        assertEquals(false, resolver.holdsBackSync(game, "dolphin"))
+
+        every { gciSaveHandler.wasPlacingCutOff("/Card B/a.gci") } returns true
+        assertEquals(true, resolver.holdsBackSync(game, "dolphin"))
+    }
 }

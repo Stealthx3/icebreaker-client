@@ -37,13 +37,16 @@ class SaveSyncOrchestratorDiskCheckTest {
     private val apiClient: SaveSyncApiClient = mockk(relaxed = true)
     private val ownership: SaveOwnershipTracker = mockk(relaxed = true)
 
+    private val queueDao: com.nendo.argosy.data.local.dao.PendingSyncQueueDao = mockk(relaxed = true)
+    private val payloads = com.nendo.argosy.data.sync.SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build())
+
     private val orchestrator = SaveSyncOrchestrator(
         saveSyncDao = saveSyncDao,
         saveCacheDao = saveCacheDao,
         saveCacheManager = { saveCacheManager },
         activeSaveRepository = activeSaveRepository,
         serverSaveGate = ServerSaveGate(activeSaveRepository, saveSyncDao, mockk(relaxed = true)),
-        pendingSyncQueueDao = mockk(relaxed = true),
+        pendingSyncQueueDao = queueDao,
         gameDao = gameDao,
         emulatorResolver = mockk(relaxed = true),
         savePathResolver = savePathResolver,
@@ -51,7 +54,7 @@ class SaveSyncOrchestratorDiskCheckTest {
         syncPreferencesRepository = mockk(relaxed = true),
         syncQueueManager = SyncQueueManager(),
         apiClient = { apiClient },
-        payloadCodec = com.nendo.argosy.data.sync.SyncPayloadCodec(com.squareup.moshi.Moshi.Builder().build()),
+        payloadCodec = payloads,
         saveHandlerRegistry = mockk(relaxed = true),
         saveAccessNotices = com.nendo.argosy.data.sync.SaveAccessNotices(),
         saveOwnershipTracker = ownership,
@@ -138,6 +141,24 @@ class SaveSyncOrchestratorDiskCheckTest {
         assertEquals(SaveSyncOrchestrator.DiskCheck.Failed, check(secureSaves = true))
         coVerify(exactly = 0) { saveCacheManager.restoreSave(active.id, any(), any()) }
         coVerify { saveCacheManager.restoreSave(ROLLBACK_ID, savePath, emulatorId) }
+    }
+
+    @Test
+    fun `a save found on disk is filed under the slot the game is on`() = runTest {
+        coEvery { activeSaveRepository.getActiveRow(gameId) } returns active.copy(channelName = "Second")
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Adopted, orchestrator.checkDiskAgainstActive(gameId, emulatorId, "Second", false, owner))
+
+        coEvery { activeSaveRepository.getActiveRow(gameId) } returns null
+        listOf(true, false).forEach { secureSaves ->
+            assertEquals(SaveSyncOrchestrator.DiskCheck.Adopted, orchestrator.checkDiskAgainstActive(gameId, emulatorId, "Second", secureSaves, owner))
+        }
+
+        coVerify(exactly = 3) {
+            saveCacheManager.cacheCurrentSave(gameId, emulatorId, savePath, "Second", any(), any(), any(), any(), any(), true, any(), any())
+        }
+        coVerify(exactly = 3) {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
     }
 
     @Test
@@ -373,5 +394,150 @@ class SaveSyncOrchestratorDiskCheckTest {
 
         assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = true))
         assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(written.path), check(secureSaves = false))
+    }
+
+    @Test
+    fun `a card whose placing was cut off is neither adopted nor replaced under either Secure Saves setting`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        io.mockk.every { savePathResolver.wasPlacingCutOff(savePath) } returns true
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } returns null
+
+        for (secureSaves in listOf(true, false)) {
+            assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves))
+        }
+
+        coVerifyOrder {
+            saveSyncDao.upsert(match { it.gameId == gameId && it.localSavePath == savePath && it.syncStatus == SaveSyncEntity.STATUS_CONFLICT })
+            savePathResolver.forgetCutOff(savePath)
+        }
+        coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `placing over a card whose known file is gone keeps the other files first`() = runTest {
+        val game = gameDao.getById(gameId)!!
+        coEvery { saveCacheManager.protectCard(game, emulatorId, "/gone/a.gci") } returns false
+        assertEquals(false, orchestrator.placeVersion(game, emulatorId, active, "/gone/a.gci"))
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+
+        coEvery { saveCacheManager.protectCard(game, emulatorId, "/gone/a.gci") } returns true
+        assertEquals(true, orchestrator.placeVersion(game, emulatorId, active, "/gone/a.gci"))
+    }
+
+    @Test
+    fun `a marker left on a complete card costs one question`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        var marked = true
+        var row = SaveSyncEntity(
+            id = 4L, gameId = gameId, rommId = 100L, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 9L, localSavePath = savePath, localContentHash = "disk", syncStatus = SaveSyncEntity.STATUS_SYNCED
+        )
+        io.mockk.every { savePathResolver.wasPlacingCutOff(savePath) } answers { marked }
+        io.mockk.every { savePathResolver.forgetCutOff(savePath) } answers { marked = false }
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "autosave", owner) } answers { row }
+        coEvery { saveSyncDao.upsert(any()) } answers { row = firstArg(); 4L }
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = true))
+        assertEquals(SaveSyncEntity.STATUS_CONFLICT, row.syncStatus)
+
+        row = row.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED)
+        repeat(2) { assertEquals(SaveSyncOrchestrator.DiskCheck.Matches, check(secureSaves = true)) }
+        coVerify(exactly = 1) { saveSyncDao.upsert(any()) }
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a marker on another card folder of the game is asked about and removed too`() = runTest {
+        orchestrator.asksBeforeReplacing = true
+        coEvery { savePathResolver.gciFilesOf(any(), emulatorId) } returns listOf(savePath, "/Card B/a.gci")
+        io.mockk.every { savePathResolver.wasPlacingCutOff("/Card B/a.gci") } returns true
+
+        assertEquals(SaveSyncOrchestrator.DiskCheck.Undecided(savePath, unsentOnDisk = true), check(secureSaves = false))
+        io.mockk.verify(exactly = 1) { savePathResolver.forgetCutOff("/Card B/a.gci") }
+    }
+
+    private fun scansOneGame() {
+        coEvery { gameDao.getDownloadedRommGameIds() } returns listOf(gameId)
+        coEvery { gameDao.getByIds(any()) } coAnswers { listOf(gameDao.getById(gameId)!!) }
+        coEvery { apiClient.resolveEmulatorForGame(any()) } returns emulatorId
+        coEvery { activeSaveRepository.getActiveChannel(gameId) } returns "autosave"
+        val file = java.io.File.createTempFile("scan", ".gci").apply { deleteOnExit() }
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns file.path
+        coEvery { savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any()) } returns SaveLookup.Found(file.path)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns null
+        coEvery { saveCacheDao.getMostRecentInChannel(any(), any(), any()) } returns null
+        coEvery {
+            saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns SaveCacheManager.CacheResult.Created(0L, 61L)
+    }
+
+    @Test
+    fun `neither scan picks up a card that waits for the player`() = runTest {
+        scansOneGame()
+        coEvery { savePathResolver.holdsBackSync(any(), emulatorId) } returns true
+
+        for (secureSaves in listOf(true, false)) assertEquals(0, orchestrator.scanAndQueueLocalChanges(secureSaves))
+        assertEquals(SaveSyncOrchestrator.RefreshOutcome.Unchanged, orchestrator.refreshCacheFromSystem(gameId, emulatorId, "autosave", owner))
+
+        coVerify(exactly = 0) { queueDao.insert(any()) }
+        coVerify(exactly = 0) { saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        coEvery { savePathResolver.holdsBackSync(any(), emulatorId) } returns false
+        for (secureSaves in listOf(true, false)) assertEquals(1, orchestrator.scanAndQueueLocalChanges(secureSaves))
+    }
+
+    private fun queued(id: Long, channel: String?, cacheId: Long?, type: com.nendo.argosy.data.local.entity.SyncType = com.nendo.argosy.data.local.entity.SyncType.SAVE_FILE) =
+        com.nendo.argosy.data.local.entity.PendingSyncQueueEntity(
+            id = id, gameId = gameId, rommId = 100L, syncType = type, priority = 0, ownerUserId = owner, cacheId = cacheId,
+            payloadJson = payloads.encode(com.nendo.argosy.data.sync.SaveFilePayload(emulatorId, channel))
+        )
+
+    @Test
+    fun `the server's save drops the waiting uploads of that slot and keeps their versions`() = runTest {
+        val versions = (61L..63L).map { active.copy(id = it) }
+        versions.forEach { version -> coEvery { saveCacheDao.getById(version.id) } returns version }
+        coEvery { saveCacheManager.isRestorable(versions[2]) } returns false
+        coEvery { saveCacheManager.getCacheFile(versions[2]) } returns java.io.File("/gone")
+        coEvery { queueDao.getByGameIdForOwner(gameId, any()) } returns listOf(
+            queued(1L, "autosave", 61L), queued(2L, "Before boss", 62L), queued(3L, "autosave", 63L), queued(4L, null, null),
+            queued(5L, "autosave", 61L, com.nendo.argosy.data.local.entity.SyncType.SAVE_STATE)
+        )
+
+        orchestrator.dropSupersededUploads(gameId, "autosave")
+
+        coVerify(exactly = 1) { queueDao.deleteById(1L) }
+        coVerify(exactly = 1) { queueDao.deleteById(4L) }
+        coVerify(exactly = 1) { queueDao.deleteById(3L) }
+        coVerify(exactly = 3) { queueDao.deleteById(any()) }
+        coVerify(exactly = 1) { saveCacheDao.setLocked(61L, true) }
+        coVerify(exactly = 1) { saveCacheDao.setLocked(63L, true) }
+        coVerify(exactly = 2) { saveCacheDao.setLocked(any(), any()) }
+    }
+
+    @Test
+    fun `a restored version keeps its own waiting upload, and none reads the disk for another slot`() = runTest {
+        coEvery { queueDao.getByGameIdForOwner(gameId, any()) } returns listOf(
+            queued(1L, "Before boss", 61L), queued(2L, "Before boss", 62L), queued(3L, "autosave", 63L), queued(4L, null, null)
+        )
+
+        orchestrator.dropSupersededUploads(gameId, "Before boss", restoredCacheId = 62L)
+
+        coVerify(exactly = 1) { queueDao.deleteById(1L) }
+        coVerify(exactly = 1) { queueDao.deleteById(4L) }
+        coVerify(exactly = 2) { queueDao.deleteById(any()) }
+        coVerify(exactly = 0) { saveCacheDao.setLocked(62L, any()) }
+    }
+
+    @Test
+    fun `a save on RomM is no newer than the disk only when its version came first`() = runTest {
+        val onRomM = com.nendo.argosy.data.remote.romm.RomMSave(id = 70L, romId = 100L, userId = 1L, fileName = "game.srm", updatedAt = "2026-10-05T00:00:00Z")
+        coEvery { saveCacheDao.getAllByGameAndHash(gameId, any(), "disk") } returns listOf(active.copy(id = 52L))
+        for ((sent, expected) in listOf(51L to true, 52L to true, 53L to false)) {
+            coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 70L) } returns listOf(active.copy(id = sent))
+            assertEquals(expected, orchestrator.isNoNewerThan(onRomM, gameId, emulatorId, savePath))
+        }
+        coEvery { saveCacheDao.getAllByServerSave(gameId, any(), 70L) } returns emptyList()
+        assertEquals(false, orchestrator.isNoNewerThan(onRomM, gameId, emulatorId, savePath))
     }
 }

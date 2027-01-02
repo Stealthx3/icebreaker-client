@@ -101,7 +101,8 @@ class SyncCoordinatorApplyPlanTest {
             saveCacheManager = dagger.Lazy { mockSaveCacheManager },
             payloadCodec = payloadCodec,
             syncPreferencesRepository = syncPrefs,
-            serverSaveGate = noHoldGate()
+            serverSaveGate = noHoldGate(),
+            saveCacheDao = mockk(relaxed = true)
         )
         coordinator = SyncCoordinator(
             pendingSyncQueueDao = pendingSyncQueueDao,
@@ -109,7 +110,7 @@ class SyncCoordinatorApplyPlanTest {
             saveSyncDao = saveSyncDao,
             emulatorSaveConfigDao = mockk(relaxed = true),
             gameDao = gameDao,
-            activeSaveRepository = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>(relaxed = true),
+            activeSaveRepository = slotInPlay(),
             romMRepository = dagger.Lazy { romM },
             saveSyncRepository = dagger.Lazy { mockSaveSyncRepository },
             saveCacheManager = dagger.Lazy { mockk<SaveCacheManager>(relaxed = true) },

@@ -57,6 +57,7 @@ import com.nendo.argosy.data.remote.romm.RomMResult
 import com.nendo.argosy.data.model.FilePickerRow
 import com.nendo.argosy.data.update.ApkInstallManager
 import com.nendo.argosy.domain.usecase.download.DownloadResult
+import com.nendo.argosy.ui.common.showDeleted
 import com.nendo.argosy.ui.common.toNotificationText
 import com.nendo.argosy.ui.input.SoundFeedbackManager
 import com.nendo.argosy.core.input.SoundType
@@ -424,10 +425,8 @@ class DownloadDelegate @Inject constructor(
 
     fun deleteLocalFile(scope: CoroutineScope, gameId: Long, withSoundtrack: Boolean, onGameDeleted: () -> Unit) {
         scope.launch {
-            gameActions.deleteLocalFile(gameId, withSoundtrack)
-            notificationManager.showSuccess(
-                NotificationText.Res(R.string.gamedetail_notice_download_deleted)
-            )
+            val kept = gameActions.deleteLocalFile(gameId, withSoundtrack)
+            notificationManager.showDeleted(NotificationText.Res(R.string.gamedetail_notice_download_deleted), kept)
             onGameDeleted()
         }
     }

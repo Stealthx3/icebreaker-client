@@ -1186,6 +1186,7 @@
     <string name="settings_storage_platform_games_last_played">Dernière partie : %1$s</string>
     <string name="settings_storage_platform_games_never_played">Jamais joué</string>
     <string name="settings_storage_platform_games_play_time">%1$s de jeu</string>
+    <string name="settings_storage_notice_download_deleted">Téléchargement supprimé</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d sauvegarde non synchronisée</item>
         <item quantity="many">%d sauvegardes non synchronisées</item>
@@ -2567,6 +2568,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">Un téléchargement d\'émulateur est encore en cours. Laissez-le se terminer ou annulez-le.</string>
     <string name="settings_accounts_delegate_blocker_media_download">Un film ou un épisode est encore en cours de téléchargement. Laissez-le se terminer ou annulez-le.</string>
     <string name="settings_accounts_delegate_blocker_library_sync">Une synchro de bibliothèque est en cours. Laissez-la se terminer, puis réessayez.</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">Une sauvegarde est encore en cours de transfert. Laissez-la se terminer, puis réessayez.</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">Une session netplay est ouverte. Quittez-la, puis réessayez.</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">Confirmez que tout jeu lancé en dehors d\'Argosy est bien fermé.</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">Ce compte n\'est plus sur cet appareil.</string>

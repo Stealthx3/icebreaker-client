@@ -119,6 +119,20 @@ class SyncSaveOnSessionEndUseCaseTest {
     }
 
     @Test
+    fun `the save of a session that ends while an earlier one is still on its way waits behind it`() = runTest {
+        coEvery {
+            saveSyncRepository.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns "/saves/ape.srm"
+        every { fileAccessLayer.exists("/saves/ape.srm") } returns true
+
+        val result = useCase(GAME_ID, retroarch.packageName, channelName = "autosave", sendsNow = false)
+
+        assertEquals(SyncSaveOnSessionEndUseCase.Result.Queued, result)
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { saveSyncRepository.queueUpload(GAME_ID, "retroarch", "/saves/ape.srm", "autosave") }
+    }
+
+    @Test
     fun `session end falls back to the launch resolver when the session recorded no package`() = runTest {
         useCase(GAME_ID, "")
 

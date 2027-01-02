@@ -304,6 +304,11 @@ class AccountsSettingsDelegate @Inject constructor(
                     switchProgressLabel = null,
                     switchBlocker = blockerMessage(progress.blocker)
                 )
+                AccountSwitchProgress.ResumeHeldByTransfer -> current.copy(
+                    switchInProgress = false,
+                    switchProgressLabel = null,
+                    switchFailure = blockerMessage(AccountSwitchBlocker.SaveTransferRunning)
+                )
                 is AccountSwitchProgress.Failed -> current.copy(
                     switchInProgress = false,
                     switchProgressLabel = null,
@@ -555,6 +560,8 @@ class AccountsSettingsDelegate @Inject constructor(
             context.getString(R.string.settings_accounts_delegate_blocker_media_download)
         AccountSwitchBlocker.LibrarySyncRunning ->
             context.getString(R.string.settings_accounts_delegate_blocker_library_sync)
+        AccountSwitchBlocker.SaveTransferRunning ->
+            context.getString(R.string.settings_accounts_delegate_blocker_save_transfer)
         AccountSwitchBlocker.NetplaySession ->
             context.getString(R.string.settings_accounts_delegate_blocker_netplay_session)
         AccountSwitchBlocker.ExitConfirmationRequired ->

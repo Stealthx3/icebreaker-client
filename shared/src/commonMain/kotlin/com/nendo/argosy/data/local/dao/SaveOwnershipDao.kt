@@ -18,6 +18,9 @@ interface SaveOwnershipDao {
     @Query("SELECT * FROM save_ownership WHERE id = :id")
     suspend fun getById(id: Long): SaveOwnershipEntity?
 
+    @Query("SELECT * FROM save_ownership WHERE gameId = :gameId")
+    suspend fun getByGame(gameId: Long): List<SaveOwnershipEntity>
+
     @Query("SELECT * FROM save_ownership WHERE ownerUserId = :ownerUserId")
     suspend fun getByOwner(ownerUserId: Long): List<SaveOwnershipEntity>
 

@@ -7,12 +7,14 @@ import com.nendo.argosy.data.remote.playstore.PlayStoreService
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.remote.romm.RomMResult
+import com.nendo.argosy.data.repository.KeptVersions
 import com.nendo.argosy.domain.usecase.download.DownloadGameUseCase
 import com.nendo.argosy.domain.usecase.download.DownloadResult
 import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBreakdownUseCase
 import com.nendo.argosy.ui.common.GameConfirm
 import com.nendo.argosy.domain.usecase.game.DeleteGameUseCase
+import com.nendo.argosy.domain.usecase.game.RemovedFiles
 import com.nendo.argosy.domain.usecase.game.RemoveServerRemovedGameUseCase
 import com.nendo.argosy.ui.input.SoundFeedbackManager
 import com.nendo.argosy.core.input.SoundType
@@ -61,14 +63,17 @@ class GameActionsDelegate @Inject constructor(
         gameRepository.updateHidden(gameId, false)
     }
 
-    suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean) {
-        deleteGameUseCase(gameId)
-        if (withSoundtrack) filePickerFlowUseCase.purgeSoundtrack(gameId)
+    suspend fun removeLocalFiles(platformId: Long): RemovedFiles = deleteGameUseCase.removeLocalFiles(platformId)
+
+    suspend fun deleteLocalFile(gameId: Long, withSoundtrack: Boolean): KeptVersions {
+        val kept = deleteGameUseCase(gameId) ?: KeptVersions()
+        if (withSoundtrack && kept.refusal == null) filePickerFlowUseCase.purgeSoundtrack(gameId)
+        return kept
     }
 
     suspend fun deleteDownloadConfirm(gameId: Long): GameConfirm.DeleteDownload? =
         storageBreakdown.deleteSummary(gameId)?.let {
-            GameConfirm.DeleteDownload(gameId, it.title, it.hasSoundtrack, it.unsyncedSaves)
+            GameConfirm.DeleteDownload(gameId, it.title, it.hasSoundtrack, it.unsyncedSaves, it.platformSlug)
         }
 
     suspend fun hideConfirm(gameId: Long): GameConfirm.Hide? =

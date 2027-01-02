@@ -36,6 +36,8 @@ import com.nendo.argosy.data.repository.HardcoreResolutionChoice
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.repository.SaveSyncResult
+import com.nendo.argosy.data.sync.Gated
+import com.nendo.argosy.data.sync.SaveSendGate
 import com.nendo.argosy.domain.model.LaunchPromptOption
 import com.nendo.argosy.domain.model.LaunchStep
 import com.nendo.argosy.domain.model.SnapshotConflictChoice
@@ -94,6 +96,7 @@ class GameLaunchDelegate @Inject constructor(
 ) {
     companion object {
         private const val EMULATOR_KILL_DELAY_MS = 500L
+        private const val SESSION_END_WAIT_MS = 30_000L
         private val HARDCORE_CONFLICT_OPTIONS = listOf(
             LaunchPromptOption.KEEP_HARDCORE,
             LaunchPromptOption.DOWNGRADE_TO_CASUAL,
@@ -105,6 +108,10 @@ class GameLaunchDelegate @Inject constructor(
         )
         private val RESTORE_FAILED_OPTIONS = listOf(
             LaunchPromptOption.RESTORE_SERVER,
+            LaunchPromptOption.LAUNCH_WITHOUT_SYNC
+        )
+        private val STILL_SENDING_OPTIONS = listOf(
+            LaunchPromptOption.TRY_AGAIN,
             LaunchPromptOption.LAUNCH_WITHOUT_SYNC
         )
         private val SNAPSHOT_CONFLICT_OPTIONS = listOf(
@@ -223,6 +230,37 @@ class GameLaunchDelegate @Inject constructor(
         return session.emulatorPackage
     }
 
+    private suspend fun tellAboutTwinnedCard(gameId: Long) {
+        if (!saveSyncRepository.holdsTwinnedCard(gameId)) return
+        com.nendo.argosy.ui.components.TwinnedCardNotice.tellOnce(gameId) { saveSyncRepository.twinnedCard(gameId) }
+    }
+
+    private suspend fun awaitSessionEndSettled(ticket: LaunchProgressTracker.Ticket, channelName: String?): Boolean {
+        ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.CheckingSave(channelName)))
+        combine(
+            sessionEndRunning,
+            playSessionTracker.pendingSessionConflict,
+            launchProgressTracker.progress
+        ) { running, conflict, shown ->
+            (!running && conflict == null) || shown == null
+        }.first { it }
+        return !ticket.isCancelled
+    }
+
+    private suspend fun closeRunningGameFirst(ticket: LaunchProgressTracker.Ticket, channelName: String?): Boolean =
+        when (gameLauncher.closeRunningGame()) {
+            com.nendo.argosy.data.emulator.RunningGameClose.NOTHING_RUNNING -> true
+            com.nendo.argosy.data.emulator.RunningGameClose.CLOSED -> {
+                kotlinx.coroutines.withTimeoutOrNull(SESSION_END_WAIT_MS) { playSessionTracker.activeSession.first { it == null } }
+                awaitSessionEndSettled(ticket, channelName)
+            }
+            com.nendo.argosy.data.emulator.RunningGameClose.STILL_RUNNING -> {
+                com.nendo.argosy.util.PlatformLog.w("GameLaunchDelegate", "The running game did not close; the new launch is cancelled")
+                notificationManager.showError(NotificationText.Res(R.string.notif_gamelaunch_close_running_game))
+                false
+            }
+        }
+
     private suspend fun endSessionAndAwaitConflictAnswer(): SessionEndResult {
         val result = playSessionTracker.endSession()
         playSessionTracker.pendingSessionConflict.first { it == null }
@@ -261,15 +299,7 @@ class GameLaunchDelegate @Inject constructor(
             }
             try {
                 if (isSessionEnding || playSessionTracker.pendingSessionConflict.value != null) {
-                    ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.CheckingSave(channelName)))
-                    combine(
-                        sessionEndRunning,
-                        playSessionTracker.pendingSessionConflict,
-                        launchProgressTracker.progress
-                    ) { running, conflict, shown ->
-                        (!running && conflict == null) || shown == null
-                    }.first { it }
-                    if (ticket.isCancelled || isSyncing) {
+                    if (!awaitSessionEndSettled(ticket, channelName) || isSyncing) {
                         onLaunchFailed()
                         return@launch
                     }
@@ -294,6 +324,11 @@ class GameLaunchDelegate @Inject constructor(
                 if (!canResume && !evictsOwnSessionAlive && liveInBackground == null &&
                     !preLaunchRecapStep.run(ticket, gameId, game.title)
                 ) {
+                    onLaunchFailed()
+                    return@launch
+                }
+
+                if ((sessionRequiresKill || (!canResume && activeSession != null)) && !closeRunningGameFirst(ticket, channelName)) {
                     onLaunchFailed()
                     return@launch
                 }
@@ -335,6 +370,7 @@ class GameLaunchDelegate @Inject constructor(
                     onLaunchFailed()
                     return@launch
                 }
+                tellAboutTwinnedCard(gameId)
                 val prefs = preferencesRepository.preferences.first()
                 val canSync = resolvedVariantId == null && emulatorId != null && SavePathRegistry.canSyncWithSettings(
                     emulatorId,
@@ -410,15 +446,22 @@ class GameLaunchDelegate @Inject constructor(
                         emulatorId = hardcoreConflictInfo!!.emulatorId,
                         targetPath = hardcoreConflictInfo!!.targetPath,
                         isFolderBased = hardcoreConflictInfo!!.isFolderBased,
-                        channelName = hardcoreConflictInfo!!.channelName
+                        channelName = hardcoreConflictInfo!!.channelName,
+                        serverSaveId = hardcoreConflictInfo!!.serverSaveId
                     )
                     val repoChoice = when (hardcoreConflictChoice!!) {
                         HardcoreConflictChoice.KEEP_HARDCORE -> HardcoreResolutionChoice.KEEP_HARDCORE
                         HardcoreConflictChoice.DOWNGRADE_TO_CASUAL -> HardcoreResolutionChoice.DOWNGRADE_TO_CASUAL
                         HardcoreConflictChoice.KEEP_LOCAL -> HardcoreResolutionChoice.KEEP_LOCAL
                     }
-                    val resolveResult = saveSyncRepository.resolveHardcoreConflict(resolution, repoChoice)
-                    com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Resolution result: $resolveResult")
+                    when (carryOutHardcoreAnswer(ticket, resolution, repoChoice)) {
+                        HardcoreAnswer.CARRIED_OUT -> Unit
+                        HardcoreAnswer.PLAY_NOW -> hardcoreConflictChoice = HardcoreConflictChoice.KEEP_LOCAL
+                        HardcoreAnswer.CANCELLED -> {
+                            onLaunchFailed()
+                            return@launch
+                        }
+                    }
                 }
 
                 val snapshotChoice = snapshotConflictChoice
@@ -426,102 +469,13 @@ class GameLaunchDelegate @Inject constructor(
                     resolveSnapshotConflict(gameId, emulatorId, localModifiedInfo!!.channelName, snapshotChoice)
                 }
 
-                if (localModifiedInfo != null && localModifiedChoice != null) {
-                    val info = localModifiedInfo!!
-                    val chosenPath = info.localSavePath.takeIf {
-                        com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves && it.isNotEmpty()
-                    }
-                    when (localModifiedChoice!!) {
-                        LocalModifiedChoice.KEEP_LOCAL -> {
-                            com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to keep local save - caching and uploading as new authoritative version")
-                            if (emulatorId != null) {
-                                val cacheResult = saveCacheManager.cacheCurrentSave(
-                                    gameId = gameId,
-                                    emulatorId = emulatorId,
-                                    savePath = info.localSavePath,
-                                    channelName = info.channelName
-                                )
-                                com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Cache result after LocalModified keep: $cacheResult")
-                                when (cacheResult) {
-                                    is SaveCacheManager.CacheResult.Created -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
-                                    is SaveCacheManager.CacheResult.Duplicate -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
-                                    else -> Unit
-                                }
-                                activeSaveRepository.setActiveSaveApplied(gameId, true)
-                                val rommId = game.rommId
-                                val uploadResult = if (rommId != null) {
-                                    saveSyncRepository.uploadKeptLocal(
-                                        gameId, rommId, emulatorId, info.channelName, info.localSavePath, chosenPath, info.serverSaveId
-                                    )
-                                } else {
-                                    saveSyncRepository.uploadSave(
-                                        gameId = gameId,
-                                        emulatorId = emulatorId,
-                                        channelName = info.channelName,
-                                        forceOverwrite = true,
-                                        savePath = chosenPath
-                                    ).also { saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId) }
-                                }
-                                com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Upload after LocalModified keep: $uploadResult")
-                                if (uploadResult is SaveSyncRepository.KeptLocalUpload.NewerOnServer && rommId != null) {
-                                    saveSyncRepository.keepChoiceOpen(
-                                        gameId, rommId, emulatorId, info.channelName, info.localSavePath, uploadResult.save.id
-                                    )
-                                    onLaunchFailed()
-                                    return@launch
-                                }
-                                chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
-                            }
-                        }
-                        LocalModifiedChoice.RESTORE_SELECTED -> {
-                            com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to restore selected save - backing up local first")
-                            if (emulatorId != null) {
-                                val offeredId = info.serverSaveId
-                                val usedKeptCopy = offeredId != null &&
-                                    saveSyncRepository.useKeptCopy(game, emulatorId, info.channelName, info.localSavePath, offeredId)
-                                val backedUp = usedKeptCopy || saveCacheManager.cacheAsRollback(gameId, emulatorId, info.localSavePath).success ||
-                                    !java.io.File(info.localSavePath).exists()
-                                val unsentActive = activeSaveRepository.getActiveRow(gameId)?.takeIf { info.serverSaveId == null && it.rommSaveId == null }
-                                val downloadResult = if (usedKeptCopy) {
-                                    SaveSyncResult.Success()
-                                } else if (!backedUp) {
-                                    SaveSyncResult.Error("The save on this computer could not be backed up")
-                                } else if (unsentActive != null) {
-                                    if (saveSyncRepository.placeVersion(game, emulatorId, unsentActive, info.localSavePath)) SaveSyncResult.Success()
-                                    else SaveSyncResult.Error("The kept save could not be put in place")
-                                } else {
-                                    saveSyncRepository.downloadSave(
-                                        gameId, emulatorId, info.channelName,
-                                        knownServerSaveId = info.serverSaveId,
-                                        targetPath = chosenPath
-                                    )
-                                }
-                                com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Download result after LocalModified restore: $downloadResult")
-                                if (downloadResult !is SaveSyncResult.Success) {
-                                    game.rommId?.let { rommId ->
-                                        saveSyncRepository.keepChoiceOpen(
-                                            gameId, rommId, emulatorId, info.channelName, info.localSavePath, info.serverSaveId
-                                        )
-                                    }
-                                    com.nendo.argosy.data.sync.SaveFolderEvents.report(
-                                        com.nendo.argosy.data.sync.SaveFolderEvent.NotFetched(game.title)
-                                    )
-                                    onLaunchFailed()
-                                    return@launch
-                                }
-                                val rommId = game.rommId
-                                if (offeredId != null && rommId != null) {
-                                    saveSyncRepository.makeChosenNewest(
-                                        gameId, rommId, emulatorId, info.channelName, info.localSavePath, offeredId
-                                    )
-                                }
-                                chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
-                                activeSaveRepository.setActiveSaveApplied(gameId, true)
-                            }
-                        }
-                        LocalModifiedChoice.LAUNCH_WITHOUT_SYNC ->
-                            com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to launch with the save on disk; nothing uploaded")
-                    }
+                val answeredInfo = localModifiedInfo
+                val answer = localModifiedChoice
+                if (answeredInfo != null && answer != null && emulatorId != null &&
+                    !carryOutAnswer(ticket, game, emulatorId, answeredInfo, answer)
+                ) {
+                    onLaunchFailed()
+                    return@launch
                 }
 
                 if (ticket.isCancelled) {
@@ -544,6 +498,226 @@ class GameLaunchDelegate @Inject constructor(
                 if (!ticket.isFinished) launchProgressTracker.finish(ticket, launched = false)
             }
         }
+    }
+
+    private enum class HardcoreAnswer { CARRIED_OUT, PLAY_NOW, CANCELLED }
+
+    private suspend fun carryOutHardcoreAnswer(
+        ticket: LaunchProgressTracker.Ticket,
+        resolution: SaveSyncResult.NeedsHardcoreResolution,
+        choice: HardcoreResolutionChoice
+    ): HardcoreAnswer {
+        while (true) {
+            val outcome = SaveSendGate.answer(
+                resolution.gameId,
+                onWait = { ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.WaitingForUpload(resolution.channelName))) }
+            ) {
+                val result = saveSyncRepository.resolveHardcoreConflict(resolution, choice)
+                com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Resolution result: $result")
+                if (result is SaveSyncResult.Success) settleHardcoreAnswer(resolution, choice)
+            }
+            if (outcome is Gated.Done) return HardcoreAnswer.CARRIED_OUT
+            val busy = SyncProgress.LocalModified(
+                gameId = resolution.gameId,
+                localSavePath = resolution.targetPath,
+                channelName = resolution.channelName,
+                serverSaveId = resolution.serverSaveId,
+                stillSending = true
+            )
+            when (ticket.ask(busy, STILL_SENDING_OPTIONS)) {
+                LaunchPromptOption.TRY_AGAIN -> Unit
+                LaunchPromptOption.LAUNCH_WITHOUT_SYNC -> {
+                    java.io.File(resolution.tempFilePath).delete()
+                    return HardcoreAnswer.PLAY_NOW
+                }
+                else -> {
+                    java.io.File(resolution.tempFilePath).delete()
+                    return HardcoreAnswer.CANCELLED
+                }
+            }
+        }
+    }
+
+    private suspend fun settleHardcoreAnswer(resolution: SaveSyncResult.NeedsHardcoreResolution, choice: HardcoreResolutionChoice) =
+        when (choice) {
+            HardcoreResolutionChoice.DOWNGRADE_TO_CASUAL -> saveSyncRepository.settleChosenServer(
+                resolution.gameId, resolution.channelName, resolution.emulatorId, resolution.serverSaveId
+            )
+            HardcoreResolutionChoice.KEEP_HARDCORE -> saveSyncRepository.takeBackWaiting(resolution.gameId, resolution.channelName)
+            HardcoreResolutionChoice.KEEP_LOCAL -> Unit
+        }
+
+    private sealed interface LaunchAnswer {
+        data class Settled(val launches: Boolean) : LaunchAnswer
+        data class AskAgain(val info: SyncProgress.LocalModified) : LaunchAnswer
+    }
+
+    private suspend fun useServerUnlessNewer(
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        info: SyncProgress.LocalModified
+    ): LaunchAnswer {
+        val rommId = game.rommId
+        val own = if (rommId == null || info.serverSaveId == null) null else saveSyncRepository.ownUploadUnshown(
+            info.gameId, rommId, emulatorId, info.channelName, info.serverSaveId,
+            shownAt = info.ownUploadShownAt ?: info.localSave?.savedAt,
+            shownPath = info.localSavePath
+        )
+        if (own == null) return LaunchAnswer.Settled(useOfferedSave(game, emulatorId, info))
+        val uploadedAt = com.nendo.argosy.data.repository.SaveSyncApiClient.parseTimestamp(own.updatedAt)
+        return LaunchAnswer.AskAgain(
+            info.copy(ownUploadShownAt = uploadedAt, localSave = info.localSave?.copy(savedAt = uploadedAt))
+        )
+    }
+
+    private suspend fun carryOutAnswer(
+        ticket: LaunchProgressTracker.Ticket,
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        asked: SyncProgress.LocalModified,
+        chosen: LocalModifiedChoice
+    ): Boolean {
+        var info = asked
+        var choice = chosen
+        while (true) {
+            if (choice == LocalModifiedChoice.LAUNCH_WITHOUT_SYNC) {
+                com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to launch with the save on disk; nothing uploaded")
+                return true
+            }
+            val outcome = SaveSendGate.answer(
+                info.gameId,
+                onWait = { ticket.step(LaunchStep.Save(SyncProgress.PreLaunch.WaitingForUpload(info.channelName))) }
+            ) {
+                if (choice == LocalModifiedChoice.KEEP_LOCAL) LaunchAnswer.Settled(keepThisSave(game, emulatorId, info))
+                else useServerUnlessNewer(game, emulatorId, info)
+            }
+            when (val answer = (outcome as? Gated.Done)?.value) {
+                is LaunchAnswer.Settled -> return answer.launches
+                is LaunchAnswer.AskAgain -> {
+                    com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "This device uploaded a newer save of game ${info.gameId} than the question showed; asking again")
+                    info = answer.info
+                    choice = when (ticket.ask(info, LOCAL_MODIFIED_OPTIONS)) {
+                        LaunchPromptOption.APPLY_LOCAL -> LocalModifiedChoice.KEEP_LOCAL
+                        LaunchPromptOption.RESTORE_SERVER -> LocalModifiedChoice.RESTORE_SELECTED
+                        LaunchPromptOption.LAUNCH_WITHOUT_SYNC -> LocalModifiedChoice.LAUNCH_WITHOUT_SYNC
+                        else -> return false
+                    }
+                    continue
+                }
+                null -> Unit
+            }
+            com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "An earlier save of game ${info.gameId} is still being sent; $choice changed nothing")
+            game.rommId?.let { rommId ->
+                saveSyncRepository.keepChoiceOpen(info.gameId, rommId, emulatorId, info.channelName, info.localSavePath, info.serverSaveId)
+            }
+            when (ticket.ask(info.copy(stillSending = true), STILL_SENDING_OPTIONS)) {
+                LaunchPromptOption.TRY_AGAIN -> Unit
+                LaunchPromptOption.LAUNCH_WITHOUT_SYNC -> return true
+                else -> return false
+            }
+        }
+    }
+
+    private fun chosenPath(info: SyncProgress.LocalModified): String? = info.localSavePath.takeIf {
+        com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves && it.isNotEmpty()
+    }
+
+    private suspend fun keepThisSave(
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        info: SyncProgress.LocalModified
+    ): Boolean {
+        val gameId = info.gameId
+        val chosenPath = chosenPath(info)
+        com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to keep local save - caching and uploading as new authoritative version")
+        val cacheResult = saveCacheManager.cacheCurrentSave(
+            gameId = gameId,
+            emulatorId = emulatorId,
+            savePath = info.localSavePath,
+            channelName = info.channelName
+        )
+        com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Cache result after LocalModified keep: $cacheResult")
+        when (cacheResult) {
+            is SaveCacheManager.CacheResult.Created -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
+            is SaveCacheManager.CacheResult.Duplicate -> activeSaveRepository.activateCache(gameId, cacheResult.cacheId)
+            else -> Unit
+        }
+        activeSaveRepository.setActiveSaveApplied(gameId, true)
+        val rommId = game.rommId
+        val uploadResult = if (rommId != null) {
+            saveSyncRepository.uploadKeptLocal(
+                gameId, rommId, emulatorId, info.channelName, info.localSavePath, chosenPath, info.serverSaveId
+            )
+        } else {
+            saveSyncRepository.uploadSave(
+                gameId = gameId,
+                emulatorId = emulatorId,
+                channelName = info.channelName,
+                forceOverwrite = true,
+                savePath = chosenPath
+            ).also { saveSyncRepository.settleKeptLocal(gameId, emulatorId, info.channelName, info.serverSaveId) }
+        }
+        com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Upload after LocalModified keep: $uploadResult")
+        if (uploadResult is SaveSyncRepository.KeptLocalUpload.NewerOnServer && rommId != null) {
+            saveSyncRepository.keepChoiceOpen(
+                gameId, rommId, emulatorId, info.channelName, info.localSavePath, uploadResult.save.id
+            )
+            return false
+        }
+        chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
+        return true
+    }
+
+    private suspend fun useOfferedSave(
+        game: com.nendo.argosy.data.local.entity.GameEntity,
+        emulatorId: String,
+        info: SyncProgress.LocalModified
+    ): Boolean {
+        val gameId = info.gameId
+        val chosenPath = chosenPath(info)
+        com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "User chose to restore selected save - backing up local first")
+        val offeredId = info.serverSaveId
+        val usedKeptCopy = offeredId != null &&
+            saveSyncRepository.useKeptCopy(game, emulatorId, info.channelName, info.localSavePath, offeredId)
+        val backedUp = usedKeptCopy || saveCacheManager.cacheAsRollback(gameId, emulatorId, info.localSavePath).success ||
+            !java.io.File(info.localSavePath).exists()
+        val unsentActive = activeSaveRepository.getActiveRow(gameId)?.takeIf { info.serverSaveId == null && it.rommSaveId == null }
+        val downloadResult = if (usedKeptCopy) {
+            SaveSyncResult.Success()
+        } else if (!backedUp) {
+            SaveSyncResult.Error("The save on this computer could not be backed up")
+        } else if (unsentActive != null) {
+            if (saveSyncRepository.placeVersion(game, emulatorId, unsentActive, info.localSavePath)) SaveSyncResult.Success()
+            else SaveSyncResult.Error("The kept save could not be put in place")
+        } else {
+            saveSyncRepository.downloadSave(
+                gameId, emulatorId, info.channelName,
+                knownServerSaveId = info.serverSaveId,
+                targetPath = chosenPath
+            )
+        }
+        com.nendo.argosy.util.PlatformLog.d("GameLaunchDelegate", "Download result after LocalModified restore: $downloadResult")
+        if (downloadResult !is SaveSyncResult.Success) {
+            game.rommId?.let { rommId ->
+                saveSyncRepository.keepChoiceOpen(
+                    gameId, rommId, emulatorId, info.channelName, info.localSavePath, info.serverSaveId
+                )
+            }
+            com.nendo.argosy.data.sync.SaveFolderEvents.report(
+                com.nendo.argosy.data.sync.SaveFolderEvent.NotFetched(game.title)
+            )
+            return false
+        }
+        if (unsentActive == null) saveSyncRepository.settleChosenServer(gameId, info.channelName)
+        val rommId = game.rommId
+        if (offeredId != null && rommId != null) {
+            saveSyncRepository.makeChosenNewest(
+                gameId, rommId, emulatorId, info.channelName, info.localSavePath, offeredId
+            )
+        }
+        chosenPath?.let { saveSyncRepository.alignCoreFolder(game, emulatorId, it) }
+        activeSaveRepository.setActiveSaveApplied(gameId, true)
+        return true
     }
 
     private suspend fun dispatchPrimaryLaunchResult(
@@ -815,6 +989,10 @@ class GameLaunchDelegate @Inject constructor(
             try {
                 val continuesPickedLaunch = selectedDiscPath != null || variantFileId != null || skipVariantPrompt
                 if (game != null && !continuesPickedLaunch && !preLaunchRecapStep.run(ticket, gameId, game.title)) {
+                    callbacks.onLaunchFailed()
+                    return@launch
+                }
+                if (playSessionTracker.activeSession.value != null && !closeRunningGameFirst(ticket, null)) {
                     callbacks.onLaunchFailed()
                     return@launch
                 }

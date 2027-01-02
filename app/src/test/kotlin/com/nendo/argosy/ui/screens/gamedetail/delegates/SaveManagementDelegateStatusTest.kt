@@ -46,4 +46,33 @@ class SaveManagementDelegateStatusTest {
 
         coVerify { activeSaveRepository.activateCache(3, 41) }
     }
+
+    private fun version(id: Long, channel: String?, minute: Int, rollback: Boolean = false) = SaveCacheEntity(
+        id = id, gameId = 3, emulatorId = "argosy", cachedAt = Instant.parse("2026-10-05T20:%02d:00Z".format(minute)),
+        saveSize = 1, cachePath = "x", channelName = channel, isRollback = rollback
+    )
+
+    private fun openDefaultSlotWith(vararg versions: SaveCacheEntity) = runBlocking {
+        coEvery { saveCacheManager.getCachesForGameOnce(3) } returns versions.toList()
+        coEvery { saveCacheManager.getMostRecentSave(3) } returns versions.maxByOrNull { it.cachedAt }
+        delegate.loadSaveStatusInfo(3, "argosy", activeChannel = null, activeSaveTimestamp = null, includeServer = false)
+    }
+
+    @Test
+    fun `opening the page on an empty default slot does not move the game to another slot`() {
+        openDefaultSlotWith(version(41, "Second", minute = 10))
+
+        coVerify(exactly = 0) { activeSaveRepository.activateCache(any(), any()) }
+    }
+
+    @Test
+    fun `the default slot takes its own newest version and never a Rollback`() {
+        openDefaultSlotWith(
+            version(41, "autosave", minute = 10),
+            version(42, "autosave", minute = 20, rollback = true),
+            version(43, "Second", minute = 30)
+        )
+
+        coVerify(exactly = 1) { activeSaveRepository.activateCache(3, 41) }
+    }
 }

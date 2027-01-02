@@ -8,6 +8,7 @@ import com.nendo.argosy.data.preferences.UserPreferences
 import com.nendo.argosy.data.preferences.UserPreferencesRepository
 import com.nendo.argosy.data.storage.AndroidDataAccessor
 import com.nendo.argosy.data.sync.SaveArchiver
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.data.sync.fixtures.realFsFal
 import com.nendo.argosy.data.sync.platform.GciSaveHandler
 import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
@@ -60,6 +61,7 @@ class SaveCacheManagerCachingTest {
         manager = SaveCacheManager(
             context = context,
             saveCacheDao = saveCacheDao,
+            saveChannelDao = mockk(relaxed = true),
             saveSyncDao = saveSyncDao,
             pendingSyncQueueDao = mockk(relaxed = true),
             gameDao = gameDao,
@@ -168,7 +170,7 @@ class SaveCacheManagerCachingTest {
     fun `deleting a download keeps versions the server does not hold and removes the rest`() = runTest {
         fun row(id: Long, rommSaveId: Long?, dirty: Boolean) = SaveCacheEntity(
             id = id, gameId = 7L, emulatorId = "retroarch", cachedAt = Instant.parse("2026-10-01T00:00:00Z"),
-            saveSize = 3, cachePath = "7/v$id/save.srm", rommSaveId = rommSaveId, needsRemoteSync = dirty
+            saveSize = 3, cachePath = "7/v$id/save.srm", rommSaveId = rommSaveId, needsRemoteSync = dirty, channelName = "autosave"
         )
         val held = row(1L, rommSaveId = 40L, dirty = false)
         val localOnly = row(2L, rommSaveId = null, dirty = false)
@@ -177,7 +179,7 @@ class SaveCacheManagerCachingTest {
         listOf(held, localOnly, unsent).forEach { File(cacheRoot, it.cachePath).apply { parentFile?.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) } }
         coEvery { saveCacheDao.getByGame(7L) } returns listOf(held, localOnly, unsent)
 
-        assertEquals(2, manager.deleteServerHeldCachesForGame(7L))
+        assertEquals(2, manager.deleteVersionsOnServer(7L, mapOf(40L to md5(byteArrayOf(1, 2, 3)), 41L to md5(byteArrayOf(1, 2, 3)))))
         coVerify { saveCacheDao.deleteByIds(listOf(1L)) }
         assertFalse(File(cacheRoot, held.cachePath).exists())
         assertTrue(File(cacheRoot, localOnly.cachePath).exists())
@@ -706,8 +708,11 @@ class SaveCacheManagerCachingTest {
 
     private fun version(id: Long, path: String, text: String) = SaveCacheEntity(
         id = id, gameId = 1L, emulatorId = "retroarch", cachedAt = Instant.ofEpochSecond(id), saveSize = 4L, cachePath = path,
-        contentHash = java.security.MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        contentHash = md5(text.toByteArray())
     )
+
+    private fun md5(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun keepsRows(vararg rows: SaveCacheEntity): MutableList<SaveCacheEntity> {
         val held = rows.toMutableList()
@@ -743,7 +748,7 @@ class SaveCacheManagerCachingTest {
     fun `deleting, merging or uninstalling keeps a file another version still uses`() = runTest {
         val path = "1/shared/game.srm"
         val file = keptFile(path, "server")
-        val server = version(2L, path, "server").copy(rommSaveId = 9L)
+        val server = version(2L, path, "server").copy(rommSaveId = 9L, channelName = "autosave")
 
         keepsRows(version(1L, path, "mine"), server)
         manager.deleteCachedSave(1L)
@@ -754,7 +759,7 @@ class SaveCacheManagerCachingTest {
         assertTrue(file.exists())
 
         keepsRows(version(1L, path, "mine"), server)
-        manager.deleteServerHeldCachesForGame(1L)
+        manager.deleteVersionsOnServer(1L, mapOf(9L to md5("server".toByteArray())))
         assertTrue(file.exists())
 
         keepsRows(server)
@@ -765,11 +770,11 @@ class SaveCacheManagerCachingTest {
     @Test
     fun `uninstalling a game leaves the folder while another game's version is in it`() = runTest {
         val moved = keptFile("1/moved/game.srm", "moved")
-        val held = keepsRows(version(1L, "1/own/game.srm", "own").copy(rommSaveId = 9L))
+        val held = keepsRows(version(1L, "1/own/game.srm", "own").copy(rommSaveId = 9L, channelName = "autosave"))
         keptFile("1/own/game.srm", "own")
         coEvery { saveCacheDao.countInCacheFolder("1/") } returns 1
 
-        manager.deleteServerHeldCachesForGame(1L)
+        manager.deleteVersionsOnServer(1L, mapOf(9L to md5("own".toByteArray())))
 
         assertTrue(held.isEmpty())
         assertTrue(moved.exists())
@@ -819,7 +824,7 @@ class SaveCacheManagerCachingTest {
             manager.putBack(client, firstArg(), secondArg(), thirdArg(), arg(3))
         }
         return com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase(
-            manager, repository, gameDao, mockk(relaxed = true), mockk(relaxed = true)
+            manager, repository, gameDao, mockk(relaxed = true), mockk(relaxed = true), noOpenSession()
         )
     }
 
@@ -896,5 +901,85 @@ class SaveCacheManagerCachingTest {
 
         assertFalse(manager.restoreSave(1L, target.path, "retroarch"))
         assertEquals("before", target.readText())
+    }
+
+    @Test
+    fun `opening the saves list never drops a locked copy whose content differs`() = runTest {
+        fun kept(id: Long, twin: String): SaveCacheEntity {
+            val path = "1/$id/save.zip"
+            val file = keptFile(path, "")
+            java.util.zip.ZipOutputStream(file.outputStream()).use { out ->
+                listOf("a.gci" to "first", "b.gci" to twin).forEach { (name, text) ->
+                    out.putNextEntry(java.util.zip.ZipEntry(name)); out.write(text.toByteArray()); out.closeEntry()
+                }
+            }
+            return version(id, path, "unit-hash").copy(isLocked = true, isRollback = true)
+        }
+        val held = keepsRows(kept(1L, "twin before").copy(isActive = true), kept(2L, "twin after playing"))
+
+        manager.dedupeIdenticalCaches(1L)
+
+        assertEquals(setOf(1L, 2L), held.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `both files of a card with two for one save are kept, and a change to either counts`() = runTest {
+        val card = File(tempDir, "GC/USA/Card A").apply { mkdirs() }
+        val a = gci(card, "a.gci", "GZLE", "gczelda", 1)
+        gci(card, "b.gci", "GZLE", "gczelda", 2)
+        val kept = mutableListOf<SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(kept)) } returns 1L
+
+        manager.cacheCurrentSave(gameId = 1L, emulatorId = "dolphin", savePath = a.path)
+        gci(card, "b.gci", "GZLE", "gczelda", 3)
+        manager.cacheCurrentSave(gameId = 1L, emulatorId = "dolphin", savePath = a.path)
+
+        assertEquals(2, kept.map { it.contentHash }.distinct().size)
+        java.util.zip.ZipFile(File(tempDir, "save_cache/${kept.last().cachePath}")).use { zip ->
+            val names = zip.entries().toList().map { File(it.name).name }.filter { it.endsWith(".gci") }.sorted()
+            assertEquals(listOf("a.gci", "b.gci"), names)
+        }
+    }
+
+    @Test
+    fun `the game's other card files are kept when the known file is gone`() = runTest {
+        val card = File(tempDir, "GC/USA/Card A").apply { mkdirs() }
+        val other = gci(card, "renamed.gci", "GZLE", "gczelda", 1)
+        coEvery { gameDao.getById(1L) } returns com.nendo.argosy.data.local.entity.GameEntity(
+            id = 1L, title = "Zelda", sortTitle = "zelda", platformId = 1L, platformSlug = "ngc",
+            rommId = null, igdbId = null, localPath = "/roms/z.iso", source = com.nendo.argosy.data.model.GameSource.ROMM_SYNCED
+        )
+        coEvery { savePathResolver.gciFilesOf(any(), "dolphin") } returns listOf(other.path)
+        val kept = slot<SaveCacheEntity>()
+        coEvery { saveCacheDao.insert(capture(kept)) } returns 1L
+
+        assertTrue(manager.protectBeforeOverwrite(1L, "dolphin", File(card, "known.gci").path))
+
+        assertTrue(kept.captured.cachePath.endsWith("renamed.gci"))
+    }
+
+    @Test
+    fun `a kept version with two files for one save belongs beside a card only while the card holds the game`() = runTest {
+        val card = File(tempDir, "beside").apply { mkdirs() }
+        val staging = File(tempDir, "staging2").apply { mkdirs() }
+        val pair = version(9L, "1/pair/card.zip", "x")
+        val single = version(10L, "1/single/card.zip", "y")
+        fun pack(path: String, vararg files: File) =
+            java.util.zip.ZipOutputStream(keptFile(path, "").outputStream()).use { zip ->
+                files.forEach { zip.putNextEntry(java.util.zip.ZipEntry(it.name)); zip.write(it.readBytes()); zip.closeEntry() }
+            }
+        val one = gci(staging, "a.gci", "GZLE", "gczelda", 1)
+        pack(pair.cachePath, one, gci(staging, "b.gci", "GZLE", "gczelda", 2))
+        pack(single.cachePath, one)
+        coEvery { saveCacheDao.getById(9L) } returns pair
+        coEvery { saveCacheDao.getById(10L) } returns single
+        val game = mockk<com.nendo.argosy.data.local.entity.GameEntity>(relaxed = true)
+        val target = File(card, "a.gci").path
+        coEvery { savePathResolver.gciFilesOf(any(), any()) } returns emptyList()
+        assertFalse(manager.belongsBesideCard(9L, game, "dolphin", target))
+
+        coEvery { savePathResolver.gciFilesOf(any(), any()) } returns listOf(File(card, "c.gci").path)
+        assertTrue(manager.belongsBesideCard(9L, game, "dolphin", target))
+        assertFalse(manager.belongsBesideCard(10L, game, "dolphin", target))
     }
 }

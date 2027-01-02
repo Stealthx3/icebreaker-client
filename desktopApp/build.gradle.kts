@@ -60,7 +60,7 @@ compose.desktop {
         nativeDistributions {
             packageName = "icebreaker"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
-            packageVersion = "1.0.2"
+            packageVersion = "1.0.3"
             modules(
                 "java.instrument",
                 "java.management",

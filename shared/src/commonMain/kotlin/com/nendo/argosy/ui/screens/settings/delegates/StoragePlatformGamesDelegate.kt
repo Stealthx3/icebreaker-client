@@ -1,10 +1,16 @@
 package com.nendo.argosy.ui.screens.settings.delegates
 
+import com.nendo.argosy.core.notification.NotificationDuration
+import com.nendo.argosy.core.notification.NotificationManager
+import com.nendo.argosy.core.notification.NotificationText
+import com.nendo.argosy.core.notification.NotificationType
 import com.nendo.argosy.data.repository.GameRepository
 import com.nendo.argosy.domain.usecase.download.FilePickerFlowUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBreakdownUseCase
 import com.nendo.argosy.domain.usecase.storage.GameStorageBucket
+import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.ui.common.GameConfirm
+import com.nendo.argosy.ui.common.showDeleted
 import com.nendo.argosy.ui.screens.common.GameActionsDelegate
 import com.nendo.argosy.ui.screens.settings.GameStorageCategoryDeleteConfirm
 import com.nendo.argosy.ui.screens.settings.StorageLocationFilter
@@ -21,7 +27,8 @@ class StoragePlatformGamesDelegate @Inject constructor(
     private val breakdownUseCase: GameStorageBreakdownUseCase,
     private val gameActions: GameActionsDelegate,
     private val filePickerFlowUseCase: FilePickerFlowUseCase,
-    private val gameRepository: GameRepository
+    private val gameRepository: GameRepository,
+    private val notificationManager: NotificationManager
 ) {
     private val _state = MutableStateFlow(StoragePlatformGamesState())
     val state: StateFlow<StoragePlatformGamesState> = _state.asStateFlow()
@@ -87,7 +94,8 @@ class StoragePlatformGamesDelegate @Inject constructor(
                     gameId = gameId,
                     title = game.title,
                     hasSoundtrack = game.hasSoundtrack,
-                    unsyncedSaves = game.unsyncedSaves
+                    unsyncedSaves = game.unsyncedSaves,
+                    platformSlug = game.platformSlug
                 )
             )
         }
@@ -117,8 +125,36 @@ class StoragePlatformGamesDelegate @Inject constructor(
     fun confirmDeleteGame(gameId: Long, withSoundtrack: Boolean, scope: CoroutineScope, onPlatformEmpty: () -> Unit) {
         _state.update { it.copy(deleteConfirm = null) }
         scope.launch {
-            gameActions.deleteLocalFile(gameId, withSoundtrack)
+            val kept = gameActions.deleteLocalFile(gameId, withSoundtrack)
+            notificationManager.showDeleted(NotificationText.Res(R.string.settings_storage_notice_download_deleted), kept)
             reload(scope, onPlatformEmpty)
+        }
+    }
+
+    /**
+     * Removes the files of a platform's games and reports how many, and which games were left.
+     */
+    suspend fun removeLocalFiles(platformId: Long, platformName: String) {
+        val result = gameActions.removeLocalFiles(platformId)
+        if (result.left.isNotEmpty()) {
+            val titles = result.left.take(TITLES_SHOWN).joinToString() + if (result.left.size > TITLES_SHOWN) " …" else ""
+            notificationManager.show(
+                title = NotificationText.Res(R.string.settings_shell_vm_files_left_title),
+                subtitle = NotificationText.Res(R.string.settings_shell_vm_files_left_subtitle, listOf(titles, result.removed)),
+                type = NotificationType.INFO,
+                duration = NotificationDuration.LONG
+            )
+        } else if (result.removed > 0) {
+            notificationManager.show(
+                title = NotificationText.Res(R.string.settings_shell_vm_files_removed_title),
+                subtitle = NotificationText.Plural(
+                    R.plurals.settings_shell_vm_files_removed_subtitle,
+                    result.removed,
+                    listOf(result.removed, platformName)
+                ),
+                type = NotificationType.SUCCESS,
+                duration = NotificationDuration.MEDIUM
+            )
         }
     }
 
@@ -137,5 +173,9 @@ class StoragePlatformGamesDelegate @Inject constructor(
             }
             reload(scope, onPlatformEmpty)
         }
+    }
+
+    private companion object {
+        const val TITLES_SHOWN = 5
     }
 }

@@ -219,9 +219,10 @@
     <string name="settings_shell_modal_reset_library_confirm">रीसेट करें</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d सिंक न हुआ सेव खो जाएगा।</item>
-        <item quantity="other">%d सिंक न हुए सेव खो जाएँगे।</item>
+        <item quantity="one">%d सिंक न हुआ सेव इस कंप्यूटर पर रहेगा।</item>
+        <item quantity="other">%d सिंक न हुए सेव इस कंप्यूटर पर रहेंगे।</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">DOS गेम अक्सर अपने ही फ़ोल्डर में सेव करते हैं। वे सेव उसके साथ डिलीट हो जाते हैं।</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">%1$s हटाएँ?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">यह गेम के लिए डाउनलोड की गई सभी फ़ाइलें हटा देगा।%1$s इसका साउंडट्रैक भी हटाना है या नहीं, चुनें।</string>
@@ -246,7 +247,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">हटाएं और साइन आउट करें</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">सेव कैश रीसेट करें?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">इससे सभी लोकल रूप से कैश किए गए सेव स्नैपशॉट और लंबित सिंक ऑपरेशन हट जाएँगे। आपकी असली सेव फ़ाइलें और सर्वर सेव प्रभावित नहीं होंगी।</string>
+    <string name="settings_shell_modal_reset_save_cache_message">इससे लोकल रूप से कैश किए गए वे सेव और सेव स्टेट हट जाएँगे जो RomM पर भी हैं। जो केवल इस कंप्यूटर पर हैं, वे बने रहेंगे। आपकी असली सेव फ़ाइलें और सर्वर सेव प्रभावित नहीं होंगी।</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">रीसेट करें</string>
 
     <string name="settings_shell_modal_remove_frame_title">फ़्रेम हटाएँ?</string>
@@ -262,7 +263,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">बंद करें</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">स्टेट कैश साफ़ करें?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">इससे सभी लोकल रूप से कैश किए गए सेव स्टेट स्नैपशॉट और उनके लंबित सिंक ऑपरेशन हट जाएँगे। सेव फ़ाइलें और सर्वर कॉपी प्रभावित नहीं होंगी।</string>
+    <string name="settings_shell_modal_clear_state_cache_message">इससे लोकल रूप से कैश किए गए वे सेव स्टेट हट जाएँगे जो RomM पर भी हैं। जो केवल इस कंप्यूटर पर हैं, वे बने रहेंगे। सेव फ़ाइलें और सर्वर कॉपी प्रभावित नहीं होंगी।</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">साफ़ करें</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">साफ़ करें</string>
@@ -533,6 +534,8 @@
         <item quantity="one">%2$s से %1$d फ़ाइल हटाई गई</item>
         <item quantity="other">%2$s से %1$d फ़ाइलें हटाई गईं</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">कुछ गेम हटाए नहीं गए</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s: अभी चल रहा है, या सेव अभी दर्ज नहीं हुआ है या उसकी कॉपी नहीं बन सकी। हटाए गए गेम: %2$d।</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS कॉपी किया गया</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="one">%1$d फ़ाइल कॉपी की गई</item>

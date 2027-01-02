@@ -462,6 +462,8 @@
     <string name="gamedetail_notice_save_uploaded">Lokaler Spielstand hochgeladen</string>
     <string name="gamedetail_notice_save_downloaded">Server-Spielstand heruntergeladen</string>
     <string name="gamedetail_notice_sync_skipped">Synchronisierung übersprungen</string>
+    <string name="gamedetail_notice_sync_still_sending">Ein früherer Spielstand wird noch übertragen. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.</string>
+    <string name="gamedetail_notice_sync_not_connected">Nicht mit RomM verbunden</string>
     <string name="gamedetail_notice_variant_local_only">Nur lokale Variante kann nicht heruntergeladen werden</string>
     <string name="gamedetail_notice_downloading_variant">%1$s wird heruntergeladen</string>
     <plurals name="gamedetail_notice_files_queued">

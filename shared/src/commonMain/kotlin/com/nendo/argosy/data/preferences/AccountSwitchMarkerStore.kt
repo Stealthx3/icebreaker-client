@@ -52,6 +52,11 @@ class AccountSwitchMarkerStore @Inject constructor(
 
     fun isSwitching(): Boolean = store.isAccountSwitchInProgress()
 
+    /**
+     * True while a session of [gameId] is recorded on this device.
+     */
+    fun isPlaying(gameId: Long): Boolean = store.hasActiveSession() && store.getGameId() == gameId
+
     fun current(): SessionStateStore.AccountSwitchMarker? = store.getAccountSwitchMarker()
 
     /**

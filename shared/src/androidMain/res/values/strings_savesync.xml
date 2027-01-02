@@ -244,4 +244,9 @@
         <item quantity="one">%d save version kept</item>
         <item quantity="other">%d save versions kept</item>
     </plurals>
+
+    <!-- Desktop dialog: a GameCube memory card folder holds two files for one save (noun). Title: %1$s is the game. Message: %1$s lists the files with dates, %2$s is the folder. -->
+    <string name="savesync_two_files_title">Two saves for %1$s</string>
+    <string name="savesync_two_files_message">This GameCube card holds two files for the same save:\n\n%1$s\n\nIceBreaker can\'t tell which one your game uses, so sync is off for this game. Move one of them out of this folder and sync starts again:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">OK</string>
 </resources>

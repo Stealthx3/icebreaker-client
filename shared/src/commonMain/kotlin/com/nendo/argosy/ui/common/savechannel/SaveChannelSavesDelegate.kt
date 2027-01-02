@@ -1,5 +1,7 @@
 package com.nendo.argosy.ui.common.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -74,7 +76,8 @@ class SaveChannelSavesDelegate @Inject constructor(
     private val activeSaveRepository: ActiveSaveRepository,
     private val notificationManager: NotificationManager,
     private val titleIdDownloadObserver: TitleIdDownloadObserver,
-    private val syncCoordinator: SyncCoordinator
+    private val syncCoordinator: SyncCoordinator,
+    private val openSessions: OpenSessionGuard
 ) {
     private val _state get() = holder.state
     private val currentGameId get() = holder.currentGameId
@@ -376,77 +379,117 @@ class SaveChannelSavesDelegate @Inject constructor(
         val emulatorPackage = state.emulatorPackage
 
         scope.launch {
-            activateSaveChannelUseCase(currentGameId, channelName, state.currentCoreId)
-            _state.update {
-                it.copy(activeChannel = channelName, activeSaveTimestamp = null, activeSaveCacheId = null, activeSaveServerId = null)
-            }
-            onSaveStatusChanged(
-                SaveStatusEvent(channelName = channelName, timestamp = null)
+            whenNothingIsSending { activateSlotNow(state, channelName, emulatorId, onSaveStatusChanged, onRestored) }
+        }
+    }
+
+    private suspend fun whenNothingIsSending(block: suspend () -> Unit) {
+        if (com.nendo.argosy.data.sync.SaveSendGate.aheadOfRuns(currentGameId, block) is com.nendo.argosy.data.sync.Gated.Done) return
+        notificationManager.showError(NotificationText.Res(R.string.error_restore_cached_save_still_sending))
+        _state.update { it.copy(showRestoreConfirmation = false) }
+    }
+
+    private suspend fun isHeld(): Boolean = openSessions.holdOn(currentGameId)?.also(::refuse) != null
+
+    private fun refuse(hold: SessionHold) {
+        notificationManager.showError(hold.toNotificationText())
+        holder.pendingSaveStatusChanged = null
+        _state.update {
+            it.copy(
+                showRestoreConfirmation = false,
+                showRenameDialog = false,
+                renameEntry = null,
+                renameText = "",
+                showSlotPicker = false,
+                slotPickerEntry = null,
+                slotPickerItems = emptyList(),
+                showDeleteConfirmation = false,
+                deleteTarget = null,
+                showMigrateConfirmation = false,
+                migrateChannelName = null,
+                showDeleteLegacyConfirmation = false,
+                deleteLegacyChannelName = null
             )
+        }
+    }
 
-            titleIdDownloadObserver.extractTitleIdForGame(currentGameId)
+    private suspend fun activateSlotNow(
+        state: SaveChannelState,
+        channelName: String?,
+        emulatorId: String,
+        onSaveStatusChanged: (SaveStatusEvent) -> Unit,
+        onRestored: () -> Unit
+    ) {
+        activateSaveChannelUseCase(currentGameId, channelName, state.currentCoreId)?.let { return refuse(it) }
+        _state.update {
+            it.copy(activeChannel = channelName, activeSaveTimestamp = null, activeSaveCacheId = null, activeSaveServerId = null)
+        }
+        onSaveStatusChanged(
+            SaveStatusEvent(channelName = channelName, timestamp = null)
+        )
 
-            val candidates = holder.rawEntries.filter { it.channelName == channelName }
-            val entry = candidates.maxByOrNull { it.timestamp }
-            com.nendo.argosy.util.SaveDebugLogger.logChannelLatestPick(
-                gameId = currentGameId,
-                channel = channelName,
-                pickedCacheId = entry?.localCacheId,
-                candidateCount = candidates.size,
-                candidateIds = candidates.mapNotNull { it.localCacheId }
-            )
+        titleIdDownloadObserver.extractTitleIdForGame(currentGameId)
 
-            if (entry != null) {
-                val entryTimestamp = entry.timestamp.toEpochMilli()
-                when (val result = restoreCachedSaveUseCase(
-                    entry, currentGameId, emulatorId, false
-                )) {
-                    is RestoreCachedSaveUseCase.Result.Restored,
-                    is RestoreCachedSaveUseCase.Result.RestoredAndSynced -> {
-                        activeSaveRepository.setActiveSaveApplied(currentGameId, true)
-                        saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, channelName)
-                        onSaveStatusChanged(
-                            SaveStatusEvent(channelName = channelName, timestamp = entryTimestamp)
-                        )
-                        val label = channelName
-                            ?: context.getString(R.string.ui_save_channel_notice_activate_default)
-                        notificationManager.showSuccess(
-                            NotificationText.Res(R.string.ui_save_channel_notice_using_slot, listOf(label))
-                        )
-                        _state.update {
-                            it.copy(
-                                activeSaveTimestamp = entryTimestamp,
-                                activeSaveCacheId = entry.localCacheId,
-                                activeSaveServerId = entry.serverSaveId
-                            )
-                        }
-                        refreshEntries()
-                        onRestored()
-                    }
-                    is RestoreCachedSaveUseCase.Result.Error -> {
-                        notificationManager.showError(result.reason.toNotificationText())
-                        _state.update { it.copy(isVisible = false) }
-                    }
-                }
-            } else {
-                val cleared = restoreCachedSaveUseCase.clearActiveSave(
-                    currentGameId, emulatorId
-                )
-                if (!cleared) {
-                    notificationManager.showError(
-                        NotificationText.Res(R.string.ui_save_channel_notice_clear_failed)
+        val candidates = holder.rawEntries.filter { it.channelName == channelName }
+        val entry = candidates.maxByOrNull { it.timestamp }
+        com.nendo.argosy.util.SaveDebugLogger.logChannelLatestPick(
+            gameId = currentGameId,
+            channel = channelName,
+            pickedCacheId = entry?.localCacheId,
+            candidateCount = candidates.size,
+            candidateIds = candidates.mapNotNull { it.localCacheId }
+        )
+
+        if (entry != null) {
+            val entryTimestamp = entry.timestamp.toEpochMilli()
+            when (val result = restoreCachedSaveUseCase(
+                entry, currentGameId, emulatorId, false
+            )) {
+                is RestoreCachedSaveUseCase.Result.Restored,
+                is RestoreCachedSaveUseCase.Result.RestoredAndSynced -> {
+                    activeSaveRepository.setActiveSaveApplied(currentGameId, true)
+                    saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, channelName)
+                    onSaveStatusChanged(
+                        SaveStatusEvent(channelName = channelName, timestamp = entryTimestamp)
                     )
-                    _state.update { it.copy(isVisible = false) }
-                    return@launch
+                    val label = channelName
+                        ?: context.getString(R.string.ui_save_channel_notice_activate_default)
+                    notificationManager.showSuccess(
+                        NotificationText.Res(R.string.ui_save_channel_notice_using_slot, listOf(label))
+                    )
+                    _state.update {
+                        it.copy(
+                            activeSaveTimestamp = entryTimestamp,
+                            activeSaveCacheId = entry.localCacheId,
+                            activeSaveServerId = entry.serverSaveId
+                        )
+                    }
+                    refreshEntries()
+                    onRestored()
                 }
-                val label = channelName
-                    ?: context.getString(R.string.ui_save_channel_notice_switch_default)
-                notificationManager.showSuccess(
-                    NotificationText.Res(R.string.ui_save_channel_notice_switched_to, listOf(label))
+                is RestoreCachedSaveUseCase.Result.Error -> {
+                    notificationManager.showError(result.reason.toNotificationText())
+                    _state.update { it.copy(isVisible = false) }
+                }
+            }
+        } else {
+            val cleared = restoreCachedSaveUseCase.clearActiveSave(
+                currentGameId, emulatorId
+            )
+            if (!cleared) {
+                notificationManager.showError(
+                    NotificationText.Res(R.string.ui_save_channel_notice_clear_failed)
                 )
                 _state.update { it.copy(isVisible = false) }
-                onRestored()
+                return
             }
+            val label = channelName
+                ?: context.getString(R.string.ui_save_channel_notice_switch_default)
+            notificationManager.showSuccess(
+                NotificationText.Res(R.string.ui_save_channel_notice_switched_to, listOf(label))
+            )
+            _state.update { it.copy(isVisible = false) }
+            onRestored()
         }
     }
 
@@ -488,72 +531,74 @@ class SaveChannelSavesDelegate @Inject constructor(
         val isRestoringLatest = entry.isLatest
 
         scope.launch {
-            com.nendo.argosy.util.SaveDebugLogger.logRestoreEntryPicked(
-                gameId = currentGameId,
-                channel = targetChannel,
-                localCacheId = entry.localCacheId,
-                serverSaveId = entry.serverSaveId,
-                entryTimestamp = entry.timestamp,
-                source = entry.source.name,
-                isLatest = entry.isLatest
-            )
-            restoreSaveChannelPointUseCase(
-                gameId = currentGameId,
-                channelName = targetChannel,
-                isLatest = isRestoringLatest,
-                coreId = state.currentCoreId
-            )
-
-            val restored = _state.updateAndGet {
-                it.copy(
-                    showRestoreConfirmation = false,
-                    activeChannel = targetChannel ?: it.activeChannel,
-                    activeSaveTimestamp = targetTimestamp,
-                    activeSaveCacheId = entry.localCacheId,
-                    activeSaveServerId = entry.serverSaveId
+            whenNothingIsSending {
+                com.nendo.argosy.util.SaveDebugLogger.logRestoreEntryPicked(
+                    gameId = currentGameId,
+                    channel = targetChannel,
+                    localCacheId = entry.localCacheId,
+                    serverSaveId = entry.serverSaveId,
+                    entryTimestamp = entry.timestamp,
+                    source = entry.source.name,
+                    isLatest = entry.isLatest
                 )
-            }
-            onSaveStatusChanged(
-                SaveStatusEvent(channelName = restored.activeChannel, timestamp = targetTimestamp)
-            )
+                restoreSaveChannelPointUseCase(
+                    gameId = currentGameId,
+                    channelName = targetChannel,
+                    isLatest = isRestoringLatest,
+                    coreId = state.currentCoreId
+                )?.let { return@whenNothingIsSending refuse(it) }
 
-            titleIdDownloadObserver.extractTitleIdForGame(currentGameId)
+                val restored = _state.updateAndGet {
+                    it.copy(
+                        showRestoreConfirmation = false,
+                        activeChannel = targetChannel ?: it.activeChannel,
+                        activeSaveTimestamp = targetTimestamp,
+                        activeSaveCacheId = entry.localCacheId,
+                        activeSaveServerId = entry.serverSaveId
+                    )
+                }
+                onSaveStatusChanged(
+                    SaveStatusEvent(channelName = restored.activeChannel, timestamp = targetTimestamp)
+                )
 
-            when (val result = restoreCachedSaveUseCase(
-                entry, currentGameId, emulatorId, syncToServer
-            )) {
-                is RestoreCachedSaveUseCase.Result.Restored -> {
-                    activeSaveRepository.setActiveSaveApplied(currentGameId, true)
-                    saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, targetChannel)
-                    val msg = if (targetChannel != null) {
-                        NotificationText.Res(
-                            R.string.ui_save_channel_notice_restored_to_slot,
-                            listOf(targetChannel)
-                        )
-                    } else {
-                        NotificationText.Res(R.string.ui_save_channel_notice_restored)
+                titleIdDownloadObserver.extractTitleIdForGame(currentGameId)
+
+                when (val result = restoreCachedSaveUseCase(
+                    entry, currentGameId, emulatorId, syncToServer
+                )) {
+                    is RestoreCachedSaveUseCase.Result.Restored -> {
+                        activeSaveRepository.setActiveSaveApplied(currentGameId, true)
+                        saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, targetChannel)
+                        val msg = if (targetChannel != null) {
+                            NotificationText.Res(
+                                R.string.ui_save_channel_notice_restored_to_slot,
+                                listOf(targetChannel)
+                            )
+                        } else {
+                            NotificationText.Res(R.string.ui_save_channel_notice_restored)
+                        }
+                        notificationManager.showSuccess(msg)
+                        refreshEntries()
+                        onRestored()
                     }
-                    notificationManager.showSuccess(msg)
-                    refreshEntries()
-                    onRestored()
-                }
-                is RestoreCachedSaveUseCase.Result.RestoredAndSynced -> {
-                    activeSaveRepository.setActiveSaveApplied(currentGameId, true)
-                    saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, targetChannel)
-                    val msg = if (targetChannel != null) {
-                        NotificationText.Res(
-                            R.string.ui_save_channel_notice_restored_to_slot_synced,
-                            listOf(targetChannel)
-                        )
-                    } else {
-                        NotificationText.Res(R.string.ui_save_channel_notice_restored_synced)
+                    is RestoreCachedSaveUseCase.Result.RestoredAndSynced -> {
+                        activeSaveRepository.setActiveSaveApplied(currentGameId, true)
+                        saveSyncRepository.markUserSelectedRestorePoint(currentGameId, emulatorId, targetChannel)
+                        val msg = if (targetChannel != null) {
+                            NotificationText.Res(
+                                R.string.ui_save_channel_notice_restored_to_slot_synced,
+                                listOf(targetChannel)
+                            )
+                        } else {
+                            NotificationText.Res(R.string.ui_save_channel_notice_restored_synced)
+                        }
+                        notificationManager.showSuccess(msg)
+                        refreshEntries()
+                        onRestored()
                     }
-                    notificationManager.showSuccess(msg)
-                    refreshEntries()
-                    onRestored()
-                }
-                is RestoreCachedSaveUseCase.Result.Error -> {
-                    notificationManager.showError(result.reason.toNotificationText())
+                    is RestoreCachedSaveUseCase.Result.Error -> {
+                        notificationManager.showError(result.reason.toNotificationText())
+                    }
                 }
             }
         }
@@ -674,6 +719,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val target = item.channelName ?: return
         dismissSlotPicker()
         scope.launch {
+            if (isHeld()) return@launch
             val copied = copySaveChannelUseCase(
                 gameId = currentGameId,
                 targetChannel = target,
@@ -808,29 +854,31 @@ class SaveChannelSavesDelegate @Inject constructor(
     }
 
     private fun confirmCreateNewSlot(scope: CoroutineScope, name: String) {
-        scope.launch {
-            createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)
+        scope.launch { whenNothingIsSending { createNewSlotNow(name) } }
+    }
 
-            _state.update {
-                it.copy(
-                    showRenameDialog = false,
-                    renameEntry = null,
-                    renameText = "",
-                    activeChannel = name,
-                    activeSaveTimestamp = null,
-                    activeSaveCacheId = null,
-                    activeSaveServerId = null
-                )
-            }
-            refreshEntries()
-            holder.pendingSaveStatusChanged?.invoke(
-                SaveStatusEvent(channelName = name, timestamp = null)
-            )
-            holder.pendingSaveStatusChanged = null
-            notificationManager.showSuccess(
-                NotificationText.Res(R.string.ui_save_channel_notice_new_slot_created, listOf(name))
+    private suspend fun createNewSlotNow(name: String) {
+        createSaveChannelUseCase(currentGameId, name, _state.value.currentCoreId)?.let { return refuse(it) }
+
+        _state.update {
+            it.copy(
+                showRenameDialog = false,
+                renameEntry = null,
+                renameText = "",
+                activeChannel = name,
+                activeSaveTimestamp = null,
+                activeSaveCacheId = null,
+                activeSaveServerId = null
             )
         }
+        refreshEntries()
+        holder.pendingSaveStatusChanged?.invoke(
+            SaveStatusEvent(channelName = name, timestamp = null)
+        )
+        holder.pendingSaveStatusChanged = null
+        notificationManager.showSuccess(
+            NotificationText.Res(R.string.ui_save_channel_notice_new_slot_created, listOf(name))
+        )
     }
 
     private fun confirmCreateChannel(
@@ -840,6 +888,7 @@ class SaveChannelSavesDelegate @Inject constructor(
     ) {
         val state = _state.value
         scope.launch {
+            if (isHeld()) return@launch
             val success = copySaveChannelUseCase(
                 gameId = currentGameId,
                 targetChannel = newName,
@@ -896,7 +945,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val oldName = entry.channelName ?: return
 
         scope.launch {
-            renameSaveChannelUseCase(currentGameId, oldName, newName)
+            renameSaveChannelUseCase(currentGameId, oldName, newName)?.let { return@launch refuse(it) }
 
             if (state.activeChannel == oldName) {
                 _state.update { it.copy(activeChannel = newName) }
@@ -1008,6 +1057,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val state = _state.value
         scope.launch {
             val result = deleteSaveChannelUseCase(currentGameId, channelName)
+            if (result is DeleteSaveChannelUseCase.Result.SessionOpen) return@launch refuse(result.hold)
 
             if (state.activeChannel == channelName) {
                 _state.update {
@@ -1032,6 +1082,7 @@ class SaveChannelSavesDelegate @Inject constructor(
                 DeleteSaveChannelUseCase.Result.Deleted -> notificationManager.showSuccess(
                     NotificationText.Res(R.string.ui_save_channel_notice_slot_deleted, listOf(channelName))
                 )
+                is DeleteSaveChannelUseCase.Result.SessionOpen -> Unit
                 DeleteSaveChannelUseCase.Result.ServerDeleteFailed -> notificationManager.showError(
                     NotificationText.Res(R.string.ui_save_channel_notice_slot_deleted_server_failed, listOf(channelName))
                 )
@@ -1058,6 +1109,7 @@ class SaveChannelSavesDelegate @Inject constructor(
         val channelName = state.migrateChannelName ?: return
 
         scope.launch {
+            if (isHeld()) return@launch
             val entries = holder.rawEntries.filter { it.channelName == channelName }
             var migrated = false
 
@@ -1143,6 +1195,7 @@ class SaveChannelSavesDelegate @Inject constructor(
 
         scope.launch {
             val result = deleteSaveChannelUseCase(currentGameId, channelName)
+            if (result is DeleteSaveChannelUseCase.Result.SessionOpen) return@launch refuse(result.hold)
 
             refreshEntries()
             _state.update {
@@ -1158,6 +1211,7 @@ class SaveChannelSavesDelegate @Inject constructor(
                 DeleteSaveChannelUseCase.Result.Deleted -> notificationManager.showSuccess(
                     NotificationText.Res(R.string.ui_save_channel_notice_legacy_deleted, listOf(channelName))
                 )
+                is DeleteSaveChannelUseCase.Result.SessionOpen -> Unit
                 DeleteSaveChannelUseCase.Result.ServerDeleteFailed -> notificationManager.showError(
                     NotificationText.Res(R.string.ui_save_channel_notice_legacy_deleted_server_failed, listOf(channelName))
                 )

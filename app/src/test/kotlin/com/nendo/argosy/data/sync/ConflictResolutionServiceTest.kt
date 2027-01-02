@@ -17,9 +17,13 @@ class ConflictResolutionServiceTest {
     private val gameDao: com.nendo.argosy.data.local.dao.GameDao = mockk(relaxed = true)
     private val saveCacheManager: com.nendo.argosy.data.repository.SaveCacheManager = mockk(relaxed = true)
     private val guard: MisplacedSaveGuard = mockk(relaxed = true)
-    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard })
+    private val activeSaves = mockk<com.nendo.argosy.data.repository.ActiveSaveRepository>(relaxed = true) {
+        coEvery { isInPlay(any(), any(), any()) } returns true
+    }
+    private val service = ConflictResolutionService(pendingConflictDao, saveSyncRepository, gameDao, { saveCacheManager }, { guard }, activeSaves)
 
     init {
+        coEvery { saveSyncRepository.ownUploadUnshown(any(), any(), any(), any(), any(), any(), any()) } returns null
         coEvery { saveSyncRepository.newerUnshown(any(), any(), any(), any()) } returns null
     }
 
@@ -179,6 +183,7 @@ class ConflictResolutionServiceTest {
 
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Resolved)
         coVerify { pendingConflictDao.dismiss(5L) }
+        coVerify(exactly = 1) { saveSyncRepository.takeBackWaiting(conflict.gameId, conflict.slot) }
     }
 
     @Test
@@ -187,6 +192,7 @@ class ConflictResolutionServiceTest {
 
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Failed)
         coVerify(exactly = 0) { pendingConflictDao.dismiss(any()) }
+        coVerify(exactly = 0) { saveSyncRepository.takeBackWaiting(any(), any()) }
     }
 
     @Test
@@ -206,5 +212,69 @@ class ConflictResolutionServiceTest {
 
         assertTrue(service.resolve(conflict, ConflictResolution.KEEP_SERVER) is ConflictResolutionOutcome.Resolved)
         coVerify { pendingConflictDao.dismiss(5L) }
+    }
+
+    @Test
+    fun `keep server takes back what waited to upload once the save is in place, and only then`() = runTest {
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Error("no network")
+        service.resolve(conflict, ConflictResolution.KEEP_SERVER)
+        coVerify(exactly = 0) { saveSyncRepository.settleChosenServer(any(), any(), any(), any()) }
+
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        service.resolve(conflict, ConflictResolution.KEEP_SERVER)
+        coVerify(exactly = 1) { saveSyncRepository.settleChosenServer(conflict.gameId, conflict.slot, any(), conflict.rommSaveId) }
+    }
+
+    @Test
+    fun `an answer changes nothing and stays listed while an earlier save is still on its way`() = runTest {
+        givenSlot(version(20L, 1, "a"))
+
+        SaveSendGate.ifFree(1L) {
+            assertTrue(service.resolve(conflict.copy(slot = "Before boss"), ConflictResolution.KEEP_SERVER) is ConflictResolutionOutcome.Failed)
+        }
+
+        coVerify(exactly = 0) { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.settleChosenServer(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { pendingConflictDao.dismiss(any()) }
+    }
+
+    @Test
+    fun `keep server asks again when this device uploaded a newer save than the listed one`() = runTest {
+        coEvery { gameDao.getById(1L) } returns mockk(relaxed = true) { io.mockk.every { rommId } returns 100L }
+        val newer = newerOnRomM(71L)
+        coEvery { saveSyncRepository.ownUploadUnshown(1L, 100L, any(), conflict.slot, conflict.rommSaveId, any(), any()) } returns newer
+
+        assertTrue(service.resolve(conflict, ConflictResolution.KEEP_SERVER) is ConflictResolutionOutcome.Failed)
+
+        coVerify(exactly = 0) { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { pendingConflictDao.dismiss(any()) }
+        coVerify(exactly = 1) {
+            pendingConflictDao.upsert(
+                match {
+                    it.id == conflict.id && it.rommSaveId == conflict.rommSaveId &&
+                        it.localUpdatedAt == com.nendo.argosy.data.repository.SaveSyncApiClient.parseTimestamp(newer.updatedAt)
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `a listed question without a save id settles on the one that was fetched`() = runTest {
+        coEvery { saveSyncRepository.downloadSave(any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success(rommSaveId = 72L)
+
+        service.resolve(conflict.copy(rommSaveId = null), ConflictResolution.KEEP_SERVER)
+
+        coVerify(exactly = 1) { saveSyncRepository.settleChosenServer(conflict.gameId, conflict.slot, any(), 72L) }
+    }
+
+    @Test
+    fun `keep local for the default slot sends its kept version while the game is on another slot`() = runTest {
+        givenSlot(version(30L, 1, "a", channel = "autosave"))
+        coEvery { activeSaves.isInPlay(1L, "autosave", any()) } returns false
+
+        assertTrue(service.resolve(conflict.copy(slot = "autosave"), ConflictResolution.KEEP_LOCAL) is ConflictResolutionOutcome.Resolved)
+
+        coVerify(exactly = 1) { saveSyncRepository.uploadCacheEntry(1L, 100L, "retroarch", "autosave", java.io.File("/cache/30"), "a", true, 30L, any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any(), any(), any(), any(), any()) }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.nendo.argosy.R
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncApiClient
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.model.UnifiedSaveEntry
 import com.nendo.argosy.domain.usecase.save.RestoreCachedSaveUseCase
 import com.nendo.argosy.ui.screens.gamedetail.components.SaveStatusEvent
@@ -26,6 +27,13 @@ class SaveChannelSavesDelegateTest {
     private lateinit var saveCacheManager: SaveCacheManager
     private lateinit var delegate: SaveChannelSavesDelegate
     private lateinit var restoreCachedSaveUseCase: RestoreCachedSaveUseCase
+    private val restoresPoint = mockk<com.nendo.argosy.domain.usecase.savechannel.RestoreSaveChannelPointUseCase> {
+        coEvery { this@mockk(any(), any(), any(), any()) } returns null
+    }
+
+    private val createsSlot = mockk<com.nendo.argosy.domain.usecase.savechannel.CreateSaveChannelUseCase> {
+        coEvery { this@mockk(any(), any(), any()) } returns null
+    }
 
     @Before
     fun setup() {
@@ -40,11 +48,11 @@ class SaveChannelSavesDelegateTest {
             holder = holder,
             getUnifiedSavesUseCase = mockk(relaxed = true),
             restoreCachedSaveUseCase = restoreCachedSaveUseCase,
-            activateSaveChannelUseCase = mockk(relaxed = true),
-            restoreSaveChannelPointUseCase = mockk(relaxed = true),
-            createSaveChannelUseCase = mockk(relaxed = true),
+            activateSaveChannelUseCase = mockk { coEvery { this@mockk(any(), any(), any()) } returns null },
+            restoreSaveChannelPointUseCase = restoresPoint,
+            createSaveChannelUseCase = createsSlot,
             copySaveChannelUseCase = mockk(relaxed = true),
-            renameSaveChannelUseCase = mockk(relaxed = true),
+            renameSaveChannelUseCase = mockk { coEvery { this@mockk(any(), any(), any()) } returns null },
             deleteSaveChannelUseCase = mockk(relaxed = true),
             saveCacheManager = saveCacheManager,
             saveSyncRepository = mockk(relaxed = true),
@@ -52,7 +60,8 @@ class SaveChannelSavesDelegateTest {
             activeSaveRepository = mockk(relaxed = true),
             notificationManager = mockk(relaxed = true),
             titleIdDownloadObserver = mockk(relaxed = true),
-            syncCoordinator = mockk(relaxed = true)
+            syncCoordinator = mockk(relaxed = true),
+            openSessions = noOpenSession()
         )
     }
 
@@ -402,5 +411,41 @@ class SaveChannelSavesDelegateTest {
 
         assertEquals(null, holder.state.value.deleteTarget)
         assertTrue(!holder.state.value.canDeleteVersion)
+    }
+
+    private fun TestScope.restoresAVersion() {
+        holder.state.value = holder.state.value.copy(showRestoreConfirmation = true, restoreSelectedEntry = entry(channelName = "Before boss"))
+        delegate.restoreSave(this, "mgba", syncToServer = false, onSaveStatusChanged = {})
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `the slot does not change when a version cannot be restored yet`() = runTest {
+        val gameId = holder.currentGameId
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { restoresAVersion() }
+
+        coVerify(exactly = 0) { restoresPoint(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { restoreCachedSaveUseCase(any(), any(), any(), any()) }
+        assertEquals(false, holder.state.value.showRestoreConfirmation)
+
+        restoresAVersion()
+        coVerify(exactly = 1) { restoresPoint(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { restoreCachedSaveUseCase(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a new empty slot waits until no save is being transferred`() = runTest {
+        coEvery { saveCacheManager.channelExists(any(), any()) } returns false
+        holder.state.value = holder.state.value.copy(renameMode = RenameMode.NEW_SLOT, renameText = "flip4")
+
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(holder.currentGameId) {
+            delegate.confirmRename(this)
+            advanceUntilIdle()
+        }
+        coVerify(exactly = 0) { createsSlot(any(), any(), any()) }
+
+        delegate.confirmRename(this)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { createsSlot(any(), "flip4", any()) }
     }
 }

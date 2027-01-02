@@ -407,6 +407,8 @@
     <string name="gamedetail_notice_save_uploaded">本機存檔已上傳</string>
     <string name="gamedetail_notice_save_downloaded">伺服器存檔已下載</string>
     <string name="gamedetail_notice_sync_skipped">已略過同步</string>
+    <string name="gamedetail_notice_sync_still_sending">一個較早的存檔仍在傳輸。未變更任何內容。請稍後再試。</string>
+    <string name="gamedetail_notice_sync_not_connected">尚未連線至RomM</string>
     <string name="gamedetail_notice_variant_local_only">無法下載僅限本機的版本</string>
     <string name="gamedetail_notice_downloading_variant">正在下載%1$s</string>
     <plurals name="gamedetail_notice_files_queued">

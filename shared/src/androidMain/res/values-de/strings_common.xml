@@ -775,6 +775,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">Durchgespielt (Hardcore)</string>
     <string name="ui_monthly_recap_award_beaten_softcore">Durchgespielt (Softcore)</string>
     <string name="ui_monthly_recap_done">Fertig</string>
+    <string name="ui_sync_overlay_still_sending_title">Früherer Spielstand wird noch übertragen</string>
+    <string name="ui_sync_overlay_still_sending_message">Ein früherer Spielstand für „%1$s“ wird noch übertragen. Ihre Auswahl wurde nicht ausgeführt und nichts wurde geändert.</string>
+    <string name="ui_sync_overlay_still_sending_retry">Erneut versuchen</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">Noch etwas warten und dann Ihre Auswahl ausführen.</string>
+    <string name="ui_sync_overlay_still_sending_launch">Jetzt spielen</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Mit dem Spielstand auf diesem Computer spielen. Ihre Auswahl wird nicht ausgeführt.</string>
     <string name="ui_sync_overlay_restore_failed_title">Spielstand konnte nicht wiederhergestellt werden</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy konnte den ausgewählten Spielstand für „%1$s“ nicht zurückspielen.</string>
     <string name="ui_sync_overlay_restore_failed_launch">Ohne Synchronisierung starten</string>
@@ -1106,6 +1112,51 @@
     <string name="notif_save_not_placed_message">%1$s: Der Spielstandordner des Emulators existiert noch nicht. Starten Sie den Emulator einmal und starten Sie danach IceBreaker neu.</string>
     <string name="notif_save_elsewhere_title">Spielstand nicht hochgeladen</string>
     <string name="notif_save_elsewhere_message">%1$s hat in einem Ordner gespeichert, den IceBreaker nicht synchronisiert. Es wurde nichts hochgeladen, und Ihr früherer Spielstand bleibt erhalten.</string>
+    <string name="notif_save_still_sending_title">Auswahl nicht ausgeführt</string>
+    <string name="notif_save_still_sending_message">%1$s: Ein früherer Spielstand wird noch übertragen. Es wurde nichts geändert. Wählen Sie gleich noch einmal.</string>
+    <string name="notif_save_newer_here_title">Neuerer Spielstand von diesem Computer</string>
+    <string name="notif_save_newer_here_message">%1$s: RomM hat bereits einen neueren Spielstand von diesem Computer als den gewählten. Es wurde nichts geändert. Prüfen Sie die Daten und wählen Sie erneut.</string>
     <string name="notif_save_not_fetched_title">Spiel nicht gestartet</string>
     <string name="notif_save_not_fetched_message">%1$s: Der gewählte Spielstand konnte nicht abgerufen werden. Es wurde nichts geändert. Prüfen Sie die Verbindung zu RomM und starten Sie das Spiel erneut.</string>
+    <string name="common_game_confirm_save_question_title">Zwei Spielstände für %1$s</string>
+    <string name="common_game_confirm_save_question_message">Die Synchronisierung ist angehalten, weil dieses Spiel zwei verschiedene Spielstände hat. Starte das Spiel, um auszuwählen, welchen du behältst.</string>
+    <string name="common_game_confirm_save_question_confirm">Starten und auswählen</string>
+
+    <string name="ui_kept_after_reset_title">Einige Spielstände wurden behalten</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wurde behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM konnte %d Spielstand oder Savestate nicht bestätigen, daher wurde er behalten. Er ist wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+        <item quantity="other">RomM konnte %d Spielstände und Savestates nicht bestätigen, daher wurden sie behalten. Sie sind wieder da, wenn Sie das Spiel erneut herunterladen.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wurde behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und wurden behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM konnte %d Spielstand oder Savestate nicht bestätigen, daher wurde er behalten. Sie finden ihn in den Optionen des Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+        <item quantity="other">RomM konnte %d Spielstände und Savestates nicht bestätigen, daher wurden sie behalten. Sie finden sie in den Optionen des jeweiligen Spiels unter „Zwischengespeicherte Spielstände verwalten“.</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">Diese Spielstände endgültig löschen?</string>
+    <string name="ui_save_loss_confirm">Löschen</string>
+    <string name="ui_save_loss_checking">Es wird geprüft, welche Spielstände RomM hat</string>
+    <string name="ui_save_loss_still_checking">Das vorige Löschen wird noch geprüft. Wenn IceBreaker fragt, welcher Spielstand bleiben soll, beantworte das zuerst.</string>
+    <string name="ui_save_loss_check_failed">Ihre Spielstände konnten nicht geprüft werden. Es wurde nichts gelöscht.</string>
+    <string name="ui_save_loss_games">Spiele: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Spiele: %2$s und %1$d weiteres</item>
+        <item quantity="other">Spiele: %2$s und %1$d weitere</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d Spielstand oder Savestate ist nur auf diesem Computer und wird endgültig gelöscht.</item>
+        <item quantity="other">%d Spielstände und Savestates sind nur auf diesem Computer und werden endgültig gelöscht.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob dieser %d Spielstand oder Savestate auch dort ist. Er wird endgültig gelöscht.</item>
+        <item quantity="other">RomM ist nicht erreichbar oder kann seine Kopien nicht bestätigen. IceBreaker weiß daher nicht, ob diese %d Spielstände und Savestates auch dort sind. Sie werden endgültig gelöscht.</item>
+    </plurals>
+    <string name="ui_save_loss_uncopied">Diese Spielstände ließen sich nicht kopieren und gehen verloren: %1$s</string>
 </resources>

@@ -62,7 +62,8 @@ class SaveSyncApiClient @Inject constructor(
     private val saveUploader: dagger.Lazy<SaveUploader>,
     private val saveDownloader: dagger.Lazy<SaveDownloader>,
     private val syncPreferencesRepository: com.nendo.argosy.data.preferences.SyncPreferencesRepository,
-    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>
+    private val snapshotRouter: dagger.Lazy<com.nendo.argosy.data.sync.snapshot.SnapshotSyncRouter>,
+    private val activeSaveRepository: ActiveSaveRepository
 ) {
     private var api: RomMApi? = null
     private var deviceId: String? = null
@@ -389,6 +390,22 @@ class SaveSyncApiClient @Inject constructor(
         allUpdates
     }
 
+    private suspend fun waitsForPlayer(gameId: Long, emulatorId: String): Boolean {
+        val game = gameDao.getById(gameId) ?: return false
+        val known = emulatorId.takeIf { it.isNotBlank() && it != "default" } ?: resolveEmulatorForGame(game) ?: return false
+        return savePathResolver.holdsBackSync(game, known)
+    }
+
+    private suspend fun diskHoldsAnotherSlot(gameId: Long, channelName: String?): Boolean {
+        val game = gameDao.getById(gameId) ?: return false
+        if (activeSaveRepository.isInPlay(gameId, channelName, game.localPath)) return false
+        Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId channel=$channelName | The save on disk belongs to another slot, uploading nothing")
+        return true
+    }
+
+    /**
+     * Uploads the save on disk under [channelName]. Uploads nothing for a slot the game is not on.
+     */
     suspend fun uploadSave(
         gameId: Long,
         emulatorId: String,
@@ -397,7 +414,9 @@ class SaveSyncApiClient @Inject constructor(
         isHardcore: Boolean = false,
         uploadedCacheId: Long? = null,
         savePath: String? = null
-    ): SaveSyncResult = snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
+    ): SaveSyncResult = SaveSyncResult.NotConfigured.takeIf { waitsForPlayer(gameId, emulatorId) }
+        ?: SaveSyncResult.NoSaveFound.takeIf { diskHoldsAnotherSlot(gameId, channelName) }
+        ?: snapshotRouter.get().upload(gameId, emulatorId, channelName, forceOverwrite, isHardcore)
         ?: saveUploader.get().uploadSave(gameId, emulatorId, channelName, forceOverwrite, isHardcore, uploadedCacheId, savePath)
 
     suspend fun uploadCacheEntry(
@@ -411,7 +430,9 @@ class SaveSyncApiClient @Inject constructor(
         uploadedCacheId: Long? = null,
         ownerApi: AccountApi? = null,
         approveHardcoreDowngrade: Boolean = false
-    ): SaveSyncResult = snapshotRouter.get().takeIf { ownerApi == null }
+    ): SaveSyncResult = SaveSyncResult.NotConfigured.takeIf {
+        ownerApi == null && (waitsForPlayer(gameId, emulatorId) || com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(cacheFile))
+    } ?: snapshotRouter.get().takeIf { ownerApi == null }
         ?.uploadCached(
             gameId, emulatorId, channelName, cacheFile,
             onTopOfCurrent = overwrite,
@@ -427,9 +448,10 @@ class SaveSyncApiClient @Inject constructor(
         channelName: String? = null,
         skipBackup: Boolean = false,
         knownServerSaveId: Long? = null,
-        targetPath: String? = null
+        targetPath: String? = null,
+        stillWanted: (suspend () -> Boolean)? = null
     ): SaveSyncResult = snapshotRouter.get().download(gameId, emulatorId, channelName)
-        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath)
+        ?: saveDownloader.get().downloadSave(gameId, emulatorId, channelName, skipBackup, knownServerSaveId, targetPath = targetPath, stillWanted = stillWanted)
 
     suspend fun downloadToCache(
         serverSaveId: Long,
@@ -491,13 +513,14 @@ class SaveSyncApiClient @Inject constructor(
      * incoming archive replaces: a layout whose components map to distinct archive roots keeps
      * every component absent from [archiveRoots], and defers the clear to placement when the
      * archive has not been read yet (null). Prefix layouts clear every match, as before.
+     * A GameCube file stays: placing keeps a copy of what it replaces, then replaces it.
      */
     suspend fun clearSavesBeforeRestore(
         targetPath: String,
         platformSlug: String,
         titleId: String?,
         archiveRoots: Set<String>?
-    ): Boolean = clearMatchedSaves(targetPath, platformSlug, titleId) { handler ->
+    ): Boolean = targetPath.endsWith(".gci", ignoreCase = true) || clearMatchedSaves(targetPath, platformSlug, titleId) { handler ->
         { matches -> handler.pathsClearedBeforeRestore(matches, archiveRoots) }
     }
 
@@ -670,6 +693,15 @@ class SaveSyncApiClient @Inject constructor(
         fun isLatestBucket(channelName: String?, romBaseName: String?): Boolean =
             syncKeyOf(channelName) == AUTOSAVE_SLOT_NAME ||
                 romBaseName != null && channelName.equals(romBaseName, ignoreCase = true)
+
+        fun newestKeptOf(versions: List<com.nendo.argosy.data.local.entity.SaveCacheEntity>, channelName: String?, ownerUserId: Long?) =
+            versions
+                .filter { (it.ownerUserId == null || it.ownerUserId == ownerUserId) && !it.isRollback }
+                .filter { syncKeyOf(it.channelName) == syncKeyOf(channelName) }
+                .maxByOrNull { it.cachedAt }
+
+        fun slotBucketOf(channelName: String?, romBaseName: String?): String =
+            if (isLatestBucket(channelName, romBaseName)) AUTOSAVE_SLOT_NAME else channelName.orEmpty()
 
         fun syncKeyOf(channelName: String?): String = when {
             channelName == null -> AUTOSAVE_SLOT_NAME

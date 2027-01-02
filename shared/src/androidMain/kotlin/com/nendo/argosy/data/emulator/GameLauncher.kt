@@ -1278,6 +1278,8 @@ actual class GameLauncher @Inject constructor(
         )
     }
 
+    actual suspend fun closeRunningGame(): RunningGameClose = RunningGameClose.NOTHING_RUNNING
+
     actual suspend fun forceStopEmulator(packageName: String) = withContext(Dispatchers.IO) {
         if (PACKAGE_NAME.matches(packageName) && com.nendo.argosy.util.RootShell.isAvailable) {
             val result = com.nendo.argosy.util.RootShell.execute("am force-stop $packageName")

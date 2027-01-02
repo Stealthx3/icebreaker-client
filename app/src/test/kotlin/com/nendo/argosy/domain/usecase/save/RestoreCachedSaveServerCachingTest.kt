@@ -7,6 +7,7 @@ import com.nendo.argosy.data.model.GameSource
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.SaveSyncRepository
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.model.UnifiedSaveEntry
 import com.nendo.argosy.domain.model.UnifiedSaveEntry.Source
 import io.mockk.coEvery
@@ -72,7 +73,8 @@ class RestoreCachedSaveServerCachingTest {
             saveSyncRepository,
             gameDao,
             activeSaveRepository,
-            emulatorResolver
+            emulatorResolver,
+            noOpenSession()
         )
 
         coEvery { gameDao.getById(gameId) } returns game
@@ -137,5 +139,51 @@ class RestoreCachedSaveServerCachingTest {
         coVerify(exactly = 0) { saveSyncRepository.downloadToCache(any(), any(), any()) }
         coVerify(exactly = 1) { saveCacheManager.restoreSave(localCacheId, targetPath, "vbam") }
         coVerify(exactly = 1) { activeSaveRepository.activateCache(gameId, localCacheId) }
+    }
+
+    @Test
+    fun `a version with two files for one save goes beside a card that already holds the game`() = runTest {
+        coEvery { saveCacheManager.belongsBesideCard(localCacheId, game, "vbam", targetPath) } returns true
+        coEvery { saveCacheManager.writeBesideCard(localCacheId, targetPath, any()) } returns "/saves/beside"
+
+        assertEquals(
+            RestoreCachedSaveUseCase.Result.Error(RestoreCachedSaveFailureReason.TwoFilesOnCard("/saves/beside")),
+            useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+        )
+        coVerify(exactly = 0) { saveCacheManager.restoreSave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a restored version takes back what waited to upload, before the server hears of it`() = runTest {
+        useCase(serverEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+
+        coVerifyOrder {
+            saveCacheManager.restoreSave(downloadedCacheId, targetPath, "vbam")
+            saveSyncRepository.takeBackAllBut(gameId, "autosave", downloadedCacheId)
+            saveSyncRepository.confirmOrQueueDeviceSync(gameId, serverSaveId)
+        }
+    }
+
+    @Test
+    fun `a restore that fails takes nothing back`() = runTest {
+        coEvery { saveCacheManager.restoreSave(any(), any(), any()) } returns false
+
+        useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = false)
+
+        coVerify(exactly = 0) { saveSyncRepository.takeBackAllBut(any(), any(), any()) }
+    }
+
+    @Test
+    fun `nothing is restored while an earlier save of the game is on its way`() = runTest {
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) {
+            assertEquals(
+                RestoreCachedSaveUseCase.Result.Error(RestoreCachedSaveFailureReason.StillSending),
+                useCase(localEntry(), gameId, emulatorId = "vbam", syncToServer = true)
+            )
+        }
+
+        coVerify(exactly = 0) { saveCacheManager.protectBeforeOverwrite(any(), any(), any()) }
+        coVerify(exactly = 0) { activeSaveRepository.activateCache(any(), any()) }
+        coVerify(exactly = 0) { saveSyncRepository.uploadSave(any(), any(), any()) }
     }
 }

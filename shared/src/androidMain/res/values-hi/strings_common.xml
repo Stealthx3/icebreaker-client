@@ -775,6 +775,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">जीता (हार्डकोर)</string>
     <string name="ui_monthly_recap_award_beaten_softcore">जीता (सॉफ्टकोर)</string>
     <string name="ui_monthly_recap_done">हो गया</string>
+    <string name="ui_sync_overlay_still_sending_title">पिछला सेव अभी ट्रांसफ़र हो रहा है</string>
+    <string name="ui_sync_overlay_still_sending_message">\"%1$s\" का एक पिछला सेव अभी ट्रांसफ़र हो रहा है। आपका चुनाव लागू नहीं हुआ और कुछ भी नहीं बदला गया।</string>
+    <string name="ui_sync_overlay_still_sending_retry">फिर कोशिश करें</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">थोड़ा और रुकें, फिर आपका चुनाव लागू होगा।</string>
+    <string name="ui_sync_overlay_still_sending_launch">अभी खेलें</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">इस कंप्यूटर के सेव से खेलें। आपका चुनाव लागू नहीं होगा।</string>
     <string name="ui_sync_overlay_restore_failed_title">सेव रिस्टोर नहीं हो सका</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy \"%1$s\" के चुने हुए सेव को वापस नहीं रख सका।</string>
     <string name="ui_sync_overlay_restore_failed_launch">बिना सिंक किए लॉन्च करें</string>
@@ -1106,6 +1112,51 @@
     <string name="notif_save_not_placed_message">%1$s: एमुलेटर का सेव फ़ोल्डर अभी मौजूद नहीं है। एमुलेटर को एक बार शुरू करें, फिर IceBreaker को दोबारा शुरू करें।</string>
     <string name="notif_save_elsewhere_title">सेव अपलोड नहीं हुआ</string>
     <string name="notif_save_elsewhere_message">%1$s ने ऐसे फ़ोल्डर में सेव किया जिसे IceBreaker सिंक नहीं करता। कुछ भी अपलोड नहीं किया गया और आपका पिछला सेव सुरक्षित है।</string>
+    <string name="notif_save_still_sending_title">चुनाव लागू नहीं हुआ</string>
+    <string name="notif_save_still_sending_message">%1$s: एक पिछला सेव अभी ट्रांसफ़र हो रहा है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर चुनें।</string>
+    <string name="notif_save_newer_here_title">इस कंप्यूटर का ज़्यादा नया सेव</string>
+    <string name="notif_save_newer_here_message">%1$s: RomM के पास इस कंप्यूटर का एक सेव पहले से है जो आपके चुने हुए सेव से ज़्यादा नया है। कुछ भी नहीं बदला गया। तारीखें देखें और फिर चुनें।</string>
     <string name="notif_save_not_fetched_title">गेम शुरू नहीं हुआ</string>
     <string name="notif_save_not_fetched_message">%1$s: आपका चुना हुआ सेव प्राप्त नहीं हो सका। कुछ भी नहीं बदला गया। RomM से कनेक्शन जाँचें और गेम फिर से शुरू करें।</string>
+    <string name="common_game_confirm_save_question_title">%1$s के लिए दो सेव</string>
+    <string name="common_game_confirm_save_question_message">सिंक रुका हुआ है क्योंकि इस गेम के दो अलग-अलग सेव हैं। कौन सा रखना है, यह चुनने के लिए गेम शुरू करें।</string>
+    <string name="common_game_confirm_save_question_confirm">शुरू करें और चुनें</string>
+
+    <string name="ui_kept_after_reset_title">कुछ सेव रखे गए</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM %d सेव या सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वह रखा गया। गेम फिर से डाउनलोड करने पर वह फिर मिलेगा।</item>
+        <item quantity="other">RomM %d सेव और सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वे रखे गए। गेम फिर से डाउनलोड करने पर वे फिर मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM %d सेव या सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वह रखा गया। वह गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेगा।</item>
+        <item quantity="other">RomM %d सेव और सेव स्टेट की पुष्टि नहीं कर सका, इसलिए वे रखे गए। वे हर गेम के विकल्पों में “कैश्ड सेव प्रबंधित करें” में मिलेंगे।</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">ये सेव हमेशा के लिए हटाएँ?</string>
+    <string name="ui_save_loss_confirm">हटाएँ</string>
+    <string name="ui_save_loss_checking">जाँच हो रही है कि RomM पर कौन से सेव हैं</string>
+    <string name="ui_save_loss_still_checking">पिछला डिलीट अभी जाँचा जा रहा है। अगर IceBreaker पूछे कि कौन सा सेव रखना है, तो पहले उसका जवाब दें।</string>
+    <string name="ui_save_loss_check_failed">आपके सेव की जाँच नहीं हो सकी। कुछ भी नहीं हटाया गया।</string>
+    <string name="ui_save_loss_games">गेम: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">गेम: %2$s और %1$d अन्य</item>
+        <item quantity="other">गेम: %2$s और %1$d अन्य</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d सेव या सेव स्टेट केवल इस कंप्यूटर पर है और हमेशा के लिए हट जाएगा।</item>
+        <item quantity="other">%d सेव और सेव स्टेट केवल इस कंप्यूटर पर हैं और हमेशा के लिए हट जाएँगे।</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM से संपर्क नहीं हो सका या वह अपनी कॉपी की पुष्टि नहीं कर सकता, इसलिए IceBreaker को नहीं पता कि यह %d सेव या सेव स्टेट वहाँ भी है या नहीं। यह हमेशा के लिए हट जाएगा।</item>
+        <item quantity="other">RomM से संपर्क नहीं हो सका या वह अपनी कॉपी की पुष्टि नहीं कर सकता, इसलिए IceBreaker को नहीं पता कि ये %d सेव और सेव स्टेट वहाँ भी हैं या नहीं। ये हमेशा के लिए हट जाएँगे।</item>
+    </plurals>
+    <string name="ui_save_loss_uncopied">इन सेव की कॉपी नहीं बन सकी और ये खो जाएँगे: %1$s</string>
 </resources>

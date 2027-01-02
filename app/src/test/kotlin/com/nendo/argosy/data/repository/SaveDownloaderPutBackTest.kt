@@ -13,10 +13,13 @@ import com.nendo.argosy.data.remote.romm.RomMSave
 import com.nendo.argosy.data.sync.SaveArchiver
 import com.nendo.argosy.data.sync.fixtures.notRoutedSigil
 import com.nendo.argosy.data.sync.fixtures.realFsFal
+import com.nendo.argosy.data.sync.platform.ExtractResult
 import com.nendo.argosy.data.sync.platform.PlatformSaveHandlerRegistry
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -72,7 +75,7 @@ class SaveDownloaderPutBackTest {
         coEvery { saveCacheDao.getAllByGameAndHash(any(), any(), any()) } answers { kept.filter { it.contentHash == thirdArg<String>() } }
         coEvery { saveCacheDao.getAllByGameChannelAndHash(any(), any(), any(), any()) } returns emptyList()
         val manager = SaveCacheManager(
-            context = context, saveCacheDao = saveCacheDao, saveSyncDao = saveSyncDao, pendingSyncQueueDao = mockk(relaxed = true),
+            context = context, saveCacheDao = saveCacheDao, saveChannelDao = mockk(relaxed = true), saveSyncDao = saveSyncDao, pendingSyncQueueDao = mockk(relaxed = true),
             gameDao = gameDao, preferencesRepository = mockk(relaxed = true), syncPreferencesRepository = syncPreferences,
             savePathResolver = mockk(relaxed = true), saveArchiver = archiver, fal = fal, saveHandlerRegistry = registry,
             saveOwnershipTracker = mockk(relaxed = true), saveOwnershipDao = mockk(relaxed = true),
@@ -94,7 +97,7 @@ class SaveDownloaderPutBackTest {
             titleIdExtractor = mockk(relaxed = true), saveArchiver = archiver, savePathResolver = mockk(relaxed = true),
             syncPreferencesRepository = syncPreferences, saveCacheManager = dagger.Lazy { manager }, fal = fal,
             switchSaveHandler = mockk(relaxed = true), gciSaveHandler = mockk(relaxed = true), apiClient = dagger.Lazy { apiClient },
-            saveUploader = dagger.Lazy { mockk(relaxed = true) }, emulatorSaveConfigRepository = mockk(relaxed = true),
+            emulatorSaveConfigRepository = mockk(relaxed = true),
             unitSaveHandler = mockk(relaxed = true), saveUnitResolver = mockk(relaxed = true), sigilSaveHandler = sigil
         )
     }
@@ -190,5 +193,20 @@ class SaveDownloaderPutBackTest {
         assertTrue(downloader.downloadSave(5L, "pcsx2", "autosave") is SaveSyncResult.Error)
 
         assertEquals(before, onDisk())
+    }
+
+    @Test
+    fun `an archive reported as damaged is repaired through the upload that checks the slot`() = runTest {
+        game("psp", "ppsspp", "ULUS10064")
+        holds("ULUS10064DATA00", "progress")
+        serverSends("ULUS10064DATA00/DATA.BIN", isWhole = true)
+        val handler = spyk(apiClient.getHandler(null, "psp", "ppsspp"))
+        coEvery { handler.extractDownload(any(), any()) } returns ExtractResult(false, null, "damaged", corruptZip = true)
+        every { apiClient.getHandler(any(), any(), any()) } returns handler
+        coEvery { apiClient.uploadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        assertEquals(SaveSyncResult.Success(), downloader.downloadSave(5L, "ppsspp", "autosave"))
+
+        coVerify(exactly = 1) { apiClient.uploadSave(5L, "ppsspp", "autosave", true, false, any(), any()) }
     }
 }

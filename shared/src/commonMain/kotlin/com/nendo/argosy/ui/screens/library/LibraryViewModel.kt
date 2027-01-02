@@ -21,6 +21,7 @@ import com.nendo.argosy.platform.pathSegments
 import com.nendo.argosy.platform.queryParameterNames
 import com.nendo.argosy.platform.scheme
 import com.nendo.argosy.platform.PlatformUris
+import com.nendo.argosy.ui.common.showDeleted
 import com.nendo.argosy.util.PlatformLog as Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -1823,10 +1824,8 @@ class LibraryViewModel @Inject constructor(
     fun deleteLocalFile(gameId: Long) {
         gameConfirm.requestDelete(gameId) { withSoundtrack ->
             viewModelScope.launch {
-                gameActions.deleteLocalFile(gameId, withSoundtrack)
-                notificationManager.showSuccess(
-                    NotificationText.Res(R.string.library_notice_download_deleted)
-                )
+                val kept = gameActions.deleteLocalFile(gameId, withSoundtrack)
+                notificationManager.showDeleted(NotificationText.Res(R.string.library_notice_download_deleted), kept)
             }
         }
     }

@@ -9,6 +9,7 @@
     <string name="notif_storage_migrate_persistent_subtitle_progress">%1$d/%2$d: %3$s</string>
     <string name="notif_storage_migrate_complete_title">Migración completa</string>
     <string name="notif_storage_migrate_complete_subtitle">%1$d movidos, %2$d faltantes, %3$d fallidos</string>
+    <string name="notif_storage_migrate_kept_folders">%1$d movidos, %2$d faltantes, %3$d fallidos. Ya había carpetas con el mismo nombre. Se conservaron como:\n%4$s</string>
 
     <string name="notif_storage_migrate_platform_persistent_title">Moviendo ROMs de %1$s</string>
     <string name="notif_storage_migrate_platform_persistent_subtitle_initial">0 / %1$d</string>
@@ -206,4 +207,5 @@
 
     <string name="notif_new_display_title">Nueva pantalla detectada</string>
     <string name="notif_new_display_action">Configurar pantallas</string>
+    <string name="notif_gamelaunch_close_running_game">Todavía hay un juego en marcha. Ciérralo antes de iniciar otro.</string>
 </resources>

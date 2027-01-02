@@ -47,4 +47,11 @@
 
     <!-- Error shown when the system refuses to bring an app forward. %1$s is the app name. -->
     <string name="running_notice_switch_failed">Could not switch to %1$s</string>
+
+    <!-- Desktop dialog after a game's launcher ended but a program of it is still found. %1$s lists program names. "Save" is a noun. -->
+    <string name="running_still_open_title">Is the game closed?</string>
+    <string name="running_still_open_message">IceBreaker is still waiting for %1$s, so the save has not been synced yet. Close that program, or say that the game is closed.</string>
+    <string name="running_still_open_message_unknown">IceBreaker can\'t tell whether the game is still running, so the save has not been synced yet. Is it closed?</string>
+    <string name="running_still_open_closed">The Game Is Closed</string>
+    <string name="running_still_open_wait">Keep Waiting</string>
 </resources>

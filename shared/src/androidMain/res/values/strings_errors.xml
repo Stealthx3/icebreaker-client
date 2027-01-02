@@ -45,6 +45,14 @@
     <string name="error_restore_cached_save_no_local_cache_id">No local save to restore</string>
     <string name="error_restore_cached_save_no_server_save_id">No server save to restore</string>
     <string name="error_restore_cached_save_restore_failed">Failed to restore save</string>
+    <!-- %1$s is a folder. "Save" is a noun. -->
+    <string name="error_restore_cached_save_two_files">The card holds two files for the same save, so nothing was replaced. The version you chose is in this folder: %1$s</string>
+    <string name="error_restore_cached_save_still_sending">An earlier save is still being transferred. Nothing was changed. Try again in a moment.</string>
+    <!-- Refusal in the save slot menu while the game runs. "Filed" below: kept in its save slot. -->
+    <string name="error_save_slots_game_running">Close the game first. Nothing was changed.</string>
+    <string name="error_save_slots_session_not_filed">The save of the last session is not filed yet. Nothing was changed. Try again in a moment. If this stays, restart the app.</string>
+    <!-- %1$s is one or more file names. -->
+    <string name="error_save_beside_rom_not_kept">Nothing was deleted. IceBreaker has no copy of these saves in the game\'s folder: %1$s. Move them out of that folder and try again.</string>
 
     <!-- DownloadGameUseCase / DownloadGameFailureReason -->
     <string name="error_download_game_not_found">Game not found</string>

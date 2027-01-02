@@ -112,4 +112,7 @@
         <item quantity="many">%d versiones de partida guardadas</item>
         <item quantity="other">%d versiones de partida guardadas</item>
     </plurals>
+    <string name="savesync_two_files_title">Dos partidas guardadas de %1$s</string>
+    <string name="savesync_two_files_message">Esta tarjeta de GameCube tiene dos archivos para la misma partida guardada:\n\n%1$s\n\nIceBreaker no puede saber cuál usa el juego, así que la sincronización está desactivada para este juego. Saca uno de ellos de esta carpeta y volverá a activarse:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">Aceptar</string>
 </resources>

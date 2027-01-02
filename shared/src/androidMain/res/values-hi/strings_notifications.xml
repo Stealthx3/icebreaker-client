@@ -12,6 +12,7 @@
     <string name="notif_storage_migrate_persistent_subtitle_progress">%1$d/%2$d: %3$s</string>
     <string name="notif_storage_migrate_complete_title">माइग्रेशन पूर्ण</string>
     <string name="notif_storage_migrate_complete_subtitle">%1$d ले जाए गए, %2$d गायब, %3$d विफल</string>
+    <string name="notif_storage_migrate_kept_folders">%1$d ले जाए गए, %2$d गायब, %3$d विफल। इसी नाम के फ़ोल्डर वहाँ पहले से थे। उन्हें इस नाम से रखा गया:\n%4$s</string>
 
     <string name="notif_storage_migrate_platform_persistent_title">%1$s ROM ले जाए जा रहे हैं</string>
     <string name="notif_storage_migrate_platform_persistent_subtitle_initial">0 / %1$d</string>
@@ -229,4 +230,5 @@
 
     <string name="notif_new_display_title">नया डिस्प्ले मिला</string>
     <string name="notif_new_display_action">डिस्प्ले सेट करें</string>
+    <string name="notif_gamelaunch_close_running_game">एक गेम अभी भी चल रहा है। दूसरा शुरू करने से पहले उसे बंद करें।</string>
 </resources>

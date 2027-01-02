@@ -3,6 +3,7 @@ package com.nendo.argosy.domain.usecase.state
 import com.nendo.argosy.util.PlatformLog as Log
 import com.nendo.argosy.data.emulator.CoreVersionExtractor
 import com.nendo.argosy.data.emulator.EmulatorResolver
+import com.nendo.argosy.data.emulator.SessionSlot
 import com.nendo.argosy.data.emulator.StatePathRegistry
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.getByIdsChunked
@@ -48,8 +49,9 @@ class SyncStatesOnSessionEndUseCase @Inject constructor(
     suspend operator fun invoke(
         gameId: Long,
         emulatorPackage: String,
-        queueUploads: Boolean = true
-    ): StateSyncResult = sync(gameId, emulatorPackage, queueUploads, skipKnownContent = false)
+        queueUploads: Boolean = true,
+        slot: SessionSlot? = null
+    ): StateSyncResult = sync(gameId, emulatorPackage, queueUploads, skipKnownContent = false, slot = slot)
 
     /**
      * Adopts states written outside an Argosy session, which only happens with Secure Saves off.
@@ -92,7 +94,8 @@ class SyncStatesOnSessionEndUseCase @Inject constructor(
         gameId: Long,
         sessionPackage: String,
         queueUploads: Boolean,
-        skipKnownContent: Boolean
+        skipKnownContent: Boolean,
+        slot: SessionSlot? = null
     ): StateSyncResult {
         val prefs = preferencesRepository.userPreferences.first()
         if (!prefs.stateCacheEnabled) {
@@ -153,7 +156,7 @@ class SyncStatesOnSessionEndUseCase @Inject constructor(
         }
 
         var cachedCount = 0
-        val channelName = activeSaveRepository.getActiveChannel(gameId)
+        val channelName = if (slot != null) slot.channelName else activeSaveRepository.getActiveChannel(gameId)
 
         for (state in discoveredStates) {
             val claim = stateOwnershipTracker.claim(state.file.absolutePath, emulatorId)

@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.common.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.platform.PlatformContext as Context
 import com.nendo.argosy.platform.getLaunchIntentForPackage
 import com.nendo.argosy.platform.addFlags
@@ -50,6 +51,7 @@ class SaveChannelStatesDelegate @Inject constructor(
     private val holder: SaveChannelStateHolder,
     private val getUnifiedStatesUseCase: GetUnifiedStatesUseCase,
     private val restoreStateUseCase: RestoreStateUseCase,
+    private val openSessions: OpenSessionGuard,
     private val stateCacheManager: StateCacheManager,
     private val gameRepository: GameRepository,
     private val emulatorResolver: EmulatorResolver,
@@ -175,6 +177,7 @@ class SaveChannelStatesDelegate @Inject constructor(
         val cacheId = stateEntry.localCacheId ?: return
 
         scope.launch {
+            openSessions.holdOn(currentGameId)?.let { return@launch notificationManager.showError(it.toNotificationText()) }
             val game = gameRepository.getById(currentGameId)
             val romPath = game?.localPath
             if (romPath == null) {

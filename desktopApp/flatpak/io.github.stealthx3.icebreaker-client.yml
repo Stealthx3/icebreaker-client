@@ -131,6 +131,7 @@ modules:
     build-commands:
       - mkdir -p /app/lib/icebreaker
       - cp -a distributable/. /app/lib/icebreaker/
+      - python3 launcher-settings.py /app/lib/icebreaker/lib/app/icebreaker.cfg
       - install -Dm755 icebreaker.sh /app/bin/icebreaker
       - install -Dm644 io.github.stealthx3.icebreaker-client.desktop -t /app/share/applications
       - install -Dm644 io.github.stealthx3.icebreaker-client.metainfo.xml -t /app/share/metainfo
@@ -139,6 +140,8 @@ modules:
       - type: dir
         path: ../build/compose/binaries/main/app/icebreaker
         dest: distributable
+      - type: file
+        path: launcher-settings.py
       - type: file
         path: icebreaker.sh
       - type: file

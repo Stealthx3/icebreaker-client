@@ -16,4 +16,9 @@
     <string name="running_confirm_close_all_message">इस सूची के सभी ऐप बंद हो जाएंगे। किसी भी गेम में बिना सेव की गई प्रगति खो जाएगी।</string>
     <string name="running_confirm_close_all_confirm">सभी बंद करें</string>
     <string name="running_notice_switch_failed">%1$s पर नहीं जा सके</string>
+    <string name="running_still_open_title">क्या गेम बंद है?</string>
+    <string name="running_still_open_message">IceBreaker अभी भी %1$s का इंतज़ार कर रहा है, इसलिए सेव अभी सिंक नहीं हुआ है। वह प्रोग्राम बंद करें, या बताएँ कि गेम बंद है।</string>
+    <string name="running_still_open_message_unknown">IceBreaker पता नहीं लगा सकता कि गेम अभी चल रहा है या नहीं, इसलिए सेव अभी सिंक नहीं हुआ है। क्या वह बंद है?</string>
+    <string name="running_still_open_closed">गेम बंद है</string>
+    <string name="running_still_open_wait">इंतज़ार करते रहें</string>
 </resources>

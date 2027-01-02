@@ -120,6 +120,10 @@ class SaveUploader @Inject constructor(
         } else {
             emulatorId
         }
+        if (savePathResolver.holdsBackSync(game, resolvedEmulatorId)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD gameId=$gameId | The GameCube card waits for the player, uploading nothing")
+            return@withContext SaveSyncResult.NotConfigured
+        }
         if (resolvedEmulatorId != emulatorId) {
             Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Canonical emulator=$resolvedEmulatorId (original=$emulatorId)")
         }
@@ -298,7 +302,8 @@ class SaveUploader @Inject constructor(
                     }
                 }
                 val localMtime = localPath?.let { File(it).takeIf { f -> f.exists() }?.lastModified()?.let(Instant::ofEpochMilli) }
-                saveSyncDao.upsert(
+                recordUnlessAsked(
+                    syncEntity,
                     syncEntity.copy(
                         localUpdatedAt = localMtime ?: syncEntity.localUpdatedAt,
                         lastSyncedAt = Instant.now(),
@@ -341,7 +346,8 @@ class SaveUploader @Inject constructor(
             val overwrites = forceOverwrite || replacesMissingFile || wasDeclined(gameId, latestServerSave?.id)
             if (!forceOverwrite && latestServerSave != null && serverHoldsThis && syncEntity != null) {
                 Logger.debug(TAG, "[SaveSync] UPLOAD gameId=$gameId | Skipped - bytes match the server's current save id=${latestServerSave.id}")
-                saveSyncDao.upsert(
+                recordUnlessAsked(
+                    syncEntity,
                     syncEntity.copy(
                         rommSaveId = latestServerSave.id,
                         serverUpdatedAt = SaveSyncApiClient.parseTimestamp(latestServerSave.updatedAt),
@@ -422,7 +428,8 @@ class SaveUploader @Inject constructor(
                 Logger.info(TAG, "[SaveSync] UPLOAD gameId=$gameId | Complete | serverSaveId=${serverSave.id}, fileName=$uploadFileName")
                 val serverTimestamp = SaveSyncApiClient.parseTimestamp(serverSave.updatedAt)
                 val currentDeviceSync = serverSave.deviceSyncs?.firstOrNull { it.isCurrent }
-                saveSyncDao.upsert(
+                recordUnlessAsked(
+                    syncEntity,
                     SaveSyncEntity(
                         id = syncEntity?.id ?: 0,
                         gameId = gameId,
@@ -539,11 +546,14 @@ class SaveUploader @Inject constructor(
 
         val game = gameDao.getById(gameId)
             ?: return@withContext SaveSyncResult.Error("Game not found")
-
         val resolvedEmulatorId = if (emulatorId == "default" || emulatorId.isBlank()) {
             client.resolveEmulatorForGame(game) ?: return@withContext SaveSyncResult.Error("Cannot determine emulator")
         } else {
             emulatorId
+        }
+        if (savePathResolver.holdsBackSync(game, resolvedEmulatorId) || com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(cacheFile)) {
+            Logger.warn(TAG, "[SaveSync] UPLOAD_CACHE gameId=$gameId | The GameCube card waits for the player, uploading nothing")
+            return@withContext SaveSyncResult.NotConfigured
         }
         val trackedRow = saveSyncDao.getByGameEmulatorAndChannel(gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)
         if (!overwrite && awaitsChoice(trackedRow)) {
@@ -628,13 +638,15 @@ class SaveUploader @Inject constructor(
                     uploadedCacheId = uploadedCacheId,
                     serverSave = serverSave
                 )
-                saveSyncDao.getByGameEmulatorAndChannel(gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)?.let { row ->
+                com.nendo.argosy.data.sync.SaveSendGate.onQuestion(gameId) {
+                    val row = saveSyncDao.getByGameEmulatorAndChannel(gameId, resolvedEmulatorId, SaveSyncApiClient.syncKeyOf(channelName), ownerUserId)
+                    if (row == null || askedMeanwhile(trackedRow, row)) return@onQuestion
                     saveSyncDao.updateLocalContentHash(row.id, saveArchiver.calculateContentHash(cacheFile))
                     serverSave.contentHash?.takeIf { client.getCapabilities().trustsServerHash }?.let {
                         saveSyncDao.updateLastUploadedHash(row.id, it)
                     }
+                    trackedRow?.takeIf { awaitsChoice(it) }?.let { saveSyncDao.upsert(it.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED)) }
                 }
-                trackedRow?.takeIf { awaitsChoice(it) }?.let { saveSyncDao.upsert(it.copy(syncStatus = SaveSyncEntity.STATUS_SYNCED)) }
                 clearUserSelectedRestorePointIfSet(gameId, resolvedEmulatorId, channelName, ownerUserId)
                 pruneSlot(api, gameId, rommId, channelName, deviceId, ownerUserId, ownerApi)
                 SaveSyncResult.Success(rommSaveId = serverSave.id, serverTimestamp = serverTime)
@@ -709,6 +721,20 @@ class SaveUploader @Inject constructor(
 
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
 
+    private fun askedMeanwhile(before: SaveSyncEntity?, now: SaveSyncEntity?): Boolean =
+        asksBeforeReplacing && now?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
+            (before?.syncStatus != SaveSyncEntity.STATUS_CONFLICT || before.rommSaveId != now.rommSaveId)
+
+    private suspend fun recordUnlessAsked(before: SaveSyncEntity?, uploaded: SaveSyncEntity) =
+        com.nendo.argosy.data.sync.SaveSendGate.onQuestion(uploaded.gameId) {
+            val now = saveSyncDao.getByGameEmulatorAndChannel(uploaded.gameId, uploaded.emulatorId, SaveSyncApiClient.syncKeyOf(uploaded.channelName), uploaded.ownerUserId)
+            if (askedMeanwhile(before, now)) {
+                Logger.info(TAG, "[SaveSync] UPLOAD gameId=${uploaded.gameId} | A question about two saves opened during this upload and stays open")
+            } else {
+                saveSyncDao.upsert(uploaded)
+            }
+        }
+
     private suspend fun awaitsChoice(row: SaveSyncEntity?): Boolean =
         asksBeforeReplacing && row?.syncStatus == SaveSyncEntity.STATUS_CONFLICT &&
             !wasDeclined(row.gameId, row.rommSaveId)
@@ -780,7 +806,9 @@ class SaveUploader @Inject constructor(
         val verifiedHash = serverSave.contentHash ?: return
         val serverTimestamp = SaveSyncApiClient.parseTimestamp(serverSave.updatedAt)
         val matches = saveCacheDao.getAllByGameChannelAndHash(gameId, ownerUserId, channelName, verifiedHash)
-        val older = matches.firstOrNull { uploadedCacheId == null || it.id != uploadedCacheId }
+        val older = matches.firstOrNull {
+            it.id != uploadedCacheId && saveCacheManager.get().isRestorable(it) && saveCacheManager.get().verifyCachedArchive(it.id)
+        }
         if (uploadedCacheId != null && older != null) {
             saveCacheManager.get().deleteCachedSave(uploadedCacheId)
             if (older.rommSaveId != serverSave.id) {

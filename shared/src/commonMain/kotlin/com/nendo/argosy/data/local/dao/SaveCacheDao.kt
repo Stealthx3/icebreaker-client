@@ -273,11 +273,20 @@ interface SaveCacheDao {
     @Query("DELETE FROM save_cache WHERE channelName LIKE '%state%' OR channelName LIKE 'state_%'")
     suspend fun deleteStaleStateEntries(): Int
 
+    @Query("SELECT * FROM save_cache")
+    suspend fun getAll(): List<SaveCacheEntity>
+
+    @Query("SELECT DISTINCT gameId FROM save_cache")
+    suspend fun getAllGameIds(): List<Long>
+
     @Query("SELECT COUNT(*) FROM save_cache")
     suspend fun count(): Int
 
     @Query("SELECT * FROM save_cache WHERE needsRemoteSync = 1 ORDER BY cachedAt DESC")
     suspend fun getNeedingRemoteSync(): List<SaveCacheEntity>
+
+    @Query("SELECT NOT EXISTS(SELECT 1 FROM save_cache WHERE id = :id AND needsRemoteSync = 1)")
+    suspend fun wasTakenOffUploadList(id: Long): Boolean
 
     @Query("SELECT * FROM save_cache WHERE gameId = :gameId AND needsRemoteSync = 1 ORDER BY cachedAt DESC LIMIT 1")
     suspend fun getLatestNeedingSync(gameId: Long): SaveCacheEntity?
@@ -420,6 +429,25 @@ interface SaveCacheDao {
         ORDER BY cachedAt DESC
     """)
     suspend fun getAllByServerSave(gameId: Long, ownerUserId: Long?, rommSaveId: Long): List<SaveCacheEntity>
+
+    @Query("""
+        UPDATE save_cache
+        SET needsRemoteSync = 0, isLocked = 1
+        WHERE gameId = :gameId AND channelName IS :channelName AND needsRemoteSync = 1
+          AND id != :exceptId
+          AND (ownerUserId IS NULL OR ownerUserId = :ownerUserId)
+    """)
+    suspend fun lockInsteadOfUploading(gameId: Long, ownerUserId: Long?, channelName: String?, exceptId: Long = -1)
+
+    @Query("""
+        UPDATE save_cache
+        SET isLocked = 1
+        WHERE channelName IS NOT :channelName AND id IN (
+            SELECT cacheId FROM pending_sync_queue
+            WHERE gameId = :gameId AND syncType = 'SAVE_FILE' AND ownerUserId IS :ownerUserId
+        )
+    """)
+    suspend fun lockWaitingInOtherSlots(gameId: Long, ownerUserId: Long?, channelName: String?)
 
     @Query("UPDATE save_cache SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)

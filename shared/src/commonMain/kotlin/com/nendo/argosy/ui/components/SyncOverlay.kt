@@ -545,6 +545,34 @@ internal fun RestoreFailedContent(
     )
 }
 
+@Composable
+internal fun StillSendingContent(
+    gameTitle: String,
+    focusIndex: Int,
+    onTryAgain: () -> Unit,
+    onLaunchWithoutSync: () -> Unit,
+    onCancelLaunch: () -> Unit
+) {
+    LaunchQuestionCard(
+        title = stringResource(R.string.ui_sync_overlay_still_sending_title),
+        message = stringResource(R.string.ui_sync_overlay_still_sending_message, gameTitle),
+        choices = listOf(
+            LaunchQuestionChoice(
+                label = stringResource(R.string.ui_sync_overlay_still_sending_retry),
+                description = stringResource(R.string.ui_sync_overlay_still_sending_retry_subtitle),
+                onClick = onTryAgain
+            ),
+            LaunchQuestionChoice(
+                label = stringResource(R.string.ui_sync_overlay_still_sending_launch),
+                description = stringResource(R.string.ui_sync_overlay_still_sending_launch_subtitle),
+                onClick = onLaunchWithoutSync
+            )
+        ),
+        focusIndex = focusIndex,
+        onCancel = onCancelLaunch
+    )
+}
+
 private fun java.time.Instant.toLocalText(): String =
     java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
         .format(atZone(java.time.ZoneId.systemDefault()))

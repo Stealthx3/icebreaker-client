@@ -56,7 +56,8 @@ sealed class SaveSyncResult {
         val emulatorId: String,
         val targetPath: String,
         val isFolderBased: Boolean,
-        val channelName: String?
+        val channelName: String?,
+        val serverSaveId: Long? = null
     ) : SaveSyncResult()
     data class Error(val message: String) : SaveSyncResult()
     data object NoSaveFound : SaveSyncResult()
@@ -107,6 +108,10 @@ sealed class ForceSyncResult {
     data class Uploaded(val rommSaveId: Long?) : ForceSyncResult()
     data class Downloaded(val channelName: String?) : ForceSyncResult()
     data object SkippedByUser : ForceSyncResult()
+    data object OpenQuestion : ForceSyncResult()
+    data object NotConnected : ForceSyncResult()
+    data object TwoFilesOnCard : ForceSyncResult()
+    data object StillSending : ForceSyncResult()
     data class Error(val message: String) : ForceSyncResult()
 }
 
@@ -135,7 +140,6 @@ class SaveSyncRepository @Inject constructor(
     internal var asksBeforeReplacing = com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves
     private val DESCRIBE_TIMEOUT_MS = 5_000L
     private val PRE_LAUNCH_TAG = "SaveSyncRepository"
-    private val MOVED_SAVE_MESSAGE = "This game has two different saves on this computer. Start it to choose one."
     val syncQueueState: StateFlow<SyncQueueState> = entityManager.syncQueueState
 
     fun setApi(api: RomMApi?) = apiClient.setApi(api)
@@ -377,6 +381,10 @@ class SaveSyncRepository @Inject constructor(
         channelName: String?,
         secureSaves: Boolean
     ): PreLaunchSyncResult = withContext(Dispatchers.IO) {
+        if (orchestrator.holdsTwinnedCard(gameId)) {
+            Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | two files on the card hold the same save; sync is off for this game | decision=LocalIsNewer")
+            return@withContext PreLaunchSyncResult.LocalIsNewer
+        }
         val syncChannel = snapshotRouter.get().launchChannel(gameId, channelName)
         val myDeviceId = apiClient.getDeviceId() ?: run {
             Logger.debug(PRE_LAUNCH_TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | No deviceId (pre-4.7 server or sync disabled) | decision=NoConnection")
@@ -691,6 +699,18 @@ class SaveSyncRepository @Inject constructor(
             settleKeptLocal(gameId, emulatorId, channelName, shownServerSaveId)
             return if (sent) KeptLocalUpload.Uploaded else KeptLocalUpload.NotSent
         }
+        return sendKeptLocal(gameId, rommId, emulatorId, channelName, localSavePath, uploadPath, shownServerSaveId)
+    }
+
+    private suspend fun sendKeptLocal(
+        gameId: Long,
+        rommId: Long,
+        emulatorId: String,
+        channelName: String?,
+        localSavePath: String,
+        uploadPath: String?,
+        shownServerSaveId: Long?
+    ): KeptLocalUpload {
         val slot = SaveSyncApiClient.syncKeyOf(channelName)
         val newest = newestInSlot(gameId, rommId, slot)
         newest.getOrNull()?.takeIf { unshown(gameId, it, shownServerSaveId) }?.let { return KeptLocalUpload.NewerOnServer(it) }
@@ -698,11 +718,90 @@ class SaveSyncRepository @Inject constructor(
         if (newest.isSuccess &&
             uploadSave(gameId, emulatorId, channelName, forceOverwrite = true, savePath = uploadPath) is SaveSyncResult.Success
         ) {
-            orchestrator.dropQueuedUploads(gameId)
+            takeBackWaiting(gameId, slot)
             return KeptLocalUpload.Uploaded
         }
         orchestrator.queueUpload(gameId, emulatorId, localSavePath, slot)
+        stopUploadingOlderVersions(gameId, slot)
         return KeptLocalUpload.Queued
+    }
+
+    suspend fun holdsTwinnedCard(gameId: Long): Boolean = orchestrator.holdsTwinnedCard(gameId)
+
+    suspend fun holdsBackSync(gameId: Long): Boolean = orchestrator.holdsBackSync(gameId)
+
+    suspend fun twinnedCard(gameId: Long): com.nendo.argosy.data.sync.platform.TwinnedCard? = orchestrator.twinnedCard(gameId)
+
+    /**
+     * Locks the slot's versions still waiting to upload and takes them off the upload list, after the
+     * player kept this device's save.
+     */
+    suspend fun stopUploadingOlderVersions(gameId: Long, channelName: String?) {
+        if (!asksBeforeReplacing) return
+        val owner = syncPreferencesRepository.getRommUserId()
+        SaveSlotClassifier.storedChannelsFor(channelName).forEach { saveCacheDao.lockInsteadOfUploading(gameId, owner, it) }
+    }
+
+    /**
+     * Takes back what waited to upload in this slot, after an answer whose own save has reached RomM
+     * or needs no upload. The versions stay in the cache, locked. Called inside
+     * [com.nendo.argosy.data.sync.SaveSendGate.answer].
+     */
+    suspend fun takeBackWaiting(gameId: Long, channelName: String?) {
+        if (!asksBeforeReplacing) return
+        orchestrator.dropSupersededUploads(gameId, channelName)
+        stopUploadingOlderVersions(gameId, channelName)
+    }
+
+    /**
+     * [takeBackWaiting] after the player put version [restoredCacheId] on disk: that version's own
+     * upload, when it has yet to go out, stays.
+     */
+    suspend fun takeBackAllBut(gameId: Long, channelName: String?, restoredCacheId: Long) {
+        if (!asksBeforeReplacing) return
+        orchestrator.dropSupersededUploads(gameId, channelName, restoredCacheId)
+        val owner = syncPreferencesRepository.getRommUserId()
+        SaveSlotClassifier.storedChannelsFor(channelName).forEach { saveCacheDao.lockInsteadOfUploading(gameId, owner, it, restoredCacheId) }
+    }
+
+    /**
+     * RomM's newest save in this slot when this device uploaded it after [shownAt], the time of the
+     * save the question showed for this device, and the question did not offer it. With [shownPath]
+     * the save there counts as shown, and so does every version kept before it.
+     */
+    suspend fun ownUploadUnshown(
+        gameId: Long,
+        rommId: Long,
+        emulatorId: String,
+        channelName: String?,
+        shownServerSaveId: Long?,
+        shownAt: Instant?,
+        shownPath: String? = null
+    ): RomMSave? {
+        if (!asksBeforeReplacing) return null
+        val thisDevice = apiClient.getDeviceId() ?: return null
+        val newest = newestInSlot(gameId, rommId, SaveSyncApiClient.syncKeyOf(channelName)).getOrNull() ?: return null
+        if (newest.id == shownServerSaveId || newest.originDeviceId != thisDevice) return null
+        if (syncPreferencesRepository.isServerSaveDeclined(gameId, newest.id)) return null
+        if (shownAt != null && !SaveSyncApiClient.parseTimestamp(newest.updatedAt).isAfter(shownAt)) return null
+        return newest.takeUnless { shownPath != null && orchestrator.isNoNewerThan(it, gameId, emulatorId, shownPath) }
+    }
+
+    /**
+     * Takes back what waited to upload in this slot, after the player chose the server's save and it
+     * is in place. The versions stay in the cache, locked. With [emulatorId], an upload that had
+     * already reached RomM does not stay its newest save; without [serverSaveId] the chosen save is
+     * the one the sync record names.
+     */
+    suspend fun settleChosenServer(gameId: Long, channelName: String?, emulatorId: String? = null, serverSaveId: Long? = null) {
+        if (!asksBeforeReplacing) return
+        takeBackWaiting(gameId, channelName)
+        if (emulatorId == null) return
+        val row = saveSyncDao.getByGameEmulatorAndChannel(
+            gameId, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), syncPreferencesRepository.getRommUserId()
+        ) ?: return
+        val placedAt = row.localSavePath ?: return
+        makeChosenNewest(gameId, row.rommId, emulatorId, channelName, placedAt, serverSaveId ?: row.rommSaveId ?: return)
     }
 
     /**
@@ -781,7 +880,7 @@ class SaveSyncRepository @Inject constructor(
 
     /**
      * The save the player chose could not be put in place: the choice stays open and nothing else
-     * changes.
+     * changes. An upload that lands afterwards leaves it open.
      */
     suspend fun keepChoiceOpen(
         gameId: Long,
@@ -790,10 +889,11 @@ class SaveSyncRepository @Inject constructor(
         channelName: String?,
         localSavePath: String,
         serverSaveId: Long?
-    ) {
+    ) = com.nendo.argosy.data.sync.SaveSendGate.onQuestion(gameId) {
         val row = entityManager.createOrUpdateSyncEntity(gameId, rommId, emulatorId, localSavePath, null, channelName)
         saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, SaveSyncApiClient.syncKeyOf(channelName), row.ownerUserId)
             ?.let { saveSyncDao.upsert(it.copy(rommSaveId = serverSaveId, syncStatus = SaveSyncEntity.STATUS_CONFLICT)) }
+        Unit
     }
 
     /**
@@ -825,7 +925,7 @@ class SaveSyncRepository @Inject constructor(
      */
     suspend fun describeChoice(gameId: Long, choice: PreLaunchSyncResult.LocalModified): Pair<SaveChoiceDetails, SaveChoiceDetails>? =
         withContext(Dispatchers.IO) {
-            if (!com.nendo.argosy.platform.PlatformFeatures.asksBeforeReplacingSaves || choice.restoreFailed) return@withContext null
+            if (!asksBeforeReplacing || choice.restoreFailed) return@withContext null
             val file = java.io.File(choice.localSavePath).takeIf { it.exists() } ?: return@withContext null
             val files = file.walkTopDown().filter { it.isFile }.toList()
             val local = SaveChoiceDetails(
@@ -866,18 +966,51 @@ class SaveSyncRepository @Inject constructor(
         emulatorId: String,
         channelName: String?
     ): ForceSyncResult = withContext(Dispatchers.IO) {
-        if (asksAboutMovedSave(gameId, emulatorId, channelName)) {
-            return@withContext ForceSyncResult.Error(MOVED_SAVE_MESSAGE)
+        if (orchestrator.holdsTwinnedCard(gameId)) return@withContext ForceSyncResult.TwoFilesOnCard
+        val question = orchestrator.openQuestion(gameId, emulatorId, channelName)
+        val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)
+        if (question != null && analysis != SyncAnalysis.NoConnection) {
+            if (question.asksAtLaunch) return@withContext ForceSyncResult.OpenQuestion
+            val described = try {
+                conflictResolver.describeQuestion(gameId, channelName, question)
+            } catch (e: SaveInventoryUnavailableException) {
+                Logger.warn(PRE_LAUNCH_TAG, "[SaveSync] FORCE_SYNC gameId=$gameId | RomM did not answer while a save question is open; nothing transferred", e)
+                return@withContext ForceSyncResult.NotConnected
+            }
+            described?.let { return@withContext askAndApply(it, question, emulatorId) }
         }
-        when (val analysis = conflictResolver.analyzeChannel(gameId, emulatorId, channelName)) {
-            SyncAnalysis.NoConnection -> ForceSyncResult.Error("Not connected to RomM")
+        when (analysis) {
+            SyncAnalysis.NoConnection -> ForceSyncResult.NotConnected
             SyncAnalysis.NoLocalSave,
             SyncAnalysis.NoServerSave -> ForceSyncResult.Error("Nothing to sync")
             SyncAnalysis.InSync -> ForceSyncResult.AlreadyInSync
-            is SyncAnalysis.LocalNewer -> uploadAndMap(gameId, emulatorId, channelName, forceOverwrite = true)
-            is SyncAnalysis.ServerNewer -> downloadAndMap(gameId, emulatorId, analysis.channelName, analysis.serverSaveId)
+            is SyncAnalysis.LocalNewer -> whenNothingIsSending(gameId) {
+                uploadAndMap(gameId, emulatorId, channelName, forceOverwrite = true)
+                    .also { if (it is ForceSyncResult.Uploaded) takeBackWaiting(gameId, channelName) }
+            }
+            is SyncAnalysis.ServerNewer -> whenNothingIsSending(gameId) {
+                downloadAndMap(gameId, emulatorId, analysis.channelName, analysis.serverSaveId)
+            }
             is SyncAnalysis.Conflict -> resolveConflictAndApply(analysis.info, emulatorId)
         }
+    }
+
+    private suspend fun whenNothingIsSending(gameId: Long, block: suspend () -> ForceSyncResult): ForceSyncResult =
+        when (val outcome = com.nendo.argosy.data.sync.SaveSendGate.answer(gameId, block = block)) {
+            is com.nendo.argosy.data.sync.Gated.Done -> outcome.value
+            com.nendo.argosy.data.sync.Gated.Busy -> ForceSyncResult.StillSending
+        }
+
+    private suspend fun answering(info: ConflictInfo, emulatorId: String, block: suspend () -> ForceSyncResult): ForceSyncResult =
+        whenNothingIsSending(info.gameId, block).also { if (it == ForceSyncResult.StillSending) stayOpen(info, emulatorId) }
+
+    private suspend fun stayOpen(info: ConflictInfo, emulatorId: String) {
+        if (!asksBeforeReplacing) return
+        val row = saveSyncDao.getByGameEmulatorAndChannel(
+            info.gameId, emulatorId, SaveSyncApiClient.syncKeyOf(info.channelName), syncPreferencesRepository.getRommUserId()
+        ) ?: return
+        val savePath = row.localSavePath ?: return
+        keepChoiceOpen(info.gameId, row.rommId, emulatorId, info.channelName, savePath, info.serverSaveId ?: row.rommSaveId)
     }
 
     private suspend fun uploadAndMap(
@@ -908,14 +1041,90 @@ class SaveSyncRepository @Inject constructor(
         SaveSyncResult.NotConfigured -> ForceSyncResult.Error("Save sync not configured")
     }
 
+    private suspend fun ownUploadUnshown(info: ConflictInfo, emulatorId: String): RomMSave? {
+        val rommId = orchestrator.rommIdOf(info.gameId) ?: return null
+        return ownUploadUnshown(info.gameId, rommId, emulatorId, info.channelName, info.serverSaveId, info.localTimestamp)
+    }
+
+    private suspend fun useServerSave(info: ConflictInfo, emulatorId: String): ServerChoice {
+        val sent = com.nendo.argosy.data.sync.SaveSendGate.answer(info.gameId) {
+            ownUploadUnshown(info, emulatorId)
+                ?.let { ServerChoice.AskAgain(info.copy(localTimestamp = SaveSyncApiClient.parseTimestamp(it.updatedAt))) }
+                ?: ServerChoice.Settled(downloadChosen(info, emulatorId))
+        }
+        if (sent is com.nendo.argosy.data.sync.Gated.Done) return sent.value
+        stayOpen(info, emulatorId)
+        return ServerChoice.Settled(ForceSyncResult.StillSending)
+    }
+
+    private sealed interface ServerChoice {
+        data class Settled(val result: ForceSyncResult) : ServerChoice
+        data class AskAgain(val info: ConflictInfo) : ServerChoice
+    }
+
+    private suspend fun downloadChosen(info: ConflictInfo, emulatorId: String): ForceSyncResult =
+        downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+            .also { if (it is ForceSyncResult.Downloaded) settleChosenServer(info.gameId, info.channelName, emulatorId, info.serverSaveId) }
+
+    private suspend fun askAndApply(
+        first: ConflictInfo,
+        question: SaveSyncOrchestrator.OpenSaveQuestion,
+        emulatorId: String
+    ): ForceSyncResult {
+        var info = first
+        while (true) {
+            syncQueueManager.addConflict(info)
+            when (syncQueueManager.awaitResolution(info.gameId)) {
+                ConflictResolution.SKIP -> return ForceSyncResult.SkippedByUser
+                ConflictResolution.KEEP_SERVER -> when (val chosen = useServerSave(info, emulatorId)) {
+                    is ServerChoice.Settled -> return chosen.result
+                    is ServerChoice.AskAgain -> {
+                        info = chosen.info
+                        continue
+                    }
+                }
+                ConflictResolution.KEEP_LOCAL -> Unit
+            }
+            val sent = com.nendo.argosy.data.sync.SaveSendGate.answer(info.gameId) {
+                uploadKeptLocal(
+                    gameId = info.gameId,
+                    rommId = question.rommId,
+                    emulatorId = emulatorId,
+                    channelName = info.channelName,
+                    localSavePath = question.savePath,
+                    uploadPath = question.savePath,
+                    shownServerSaveId = info.serverSaveId
+                )
+            }
+            if (sent !is com.nendo.argosy.data.sync.Gated.Done) {
+                stayOpen(info, emulatorId)
+                return ForceSyncResult.StillSending
+            }
+            when (val kept = sent.value) {
+                KeptLocalUpload.Uploaded -> return ForceSyncResult.Uploaded(null)
+                KeptLocalUpload.Queued, KeptLocalUpload.NotSent -> return ForceSyncResult.NotConnected
+                is KeptLocalUpload.NewerOnServer -> info = info.copy(
+                    serverSaveId = kept.save.id,
+                    serverTimestamp = SaveSyncApiClient.parseTimestamp(kept.save.updatedAt)
+                )
+            }
+        }
+    }
+
     private suspend fun resolveConflictAndApply(
         info: ConflictInfo,
         emulatorId: String
     ): ForceSyncResult {
         syncQueueManager.addConflict(info)
         return when (syncQueueManager.awaitResolution(info.gameId)) {
-            ConflictResolution.KEEP_LOCAL -> uploadAndMap(info.gameId, emulatorId, info.channelName, forceOverwrite = true)
-            ConflictResolution.KEEP_SERVER -> downloadAndMap(info.gameId, emulatorId, info.channelName, info.serverSaveId)
+            ConflictResolution.KEEP_LOCAL -> answering(info, emulatorId) {
+                uploadAndMap(info.gameId, emulatorId, info.channelName, forceOverwrite = true)
+                    .also { if (it is ForceSyncResult.Uploaded) takeBackWaiting(info.gameId, info.channelName) }
+            }
+            ConflictResolution.KEEP_SERVER -> when (val chosen = useServerSave(info, emulatorId)) {
+                is ServerChoice.Settled -> chosen.result
+                is ServerChoice.AskAgain -> resolveConflictAndApply(chosen.info, emulatorId)
+            }
             ConflictResolution.SKIP -> ForceSyncResult.SkippedByUser
         }
     }

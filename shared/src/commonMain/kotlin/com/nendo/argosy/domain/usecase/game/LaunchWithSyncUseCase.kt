@@ -196,7 +196,9 @@ class LaunchWithSyncUseCase @Inject constructor(
         if (channelName != null) {
             val currentChannel = activeSaveRepository.getActiveChannel(gameId)
             if (currentChannel != channelName) {
-                activateSaveChannelUseCase(gameId, channelName)
+                activateSaveChannelUseCase(gameId, channelName)?.let {
+                    Logger.warn(TAG, "[SaveSync] PRE_LAUNCH gameId=$gameId | Slot $channelName not put in play: $it")
+                }
             }
         }
 
@@ -356,7 +358,8 @@ class LaunchWithSyncUseCase @Inject constructor(
                             emulatorId = downloadResult.emulatorId,
                             targetPath = downloadResult.targetPath,
                             isFolderBased = downloadResult.isFolderBased,
-                            channelName = downloadResult.channelName
+                            channelName = downloadResult.channelName,
+                            serverSaveId = downloadResult.serverSaveId
                         ))
                     }
                     else -> {

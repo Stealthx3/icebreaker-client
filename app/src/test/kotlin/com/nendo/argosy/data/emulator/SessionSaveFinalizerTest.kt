@@ -50,6 +50,7 @@ class SessionSaveFinalizerTest {
         saveCacheDao = saveCacheDao,
         pendingSyncQueueDao = pendingSyncQueueDao,
         pendingConflictDao = pendingConflictDao,
+        saveSyncDao = mockk(relaxed = true),
         activeSaveRepository = activeSaveRepository,
         emulatorResolver = emulatorResolver,
         saveAccessNotices = mockk(relaxed = true),
@@ -93,6 +94,7 @@ class SessionSaveFinalizerTest {
             saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveCacheManager.CacheResult.Created(timestamp = 1L, cacheId = cacheId)
         coEvery { activeSaveRepository.activeOwnerId() } returns owner
+        coEvery { activeSaveRepository.isInPlay(any(), any(), any()) } returns true
         coEvery { guard.find(any(), any(), any(), any(), any()) } returns null
     }
 
@@ -228,5 +230,33 @@ class SessionSaveFinalizerTest {
         coVerify(exactly = 0) {
             saveCacheManager.cacheCurrentSave(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
+    }
+
+    private suspend fun gameIsFree(): Boolean =
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { } is com.nendo.argosy.data.sync.Gated.Done
+
+    @Test
+    fun `no older upload can start between a session's own upload and the clean-up after it`() = runTest {
+        val free = mutableListOf<Boolean>()
+        coEvery { useCase(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            free += gameIsFree()
+            SyncSaveOnSessionEndUseCase.Result.Uploaded(rommSaveId = 80L)
+        }
+        coEvery { pendingSyncQueueDao.deleteActiveByGameAndType(gameId, SyncType.SAVE_FILE, owner) } coAnswers { free += gameIsFree() }
+
+        finalizer.finalize(input)
+
+        assertEquals(listOf(false, false), free)
+        assertTrue(gameIsFree())
+    }
+
+    @Test
+    fun `a session that ends while an older save is on its way queues its own behind it`() = runTest {
+        coEvery { useCase(any(), any(), any(), any(), any(), any(), any()) } returns SyncSaveOnSessionEndUseCase.Result.Queued
+
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(gameId) { finalizer.finalize(input) }
+
+        coVerify(exactly = 1) { useCase(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { useCase(any(), any(), any(), any(), any(), any(), sendsNow = false) }
     }
 }

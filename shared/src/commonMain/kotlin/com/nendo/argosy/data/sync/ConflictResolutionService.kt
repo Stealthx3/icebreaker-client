@@ -29,7 +29,8 @@ class ConflictResolutionService @Inject constructor(
     private val saveSyncRepository: SaveSyncRepository,
     private val gameDao: GameDao,
     private val saveCacheManager: dagger.Lazy<SaveCacheManager>,
-    private val misplacedSaveGuard: dagger.Lazy<MisplacedSaveGuard>
+    private val misplacedSaveGuard: dagger.Lazy<MisplacedSaveGuard>,
+    private val activeSaveRepository: com.nendo.argosy.data.repository.ActiveSaveRepository
 ) {
     fun observeOpenConflicts(rommUserId: Long?): Flow<List<PendingConflictEntity>> =
         pendingConflictDao.observeOpenConflicts(PendingConflictEntity.ownerScope(rommUserId))
@@ -43,6 +44,18 @@ class ConflictResolutionService @Inject constructor(
         conflict: PendingConflictEntity,
         resolution: ConflictResolution
     ): ConflictResolutionOutcome = withContext(Dispatchers.IO) {
+        if (resolution == ConflictResolution.SKIP) return@withContext carryOut(conflict, resolution)
+        when (val outcome = SaveSendGate.answer(conflict.gameId) { carryOut(conflict, resolution) }) {
+            is Gated.Done -> outcome.value
+            Gated.Busy -> {
+                Logger.info(TAG, "[Resolve] $resolution gameId=${conflict.gameId} channel=${conflict.slot} | an earlier save is still being sent; nothing changed")
+                gameDao.getById(conflict.gameId)?.let { SaveFolderEvents.report(SaveFolderEvent.StillSending(it.title)) }
+                ConflictResolutionOutcome.Failed("An earlier save is still being sent")
+            }
+        }
+    }
+
+    private suspend fun carryOut(conflict: PendingConflictEntity, resolution: ConflictResolution): ConflictResolutionOutcome =
         when (resolution) {
             ConflictResolution.SKIP -> {
                 pendingConflictDao.dismiss(conflict.id)
@@ -51,8 +64,8 @@ class ConflictResolutionService @Inject constructor(
             }
             ConflictResolution.KEEP_LOCAL -> {
                 val emulatorId = resolveEmulator(conflict)
-                    ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
-                newerThanListed(conflict)?.let { return@withContext it }
+                    ?: return ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
+                newerThanListed(conflict)?.let { return it }
                 val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
                     misplacedSaveGuard.get().continueFromWritten(conflict, emulatorId)
                 } else if (conflict.isHardcoreDowngrade) {
@@ -61,11 +74,13 @@ class ConflictResolutionService @Inject constructor(
                     uploadLocal(conflict, emulatorId)
                 }
                 Logger.info(TAG, "[Resolve] KEEP_LOCAL gameId=${conflict.gameId} channel=${conflict.slot} emulator=$emulatorId -> $result")
+                if (result is SaveSyncResult.Success) saveSyncRepository.takeBackWaiting(conflict.gameId, conflict.slot)
                 settle(conflict, result)
             }
             ConflictResolution.KEEP_SERVER -> {
                 val emulatorId = resolveEmulator(conflict)
-                    ?: return@withContext ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
+                    ?: return ConflictResolutionOutcome.Failed("Cannot resolve emulator for conflict ${conflict.id}")
+                newerHereThanListed(conflict, emulatorId)?.let { return it }
                 val result = if (conflict.reason == MisplacedSaveGuard.REASON) {
                     misplacedSaveGuard.get().replaceWritten(conflict, emulatorId)
                 } else {
@@ -77,10 +92,15 @@ class ConflictResolutionService @Inject constructor(
                     )
                 }
                 Logger.info(TAG, "[Resolve] KEEP_SERVER gameId=${conflict.gameId} channel=${conflict.slot} emulator=$emulatorId -> $result")
+                if (result is SaveSyncResult.Success) {
+                    saveSyncRepository.settleChosenServer(
+                        conflict.gameId, conflict.slot,
+                        emulatorId.takeIf { conflict.reason != MisplacedSaveGuard.REASON }, conflict.rommSaveId ?: result.rommSaveId
+                    )
+                }
                 settle(conflict, result)
             }
         }
-    }
 
     private suspend fun newerThanListed(conflict: PendingConflictEntity): ConflictResolutionOutcome? {
         val rommId = gameDao.getById(conflict.gameId)?.rommId ?: return null
@@ -98,14 +118,31 @@ class ConflictResolutionService @Inject constructor(
         return ConflictResolutionOutcome.Failed("A newer save arrived on RomM")
     }
 
+    private suspend fun newerHereThanListed(conflict: PendingConflictEntity, emulatorId: String): ConflictResolutionOutcome? {
+        if (conflict.reason == MisplacedSaveGuard.REASON) return null
+        val game = gameDao.getById(conflict.gameId) ?: return null
+        val newer = saveSyncRepository.ownUploadUnshown(
+            conflict.gameId, game.rommId ?: return null, emulatorId, conflict.slot, conflict.rommSaveId,
+            conflict.localUpdatedAt ?: conflict.discoveredAt
+        ) ?: return null
+        pendingConflictDao.upsert(conflict.copy(localUpdatedAt = SaveSyncApiClient.parseTimestamp(newer.updatedAt)))
+        SaveFolderEvents.report(SaveFolderEvent.NewerHere(game.title))
+        Logger.info(TAG, "[Resolve] KEEP_SERVER gameId=${conflict.gameId} channel=${conflict.slot} | this device uploaded save ${newer.id} after the listed one; asking again")
+        return ConflictResolutionOutcome.Failed("This device uploaded a newer save")
+    }
+
     private suspend fun uploadLocal(conflict: PendingConflictEntity, emulatorId: String): SaveSyncResult {
         val slot = SaveSyncApiClient.namedChannelOrNull(conflict.slot)
-            ?: return saveSyncRepository.uploadSave(
+        val isOnDisk = slot == null &&
+            activeSaveRepository.isInPlay(conflict.gameId, conflict.slot, gameDao.getById(conflict.gameId)?.localPath)
+        if (isOnDisk) {
+            return saveSyncRepository.uploadSave(
                 gameId = conflict.gameId,
                 emulatorId = emulatorId,
                 channelName = conflict.slot,
                 forceOverwrite = true
             )
+        }
         return uploadChain(conflict, emulatorId, slot, approveHardcoreDowngrade = false)
     }
 

@@ -119,4 +119,7 @@
         <item quantity="many">%d версий сохранения</item>
         <item quantity="other">%d версии сохранения</item>
     </plurals>
+    <string name="savesync_two_files_title">Два сохранения: %1$s</string>
+    <string name="savesync_two_files_message">На этой карте GameCube два файла для одного и того же сохранения:\n\n%1$s\n\nIceBreaker не может определить, какой из них использует игра, поэтому синхронизация для этой игры отключена. Уберите один из них из этой папки, и она возобновится:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">ОК</string>
 </resources>

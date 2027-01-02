@@ -22,7 +22,6 @@ class SyncSettingsDelegateRegionPriorityTest {
         preferencesRepository = preferences,
         saveSyncRepository = mockk(relaxed = true),
         saveCacheRepository = mockk(relaxed = true),
-        stateCacheManager = mockk(relaxed = true),
         syncCoordinator = mockk(relaxed = true),
         platformRepository = mockk(relaxed = true),
         rommRepository = mockk(relaxed = true),

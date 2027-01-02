@@ -2,7 +2,8 @@
 # Builds the Argosy Desktop alpha Flatpak and installs it for the current user, beside the
 # Gradle dev run (the Flatpak keeps its data under ~/.var/app/io.github.stealthx3.icebreaker-client).
 # Steps: jlink distributable from Gradle, flatpak-builder into build/flatpak/repo (the repo the
-# alpha is published from), user install, then flatpak-builder-lint on the manifest and repo.
+# alpha is published from), user install, start test with small pipes, then flatpak-builder-lint
+# on the manifest and repo.
 #
 # usage: scripts/desktop/flatpak/build-alpha.sh [--no-gradle]
 set -euo pipefail
@@ -26,6 +27,7 @@ else
 fi
 "${builder[@]}" --user --install --force-clean --disable-rofiles-fuse \
   --state-dir="$out/.flatpak-builder" --repo="$out/repo" "$out/build-dir" "$manifest"
+scripts/desktop/check/start-pipe-test.sh "$out/build-dir/files/lib/icebreaker"
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$manifest" || true
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo "$out/repo" || true
 flatpak info --user "$app_id"

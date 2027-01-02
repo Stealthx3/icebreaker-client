@@ -24,13 +24,13 @@ import com.nendo.argosy.data.remote.romm.RomMRepository
 import com.nendo.argosy.data.repository.RetroAchievementsRepository
 import com.nendo.argosy.data.repository.SaveCacheRepository
 import com.nendo.argosy.data.repository.SaveSyncRepository
-import com.nendo.argosy.data.repository.StateCacheManager
 import com.nendo.argosy.data.storage.StorageAttributionRepository
 import com.nendo.argosy.data.storage.StorageCategory
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.notification.NotificationManager
 import com.nendo.argosy.core.notification.NotificationText
 import com.nendo.argosy.core.notification.showError
+import com.nendo.argosy.ui.common.showKeptAfterReset
 import com.nendo.argosy.ui.screens.settings.PlatformFilterItem
 import com.nendo.argosy.ui.screens.settings.SyncSettingsState
 import com.nendo.argosy.ui.components.ListReorder
@@ -59,7 +59,6 @@ class SyncSettingsDelegate @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val saveSyncRepository: SaveSyncRepository,
     private val saveCacheRepository: SaveCacheRepository,
-    private val stateCacheManager: StateCacheManager,
     private val syncCoordinator: com.nendo.argosy.data.sync.SyncCoordinator,
     private val platformRepository: PlatformRepository,
     private val rommRepository: RomMRepository,
@@ -871,9 +870,17 @@ class SyncSettingsDelegate @Inject constructor(
     fun confirmResetSaveCache(scope: CoroutineScope) {
         _state.update { it.copy(showResetSaveCacheConfirm = false, isResettingSaveCache = true) }
         scope.launch {
-            val performed = saveCacheRepository.resetSaveCache()
-            if (performed) {
-                _state.update { it.copy(isResettingSaveCache = false, saveCacheCount = 0, stateCacheCount = 0) }
+            val kept = saveCacheRepository.resetSaveCache()
+            if (kept != null) {
+                val counts = saveCacheRepository.getCounts()
+                _state.update {
+                    it.copy(
+                        isResettingSaveCache = false,
+                        saveCacheCount = counts.saveCacheCount,
+                        stateCacheCount = counts.stateCacheCount
+                    )
+                }
+                notificationManager.showKeptAfterReset(kept)
                 attributionRepository.refreshOnOpen()
             } else {
                 notificationManager.showError(NotificationText.Res(R.string.notif_sync_settings_reset_save_cache_blocked))
@@ -909,9 +916,11 @@ class SyncSettingsDelegate @Inject constructor(
     fun confirmClearStateCache(scope: CoroutineScope) {
         _state.update { it.copy(showClearStateCacheConfirm = false, isClearingStateCache = true) }
         scope.launch {
-            val performed = stateCacheManager.clearAllCache()
-            if (performed) {
-                _state.update { it.copy(isClearingStateCache = false, stateCacheCount = 0) }
+            val kept = saveCacheRepository.resetStateCache()
+            if (kept != null) {
+                val counts = saveCacheRepository.getCounts()
+                _state.update { it.copy(isClearingStateCache = false, stateCacheCount = counts.stateCacheCount) }
+                notificationManager.showKeptAfterReset(kept)
                 attributionRepository.refreshOnOpen()
             } else {
                 notificationManager.showError(NotificationText.Res(R.string.notif_sync_settings_clear_state_cache_blocked))

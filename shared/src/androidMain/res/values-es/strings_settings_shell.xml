@@ -228,10 +228,11 @@
     <string name="settings_shell_modal_reset_library_confirm">Restablecer</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d partida guardada sin sincronizar se perderá.</item>
-        <item quantity="many">%d partidas guardadas sin sincronizar se perderán.</item>
-        <item quantity="other">%d partidas guardadas sin sincronizar se perderán.</item>
+        <item quantity="one">%d partida guardada sin sincronizar se queda en este ordenador.</item>
+        <item quantity="many">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
+        <item quantity="other">%d partidas guardadas sin sincronizar se quedan en este ordenador.</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">Los juegos de DOS suelen guardar en su propia carpeta. Esas partidas se borran con ella.</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">¿Eliminar %1$s?</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">Elimina todos los archivos descargados para este juego.%1$s Elige si también quieres eliminar su banda sonora.</string>
@@ -257,7 +258,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">Descartar y cerrar sesión</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">¿Restablecer caché de guardados?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">Esto eliminará todas las instantáneas de guardado en caché local y las operaciones de sincronización pendientes. Tus archivos de guardado reales y los guardados del servidor no se ven afectados.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">Esto eliminará las partidas y los estados guardados en caché local que RomM también tiene. Los que están solo en este ordenador se quedan. Tus archivos de guardado reales y los guardados del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Restablecer</string>
 
     <string name="settings_shell_modal_remove_frame_title">¿Quitar marco?</string>
@@ -273,7 +274,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">Desactivar</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">¿Vaciar caché de estados?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">Esto eliminará todas las instantáneas de estado en caché local y sus operaciones de sincronización pendientes. Los archivos de guardado y las copias del servidor no se ven afectados.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">Esto eliminará los estados guardados en caché local que RomM también tiene. Los que están solo en este ordenador se quedan. Los archivos de guardado y las copias del servidor no se ven afectados.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Vaciar</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">Vaciar</string>
@@ -555,6 +556,8 @@
         <item quantity="many">%1$d archivos eliminados de %2$s</item>
         <item quantity="other">%1$d archivos eliminados de %2$s</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">Algunos juegos no se eliminaron</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s: sigue en marcha, o la partida aún no está archivada o no se pudo copiar. Juegos eliminados: %2$d.</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS copiado</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="one">%1$d archivo copiado</item>

@@ -32,6 +32,11 @@
     <string name="error_restore_cached_save_no_local_cache_id">रीस्टोर करने के लिए कोई लोकल सेव नहीं है</string>
     <string name="error_restore_cached_save_no_server_save_id">रीस्टोर करने के लिए कोई सर्वर सेव नहीं है</string>
     <string name="error_restore_cached_save_restore_failed">सेव रीस्टोर करने में विफल</string>
+    <string name="error_restore_cached_save_two_files">कार्ड पर एक ही सेव की दो फ़ाइलें हैं, इसलिए कुछ नहीं बदला गया। आपका चुना हुआ संस्करण इस फ़ोल्डर में है: %1$s</string>
+    <string name="error_restore_cached_save_still_sending">एक पिछला सेव अभी ट्रांसफ़र हो रहा है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="error_save_slots_game_running">पहले गेम बंद करें। कुछ भी नहीं बदला गया।</string>
+    <string name="error_save_slots_session_not_filed">पिछले सत्र का सेव अभी दर्ज नहीं हुआ है। कुछ भी नहीं बदला गया। थोड़ी देर में फिर कोशिश करें। यदि ऐसा ही रहे, तो ऐप को फिर से शुरू करें।</string>
+    <string name="error_save_beside_rom_not_kept">कुछ भी डिलीट नहीं किया गया। गेम के फ़ोल्डर की इन सेव की कॉपी IceBreaker के पास नहीं है: %1$s। इन्हें उस फ़ोल्डर से बाहर ले जाएँ और फिर कोशिश करें।</string>
 
     <!-- DownloadGameUseCase / DownloadGameFailureReason -->
     <string name="error_download_game_not_found">गेम नहीं मिला</string>

@@ -14,6 +14,7 @@ import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.repository.StateCacheManager
 import com.nendo.argosy.data.sync.SaveFilePayload
 import com.nendo.argosy.data.sync.SyncPayloadCodec
+import com.nendo.argosy.data.sync.fixtures.noOpenSession
 import com.nendo.argosy.domain.model.UnifiedSaveEntry
 import com.nendo.argosy.domain.usecase.save.GetUnifiedSavesUseCase
 import com.squareup.moshi.Moshi
@@ -50,7 +51,7 @@ class DeleteSaveChannelUseCaseTest {
 
     private val useCase = DeleteSaveChannelUseCase(
         getUnifiedSaves, saveCacheManager, saveSyncRepository, stateCacheManager, activeSaveRepository,
-        saveSyncDao, pendingSyncQueueDao, pendingConflictDao, saveOwnershipDao, payloadCodec
+        saveSyncDao, pendingSyncQueueDao, pendingConflictDao, saveOwnershipDao, payloadCodec, noOpenSession()
     )
 
     private fun entry(cacheId: Long?, serverId: Long?, channel: String? = CHANNEL) = UnifiedSaveEntry(

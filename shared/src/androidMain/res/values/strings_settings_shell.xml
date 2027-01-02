@@ -301,13 +301,15 @@
     <string name="settings_shell_modal_reset_library_message">Clears the database and image cache. Downloaded files stay on disk. Permanently lost: play time, local collections, download history, save sync state, and per-game settings. You will need to re-sync your library.</string>
     <string name="settings_shell_modal_reset_library_confirm">Reset</string>
 
-    <!-- Appended to the delete-game confirm message when unsynced saves would be lost. The
+    <!-- Appended to the delete-game confirm message when it has unsynced saves, which stay. The
          separating space is added by the code, so do not begin this string with one. "Save"
          here is the noun (a save file), not the verb. -->
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="one">%d unsynced save will be lost.</item>
-        <item quantity="other">%d unsynced saves will be lost.</item>
+        <item quantity="one">%d unsynced save stays on this computer.</item>
+        <item quantity="other">%d unsynced saves stay on this computer.</item>
     </plurals>
+    <!-- Added to the message that asks before a DOS game is deleted. The separating space is added by the code. -->
+    <string name="settings_shell_dos_saves_warning">DOS games often save in their own folder. Those saves are deleted with it.</string>
 
     <!-- %1$s is the game's title. -->
     <string name="settings_shell_modal_delete_game_soundtrack_title">Delete %1$s?</string>
@@ -340,7 +342,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">Discard and Sign Out</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">Reset Save Cache?</string>
-    <string name="settings_shell_modal_reset_save_cache_message">This will delete all locally cached save snapshots and pending sync operations. Your actual save files and server saves are not affected.</string>
+    <string name="settings_shell_modal_reset_save_cache_message">This will delete the locally cached saves and save states that RomM also has. Those that are only on this computer stay. Your actual save files and server saves are not affected.</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">Reset</string>
 
     <string name="settings_shell_modal_remove_frame_title">Remove Frame?</string>
@@ -356,7 +358,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">Turn Off</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">Clear State Cache?</string>
-    <string name="settings_shell_modal_clear_state_cache_message">This will delete all locally cached save state snapshots and their pending sync operations. Save files and server copies are not affected.</string>
+    <string name="settings_shell_modal_clear_state_cache_message">This will delete the locally cached save states that RomM also has. Those that are only on this computer stay. Save files and server copies are not affected.</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">Clear</string>
 
     <!-- Confirm button shared by every "Clear ... ?" cache modal below. -->
@@ -716,6 +718,9 @@
         <item quantity="one">%1$d file removed from %2$s</item>
         <item quantity="other">%1$d files removed from %2$s</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">Some games were not removed</string>
+    <!-- Notice after removing a platform's files. %1$s is the titles of the games left, %2$d how many were removed. -->
+    <string name="settings_shell_vm_files_left_subtitle">%1$s: still running, or the save is not stored yet or could not be copied. Games removed: %2$d.</string>
     <!-- "BIOS" is the console startup firmware file; commonly left untranslated. -->
     <string name="settings_shell_vm_bios_copied_title">BIOS Copied</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">

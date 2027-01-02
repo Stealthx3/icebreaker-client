@@ -6,6 +6,7 @@
     <string name="sync_prelaunch_connecting">Verbindung wird hergestellt...</string>
     <string name="sync_prelaunch_connected">Verbunden</string>
     <string name="sync_prelaunch_connect_failed">Verbindung fehlgeschlagen</string>
+    <string name="sync_prelaunch_waiting_for_upload">Ein früherer Spielstand wird noch übertragen</string>
     <string name="sync_prelaunch_timed_out">Server hat zu lange gebraucht</string>
     <string name="sync_prelaunch_downloading">Wird heruntergeladen...</string>
     <string name="sync_prelaunch_download_complete">Download abgeschlossen</string>

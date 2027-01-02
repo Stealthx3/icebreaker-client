@@ -229,7 +229,7 @@ class SyncCoordinatorQueueRomTargetTest {
         saveSyncDao = mockk(relaxed = true),
         emulatorSaveConfigDao = mockk(relaxed = true),
         gameDao = gameDao,
-        activeSaveRepository = mockk(relaxed = true),
+        activeSaveRepository = slotInPlay(),
         romMRepository = dagger.Lazy { romM },
         saveSyncRepository = dagger.Lazy { syncRepo },
         saveCacheManager = dagger.Lazy { cacheManager },

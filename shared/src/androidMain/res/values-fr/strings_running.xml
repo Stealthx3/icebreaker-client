@@ -16,4 +16,9 @@
     <string name="running_confirm_close_all_message">Toutes les applis de cette liste seront arrêtées. La progression non sauvegardée de chaque jeu sera perdue.</string>
     <string name="running_confirm_close_all_confirm">Tout fermer</string>
     <string name="running_notice_switch_failed">Impossible de basculer vers %1$s</string>
+    <string name="running_still_open_title">Le jeu est-il fermé ?</string>
+    <string name="running_still_open_message">IceBreaker attend encore %1$s, la sauvegarde n\'est donc pas encore synchronisée. Ferme ce programme ou indique que le jeu est fermé.</string>
+    <string name="running_still_open_message_unknown">IceBreaker ne peut pas savoir si le jeu tourne encore, la sauvegarde n\'est donc pas encore synchronisée. Est-il fermé ?</string>
+    <string name="running_still_open_closed">Le jeu est fermé</string>
+    <string name="running_still_open_wait">Continuer d\'attendre</string>
 </resources>

@@ -32,6 +32,7 @@ import com.nendo.argosy.data.emulator.SavePathRegistry
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.local.dao.SaveChannelDao
 import com.nendo.argosy.data.local.dao.SaveOwnershipDao
 import com.nendo.argosy.data.local.dao.SaveSyncDao
 import com.nendo.argosy.data.local.entity.GameEntity
@@ -74,6 +75,7 @@ import javax.inject.Singleton
 class SaveCacheManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val saveCacheDao: SaveCacheDao,
+    private val saveChannelDao: SaveChannelDao,
     private val saveSyncDao: SaveSyncDao,
     private val pendingSyncQueueDao: PendingSyncQueueDao,
     private val gameDao: GameDao,
@@ -158,12 +160,24 @@ class SaveCacheManager @Inject constructor(
 
     private suspend fun countsAsKept(entity: SaveCacheEntity): Boolean = !checksKeptFiles || isRestorable(entity)
 
+    private suspend fun keepSlotInPlay(leaving: List<SaveCacheEntity>) {
+        for (version in leaving.filter { it.isActive }) {
+            val slot = version.channelName ?: continue
+            if (SaveSyncApiClient.syncKeyOf(slot) == SaveSyncApiClient.AUTOSAVE_SLOT_NAME) {
+                saveChannelDao.setActive(version.gameId, null, version.ownerUserId)
+            } else {
+                saveChannelDao.registerAndActivate(version.gameId, slot, version.ownerUserId)
+            }
+        }
+    }
+
     /**
      * Removes [versions], and those of their files no other version uses: before 1.0.2 two versions
      * made within a second could share one.
      */
     private suspend fun dropVersions(versions: List<SaveCacheEntity>) {
         if (versions.isEmpty()) return
+        keepSlotInPlay(versions)
         saveCacheDao.deleteByIds(versions.map { it.id })
         for (path in versions.map { it.cachePath }.distinct()) {
             if (saveCacheDao.countByCachePath(path) > 0) continue
@@ -613,6 +627,7 @@ class SaveCacheManager @Inject constructor(
      */
     suspend fun protectBeforeOverwrite(gameId: Long, emulatorId: String, savePath: String): Boolean = withContext(Dispatchers.IO) {
         if (!fal.prepareSaveAccess(savePath)) return@withContext false
+        if (gameDao.getById(gameId)?.let { protectCard(it, emulatorId, savePath) } == false) return@withContext false
         when (sigilSaveHandler.collect(gameId, emulatorId)) {
             SigilCollect.NotRouted -> isProvenAbsent(savePath) || when (holdsSaveForGame(gameId, savePath)) {
                 false -> true
@@ -623,6 +638,34 @@ class SaveCacheManager @Inject constructor(
             is SigilCollect.Unreadable -> false
             is SigilCollect.Found -> cacheAsRollback(gameId, emulatorId, savePath) !is CacheResult.Failed
         }
+    }
+
+    /**
+     * Keeps the game's other files on the GameCube card of [savePath] as a rollback version, when
+     * [savePath] itself does not exist. False when they could not be kept.
+     */
+    suspend fun protectCard(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): Boolean {
+        val other = otherCardFile(game, emulatorId, savePath) ?: return true
+        return cacheAsRollback(game.id, emulatorId, other) !is CacheResult.Failed
+    }
+
+    fun cutOffMarkerOf(savePath: String): String? = gciSaveHandler.cutOffMarkerOf(savePath)
+
+    /**
+     * Whether version [cacheId] holds two files for one save while the card already holds files of [game].
+     */
+    suspend fun belongsBesideCard(cacheId: Long, game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): Boolean {
+        val version = saveCacheDao.getById(cacheId) ?: return false
+        if (!savePath.endsWith(".gci", ignoreCase = true) || !com.nendo.argosy.data.sync.platform.holdsTwinnedSaves(getCacheFile(version))) return false
+        return fal.exists(savePath) || otherCardFile(game, emulatorId, savePath) != null
+    }
+
+    /**
+     * A file of the game on the GameCube card of [savePath], when [savePath] itself does not exist.
+     */
+    suspend fun otherCardFile(game: com.nendo.argosy.data.local.entity.GameEntity, emulatorId: String, savePath: String): String? {
+        if (!savePath.endsWith(".gci", ignoreCase = true) || fal.exists(savePath)) return null
+        return savePathResolver.gciFilesOf(game, emulatorId).firstOrNull { File(it).parent == File(savePath).parent }
     }
 
     private fun isProvenAbsent(savePath: String): Boolean {
@@ -761,6 +804,20 @@ class SaveCacheManager @Inject constructor(
         saveCacheDao.getAllByGameAndHash(gameId, syncPreferencesRepository.getRommUserId(), contentHash).firstOrNull { isRestorable(it) }
     }
 
+    /**
+     * True when a version of the game has the content of [file]. A file that cannot be read counts
+     * as not held.
+     */
+    suspend fun holdsContentOf(file: File, gameId: Long): Boolean = withContext(Dispatchers.IO) {
+        val hashes = try {
+            singleFileHashes(file) + saveArchiver.calculateContentHash(file)
+        } catch (e: java.io.IOException) {
+            Logger.warn(TAG, "${file.name} beside game $gameId cannot be read: ${e.message}")
+            return@withContext false
+        }
+        hashes.any { keptVersionOf(gameId, it) != null }
+    }
+
     suspend fun findCachedByHash(gameId: Long, contentHash: String): com.nendo.argosy.data.local.entity.SaveCacheEntity? =
         withContext(Dispatchers.IO) { saveCacheDao.getByGameAndHash(gameId, syncPreferencesRepository.getRommUserId(), contentHash) }
 
@@ -853,7 +910,10 @@ class SaveCacheManager @Inject constructor(
                     fal.mkdirs(parentPath)
                 }
                 val bytesWithoutTrailer = saveArchiver.readBytesWithoutTrailer(cacheFile)
-                if (bytesWithoutTrailer != null) {
+                if (targetPath.endsWith(".gci", ignoreCase = true)) {
+                    val bare = bytesWithoutTrailer?.let { File(context.cacheDir, "gci_${System.nanoTime()}").apply { writeBytes(it) } }
+                    gciSaveHandler.placeSingle(bare ?: cacheFile, targetPath).also { bare?.delete() }
+                } else if (bytesWithoutTrailer != null) {
                     fal.writeBytes(targetPath, bytesWithoutTrailer)
                 } else {
                     fal.copyFile(cacheFile.absolutePath, targetPath)
@@ -1230,6 +1290,7 @@ class SaveCacheManager @Inject constructor(
             }
             for (entry in dupes) {
                 if (entry.id == keeper.id || entry.isActive) continue
+                if (entry.isLocked && entry.id in kept && getCacheFile(entry).isFile && !holdSameFile(entry, keeper)) continue
                 dropVersions(listOf(entry))
                 deleted++
                 SaveDebugLogger.logCacheDeleted(
@@ -1245,6 +1306,21 @@ class SaveCacheManager @Inject constructor(
             Log.d(TAG, "Deduped $deleted identical caches for game $gameId")
         }
         deleted
+    }
+
+    /**
+     * Writes the GameCube files of version [cacheId] into a folder of their own beside the card of
+     * [cardFile]. Returns the folder, or null when nothing was written.
+     */
+    suspend fun writeBesideCard(cacheId: Long, cardFile: String, title: String): String? {
+        val file = saveCacheDao.getById(cacheId)?.let(::getCacheFile)?.takeIf { it.isFile } ?: return null
+        return gciSaveHandler.writeBesideCard(file, cardFile, title)
+    }
+
+    private fun holdSameFile(one: SaveCacheEntity, other: SaveCacheEntity): Boolean {
+        val files = listOf(getCacheFile(one), getCacheFile(other))
+        return one.cachePath == other.cachePath ||
+            files.all { it.isFile } && files.map { saveArchiver.calculateContentHash(it) }.distinct().size == 1
     }
 
     suspend fun getCachesForGameOnce(gameId: Long): List<SaveCacheEntity> =
@@ -1379,29 +1455,61 @@ class SaveCacheManager @Inject constructor(
     }
 
     /**
-     * Deletes the cached versions the server also holds and keeps every version that exists only
-     * on this device. Returns the number of versions kept.
+     * Removes the versions of a game that [saveHashes], RomM's list of save numbers and content
+     * hashes, confirms. Everything else stays; the version in play, locked and archived ones always. Returns the
+     * number of versions kept without a confirmed copy.
      */
-    suspend fun deleteServerHeldCachesForGame(gameId: Long): Int = withContext(Dispatchers.IO) {
-        val (localOnly, serverHeld) = saveCacheDao.getByGame(gameId)
-            .partition { it.rommSaveId == null || it.needsRemoteSync }
-        dropVersions(serverHeld)
+    suspend fun deleteVersionsOnServer(gameId: Long, saveHashes: Map<Long, String>): Int = withContext(Dispatchers.IO) {
+        val versions = saveCacheDao.getByGame(gameId)
+        val withoutFile = versions.filter { it.rommSaveId != null && !it.needsRemoteSync && !getCacheFile(it).exists() }
+        val confirmed = (versions - withoutFile.toSet()).filter { isOnServer(it, saveHashes) }
+        val (pinned, removable) = confirmed.partition { it.isActive || it.isLocked || it.isRollback || (it.channelName == null && !it.isHardcore) }
+        dropVersions(withoutFile + removable)
+        val kept = versions.size - withoutFile.size - removable.size
+        if (kept == 0) deleteEmptyGameFolders(gameId)
 
-        if (localOnly.isEmpty()) {
-            val gameDirs = listOf(File(cacheBaseDir, gameId.toString())) +
-                (cacheBaseDir.listFiles { f ->
-                    f.isDirectory && com.nendo.argosy.util.AppPaths.isOwnerCacheDir(f.name)
-                }?.map { File(it, gameId.toString()) } ?: emptyList())
-            for (gameDir in gameDirs) {
-                val folder = "${gameDir.relativeTo(cacheBaseDir).invariantSeparatorsPath}/"
-                if (gameDir.isDirectory && saveCacheDao.countInCacheFolder(folder) == 0) {
-                    gameDir.deleteRecursively()
-                }
+        Log.d(TAG, "Deleted ${removable.size} saves of game $gameId that RomM holds, kept $kept (${pinned.size} of them also on RomM)")
+        kept - pinned.size
+    }
+
+    /**
+     * The version a waiting upload is for: [cacheId], or without one the newest version in the slot
+     * [channelName].
+     */
+    suspend fun versionToSend(gameId: Long, cacheId: Long?, channelName: String?, ownerUserId: Long?): Long? =
+        cacheId ?: SaveSyncApiClient.newestKeptOf(saveCacheDao.getByGame(gameId), channelName, ownerUserId)?.id
+
+    /**
+     * Whether [version] has a file and no copy among [saveHashes], RomM's numbers and hashes.
+     */
+    fun isOnlyHere(version: SaveCacheEntity, saveHashes: Map<Long, String>): Boolean =
+        getCacheFile(version).exists() && !isOnServer(version, saveHashes)
+
+    private fun isOnServer(version: SaveCacheEntity, saveHashes: Map<Long, String>): Boolean {
+        if (version.needsRemoteSync) return false
+        val onServer = version.rommSaveId?.let { saveHashes[it] } ?: return false
+        return try {
+            onServer in contentHashesOf(getCacheFile(version))
+        } catch (e: java.io.IOException) {
+            Logger.warn(TAG, "Version ${version.id} cannot be read, so it stays: ${e.message}")
+            false
+        }
+    }
+
+    private fun contentHashesOf(file: File): Set<String> =
+        if (file.name.endsWith(".zip")) setOf(saveArchiver.calculateZipHash(file)) else singleFileHashes(file)
+
+    private suspend fun deleteEmptyGameFolders(gameId: Long) {
+        val gameDirs = listOf(File(cacheBaseDir, gameId.toString())) +
+            (cacheBaseDir.listFiles { f ->
+                f.isDirectory && com.nendo.argosy.util.AppPaths.isOwnerCacheDir(f.name)
+            }?.map { File(it, gameId.toString()) } ?: emptyList())
+        for (gameDir in gameDirs) {
+            val folder = "${gameDir.relativeTo(cacheBaseDir).invariantSeparatorsPath}/"
+            if (gameDir.isDirectory && saveCacheDao.countInCacheFolder(folder) == 0) {
+                gameDir.deleteRecursively()
             }
         }
-
-        Log.d(TAG, "Deleted ${serverHeld.size} server-held cached saves for game $gameId, kept ${localOnly.size} local-only")
-        localOnly.size
     }
 
     fun getCacheFile(entity: SaveCacheEntity): File = File(cacheBaseDir, entity.cachePath)
@@ -1421,7 +1529,7 @@ class SaveCacheManager @Inject constructor(
         val file = getCacheFile(entity)
         if (!file.exists() || file.length() == 0L) return@withContext false
         try {
-            val actual = if (file.name.endsWith(".zip")) setOf(saveArchiver.calculateZipHash(file)) else singleFileHashes(file)
+            val actual = contentHashesOf(file)
             val match = expected in actual
             if (!match) {
                 Logger.error(TAG,"Archive verify failed for cache $cacheId: expected=$expected, actual=$actual")

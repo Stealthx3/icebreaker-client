@@ -61,7 +61,6 @@ class SaveDownloaderGciHardcoreTest {
             switchSaveHandler = mockk(relaxed = true),
             gciSaveHandler = gciSaveHandler,
             apiClient = dagger.Lazy { apiClient },
-            saveUploader = dagger.Lazy { mockk(relaxed = true) },
             emulatorSaveConfigRepository = mockk(relaxed = true),
             unitSaveHandler = unitSaveHandler,
             saveUnitResolver = mockk(relaxed = true),
@@ -263,5 +262,18 @@ class SaveDownloaderGciHardcoreTest {
         assertTrue(downloader.downloadSave(gameId, "dolphin") is SaveSyncResult.Error)
 
         coVerify(exactly = 0) { gciSaveHandler.extractDownload(any(), any()) }
+    }
+
+    @Test
+    fun `a GameCube save nobody wants any more is not written to an empty card`() = runTest {
+        coEvery { saveCacheManager.hasHardcoreSave(gameId) } returns false
+        every { fal.exists(any()) } returns false
+        coEvery { savePathResolver.discoverSavePath(any(), any(), any(), any(), any(), any(), any(), any()) } returns null
+
+        assertTrue(downloader.downloadSave(gameId, "dolphin", stillWanted = { false }) is SaveSyncResult.Error)
+        coVerify(exactly = 0) { gciSaveHandler.extractDownload(any(), any()) }
+
+        downloader.downloadSave(gameId, "dolphin", stillWanted = { true })
+        coVerify(exactly = 1) { gciSaveHandler.extractDownload(any(), any()) }
     }
 }

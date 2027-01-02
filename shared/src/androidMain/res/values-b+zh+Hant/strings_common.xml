@@ -754,6 +754,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">已破關（硬核）</string>
     <string name="ui_monthly_recap_award_beaten_softcore">已破關（軟核）</string>
     <string name="ui_monthly_recap_done">完成</string>
+    <string name="ui_sync_overlay_still_sending_title">較早的存檔仍在傳輸</string>
+    <string name="ui_sync_overlay_still_sending_message">「%1$s」的一個較早存檔仍在傳輸。您的選擇未執行，未變更任何內容。</string>
+    <string name="ui_sync_overlay_still_sending_retry">重試</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">再等一會兒，然後執行您的選擇。</string>
+    <string name="ui_sync_overlay_still_sending_launch">立即遊玩</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">使用此電腦上的存檔遊玩。您的選擇不會執行。</string>
     <string name="ui_sync_overlay_restore_failed_title">無法還原存檔</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy 無法還原「%1$s」的所選存檔。</string>
     <string name="ui_sync_overlay_restore_failed_launch">不同步直接啟動</string>
@@ -1069,6 +1075,44 @@
     <string name="notif_save_not_placed_message">%1$s：模擬器的存檔資料夾尚不存在。請先啟動一次模擬器，然後重新啟動 IceBreaker。</string>
     <string name="notif_save_elsewhere_title">存檔未上傳</string>
     <string name="notif_save_elsewhere_message">%1$s 儲存到了 IceBreaker 不同步的資料夾。沒有上傳任何內容，您先前的存檔已保留。</string>
+    <string name="notif_save_still_sending_title">選擇未執行</string>
+    <string name="notif_save_still_sending_message">%1$s：一個較早的存檔仍在傳輸。未變更任何內容。請稍後重新選擇。</string>
+    <string name="notif_save_newer_here_title">來自此電腦的更新存檔</string>
+    <string name="notif_save_newer_here_message">%1$s：RomM 上已有一個來自此電腦的存檔，比您選擇的更新。未變更任何內容。請核對日期後重新選擇。</string>
     <string name="notif_save_not_fetched_title">遊戲未啟動</string>
     <string name="notif_save_not_fetched_message">%1$s：無法取得您選擇的存檔。未變更任何內容。請檢查與 RomM 的連線，然後重新啟動遊戲。</string>
+    <string name="common_game_confirm_save_question_title">%1$s 有兩個存檔</string>
+    <string name="common_game_confirm_save_question_message">同步已暫停，因為此遊戲有兩個不同的存檔。啟動遊戲以選擇保留哪一個。</string>
+    <string name="common_game_confirm_save_question_confirm">啟動並選擇</string>
+
+    <string name="ui_kept_after_reset_title">部分存檔已保留</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="other">%d個存檔與即時存檔只在這台電腦上，已保留。重新下載遊戲後即可再次看到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="other">RomM無法確認它有%d個存檔與即時存檔，因此已保留。重新下載遊戲後即可再次看到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="other">%d個存檔與即時存檔只在這台電腦上，已保留。可在各遊戲選項的「管理已快取的存檔」中找到。</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="other">RomM無法確認它有%d個存檔與即時存檔，因此已保留。可在各遊戲選項的「管理已快取的存檔」中找到。</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">永久刪除這些存檔？</string>
+    <string name="ui_save_loss_confirm">刪除</string>
+    <string name="ui_save_loss_checking">正在檢查RomM上有哪些存檔</string>
+    <string name="ui_save_loss_still_checking">上一次刪除仍在檢查中。如果IceBreaker詢問保留哪個存檔，請先回答。</string>
+    <string name="ui_save_loss_check_failed">無法檢查您的存檔。未刪除任何內容。</string>
+    <string name="ui_save_loss_games">遊戲：%1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="other">遊戲：%2$s，以及另外%1$d個</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="other">%d個存檔與即時存檔只在這台電腦上，將被永久刪除。</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="other">無法連線至RomM，或RomM無法確認其副本，因此IceBreaker無法判斷這%d個存檔與即時存檔是否也在那裡。它們將被永久刪除。</item>
+    </plurals>
+    <string name="ui_save_loss_uncopied">這些存檔無法複製，將會遺失：%1$s</string>
 </resources>

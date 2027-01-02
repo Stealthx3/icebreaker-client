@@ -82,6 +82,8 @@ class SaveUploaderTest {
             writeBytes(ByteArray(256) { 0x42 })
         }
         every { context.cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
+        coEvery { saveCacheManager.isRestorable(any()) } returns true
+        coEvery { saveCacheManager.verifyCachedArchive(any()) } returns true
 
         every { apiClient.getApi() } returns romMApi
         every { apiClient.getDeviceId() } returns deviceId
@@ -236,6 +238,63 @@ class SaveUploaderTest {
         coVerify(exactly = 1) { saveCacheManager.deleteCachedSave(20L) }
         coVerify(exactly = 1) { saveCacheDao.updateRommSaveId(10L, 999L) }
         coVerify(exactly = 0) { saveCacheDao.updateRommSaveId(20L, any()) }
+    }
+
+    @Test
+    fun `post-upload reconcile keeps the just-uploaded row when the older twin is not restorable`() = runTest {
+        val older = SaveCacheEntity(
+            id = 10L,
+            gameId = gameId,
+            emulatorId = emulatorId,
+            cachedAt = Instant.parse("2026-05-01T00:00:00Z"),
+            saveSize = 256L,
+            cachePath = "older/path",
+            channelName = "manual",
+            contentHash = "abc123",
+            rommSaveId = null
+        )
+        val newlyUploaded = SaveCacheEntity(
+            id = 20L,
+            gameId = gameId,
+            emulatorId = emulatorId,
+            cachedAt = Instant.parse("2026-05-02T00:00:00Z"),
+            saveSize = 256L,
+            cachePath = "newer/path",
+            channelName = "manual",
+            contentHash = "abc123",
+            rommSaveId = null
+        )
+
+        coEvery {
+            saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, "manual", any())
+        } returns SaveSyncEntity(
+            id = 1L,
+            gameId = gameId,
+            rommId = rommId,
+            emulatorId = emulatorId,
+            channelName = "manual",
+            localSavePath = preparedFile.absolutePath,
+            syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD,
+            lastUploadedHash = null
+        )
+        every { saveArchiver.calculateContentHash(any()) } returns "abc123"
+        coEvery { saveCacheDao.getByGameAndHash(any(), any(), any()) } returns newlyUploaded
+        coEvery {
+            saveCacheDao.getAllByGameChannelAndHash(gameId, any(), "manual", "abc123")
+        } returns listOf(older, newlyUploaded)
+
+        val serverSave = serverSaveOf(id = 999L, contentHash = "abc123")
+        coEvery {
+            romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any())
+        } returns Response.success(serverSave)
+
+        coEvery { saveCacheManager.isRestorable(match { it.id == 10L }) } returns false
+
+        val result = uploader.uploadSave(gameId, emulatorId, channelName = "manual", uploadedCacheId = 20L)
+
+        assertTrue("expected Success but got $result", result is SaveSyncResult.Success)
+        coVerify(exactly = 0) { saveCacheManager.deleteCachedSave(any()) }
+        coVerify(exactly = 0) { saveCacheDao.updateRommSaveId(10L, any()) }
     }
 
     @Test
@@ -776,5 +835,46 @@ class SaveUploaderTest {
 
         assertEquals(SaveSyncResult.NoSaveFound, result)
         coVerify(exactly = 0) { platformHandler.prepareForUpload(any(), any()) }
+    }
+
+    @Test
+    fun `neither the live save nor a kept version is uploaded from a card that waits for the player`() = runTest {
+        coEvery { savePathResolver.holdsBackSync(any(), any()) } returns true
+
+        assertEquals(SaveSyncResult.NotConfigured, uploader.uploadSave(gameId, emulatorId, forceOverwrite = true))
+        assertEquals(SaveSyncResult.NotConfigured, uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "hash", overwrite = true))
+
+        coVerify(exactly = 0) { romMApi.uploadSaveWithDevice(any(), any(), any(), any(), any(), any(), any(), any<MultipartBody.Part>(), any()) }
+    }
+
+    private fun questionOpensDuringTheUpload() {
+        pendingUpload()
+        uploader.asksBeforeReplacing = true
+        val before = SaveSyncEntity(
+            id = 11L, gameId = gameId, rommId = rommId, emulatorId = emulatorId, channelName = "autosave",
+            rommSaveId = 50L, localSavePath = preparedFile.absolutePath, syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(gameId, emulatorId, any(), any()) } returnsMany listOf(
+            before, before.copy(rommSaveId = 60L, syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+        )
+    }
+
+    @Test
+    fun `a question that opened while the live save was on its way stays open when it lands`() = runTest {
+        questionOpensDuringTheUpload()
+
+        assertTrue(uploader.uploadSave(gameId, emulatorId, channelName = null) is SaveSyncResult.Success)
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `a question that opened while a waiting version was on its way stays open when it lands`() = runTest {
+        questionOpensDuringTheUpload()
+
+        assertTrue(uploader.uploadCacheEntry(gameId, rommId, emulatorId, "autosave", preparedFile, "new") is SaveSyncResult.Success)
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+        coVerify(exactly = 0) { saveSyncDao.updateLocalContentHash(any(), any()) }
     }
 }

@@ -72,6 +72,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.3" date="2027-01-01">
+      <description>
+        <p>Please update. In a few situations, 1.0.2 could replace or stop tracking a good save, for example when you started another game while one was still running. 1.0.3 closes the first game and syncs its save before the next one starts, asks when there are two saves to choose between, and stores what you play on a second save slot in that slot; before, it went to the default one. If you used a second slot, the release notes say how to find those saves; don't use Delete Download or Reset Save Cache before you have read them. Delete Download now keeps every save that RomM doesn't have. IceBreaker also no longer crashes at the start when many programs are running.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-16">
       <description>
         <p>Please update every computer. In 1.0.1, IceBreaker could put a save from RomM into a folder RetroArch does not read, so a game started without your progress. 1.0.2 uses the folder of the core the game starts on, asks before it replaces a save that was never uploaded, and puts your earlier save back if restoring or downloading one fails.</p>

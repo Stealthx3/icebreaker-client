@@ -4,11 +4,14 @@ import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.PendingConflictDao
 import com.nendo.argosy.data.local.dao.PendingSyncQueueDao
 import com.nendo.argosy.data.local.dao.SaveCacheDao
+import com.nendo.argosy.data.local.dao.SaveSyncDao
 import com.nendo.argosy.data.local.entity.GameEntity
 import com.nendo.argosy.data.local.entity.PendingConflictEntity
+import com.nendo.argosy.data.local.entity.SaveCacheEntity
 import com.nendo.argosy.data.local.entity.SyncType
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
+import com.nendo.argosy.data.repository.SaveSyncApiClient
 import com.nendo.argosy.data.repository.SaveSyncRepository
 import com.nendo.argosy.data.sync.MisplacedSaveGuard
 import com.nendo.argosy.data.sync.SaveAccessNotices
@@ -19,6 +22,7 @@ import com.nendo.argosy.data.sync.record
 import com.nendo.argosy.data.sync.toPendingConflict
 import com.nendo.argosy.domain.usecase.save.SyncSaveOnSessionEndUseCase
 import com.nendo.argosy.util.Logger
+import java.io.File
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +35,8 @@ data class SessionSaveInput(
     val channelName: String?,
     val startTime: Instant,
     val variantFileId: Long?,
-    val isNetplayGuest: Boolean
+    val isNetplayGuest: Boolean,
+    val slotReadLate: Boolean = false
 )
 
 sealed interface SessionSaveOutcome {
@@ -54,6 +59,7 @@ class SessionSaveFinalizer @Inject constructor(
     private val saveCacheDao: SaveCacheDao,
     private val pendingSyncQueueDao: PendingSyncQueueDao,
     private val pendingConflictDao: PendingConflictDao,
+    private val saveSyncDao: SaveSyncDao,
     private val activeSaveRepository: ActiveSaveRepository,
     private val emulatorResolver: EmulatorResolver,
     private val saveAccessNotices: SaveAccessNotices,
@@ -96,6 +102,10 @@ class SessionSaveFinalizer @Inject constructor(
         }
 
         val activeChannel = snapshotRouter.get().sessionChannel(input.gameId, input.isHardcore, input.channelName)
+        if (!input.isHardcore && holdsAnotherSlotsSave(game, emulatorId, activeChannel, savePath, input.slotReadLate)) {
+            Logger.warn(TAG, "[SaveSync] SESSION gameId=${input.gameId} | The save on disk is another slot's; nothing kept for slot=$activeChannel")
+            return SessionSaveOutcome.NothingToSave
+        }
         misplacedSaveGuard.find(game, emulatorId, activeChannel, savePath, input.startTime)?.let { misplaced ->
             settleMisplaced(game, emulatorId, activeChannel, misplaced)?.let { return it }
         }
@@ -121,13 +131,57 @@ class SessionSaveFinalizer @Inject constructor(
         activeSaveRepository.activateCache(input.gameId, cacheId)
         activeSaveRepository.setActiveSaveApplied(input.gameId, false)
 
+        val sent = com.nendo.argosy.data.sync.SaveSendGate.answer(input.gameId) { syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = true) }
+        return if (sent is com.nendo.argosy.data.sync.Gated.Done) sent.value else syncAndRecord(input, game, activeChannel, cache, cacheId, sendsNow = false)
+    }
+
+    private suspend fun holdsAnotherSlotsSave(
+        game: GameEntity,
+        emulatorId: String,
+        channelName: String?,
+        savePath: String,
+        slotReadLate: Boolean
+    ): Boolean {
+        if (slotReadLate) return isKeptOnlyInAnotherSlot(game, emulatorId, channelName, savePath)
+        if (activeSaveRepository.isInPlay(game.id, channelName, game.localPath)) return false
+        val placed = activeSaveRepository.getActiveRow(game.id) ?: return false
+        val onDisk = saveCacheManager.get().calculateLocalSaveHash(savePath, game.id, emulatorId) ?: return false
+        return onDisk == placed.contentHash || onDisk == placed.identityHash || onDisk == hashWhenPlaced(placed, emulatorId)
+    }
+
+    private suspend fun hashWhenPlaced(placed: SaveCacheEntity, emulatorId: String): String? {
+        val key = SaveSyncApiClient.syncKeyOf(placed.channelName ?: SaveSyncApiClient.AUTOSAVE_SLOT_NAME)
+        val syncRow = saveSyncDao.getByGameEmulatorAndChannel(placed.gameId, emulatorId, key, activeSaveRepository.activeOwnerId())
+        return syncRow?.localContentHash?.takeIf { syncRow.rommSaveId != null && syncRow.rommSaveId == placed.rommSaveId }
+    }
+
+    private suspend fun isKeptOnlyInAnotherSlot(game: GameEntity, emulatorId: String, channelName: String?, savePath: String): Boolean {
+        val onDisk = saveCacheManager.get().calculateLocalSaveHash(savePath, game.id, emulatorId) ?: return false
+        val romBaseName = game.localPath?.let { File(it).nameWithoutExtension }
+        val slot = SaveSyncApiClient.slotBucketOf(channelName, romBaseName)
+        val ownerUserId = activeSaveRepository.activeOwnerId()
+        val holders = saveCacheDao.getByGame(game.id)
+            .filter { !it.isRollback && (it.ownerUserId == null || it.ownerUserId == ownerUserId) }
+            .filter { it.contentHash == onDisk || it.identityHash == onDisk }
+        return holders.isNotEmpty() && holders.none { SaveSyncApiClient.slotBucketOf(it.channelName, romBaseName) == slot }
+    }
+
+    private suspend fun syncAndRecord(
+        input: SessionSaveInput,
+        game: GameEntity,
+        activeChannel: String?,
+        cache: SaveCacheManager.CacheResult,
+        cacheId: Long,
+        sendsNow: Boolean
+    ): SessionSaveOutcome {
         val sync = syncSaveOnSessionEnd.get()(
             gameId = input.gameId,
             emulatorPackage = input.emulatorPackage,
             sessionStartTime = input.startTime.toEpochMilli(),
             coreName = input.coreName,
             isHardcore = input.isHardcore,
-            channelName = input.channelName
+            channelName = input.channelName,
+            sendsNow = sendsNow
         )
         val ownerUserId = activeSaveRepository.activeOwnerId()
         var conflictId: Long? = null

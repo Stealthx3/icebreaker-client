@@ -87,7 +87,8 @@ class SaveManagementDelegate @Inject constructor(
         val newestCached = if (namedChannel != null) {
             saveCacheManager.getMostRecentInChannel(gameId, namedChannel)
         } else {
-            saveCacheManager.getMostRecentSave(gameId)
+            com.nendo.argosy.data.repository.SaveSyncApiClient
+                .newestKeptOf(saveCacheManager.getCachesForGameOnce(gameId), null, ownerUserId)
         }
         val cacheTimestamp = newestCached?.cachedAt
 
@@ -275,7 +276,8 @@ class SaveManagementDelegate @Inject constructor(
         platformSlug: String,
         channelName: String?,
         onLoadingChange: (Boolean) -> Unit,
-        onSyncStatusChanged: (SaveStatusEvent) -> Unit
+        onSyncStatusChanged: (SaveStatusEvent) -> Unit,
+        onOpenQuestion: () -> Unit
     ) {
         scope.launch {
             onLoadingChange(true)
@@ -305,6 +307,15 @@ class SaveManagementDelegate @Inject constructor(
                     }
                     ForceSyncResult.SkippedByUser -> notificationManager.showSuccess(
                         NotificationText.Res(R.string.gamedetail_notice_sync_skipped)
+                    )
+                    ForceSyncResult.OpenQuestion -> onOpenQuestion()
+                    ForceSyncResult.TwoFilesOnCard ->
+                        saveSyncRepository.twinnedCard(gameId)?.let(com.nendo.argosy.ui.components.TwinnedCardNotice::show)
+                    ForceSyncResult.StillSending -> notificationManager.showError(
+                        NotificationText.Res(R.string.gamedetail_notice_sync_still_sending)
+                    )
+                    ForceSyncResult.NotConnected -> notificationManager.showError(
+                        NotificationText.Res(R.string.gamedetail_notice_sync_not_connected)
                     )
                     is ForceSyncResult.Error -> notificationManager.showError(NotificationText.Raw(result.message))
                 }

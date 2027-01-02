@@ -25,10 +25,10 @@ sealed interface ServerSaveHold {
 }
 
 /**
- * Decides whether a server save may replace what is on disk. A save the player restored by hand
- * holds its slot until the next upload, a save for a slot the game is not on stays on the server,
- * and a save in the active slot that is not newer than the active save is superseded by it. A slot
- * named after the ROM counts as the latest slot.
+ * Decides whether a server save may replace what is on disk. Three are held: any save for a slot
+ * whose version the player restored by hand, until the next upload; a save for another slot than
+ * the one the game is on, which may itself be empty; and one that is not newer than the active
+ * save. A slot named after the ROM counts as the latest slot.
  */
 @Singleton
 class ServerSaveGate @Inject constructor(
@@ -38,21 +38,18 @@ class ServerSaveGate @Inject constructor(
 ) {
     suspend fun holdFor(gameId: Long, romPath: String, channelName: String?, serverTime: Instant?): ServerSaveHold? {
         val romBaseName = File(romPath).nameWithoutExtension
-        val bucket = bucketOf(channelName, romBaseName)
+        val bucket = SaveSyncApiClient.slotBucketOf(channelName, romBaseName)
         saveSyncDao.getByGame(gameId, syncPreferencesRepository.getRommUserId())
-            .firstOrNull { it.userSelectedRestorePoint && bucketOf(it.channelName, romBaseName) == bucket }
+            .firstOrNull { it.userSelectedRestorePoint && SaveSyncApiClient.slotBucketOf(it.channelName, romBaseName) == bucket }
             ?.let { return ServerSaveHold.PinnedRestorePoint(it.channelName) }
 
-        val active = activeSaveRepository.getActiveRow(gameId) ?: return null
-        if (bucket != bucketOf(active.channelName, romBaseName)) {
-            return ServerSaveHold.InactiveSlot(active.channelName)
+        val active = activeSaveRepository.getActiveRow(gameId)
+        val slotInPlay = if (active != null) active.channelName else activeSaveRepository.getActiveChannel(gameId) ?: return null
+        if (bucket != SaveSyncApiClient.slotBucketOf(slotInPlay, romBaseName)) {
+            return ServerSaveHold.InactiveSlot(slotInPlay)
         }
-        serverTime ?: return null
+        if (active == null || serverTime == null) return null
         if (serverTime.isAfter(active.cachedAt)) return null
         return ServerSaveHold.Superseded(serverTime, active.id, active.cachedAt)
     }
-
-    private fun bucketOf(channelName: String?, romBaseName: String): String =
-        if (SaveSyncApiClient.isLatestBucket(channelName, romBaseName)) SaveSyncApiClient.AUTOSAVE_SLOT_NAME
-        else channelName.orEmpty()
 }

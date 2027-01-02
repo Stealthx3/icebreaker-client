@@ -803,6 +803,12 @@
     <string name="ui_monthly_recap_award_beaten_hardcore">Пройдено (хардкор)</string>
     <string name="ui_monthly_recap_award_beaten_softcore">Пройдено (софткор)</string>
     <string name="ui_monthly_recap_done">Готово</string>
+    <string name="ui_sync_overlay_still_sending_title">Предыдущее сохранение ещё передаётся</string>
+    <string name="ui_sync_overlay_still_sending_message">Предыдущее сохранение для «%1$s» ещё передаётся. Ваш выбор не выполнен, ничего не изменено.</string>
+    <string name="ui_sync_overlay_still_sending_retry">Повторить</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">Подождать ещё немного и выполнить ваш выбор.</string>
+    <string name="ui_sync_overlay_still_sending_launch">Играть сейчас</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Играть с сохранением на этом компьютере. Ваш выбор не выполняется.</string>
     <string name="ui_sync_overlay_restore_failed_title">Не удалось восстановить сохранение</string>
     <string name="ui_sync_overlay_restore_failed_message">Argosy не удалось вернуть выбранное сохранение для «%1$s».</string>
     <string name="ui_sync_overlay_restore_failed_launch">Запустить без синхронизации</string>
@@ -1156,6 +1162,65 @@
     <string name="notif_save_not_placed_message">%1$s: папка сохранений эмулятора ещё не существует. Запустите эмулятор один раз, затем перезапустите IceBreaker.</string>
     <string name="notif_save_elsewhere_title">Сохранение не отправлено</string>
     <string name="notif_save_elsewhere_message">%1$s: игра сохранилась в папке, которую IceBreaker не синхронизирует. Ничего не отправлено, прежнее сохранение осталось на месте.</string>
+    <string name="notif_save_still_sending_title">Выбор не выполнен</string>
+    <string name="notif_save_still_sending_message">%1$s: предыдущее сохранение ещё передаётся. Ничего не изменено. Выберите снова чуть позже.</string>
+    <string name="notif_save_newer_here_title">Более новое сохранение с этого компьютера</string>
+    <string name="notif_save_newer_here_message">%1$s: в RomM уже есть сохранение с этого компьютера новее выбранного. Ничего не изменено. Проверьте даты и выберите снова.</string>
     <string name="notif_save_not_fetched_title">Игра не запущена</string>
     <string name="notif_save_not_fetched_message">%1$s: не удалось получить выбранное сохранение. Ничего не изменено. Проверьте подключение к RomM и запустите игру снова.</string>
+    <string name="common_game_confirm_save_question_title">Два сохранения: %1$s</string>
+    <string name="common_game_confirm_save_question_message">Синхронизация приостановлена: у этой игры два разных сохранения. Запустите игру, чтобы выбрать, какое оставить.</string>
+    <string name="common_game_confirm_save_question_confirm">Запустить и выбрать</string>
+
+    <string name="ui_kept_after_reset_title">Часть сохранений оставлена</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d сохранение или состояние есть только на этом компьютере и оставлено. Оно снова появится, когда вы заново скачаете игру.</item>
+        <item quantity="few">%d сохранения и состояния есть только на этом компьютере и оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+        <item quantity="many">%d сохранений и состояний есть только на этом компьютере и оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+        <item quantity="other">%d сохранения и состояния есть только на этом компьютере и оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM не подтвердил наличие %d сохранения или состояния, поэтому оно оставлено. Оно снова появится, когда вы заново скачаете игру.</item>
+        <item quantity="few">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+        <item quantity="many">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+        <item quantity="other">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Они снова появятся, когда вы заново скачаете игру.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d сохранение или состояние есть только на этом компьютере и оставлено. Его можно найти в параметрах игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="few">%d сохранения и состояния есть только на этом компьютере и оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="many">%d сохранений и состояний есть только на этом компьютере и оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="other">%d сохранения и состояния есть только на этом компьютере и оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM не подтвердил наличие %d сохранения или состояния, поэтому оно оставлено. Его можно найти в параметрах игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="few">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="many">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+        <item quantity="other">RomM не подтвердил наличие %d сохранений и состояний, поэтому они оставлены. Их можно найти в параметрах каждой игры, в разделе «Управление кэшем сохранений».</item>
+    </plurals>
+
+    <string name="ui_save_loss_title">Удалить эти сохранения навсегда?</string>
+    <string name="ui_save_loss_confirm">Удалить</string>
+    <string name="ui_save_loss_checking">Проверяем, какие сохранения есть в RomM</string>
+    <string name="ui_save_loss_still_checking">Предыдущее удаление ещё проверяется. Если IceBreaker спросит, какое сохранение оставить, сначала ответьте на это.</string>
+    <string name="ui_save_loss_check_failed">Не удалось проверить ваши сохранения. Ничего не удалено.</string>
+    <string name="ui_save_loss_games">Игры: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Игры: %2$s и ещё %1$d</item>
+        <item quantity="few">Игры: %2$s и ещё %1$d</item>
+        <item quantity="many">Игры: %2$s и ещё %1$d</item>
+        <item quantity="other">Игры: %2$s и ещё %1$d</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d сохранение или состояние есть только на этом компьютере и будет удалено навсегда.</item>
+        <item quantity="few">%d сохранения и состояния есть только на этом компьютере и будут удалены навсегда.</item>
+        <item quantity="many">%d сохранений и состояний есть только на этом компьютере и будут удалены навсегда.</item>
+        <item quantity="other">%d сохранения и состояния есть только на этом компьютере и будут удалены навсегда.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM недоступен или не может подтвердить свои копии, поэтому IceBreaker не знает, есть ли там %d сохранение или состояние. Оно будет удалено навсегда.</item>
+        <item quantity="few">RomM недоступен или не может подтвердить свои копии, поэтому IceBreaker не знает, есть ли там эти %d сохранения и состояния. Они будут удалены навсегда.</item>
+        <item quantity="many">RomM недоступен или не может подтвердить свои копии, поэтому IceBreaker не знает, есть ли там эти %d сохранений и состояний. Они будут удалены навсегда.</item>
+        <item quantity="other">RomM недоступен или не может подтвердить свои копии, поэтому IceBreaker не знает, есть ли там эти %d сохранения и состояния. Они будут удалены навсегда.</item>
+    </plurals>
+    <string name="ui_save_loss_uncopied">Эти сохранения не удалось скопировать, они будут потеряны: %1$s</string>
 </resources>

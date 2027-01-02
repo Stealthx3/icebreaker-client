@@ -47,4 +47,9 @@
 
     <!-- Error shown when the system refuses to bring an app forward. %1$s is the app name. -->
     <string name="running_notice_switch_failed">Não foi possível alternar para %1$s</string>
+    <string name="running_still_open_title">O jogo foi fechado?</string>
+    <string name="running_still_open_message">O IceBreaker ainda está esperando por %1$s, então o save ainda não foi sincronizado. Feche esse programa ou diga que o jogo está fechado.</string>
+    <string name="running_still_open_message_unknown">O IceBreaker não consegue saber se o jogo ainda está em execução, então o save ainda não foi sincronizado. Ele está fechado?</string>
+    <string name="running_still_open_closed">O Jogo Está Fechado</string>
+    <string name="running_still_open_wait">Continuar Esperando</string>
 </resources>

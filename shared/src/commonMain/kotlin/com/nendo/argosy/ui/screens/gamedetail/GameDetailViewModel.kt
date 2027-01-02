@@ -707,7 +707,7 @@ class GameDetailViewModel @Inject constructor(
                 )
 
             val activeSave = activeSaveRepository.getActiveRow(gameId)
-            val activeSaveChannel = activeSave?.channelName
+            val activeSaveChannel = activeSaveRepository.getActiveChannel(gameId)
             val saveStatusInfo = if (canManageSaves) {
                 saveManagement.loadSaveStatusInfo(
                     gameId,
@@ -924,7 +924,7 @@ class GameDetailViewModel @Inject constructor(
         activeSaveObserverJob?.cancel()
         activeSaveObserverJob = viewModelScope.launch {
             activeSaveRepository.observeActiveRow(gameId).collect { activeSave ->
-                val newChannel = activeSave?.channelName
+                val newChannel = activeSave?.channelName ?: activeSaveRepository.getActiveChannel(gameId)
                 val newTimestamp = activeSave?.cachedAt?.toEpochMilli()
                 _uiState.update { state ->
                     val oldTimestamp = state.saveStatusInfo?.activeSaveTimestamp
@@ -1283,11 +1283,11 @@ class GameDetailViewModel @Inject constructor(
         if (gameLaunchDelegate.isSessionEndBusy) return
         if (launchMode == com.nendo.argosy.libretro.LaunchMode.NEW_CASUAL ||
             launchMode == com.nendo.argosy.libretro.LaunchMode.NEW_HARDCORE) {
-            activeSaveRepository.clearActive(currentGameId)
+            val slot = activeSaveRepository.startFresh(currentGameId)
             _uiState.update { state ->
                 state.copy(
-                    saveChannel = state.saveChannel.copy(activeChannel = null),
-                    saveStatusInfo = state.saveStatusInfo?.copy(channelName = null, activeSaveTimestamp = null)
+                    saveChannel = state.saveChannel.copy(activeChannel = slot),
+                    saveStatusInfo = state.saveStatusInfo?.copy(channelName = slot, activeSaveTimestamp = null)
                 )
             }
         }
@@ -1695,7 +1695,8 @@ class GameDetailViewModel @Inject constructor(
             platformSlug = game.platformSlug,
             channelName = _uiState.value.saveChannel.activeChannel,
             onLoadingChange = { syncing -> _uiState.update { it.copy(isSyncingSaves = syncing) } },
-            onSyncStatusChanged = ::handleSaveStatusChanged
+            onSyncStatusChanged = ::handleSaveStatusChanged,
+            onOpenQuestion = { gameConfirm.requestSaveQuestion(currentGameId, game.title) { playGame() } }
         )
     }
 

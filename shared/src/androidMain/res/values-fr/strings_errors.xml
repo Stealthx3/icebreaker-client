@@ -26,6 +26,11 @@
     <string name="error_restore_cached_save_no_local_cache_id">Aucune sauvegarde locale à restaurer</string>
     <string name="error_restore_cached_save_no_server_save_id">Aucune sauvegarde serveur à restaurer</string>
     <string name="error_restore_cached_save_restore_failed">Échec de la restauration de la sauvegarde</string>
+    <string name="error_restore_cached_save_two_files">La carte contient deux fichiers pour la même sauvegarde, rien n\'a donc été remplacé. La version choisie est dans ce dossier : %1$s</string>
+    <string name="error_restore_cached_save_still_sending">Une sauvegarde précédente est encore en cours de transfert. Rien n\'a été modifié. Réessayez dans un instant.</string>
+    <string name="error_save_slots_game_running">Fermez d\'abord le jeu. Rien n\'a été modifié.</string>
+    <string name="error_save_slots_session_not_filed">La sauvegarde de la dernière session n\'est pas encore classée. Rien n\'a été modifié. Réessayez dans un instant. Si cela persiste, redémarrez l\'application.</string>
+    <string name="error_save_beside_rom_not_kept">Rien n\'a été supprimé. IceBreaker n\'a pas de copie de ces sauvegardes du dossier du jeu : %1$s. Déplacez-les hors de ce dossier, puis réessayez.</string>
 
     <string name="error_download_game_not_found">Jeu introuvable</string>
     <string name="error_download_game_not_synced">Le jeu n\'est pas synchronisé depuis RomM</string>

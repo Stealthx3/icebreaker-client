@@ -88,6 +88,7 @@ enum class LaunchPromptOption {
     APPLY_LOCAL,
     RESTORE_SERVER,
     LAUNCH_WITHOUT_SYNC,
+    TRY_AGAIN,
     KEEP_MINE,
     TAKE_THEIRS,
     BRANCH_LOCAL,

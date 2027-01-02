@@ -2,6 +2,7 @@ package com.nendo.argosy.data.preferences
 
 import com.nendo.argosy.data.cache.GradientPreset
 import com.nendo.argosy.data.emulator.LaunchOrigin
+import com.nendo.argosy.data.emulator.SessionSlotState
 import com.nendo.argosy.core.input.SoundConfig
 import com.nendo.argosy.core.input.SoundType
 import com.nendo.argosy.domain.model.ScreenLayouts
@@ -710,8 +711,11 @@ class UserPreferencesRepository @Inject constructor(
         channelName: String? = null,
         variantFileId: Long? = null,
         origin: LaunchOrigin = LaunchOrigin.INTERNAL,
-        isNetplayGuest: Boolean = false
-    ) = sessionPrefs.persistActiveSession(gameId, emulatorPackage, startTime, coreName, isHardcore, channelName, variantFileId, origin, isNetplayGuest)
+        isNetplayGuest: Boolean = false,
+        slotState: SessionSlotState = SessionSlotState.NOT_RECORDED
+    ) = sessionPrefs.persistActiveSession(
+        gameId, emulatorPackage, startTime, coreName, isHardcore, channelName, variantFileId, origin, isNetplayGuest, slotState
+    )
 
     suspend fun clearActiveSession(startedAt: Instant? = null) = sessionPrefs.clearActiveSession(startedAt)
 

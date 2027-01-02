@@ -111,4 +111,7 @@
         <item quantity="many">%d versões de save mantidas</item>
         <item quantity="other">%d versões de save mantidas</item>
     </plurals>
+    <string name="savesync_two_files_title">Dois saves de %1$s</string>
+    <string name="savesync_two_files_message">Este cartão de GameCube tem dois arquivos para o mesmo save:\n\n%1$s\n\nO IceBreaker não consegue saber qual deles o jogo usa, então a sincronização está desativada para este jogo. Mova um deles para fora desta pasta e ela volta a funcionar:\n\n%2$s</string>
+    <string name="savesync_two_files_confirm">OK</string>
 </resources>

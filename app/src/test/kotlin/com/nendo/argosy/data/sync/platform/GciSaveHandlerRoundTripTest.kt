@@ -40,7 +40,7 @@ class GciSaveHandlerRoundTripTest {
         every { context.cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
         val fal = realFsFal()
         val archiver = SaveArchiver(androidDataAccessor, fal)
-        handler = GciSaveHandler(context, fal, archiver)
+        handler = GciSaveHandler(context, fal, archiver).apply { marksPlacing = true }
     }
 
     @After
@@ -164,6 +164,157 @@ class GciSaveHandlerRoundTripTest {
         assertEquals(listOf(held.name), cardDir.list()?.toList())
     }
 
+    private val cardDir get() = File(baseDir, "USA/Card A").apply { mkdirs() }
+
+    private fun gci(name: String, save: String, fill: Int, dir: File = cardDir) = SaveFixtures.gciSave(
+        File(dir.apply { mkdirs() }, name), gameId = gameId, makerCode = makerCode, internalFilename = save, payload = ByteArray(256) { fill.toByte() }
+    )
+
+    private fun card() = cardDir.listFiles().orEmpty().associate { it.name to it.readBytes().toList() }
+
+    private fun archiveOf(vararg files: File) = File(tempDir, "version-${System.nanoTime()}.zip").also { zip ->
+        java.util.zip.ZipOutputStream(zip.outputStream()).use { out ->
+            files.forEach { out.putNextEntry(java.util.zip.ZipEntry(it.name)); out.write(it.readBytes()); out.closeEntry() }
+        }
+    }
+
+    private val elsewhere get() = File(tempDir, "elsewhere")
+
+    private fun identities() = handler.unitMembers(cardDir.listFiles().orEmpty().first().path)
+        .map { com.nendo.argosy.data.emulator.GameCubeHeaderParser.parseGciHeader(File(it))?.internalFilename }
+
+    @Test
+    fun `nothing is written to a card that holds two files for one save`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("b.gci", "ZELDA_DATA", 2)
+        gci("c.gci", "ZELDA_BACK", 3)
+        val before = card()
+        val single = gci("a.gci", "ZELDA_DATA", 9, elsewhere)
+
+        assertTrue(handler.placeUnitArchive(archiveOf(single, gci("c.gci", "ZELDA_BACK", 8, elsewhere)), cardDir.path).isEmpty())
+        assertTrue(!handler.placeSingle(single, File(cardDir, "b.gci").path))
+        assertTrue(!handler.extractDownload(single, saveContext()).success)
+        assertTrue(!handler.extractDownload(archiveOf(single), saveContext()).success)
+
+        assertEquals(before, card())
+    }
+
+    @Test
+    fun `a version that holds two files for one save is not written either`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        val before = card()
+
+        val version = archiveOf(gci("a.gci", "ZELDA_DATA", 5, elsewhere), gci("z.gci", "ZELDA_DATA", 6, elsewhere))
+
+        assertTrue(holdsTwinnedSaves(version))
+        assertTrue(handler.placeUnitArchive(version, cardDir.path).isEmpty())
+        assertEquals(before, card())
+    }
+
+    @Test
+    fun `two identical copies of one save are no reason to stop until one of them changes`() = runTest {
+        val first = gci("8P-GFZE-f_zero.dat.gci", "f_zero.dat", 2)
+        val copy = gci("8P-GFZE-f_zero.dat0.gci", "f_zero.dat", 2)
+        assertTrue(handler.twinsAmong(listOf(first.path, copy.path)).isEmpty())
+        assertTrue(!holdsTwinnedSaves(archiveOf(first, copy)))
+
+        gci("8P-GFZE-f_zero.dat0.gci", "f_zero.dat", 3)
+
+        assertEquals(listOf(first.path, copy.path), handler.twinsAmong(listOf(first.path, copy.path)))
+        assertTrue(holdsTwinnedSaves(archiveOf(first, copy)))
+    }
+
+    @Test
+    fun `a restore under another file name leaves one file for the save`() = runTest {
+        gci("old-name.gci", "ZELDA_DATA", 1)
+
+        assertEquals(1, handler.placeUnitArchive(archiveOf(gci("new-name.gci", "ZELDA_DATA", 2, elsewhere)), cardDir.path).size)
+
+        assertEquals(setOf("new-name.gci"), card().keys)
+    }
+
+    @Test
+    fun `restoring one save over the file of another leaves one file for the save`() = runTest {
+        gci("a.gci", "ZELDA_BACK", 1)
+        gci("b.gci", "ZELDA_DATA", 2)
+        val version = gci("b.gci", "ZELDA_DATA", 7, elsewhere)
+
+        assertTrue(handler.placeSingle(version, File(cardDir, "a.gci").path))
+
+        assertEquals(listOf("ZELDA_DATA"), identities())
+        assertEquals(version.readBytes().toList(), card().values.single())
+    }
+
+    @Test
+    fun `a download leaves one file for the save and the game's other save alone`() = runTest {
+        gci("mine.gci", "ZELDA_DATA", 1)
+        val other = gci("other.gci", "ZELDA_BACK", 2).readBytes().toList()
+
+        assertTrue(handler.extractDownload(gci("server.gci", "ZELDA_DATA", 3, elsewhere), saveContext()).success)
+
+        assertEquals(setOf("mine.gci", "other.gci"), card().keys)
+        assertEquals(other, card()["other.gci"])
+    }
+
+    @Test
+    fun `everything of the game counts, for keeping and for removing at an account switch`() = runTest {
+        val files = listOf(gci("a.gci", "ZELDA_DATA", 1), gci("b.gci", "ZELDA_DATA", 2), gci("c.gci", "ZELDA_BACK", 3)).map { it.path }
+
+        assertEquals(files, handler.unitMembers(files[1]))
+        assertEquals(files, handler.sourcePathsFor(files[0], saveContext()))
+        assertEquals(files.take(2), handler.twinsAmong(files))
+    }
+
+    @Test
+    fun `a card that cannot take the new files keeps the old ones`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("c.gci", "ZELDA_BACK", 3)
+        val before = card()
+        val fal = realFsFal().also { every { it.copyFile(any(), match { path -> "c.gci" in path }) } returns false }
+        val full = GciSaveHandler(context, fal, SaveArchiver(androidDataAccessor, fal))
+
+        assertTrue(full.placeUnitArchive(archiveOf(gci("a.gci", "ZELDA_DATA", 8, elsewhere), gci("c.gci", "ZELDA_BACK", 9, elsewhere)), cardDir.path).isEmpty())
+
+        assertEquals(before, card())
+    }
+
+    @Test
+    fun `cut off between two files, every file is whole and the earlier card is in its backup`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("c.gci", "ZELDA_BACK", 3)
+        val before = card()
+        val backup = archiveOf(*handler.unitMembers(File(cardDir, "a.gci").path).map(::File).toTypedArray())
+        val incoming = listOf(gci("a.gci", "ZELDA_DATA", 8, elsewhere), gci("c.gci", "ZELDA_BACK", 9, elsewhere))
+        val after = incoming.associate { it.name to it.readBytes().toList() }
+        var steps = 0
+        handler.step = { if (steps++ == 1) throw IllegalStateException("killed") }
+
+        runCatching { handler.placeUnitArchive(archiveOf(*incoming.toTypedArray()), cardDir.path) }
+
+        val saves = card().filterKeys { it.endsWith(".gci") }
+        assertEquals(mapOf("a.gci" to after["a.gci"], "c.gci" to before["c.gci"]), saves)
+        assertTrue(handler.wasPlacingCutOff(File(cardDir, "c.gci").path))
+        handler.step = {}
+        assertEquals(2, handler.placeUnitArchive(backup, cardDir.path).size)
+        assertTrue(!handler.wasPlacingCutOff(File(cardDir, "c.gci").path))
+        assertEquals(before, card())
+    }
+
+    @Test
+    fun `a chosen version is written to a folder of its own beside the card`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("b.gci", "ZELDA_DATA", 2)
+        val before = card()
+        val chosen = gci("a.gci", "ZELDA_DATA", 7, elsewhere)
+
+        val folder = File(handler.writeBesideCard(archiveOf(chosen), File(cardDir, "a.gci").path, "Zelda: Wind/Waker") ?: error("nothing written"))
+
+        assertEquals(chosen.readBytes().toList(), File(folder, "a.gci").readBytes().toList())
+        assertEquals(cardDir.parentFile, folder.parentFile.parentFile)
+        assertEquals(before, card())
+        assertEquals(2, handler.discoverAllSavePaths(saveContext().config, romFile.path).size)
+    }
+
     private fun saveContext() = SaveContext(
         config = SavePathConfig(
             emulatorId = "dolphin",
@@ -181,4 +332,98 @@ class GciSaveHandlerRoundTripTest {
         localSavePath = null,
         coreName = null,
     )
+
+    @Test
+    fun `cut off before the last old file is gone, the card is still marked`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("c.gci", "ZELDA_BACK", 3)
+        handler.step = { if (it.endsWith("c.gci")) throw IllegalStateException("killed") }
+
+        runCatching { handler.placeUnitArchive(archiveOf(gci("a.gci", "ZELDA_DATA", 8, elsewhere)), cardDir.path) }
+
+        assertTrue(handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+        handler.forgetCutOff(File(cardDir, "a.gci").path)
+        assertTrue(!handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+    }
+
+    @Test
+    fun `a newer server save takes the place of two identical copies as a whole`() = runTest {
+        for (bundled in listOf(false, true)) {
+            card().keys.forEach { File(cardDir, it).delete() }
+            gci("a.gci", "ZELDA_DATA", 2)
+            gci("b.gci", "ZELDA_DATA", 2)
+            val other = gci("c.gci", "ZELDA_BACK", 3).readBytes().toList()
+            val newer = gci("server.gci", "ZELDA_DATA", 9, elsewhere)
+            val back = gci("c.gci", "ZELDA_BACK", 3, elsewhere)
+
+            assertEquals(3, handler.unitMembers(File(cardDir, "a.gci").path).size)
+            assertTrue(handler.extractDownload(if (bundled) archiveOf(newer, back) else newer, saveContext()).success)
+
+            assertEquals(2, card().size)
+            assertEquals(1, card().values.count { it == newer.readBytes().toList() })
+            assertEquals(other, card()["c.gci"])
+        }
+    }
+
+    @Test
+    fun `cut off while replacing two identical copies, the card is marked and not taken for a finished one`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 2)
+        gci("b.gci", "ZELDA_DATA", 2)
+        var steps = 0
+        handler.step = { if (steps++ == 1) throw IllegalStateException("killed") }
+
+        runCatching { handler.extractDownload(gci("server.gci", "ZELDA_DATA", 9, elsewhere), saveContext()) }
+
+        assertTrue(handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+        assertEquals(2, handler.twinsAmong(handler.unitMembers(File(cardDir, "a.gci").path)).size)
+    }
+
+    @Test
+    fun `killed after the last file, the card is complete and only the marker is left`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        val newer = gci("a.gci", "ZELDA_DATA", 8, elsewhere)
+        handler.step = { if ("placing" in it) throw IllegalStateException("killed") }
+
+        runCatching { handler.placeSingle(newer, File(cardDir, "a.gci").path) }
+
+        assertEquals(newer.readBytes().toList(), card()["a.gci"])
+        assertTrue(handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+    }
+
+    @Test
+    fun `where nobody can be asked a cut off placing leaves no marker`() = runTest {
+        handler.marksPlacing = false
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("c.gci", "ZELDA_BACK", 3)
+        var steps = 0
+        handler.step = { if (steps++ == 1) throw IllegalStateException("killed") }
+
+        runCatching { handler.placeUnitArchive(archiveOf(gci("a.gci", "ZELDA_DATA", 8, elsewhere), gci("c.gci", "ZELDA_BACK", 9, elsewhere)), cardDir.path) }
+
+        assertTrue(!handler.wasPlacingCutOff(File(cardDir, "a.gci").path))
+    }
+
+    @Test
+    fun `a version that holds two files for one save returns whole to an empty card`() = runTest {
+        val version = archiveOf(gci("a.gci", "ZELDA_DATA", 5, elsewhere), gci("z.gci", "ZELDA_DATA", 6, elsewhere))
+
+        assertEquals(2, handler.placeUnitArchive(version, cardDir.path).size)
+
+        assertEquals(setOf("a.gci", "z.gci"), card().keys)
+        assertEquals(2, handler.twinsAmong(handler.unitMembers(File(cardDir, "a.gci").path)).size)
+    }
+
+    @Test
+    fun `files an earlier placing left half way are removed by the next one, those of another game stay`() = runTest {
+        gci("a.gci", "ZELDA_DATA", 1)
+        gci("x.gci", "ZELDA_DATA", 2).renameTo(File(cardDir, "x.gci.icebreaker-new"))
+        val foreign = SaveFixtures.gciSave(
+            File(cardDir, "f.gci.icebreaker-new"), gameId = "GFZE", makerCode = "8P", internalFilename = "f_zero.dat", payload = ByteArray(64)
+        )
+
+        assertTrue(handler.placeSingle(gci("a.gci", "ZELDA_DATA", 8, elsewhere), File(cardDir, "a.gci").path))
+
+        assertTrue(!File(cardDir, "x.gci.icebreaker-new").exists())
+        assertTrue(foreign.exists())
+    }
 }

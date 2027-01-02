@@ -875,6 +875,14 @@ object SavePathRegistry {
         )
     )
 
+    private val saveEndings: Set<String> = configs.values.flatMap { it.saveExtensions }.toSet() - setOf("*", "bin", "pak")
+
+    /**
+     * True when [fileName] ends like a save of any known emulator. Endings that games use for
+     * their own files as well do not count.
+     */
+    fun looksLikeSave(fileName: String): Boolean = saveEndings.any { fileName.endsWith(".$it", ignoreCase = true) }
+
     private val packageToConfigId = mapOf(
         "org.dolphinemu.dolphinemu" to "dolphin",
         "org.dolphinemu.mmjr" to "dolphin_mmjr",

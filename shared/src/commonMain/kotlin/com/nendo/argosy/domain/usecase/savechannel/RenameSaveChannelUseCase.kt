@@ -1,5 +1,7 @@
 package com.nendo.argosy.domain.usecase.savechannel
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.repository.ActiveSaveRepository
 import com.nendo.argosy.data.repository.SaveCacheManager
 import com.nendo.argosy.data.repository.StateCacheManager
@@ -15,18 +17,22 @@ import javax.inject.Inject
  * The state move is not behind the emulator's state-support gate. That gate decides whether states
  * may SYNC; these rows exist already, and an emulator that is no longer installed does not make
  * the states it wrote belong to the old name.
+ *
+ * A game whose session is open keeps its names; the returned [SessionHold] says why.
  */
 class RenameSaveChannelUseCase @Inject constructor(
     private val saveCacheManager: SaveCacheManager,
     private val stateCacheManager: StateCacheManager,
-    private val activeSaveRepository: ActiveSaveRepository
+    private val activeSaveRepository: ActiveSaveRepository,
+    private val openSessions: OpenSessionGuard
 ) {
     suspend operator fun invoke(
         gameId: Long,
         oldName: String,
         newName: String
-    ) {
-        if (oldName == newName) return
+    ): SessionHold? {
+        if (oldName == newName) return null
+        openSessions.holdOn(gameId)?.let { return it }
 
         saveCacheManager.renameChannel(gameId, oldName, newName)
 
@@ -39,5 +45,6 @@ class RenameSaveChannelUseCase @Inject constructor(
         if (activeSaveRepository.getActiveChannel(gameId) == oldName) {
             activeSaveRepository.activateChannel(gameId, newName)
         }
+        return null
     }
 }

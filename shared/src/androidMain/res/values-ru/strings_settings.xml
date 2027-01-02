@@ -1214,6 +1214,7 @@
     <string name="settings_storage_platform_games_last_played">Последний запуск: %1$s</string>
     <string name="settings_storage_platform_games_never_played">Ни разу не запускалась</string>
     <string name="settings_storage_platform_games_play_time">Сыграно %1$s</string>
+    <string name="settings_storage_notice_download_deleted">Загрузка удалена</string>
     <plurals name="settings_storage_platform_games_unsynced_saves">
         <item quantity="one">%d несинхронизированное сохранение</item>
         <item quantity="few">%d несинхронизированных сохранения</item>
@@ -2626,6 +2627,7 @@
     <string name="settings_accounts_delegate_blocker_emulator_download">Загрузка эмулятора ещё выполняется. Дождитесь завершения или отмените её.</string>
     <string name="settings_accounts_delegate_blocker_media_download">Фильм или эпизод ещё скачивается. Дождитесь завершения или отмените загрузку.</string>
     <string name="settings_accounts_delegate_blocker_library_sync">Выполняется синхронизация библиотеки. Дождитесь завершения и повторите попытку.</string>
+    <string name="settings_accounts_delegate_blocker_save_transfer">Сохранение ещё передаётся. Дождитесь завершения и повторите попытку.</string>
     <string name="settings_accounts_delegate_blocker_netplay_session">Открыта сессия Netplay. Выйдите из неё и повторите попытку.</string>
     <string name="settings_accounts_delegate_blocker_exit_confirmation">Подтвердите, что все игры, запущенные вне Argosy, полностью закрыты.</string>
     <string name="settings_accounts_delegate_blocker_unknown_account">Этого аккаунта больше нет на устройстве.</string>

@@ -83,7 +83,6 @@ class StateCacheManagerQueueDrainTest {
                 libretroStatePathResolver = mockk(relaxed = true),
                 saveSyncApiClient = saveSyncApiClient,
                 payloadCodec = codec,
-                attributionRepository = mockk(relaxed = true),
                 stateOwnershipTracker = mockk(relaxed = true)
             )
         )

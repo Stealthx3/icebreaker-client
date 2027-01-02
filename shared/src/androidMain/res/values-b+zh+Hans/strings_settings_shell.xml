@@ -217,8 +217,9 @@
     <string name="settings_shell_modal_reset_library_confirm">重置</string>
 
     <plurals name="settings_shell_unsynced_saves_warning">
-        <item quantity="other">%d个未同步的存档将丢失。</item>
+        <item quantity="other">%d个未同步的存档会留在这台电脑上。</item>
     </plurals>
+    <string name="settings_shell_dos_saves_warning">DOS 游戏通常将存档保存在自己的文件夹中。这些存档会随文件夹一起删除。</string>
 
     <string name="settings_shell_modal_delete_game_soundtrack_title">删除%1$s？</string>
     <string name="settings_shell_modal_delete_game_soundtrack_message">将删除此游戏的所有已下载文件。%1$s请选择是否同时删除其原声带。</string>
@@ -242,7 +243,7 @@
     <string name="settings_shell_romm_signout_blocked_confirm">丢弃并退出登录</string>
 
     <string name="settings_shell_modal_reset_save_cache_title">重置存档缓存？</string>
-    <string name="settings_shell_modal_reset_save_cache_message">这将删除所有本地缓存的存档快照和待处理的同步操作。你的实际存档文件和服务器上的存档不受影响。</string>
+    <string name="settings_shell_modal_reset_save_cache_message">这将删除RomM上也有的本地缓存存档和即时存档。只在这台电脑上的会保留。你的实际存档文件和服务器上的存档不受影响。</string>
     <string name="settings_shell_modal_reset_save_cache_confirm">重置</string>
 
     <string name="settings_shell_modal_remove_frame_title">移除边框？</string>
@@ -258,7 +259,7 @@
     <string name="settings_shell_modal_secure_saves_off_confirm">关闭</string>
 
     <string name="settings_shell_modal_clear_state_cache_title">清除即时存档缓存？</string>
-    <string name="settings_shell_modal_clear_state_cache_message">这将删除所有本地缓存的即时存档快照及其待处理的同步操作。存档文件和服务器副本不受影响。</string>
+    <string name="settings_shell_modal_clear_state_cache_message">这将删除RomM上也有的本地缓存即时存档。只在这台电脑上的会保留。存档文件和服务器副本不受影响。</string>
     <string name="settings_shell_modal_clear_state_cache_confirm">清除</string>
 
     <string name="settings_shell_modal_caches_clear_confirm">清除</string>
@@ -518,6 +519,8 @@
     <plurals name="settings_shell_vm_files_removed_subtitle">
         <item quantity="other">已从%2$s移除%1$d个文件</item>
     </plurals>
+    <string name="settings_shell_vm_files_left_title">部分游戏未移除</string>
+    <string name="settings_shell_vm_files_left_subtitle">%1$s：仍在运行，或者存档尚未归入存档位或无法复制。已移除游戏：%2$d。</string>
     <string name="settings_shell_vm_bios_copied_title">BIOS已复制</string>
     <plurals name="settings_shell_vm_bios_copied_subtitle">
         <item quantity="other">已复制%1$d个文件</item>

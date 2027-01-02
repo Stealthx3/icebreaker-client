@@ -25,6 +25,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -68,6 +69,8 @@ class SaveSyncOrchestratorTest {
         source = GameSource.ROMM_SYNCED
     )
 
+    private val switchMarkers: com.nendo.argosy.data.preferences.AccountSwitchMarkerStore = mockk(relaxed = true)
+
     @Before
     fun setup() {
         saveSyncDao = mockk(relaxed = true)
@@ -85,6 +88,7 @@ class SaveSyncOrchestratorTest {
         saveOwnershipTracker = mockk(relaxed = true)
         activeSaveRepository = mockk(relaxed = true)
         coEvery { activeSaveRepository.getActiveRow(any()) } returns null
+        coEvery { activeSaveRepository.getActiveChannel(any()) } returns null
         coEvery {
             savePathResolver.discoverSavePathChecked(any(), any(), any(), any(), any(), any(), any(), any())
         } returns SaveLookup.Absent
@@ -112,7 +116,7 @@ class SaveSyncOrchestratorTest {
             saveHandlerRegistry = mockk(relaxed = true),
             saveAccessNotices = com.nendo.argosy.data.sync.SaveAccessNotices(),
             saveOwnershipTracker = saveOwnershipTracker,
-            accountSwitchMarkerStore = mockk(relaxed = true),
+            accountSwitchMarkerStore = switchMarkers,
             fileAccessLayer = fileAccessLayer,
             gameArtDao = mockk(relaxed = true),
             diskJudge = ActiveSaveDiskJudge(saveCacheDao, saveSyncDao, saveOwnershipTracker)
@@ -197,6 +201,24 @@ class SaveSyncOrchestratorTest {
     }
 
     @Test
+    fun `a game downloaded again gets the save of the slot it is on, and none of another slot`() = runTest {
+        coEvery { activeSaveRepository.getActiveChannel(1L) } returns "checkpoint"
+        val autosave = makeServerSave(id = 2L, fileName = "Pok\u00e9mon Violet.srm", updatedAt = "2025-02-01T00:00:00Z")
+        val checkpoint = makeServerSave(id = 3L, fileName = "checkpoint.srm", updatedAt = "2025-01-01T00:00:00Z")
+        coEvery { mockApiClient.checkSavesForGame(1L, 200L) } returns listOf(autosave, checkpoint)
+        coEvery { mockApiClient.downloadToCache(any(), any(), any()) } returns 10L
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+
+        orchestrator.syncSavesForNewDownload(1L, 200L, "yuzu")
+        coVerify(exactly = 1) { mockApiClient.downloadSave(1L, "yuzu", "checkpoint", false, 3L) }
+
+        coEvery { mockApiClient.checkSavesForGame(1L, 200L) } returns listOf(autosave)
+        orchestrator.syncSavesForNewDownload(1L, 200L, "yuzu")
+        coVerify(exactly = 1) { mockApiClient.downloadSave(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 2) { mockApiClient.downloadToCache(2L, 1L, "autosave") }
+    }
+
+    @Test
     fun `syncSavesForNewDownload save sync disabled skips entirely`() = runTest {
         val disabledPrefs = UserPreferences(saveSyncEnabled = false)
         every { userPreferencesRepository.preferences } returns MutableStateFlow(disabledPrefs)
@@ -208,10 +230,36 @@ class SaveSyncOrchestratorTest {
 
     // --- downloadPendingServerSaves ---
 
+    private suspend fun slotsFetchedFor(vararg pending: SaveSyncEntity): List<String?> {
+        val fetched = mutableListOf<String?>()
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns pending.toList()
+        coEvery { mockApiClient.downloadSave(any(), any(), captureNullable(fetched), any(), any()) } returns SaveSyncResult.Success()
+        orchestrator.downloadPendingServerSaves()
+        return fetched
+    }
+
+    @Test
+    fun `a game nobody chose a slot for gets its default save, in whatever order the slots come`() = runTest {
+        val second = makeSyncEntity(id = 1L, gameId = 1L, channelName = "Second").copy(serverUpdatedAt = Instant.parse("2027-01-01T12:00:00Z"))
+        val default = makeSyncEntity(id = 2L, gameId = 1L, channelName = "autosave").copy(serverUpdatedAt = Instant.parse("2027-01-01T11:00:00Z"))
+
+        assertEquals(listOf("autosave"), slotsFetchedFor(second, default))
+        assertEquals(listOf("autosave"), slotsFetchedFor(default, second))
+    }
+
+    @Test
+    fun `a game with saves only in other slots gets the newest of them`() = runTest {
+        val older = makeSyncEntity(id = 1L, gameId = 1L, channelName = "Second").copy(serverUpdatedAt = Instant.parse("2027-01-01T11:00:00Z"))
+        val newer = makeSyncEntity(id = 2L, gameId = 1L, channelName = "Third").copy(serverUpdatedAt = Instant.parse("2027-01-01T12:00:00Z"))
+
+        assertEquals(listOf("Third"), slotsFetchedFor(older, newer))
+        assertEquals(listOf("Third"), slotsFetchedFor(newer, older))
+    }
+
     @Test
     fun `downloadPendingServerSaves downloads all pending entities`() = runTest {
         val entity1 = makeSyncEntity(id = 1L, gameId = 1L)
-        val entity2 = makeSyncEntity(id = 2L, gameId = 1L, channelName = "slot1")
+        val entity2 = makeSyncEntity(id = 2L, gameId = 2L, channelName = "slot1")
         coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(entity1, entity2)
         coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
 
@@ -566,11 +614,7 @@ class SaveSyncOrchestratorTest {
 
     @Test
     fun `a background download still replaces a save the server has`() = runTest {
-        val used = savedIn("pce", "placed")
-        theGameUses(used)
-        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(
-            makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = used, lastUploadedHash = "placed", localContentHash = "placed")
-        )
+        onePendingDownload()
 
         assertEquals(1, orchestrator.downloadPendingServerSaves())
     }
@@ -654,5 +698,98 @@ class SaveSyncOrchestratorTest {
         assertEquals(false, orchestrator.asksAboutMovedSave(1L, "retroarch", null))
 
         coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `an open question is found for Sync while the game has a save on disk`() = runTest {
+        val used = savedIn("pce", "progress")
+        theGameUses(used)
+        syncRemembers(used, "progress")
+        val open = makeSyncEntity(id = 1L).copy(
+            emulatorId = "retroarch", localSavePath = used, syncStatus = SaveSyncEntity.STATUS_CONFLICT, rommSaveId = 8L
+        )
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(1L, "retroarch", "autosave", any()) } returns open
+
+        assertEquals(used, orchestrator.openQuestion(1L, "retroarch", null)?.savePath)
+
+    }
+
+    @Test
+    fun `Android's Sync never stops for an open question`() = runTest {
+        orchestrator.asksBeforeReplacing = false
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns
+            makeSyncEntity(id = 1L).copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+
+        assertEquals(null, orchestrator.openQuestion(1L, "retroarch", null))
+
+        coVerify(exactly = 0) { saveSyncDao.upsert(any()) }
+    }
+
+    @Test
+    fun `Sync finds no question when nothing is open`() = runTest {
+        val used = savedIn("pce", "placed")
+        theGameUses(used)
+        syncRemembers(used, "placed")
+
+        assertEquals(null, orchestrator.openQuestion(1L, "retroarch", null))
+    }
+
+    private fun onePendingDownload(): SaveSyncEntity {
+        val used = savedIn("pce", "placed")
+        theGameUses(used)
+        val row = makeSyncEntity(id = 1L).copy(emulatorId = "retroarch", localSavePath = used, lastUploadedHash = "placed", localContentHash = "placed")
+        coEvery { saveSyncDao.getPendingDownloads(any()) } returns listOf(row)
+        coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns row
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) } returns SaveSyncResult.Success()
+        return row
+    }
+
+    private suspend fun fetchesNothing() {
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+        coVerify(exactly = 0) { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) }
+        assertTrue(syncQueueManager.state.value.operations.isEmpty())
+    }
+
+    @Test
+    fun `a pending download the player decided on since the list was made is not fetched`() = runTest {
+        val row = onePendingDownload()
+        for (now in listOf(row.copy(syncStatus = SaveSyncEntity.STATUS_PENDING_UPLOAD), row.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT), row.copy(rommSaveId = 99L), null)) {
+            coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns now
+            fetchesNothing()
+        }
+    }
+
+    @Test
+    fun `nothing is fetched under a running game, for another account or while its save is in use`() = runTest {
+        onePendingDownload()
+        every { switchMarkers.isPlaying(1L) } returns true
+        fetchesNothing()
+        every { switchMarkers.isPlaying(1L) } returns false
+
+        com.nendo.argosy.data.sync.SaveSendGate.ifFree(1L) { fetchesNothing() }
+
+        coEvery { syncPreferencesRepository.getRommUserId() } returnsMany listOf(7L, 8L)
+        fetchesNothing()
+    }
+
+    @Test
+    fun `a download under way learns that the game started or the player decided`() = runTest {
+        val row = onePendingDownload()
+        val wanted = mutableListOf<Boolean>()
+        coEvery { mockApiClient.downloadSave(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val stillWanted = arg<(suspend () -> Boolean)?>(6)!!
+            wanted += stillWanted()
+            every { switchMarkers.isPlaying(1L) } returns true
+            wanted += stillWanted()
+            every { switchMarkers.isPlaying(1L) } returns false
+            coEvery { saveSyncDao.getByGameEmulatorAndChannel(any(), any(), any(), any()) } returns row.copy(syncStatus = SaveSyncEntity.STATUS_CONFLICT)
+            wanted += stillWanted()
+            SaveSyncResult.Error("not written")
+        }
+
+        assertEquals(0, orchestrator.downloadPendingServerSaves())
+
+        assertEquals(listOf(true, false, false), wanted)
+        assertTrue(syncQueueManager.state.value.operations.isEmpty())
     }
 }

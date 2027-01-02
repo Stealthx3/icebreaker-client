@@ -18,7 +18,8 @@ import javax.inject.Singleton
 @Singleton
 class SnapshotSyncRouter @Inject constructor(
     private val engine: SnapshotSyncEngine,
-    private val activeSaveRepository: ActiveSaveRepository
+    private val activeSaveRepository: ActiveSaveRepository,
+    private val gameDao: com.nendo.argosy.data.local.dao.GameDao
 ) {
     suspend fun handles(gameId: Long): Boolean = engine.isEligible(gameId)
 
@@ -30,12 +31,16 @@ class SnapshotSyncRouter @Inject constructor(
         if (isHardcore && !handles(gameId)) null else activeChannel
 
     /**
-     * The channel a launch syncs: the one asked for, else on a snapshot server the game's active
-     * channel, since every channel syncs there. Older servers keep syncing autosave at launch.
+     * The channel a launch syncs: the one asked for, else the game's active channel. On a server
+     * without snapshots the latest slot, also under the ROM's name, is null and syncs as autosave.
      */
-    suspend fun launchChannel(gameId: Long, requested: String?): String? =
-        if (requested != null || !engine.isEligible(gameId)) requested
-        else activeSaveRepository.getActiveChannel(gameId)
+    suspend fun launchChannel(gameId: Long, requested: String?): String? {
+        if (requested != null) return requested
+        val active = activeSaveRepository.getActiveChannel(gameId)
+        if (engine.isEligible(gameId)) return active
+        val romBaseName = gameDao.getById(gameId)?.localPath?.let { File(it).nameWithoutExtension }
+        return active.takeUnless { SaveSyncApiClient.isLatestBucket(it, romBaseName) }
+    }
 
     suspend fun preLaunch(gameId: Long, emulatorId: String, channelName: String?): PreLaunchSyncResult? {
         if (!engine.isEligible(gameId)) return null

@@ -1713,6 +1713,13 @@
     <string name="ui_monthly_recap_award_beaten_softcore">Beaten (Softcore)</string>
     <!-- Button that closes the monthly recap card. -->
     <string name="ui_monthly_recap_done">Done</string>
+    <!-- "Save" is a saved-game file throughout. -->
+    <string name="ui_sync_overlay_still_sending_title">Earlier Save Still Being Transferred</string>
+    <string name="ui_sync_overlay_still_sending_message">An earlier save for \"%1$s\" is still being transferred. Your choice has not been carried out and nothing was changed.</string>
+    <string name="ui_sync_overlay_still_sending_retry">Try Again</string>
+    <string name="ui_sync_overlay_still_sending_retry_subtitle">Wait a little longer, then carry out your choice.</string>
+    <string name="ui_sync_overlay_still_sending_launch">Play Now</string>
+    <string name="ui_sync_overlay_still_sending_launch_subtitle">Play with the save on this computer. Your choice is not carried out.</string>
     <!-- Heading of the prompt shown before a game launches when its save data could not be put
          back in place. "Save" is the noun: the game's save data, not the verb. -->
     <string name="ui_sync_overlay_restore_failed_title">Save Couldn\'t Be Restored</string>
@@ -2245,8 +2252,59 @@
     <string name="notif_save_elsewhere_title">Save not uploaded</string>
     <!-- %1$s is the game title. -->
     <string name="notif_save_elsewhere_message">%1$s saved in a folder IceBreaker does not sync. Nothing was uploaded, and your earlier save is kept.</string>
+    <!-- "Save" is a saved-game file throughout. -->
+    <string name="notif_save_still_sending_title">Choice not carried out</string>
+    <string name="notif_save_still_sending_message">%1$s: an earlier save is still being transferred. Nothing was changed. Choose again in a moment.</string>
+    <string name="notif_save_newer_here_title">Newer save from this computer</string>
+    <string name="notif_save_newer_here_message">%1$s: RomM already has a newer save from this computer than the one you chose. Nothing was changed. Check the dates and choose again.</string>
     <!-- The launch stopped because the chosen save could not be downloaded. -->
     <string name="notif_save_not_fetched_title">Game not started</string>
     <!-- %1$s is the game title. -->
     <string name="notif_save_not_fetched_message">%1$s: the save you chose could not be fetched. Nothing was changed. Check the connection to RomM and start the game again.</string>
+
+    <!-- Prompt when Sync is pressed while a game has two different saves (noun) to choose between. %1$s is the game title. -->
+    <string name="common_game_confirm_save_question_title">Two saves for %1$s</string>
+    <string name="common_game_confirm_save_question_message">Sync is paused because this game has two different saves. Start the game to choose which one to keep.</string>
+    <string name="common_game_confirm_save_question_confirm">Start and Choose</string>
+
+    <!-- Notices after deleting a download or resetting the save cache. Kept: stayed on this computer. %d counts saves and save states. -->
+    <string name="ui_kept_after_reset_title">Some saves were kept</string>
+    <plurals name="ui_kept_after_delete">
+        <item quantity="one">%d save or save state is only on this computer and was kept. It is there again when you download the game again.</item>
+        <item quantity="other">%d saves and save states are only on this computer and were kept. They are there again when you download the game again.</item>
+    </plurals>
+    <plurals name="ui_kept_after_delete_unasked">
+        <item quantity="one">RomM couldn\'t confirm that it has %d save or save state, so it was kept. It is there again when you download the game again.</item>
+        <item quantity="other">RomM couldn\'t confirm that it has %d saves and save states, so they were kept. They are there again when you download the game again.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset">
+        <item quantity="one">%d save or save state is only on this computer and was kept. You find it in the game\'s options under Manage Cached Saves.</item>
+        <item quantity="other">%d saves and save states are only on this computer and were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+    </plurals>
+    <plurals name="ui_kept_after_reset_unasked">
+        <item quantity="one">RomM couldn\'t confirm that it has %d save or save state, so it was kept. You find it in the game\'s options under Manage Cached Saves.</item>
+        <item quantity="other">RomM couldn\'t confirm that it has %d saves and save states, so they were kept. You find them in each game\'s options under Manage Cached Saves.</item>
+    </plurals>
+
+    <!-- Question before a larger deletion (platform, library, account, reset). %d counts saves and save states. Games: a list of titles. -->
+    <string name="ui_save_loss_title">Delete these saves for good?</string>
+    <string name="ui_save_loss_confirm">Delete</string>
+    <string name="ui_save_loss_checking">Checking which saves RomM has</string>
+    <string name="ui_save_loss_still_checking">The last deletion is still being checked. If IceBreaker asks which save to keep, answer that first.</string>
+    <string name="ui_save_loss_check_failed">Your saves could not be checked. Nothing was deleted.</string>
+    <string name="ui_save_loss_games">Games: %1$s</string>
+    <plurals name="ui_save_loss_games_more">
+        <item quantity="one">Games: %2$s and %1$d more</item>
+        <item quantity="other">Games: %2$s and %1$d more</item>
+    </plurals>
+    <plurals name="ui_save_loss_only_here">
+        <item quantity="one">%d save or save state is only on this computer and will be deleted for good.</item>
+        <item quantity="other">%d saves and save states are only on this computer and will be deleted for good.</item>
+    </plurals>
+    <plurals name="ui_save_loss_unknown">
+        <item quantity="one">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether this %d save or save state is also there. It will be deleted for good.</item>
+        <item quantity="other">RomM can\'t be reached or can\'t confirm its copies, so IceBreaker can\'t tell whether these %d saves and save states are also there. They will be deleted for good.</item>
+    </plurals>
+    <!-- Added to the question before a reset. %1$s is the titles of games whose save lies in the game's own folder. -->
+    <string name="ui_save_loss_uncopied">These saves couldn\'t be copied and will be lost: %1$s</string>
 </resources>

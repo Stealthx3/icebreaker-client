@@ -18,7 +18,8 @@ private const val TAG = "MigrateStorageUseCase"
 data class MigrationResult(
     val migrated: Int,
     val skipped: Int,
-    val failed: Int
+    val failed: Int,
+    val keptFolders: List<String> = emptyList()
 )
 
 /**
@@ -48,6 +49,7 @@ class MigrateStorageUseCase @Inject constructor(
         var migrated = 0
         var failed = 0
         var skipped = 0
+        val keptFolders = mutableListOf<String>()
 
         Log.d(TAG, "Migration: starting, oldPath=$oldPath, newPath=$newPath, games=${gamesWithPaths.size}")
 
@@ -70,7 +72,7 @@ class MigrateStorageUseCase @Inject constructor(
                     skipped++
                     return@forEachIndexed
                 }
-                val outcome = relocator.relocate(current, platformFolder, newRoot) { file ->
+                val outcome = relocator.relocate(current, platformFolder, newRoot, { keptFolders += it.path }) { file ->
                     GameFileRelocator.mapped(file, oldRoot, newRoot, platformFolder, File(newRoot, current.platformSlug))
                 }
                 when (outcome) {
@@ -95,7 +97,7 @@ class MigrateStorageUseCase @Inject constructor(
         preferencesRepository.setRomStoragePath(newPath)
 
         attributionRepository.markDirty(StorageCategory.GAMES)
-        MigrationResult(migrated, skipped, failed)
+        MigrationResult(migrated, skipped, failed, keptFolders)
     }
 
     private suspend fun keepsOwnFolder(platformId: Long, launch: File, platformFolder: File): Boolean =

@@ -1,5 +1,6 @@
 package com.nendo.argosy.ui.common.savechannel.snapshot
 
+import com.nendo.argosy.data.emulator.OpenSessionGuard
 import com.nendo.argosy.res.ArgosyR as R
 import com.nendo.argosy.core.notification.NotificationDuration
 import com.nendo.argosy.core.notification.NotificationManager
@@ -17,6 +18,7 @@ import com.nendo.argosy.data.sync.snapshot.SnapshotChannelService
 import com.nendo.argosy.domain.usecase.savechannel.UseSnapshotChannelOnDeviceUseCase
 import com.nendo.argosy.hardware.SaveScreenshotCapture
 import com.nendo.argosy.ui.common.savechannel.SaveChannelStateHolder
+import com.nendo.argosy.ui.common.toNotificationText
 import com.nendo.argosy.ui.screens.gamedetail.components.SaveStatusEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,7 @@ class SnapshotActionRunner @Inject constructor(
     private val holder: SaveChannelStateHolder,
     private val service: SnapshotChannelService,
     private val useChannelOnDevice: UseSnapshotChannelOnDeviceUseCase,
+    private val openSessions: OpenSessionGuard,
     romMRepository: RomMRepository,
     saveScreenshots: SaveScreenshotCapture,
     private val notificationManager: NotificationManager
@@ -137,7 +140,7 @@ class SnapshotActionRunner @Inject constructor(
     }
 
     fun rename(scope: CoroutineScope, channelId: String, label: String) =
-        call(scope, NotificationText.Res(R.string.save_channels_notice_renamed)) { service.rename(channelId, label) }
+        call(scope, NotificationText.Res(R.string.save_channels_notice_renamed)) { whenSessionIsFiled { service.rename(channelId, label) } }
 
     fun setShared(scope: CoroutineScope, channelId: String, shared: Boolean) =
         call(
@@ -149,7 +152,7 @@ class SnapshotActionRunner @Inject constructor(
         holder.updateSnapshot { state ->
             if (state.expanded?.channelId == channelId) SnapshotFocus.collapse(state) else state
         }
-        call(scope, NotificationText.Res(R.string.save_channels_notice_deleted)) { service.delete(channelId) }
+        call(scope, NotificationText.Res(R.string.save_channels_notice_deleted)) { whenSessionIsFiled { service.delete(channelId) } }
     }
 
     fun setPinned(scope: CoroutineScope, channelId: String, snapshotId: Long, pinned: Boolean) =
@@ -232,6 +235,9 @@ class SnapshotActionRunner @Inject constructor(
         }
     }
 
+    private suspend fun whenSessionIsFiled(block: suspend () -> SnapshotActionResult): SnapshotActionResult =
+        openSessions.holdOn(holder.currentGameId)?.let { SnapshotActionResult.SessionOpen(it) } ?: block()
+
     private fun call(
         scope: CoroutineScope,
         done: NotificationText,
@@ -292,6 +298,7 @@ class SnapshotActionRunner @Inject constructor(
                 }
             SnapshotActionResult.Offline ->
                 notificationManager.showError(NotificationText.Res(R.string.save_channels_notice_offline))
+            is SnapshotActionResult.SessionOpen -> notificationManager.showError(result.hold.toNotificationText())
             is SnapshotActionResult.Failed ->
                 notificationManager.showError(NotificationText.Res(result.failure.messageRes))
             SnapshotActionResult.Done, SnapshotActionResult.Stale -> Unit

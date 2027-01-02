@@ -1,5 +1,6 @@
 package com.nendo.argosy.data.sync.snapshot
 
+import com.nendo.argosy.data.emulator.SessionHold
 import com.nendo.argosy.data.local.dao.GameDao
 import com.nendo.argosy.data.local.dao.SnapshotChannelDao
 import com.nendo.argosy.data.local.entity.SigilSyncStateEntity
@@ -59,6 +60,7 @@ sealed class SnapshotActionResult {
     data object HardcoreDowngrade : SnapshotActionResult()
     data object Offline : SnapshotActionResult()
     data class Failed(val failure: SnapshotFailure) : SnapshotActionResult()
+    data class SessionOpen(val hold: SessionHold) : SnapshotActionResult()
 }
 
 /**
