@@ -1,8 +1,8 @@
 # IceBreaker 1.0.3
 
-<!-- DRAFT: the "Tested with" line is filled in after the lab run. Nothing here is released yet. -->
-
 **Please update.** In a few situations, 1.0.2 could replace or stop tracking a good save.
+
+**Did you install IceBreaker from a downloaded file, or do you use an ARM device?** Then you get no notice and no automatic update. Download the 1.0.3 file for your computer from this release page and install it over your version, as described under "Install". Your settings and saves stay.
 
 ## What could happen, and to whom
 
@@ -87,3 +87,4 @@ The saves from your second slot are in the default slot, under the time you quit
 - If you quit IceBreaker while a game is still running, the next start may sync that game's save before you have finished playing.
 - After a power cut while a save is being put in place, a file can be missing or old. Restore the version you want under **Manage Cached Saves**.
 - A platform switched on while the library syncs may only sync the next time.
+- If IceBreaker is stopped during "Remove Local Files", a game can still show as downloaded although its file is gone. Play then says "ROM file not found". **Delete Download** and a new download fix it; your saves are not affected.
